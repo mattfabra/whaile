@@ -35,7 +35,7 @@ const WELCOME_STEPS = [
   },
   {
     id: 1,
-    title: "Bem-vindo ao WhAiLe! 🐳",
+    title: "Bem-vindo ao Whaile! 🐳",
     description: "Sua plataforma completa para DeFi com IA integrada",
     icon: <Wallet className="h-12 w-12 text-primary" />,
     features: [

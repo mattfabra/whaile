@@ -390,7 +390,7 @@ export default function Auth() {
               <Alert>
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription className="text-xs">
-                  <strong>Segurança:</strong> Suas chaves privadas são sempre suas. A WhAiLe nunca terá acesso aos seus fundos.
+                  <strong>Segurança:</strong> Suas chaves privadas são sempre suas. A Whaile nunca terá acesso aos seus fundos.
                 </AlertDescription>
               </Alert>
 

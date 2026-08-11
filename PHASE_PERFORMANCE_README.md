@@ -1,7 +1,7 @@
 # FASE PERFORMANCE: Otimizações de Performance - Implementação Completa
 
 ## 🎯 Objetivo
-Otimizar a performance da WhAiLe para produção com foco em velocidade de carregamento, bundle size e experiência do usuário.
+Otimizar a performance da Whaile para produção com foco em velocidade de carregamento, bundle size e experiência do usuário.
 
 ## ✅ Otimizações Implementadas
 

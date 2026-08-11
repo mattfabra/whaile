@@ -8,7 +8,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /**
  * @title WhaileLending
- * @notice Lending & Borrowing contract for WhAiLe DEX.
+ * @notice Lending & Borrowing contract for Whaile DEX.
  *         Lenders supply tokens to earn interest.
  *         Borrowers deposit collateral and borrow tokens (LTV 45%).
  * @dev Uses OpenZeppelin 5.x. Deploy via Remix with Solidity 0.8.20, 

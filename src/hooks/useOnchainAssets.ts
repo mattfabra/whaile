@@ -1,7 +1,7 @@
 /**
  * HOOK FUNDAMENTAL: useOnchainAssets
  * 
- * ÚNICA FONTE DE VERDADE para saldos on-chain na WhAiLe DEX.
+ * ÚNICA FONTE DE VERDADE para saldos on-chain na Whaile DEX.
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";

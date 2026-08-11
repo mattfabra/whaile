@@ -38,7 +38,7 @@ const Index = () => {
   }, [authLoading, user, profile]);
 
   useEffect(() => {
-    document.title = "WhAiLe - Home";
+    document.title = "Whaile - Home";
     resetOnboardingFromURL();
     setIsLoaded(true);
   }, [location, resetOnboardingFromURL]);

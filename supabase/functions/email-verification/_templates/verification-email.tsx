@@ -24,21 +24,21 @@ export const VerificationEmail = ({
 }: VerificationEmailProps) => (
   <Html>
     <Head />
-    <Preview>Confirme seu email para acessar o WhAiLe DEX</Preview>
+    <Preview>Confirme seu email para acessar o Whaile DEX</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={logoSection}>
-          <Heading style={h1}>🐳 WhAiLe DEX</Heading>
+          <Heading style={h1}>🐳 Whaile DEX</Heading>
         </Section>
         
-        <Heading style={h2}>Bem-vindo ao WhAiLe DEX!</Heading>
+        <Heading style={h2}>Bem-vindo ao Whaile DEX!</Heading>
         
         <Text style={text}>
           Olá {userName},
         </Text>
         
         <Text style={text}>
-          Obrigado por criar sua conta no WhAiLe DEX, sua plataforma de negociação 
+          Obrigado por criar sua conta no Whaile DEX, sua plataforma de negociação 
           descentralizada com IA integrada.
         </Text>
         
@@ -68,7 +68,7 @@ export const VerificationEmail = ({
         
         <Section style={footer}>
           <Text style={footerText}>
-            © 2025 WhAiLe DEX. Todos os direitos reservados.
+            © 2025 Whaile DEX. Todos os direitos reservados.
           </Text>
           <Text style={footerText}>
             Negociação descentralizada com inteligência artificial

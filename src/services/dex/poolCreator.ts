@@ -1,7 +1,7 @@
 /**
  * Pool Creator Service
  * 
- * Responsible for creating liquidity pools on the WhAiLe DEX
+ * Responsible for creating liquidity pools on the Whaile DEX
  * and adding initial liquidity via the WhaileRouter.
  */
 

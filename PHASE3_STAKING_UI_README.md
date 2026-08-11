@@ -240,7 +240,7 @@ interface NetworkContracts {
 ```
 
 ### 2. Conectar Wallet
-- Usar UnifiedWallet (WhAiLe ou External)
+- Usar UnifiedWallet (Whaile ou External)
 - Garantir que está na network correta (Sepolia testnet)
 - Ter saldo de WHAI tokens
 

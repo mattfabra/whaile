@@ -111,7 +111,7 @@ export default function Governance() {
         <div>
           <h1 className="text-4xl font-bold mb-2">Governance</h1>
           <p className="text-muted-foreground">
-            Participate in protocol governance and shape the future of WhAiLe
+            Participate in protocol governance and shape the future of Whaile
           </p>
         </div>
         <Button onClick={() => setActiveTab("create")} size="lg">

@@ -138,13 +138,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
   const handleWhatsAppComplete = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à WhAiLe!');
+    toast.success('Bem-vindo à Whaile!');
     onComplete();
   };
 
   const handleWhatsAppSkip = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à WhAiLe!');
+    toast.success('Bem-vindo à Whaile!');
     onComplete();
   };
 

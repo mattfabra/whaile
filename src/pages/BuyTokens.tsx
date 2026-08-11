@@ -8,7 +8,7 @@ const BuyTokens = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    document.title = "Comprar Tokens - WhAiLe";
+    document.title = "Comprar Tokens - Whaile";
   }, []);
 
   return (

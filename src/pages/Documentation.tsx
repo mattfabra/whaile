@@ -44,9 +44,9 @@ const Documentation = () => {
       content: (
         <div className="space-y-6">
           <div>
-            <h2 className="text-2xl font-bold mb-4">Welcome to WhAiLe DeFi Platform</h2>
+            <h2 className="text-2xl font-bold mb-4">Welcome to Whaile DeFi Platform</h2>
             <p className="text-muted-foreground mb-4">
-              WhAiLe is a comprehensive DeFi platform that provides staking, lending, swapping, 
+              Whaile is a comprehensive DeFi platform that provides staking, lending, swapping, 
               liquidity provision, and advanced portfolio management tools.
             </p>
           </div>
@@ -60,7 +60,7 @@ const Documentation = () => {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Start by connecting your Solana wallet (Phantom, Solflare, etc.) or create a WhAiLe Wallet
+                Start by connecting your Solana wallet (Phantom, Solflare, etc.) or create a Whaile Wallet
               </p>
               <div className="bg-muted p-4 rounded-lg">
                 <code className="text-sm">
@@ -271,7 +271,7 @@ const Documentation = () => {
           <div>
             <h2 className="text-2xl font-bold mb-4">API Reference</h2>
             <p className="text-muted-foreground mb-4">
-              Complete API documentation for developers integrating with WhAiLe platform.
+              Complete API documentation for developers integrating with Whaile platform.
             </p>
           </div>
 
@@ -540,9 +540,9 @@ async function getAnalytics(userId: string) {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <h4 className="font-semibold mb-2">What is WhAiLe?</h4>
+                <h4 className="font-semibold mb-2">What is Whaile?</h4>
                 <p className="text-sm text-muted-foreground">
-                  WhAiLe is a comprehensive DeFi platform offering staking, lending, 
+                  Whaile is a comprehensive DeFi platform offering staking, lending, 
                   swapping, and advanced portfolio management tools.
                 </p>
               </div>
@@ -625,7 +625,7 @@ async function getAnalytics(userId: string) {
           <div>
             <h2 className="text-2xl font-bold mb-4">Developer Guide</h2>
             <p className="text-muted-foreground mb-4">
-              Technical documentation for developers building on or integrating with WhAiLe.
+              Technical documentation for developers building on or integrating with Whaile.
             </p>
           </div>
 
@@ -791,7 +791,7 @@ npm run test:e2e:ui        # Run with UI`}
             <h1 className="text-4xl font-bold">Documentation</h1>
           </div>
           <p className="text-lg text-muted-foreground mb-6">
-            Complete guide to using and developing with WhAiLe DeFi Platform
+            Complete guide to using and developing with Whaile DeFi Platform
           </p>
 
           {/* Search */}

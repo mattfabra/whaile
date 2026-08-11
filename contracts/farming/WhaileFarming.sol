@@ -8,7 +8,7 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /**
  * @title WhaileFarming
- * @notice Yield farming contract for WhAiLe DEX LP tokens.
+ * @notice Yield farming contract for Whaile DEX LP tokens.
  *         Users deposit LP tokens and earn WHAI rewards over time.
  * @dev Uses OpenZeppelin 5.x. Deploy via Remix with Solidity 0.8.20, 
  *      Optimization 200 runs, EVM Paris.

@@ -237,7 +237,7 @@ export const PersonalPortfolio: React.FC = () => {
 
               {userImpact.hasEcoMode && (
                 <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30 shrink-0">
-                  <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde
+                  <Leaf className="h-3 w-3 mr-1" /> Whaile Verde
                 </Badge>
               )}
             </div>

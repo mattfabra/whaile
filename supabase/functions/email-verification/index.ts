@@ -55,9 +55,9 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Send email via Resend
       const { error: sendError } = await resend.emails.send({
-        from: 'WhAiLe DEX <noreply@resend.dev>',
+        from: 'Whaile DEX <noreply@resend.dev>',
         to: [email],
-        subject: 'Confirme seu email - WhAiLe DEX',
+        subject: 'Confirme seu email - Whaile DEX',
         html,
       });
 
@@ -94,9 +94,9 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Send welcome email
       const { error: sendError } = await resend.emails.send({
-        from: 'WhAiLe DEX <noreply@resend.dev>',
+        from: 'Whaile DEX <noreply@resend.dev>',
         to: [email],
-        subject: 'Bem-vindo ao WhAiLe DEX! 🎉',
+        subject: 'Bem-vindo ao Whaile DEX! 🎉',
         html,
       });
 
@@ -168,9 +168,9 @@ const handler = async (req: Request): Promise<Response> => {
       );
 
       const { error: sendError } = await resend.emails.send({
-        from: 'WhAiLe DEX <noreply@resend.dev>',
+        from: 'Whaile DEX <noreply@resend.dev>',
         to: [profile?.email || user.email!],
-        subject: 'Confirme seu email - WhAiLe DEX',
+        subject: 'Confirme seu email - Whaile DEX',
         html,
       });
 

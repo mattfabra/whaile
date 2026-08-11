@@ -10,7 +10,7 @@ export const RouteLogger = () => {
   useEffect(() => {
     console.log("Current route:", location.pathname);
     console.log("Search params:", location.search);
-    document.title = `WhAiLe - ${location.pathname.substring(1) || 'Home'}`;
+    document.title = `Whaile - ${location.pathname.substring(1) || 'Home'}`;
     
     if (location.pathname === "/index" || location.pathname === "/home") {
       console.log("Redirecting legacy route to home");

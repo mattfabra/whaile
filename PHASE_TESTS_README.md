@@ -1,7 +1,7 @@
 # FASE TESTES: Automated Testing Suite - Implementação Completa
 
 ## 🎯 Objetivo
-Estabelecer infraestrutura completa de testes automatizados para garantir qualidade, confiabilidade e manutenibilidade do código WhAiLe.
+Estabelecer infraestrutura completa de testes automatizados para garantir qualidade, confiabilidade e manutenibilidade do código Whaile.
 
 ## ✅ Ferramentas Implementadas
 
