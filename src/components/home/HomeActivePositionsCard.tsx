@@ -72,7 +72,7 @@ export const HomeActivePositionsCard: React.FC = () => {
               <div className="p-2 rounded-md border border-border/40">
                 <div className="text-muted-foreground">Liquidez</div>
                 <div className="font-semibold">
-                  {formatBRL(summary?.liquidityCurrentUsd || 0, brlRate)}
+                  {formatBRL(summary?.liquidityMarketUsd || 0, brlRate)}
                 </div>
               </div>
               <div className="p-2 rounded-md border border-border/40">
