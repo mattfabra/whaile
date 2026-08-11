@@ -98,6 +98,8 @@ export interface PositionsSnapshot {
   summary: {
     totalCurrentUsd: number;
     liquidityCurrentUsd: number;
+    liquidityMarketUsd: number;
+
     farmingCurrentUsd: number;
     stakingCurrentUsd: number;
     rwaCurrentUsd: number;
