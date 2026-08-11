@@ -40,6 +40,8 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
   const feesUsd = tokenUsd(position.tokenASymbol, position.earningsA) + tokenUsd(position.tokenBSymbol, position.earningsB);
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate, 2)}` : `$ ${fmt(usd, 2)}`;
+  const oneSided = position.currentA <= 0 || position.currentB <= 0;
+
 
   const handleConfirm = async () => {
     setIsWithdrawing(true);
