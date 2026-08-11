@@ -247,7 +247,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
                   {opt.rate}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground mb-3">{opt.description}</p>
+              {opt.description && <p className="text-xs text-muted-foreground mb-3">{opt.description}</p>}
               <div>
                 <div className="text-xs text-muted-foreground">Saldo depositado</div>
                 <div className="text-xl font-bold">{opt.balance.toFixed(4)} SOL</div>
