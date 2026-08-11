@@ -192,6 +192,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         earningsB: 0,
         depositedA: dep.totalA,
         depositedB: dep.totalB,
+        lockedRentSol: 0,
       });
     }
 
