@@ -129,10 +129,28 @@ export function KaminoLendingTab() {
             setIsDepositing(false);
             return;
           }
+
+          // Pré-checagem de SOL: a primeira operação no Kamino cria a conta da
+          // posição (obligation) e exige ~0,025 SOL de caução + taxa de rede.
+          const solLamports = await conn.getBalance(owner);
+          const solBalance = solLamports / LAMPORTS_PER_SOL;
+          const hasObligation = positions.some((p) => p.totalDeposited > 0);
+          const solNeeded =
+            (hasObligation ? 0.004 : 0.028) + (depositModal === 'SOL' ? amount : 0);
+          if (solBalance < solNeeded) {
+            toast.error(
+              hasObligation
+                ? `Você precisa de pelo menos ${solNeeded.toFixed(3)} SOL na carteira para pagar a taxa de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`
+                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL — saldo atual: ${solBalance.toFixed(4)} SOL.`
+            );
+            setIsDepositing(false);
+            return;
+          }
         } catch (e) {
           console.warn('[KaminoLending] balance check failed, prosseguindo:', e);
         }
       }
+
 
       const tx = await buildKaminoLendingDepositTx(new PublicKey(address), depositModal, amount);
       const signedTx = await signVersionedTx(tx, address);
