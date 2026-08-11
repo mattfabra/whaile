@@ -22,6 +22,7 @@ import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPosit
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { getOrSetFirstSeen } from "@/utils/positionFirstSeen";
+import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -34,6 +35,8 @@ export interface LiquidityPositionLite {
   earningsB: number;
   depositedA: number;
   depositedB: number;
+  /** Caução (rent) de SOL travada pela conta da posição — volta ao resgatar. */
+  lockedRentSol: number;
 }
 
 export interface PositionsSnapshot {
@@ -167,6 +170,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         earningsB: pos.feeB ?? 0,
         depositedA: depA,
         depositedB: depB,
+        // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
+        // volta ao encerrar. Precisa continuar contando no Portfolio Value.
+        lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
       });
     }
 
@@ -186,6 +192,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         earningsB: 0,
         depositedA: dep.totalA,
         depositedB: dep.totalB,
+        lockedRentSol: 0,
       });
     }
 
@@ -359,7 +366,11 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       (sum, p) =>
         sum +
         tokenUsd(p.tokenASymbol, p.currentA, solPrice) +
-        tokenUsd(p.tokenBSymbol, p.currentB, solPrice),
+        tokenUsd(p.tokenBSymbol, p.currentB, solPrice) +
+        // Taxas ainda não coletadas + caução travada continuam sendo patrimônio.
+        tokenUsd(p.tokenASymbol, p.earningsA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.earningsB, solPrice) +
+        (p.lockedRentSol || 0) * (solPrice ?? 0),
       0,
     );
     const stakingCurrentUsd = stakingPositions.reduce(
