@@ -70,16 +70,14 @@ serve(async (req: Request) => {
     }
 
     if (!profile) {
-      console.log(`No user found for phone ${senderPhone}`);
-      await sendWhatsAppReply(
-        senderPhone,
-        "Número não cadastrado na Whaile. Acesse a plataforma para conectar seu WhatsApp. 🐳"
-      );
-      return new Response(JSON.stringify({ ok: true, unregistered: true }), {
+      console.log(`No user found for phone ${senderPhone} - starting WhatsApp onboarding`);
+      await handleOnboarding(supabaseAdmin, senderPhone, messageText);
+      return new Response(JSON.stringify({ ok: true, onboarding: true }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     console.log(`User found: ${profile.user_id} (${profile.display_name || profile.username})`);
 
@@ -189,4 +187,73 @@ async function sendWhatsAppReply(phone: string, message: string) {
   } catch (e) {
     console.error("Z-API send error:", e);
   }
+}
+
+const APP_URL = "https://whaile.com.br";
+
+function newToken(): string {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 24);
+}
+
+function looksLikeName(text: string): boolean {
+  const t = text.trim();
+  return t.length >= 2 && t.length <= 40 && /^[\p{L}\s'.-]+$/u.test(t);
+}
+
+// deno-lint-ignore no-explicit-any
+async function handleOnboarding(admin: any, phone: string, messageText: string) {
+  const { data: existing } = await admin
+    .from("whatsapp_onboarding_sessions")
+    .select("id, token, display_name, step, status, expires_at")
+    .eq("phone", phone)
+    .neq("status", "completed")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  // No session yet -> greet and ask for the name
+  if (!existing || new Date(existing.expires_at).getTime() < Date.now()) {
+    const token = newToken();
+    await admin.from("whatsapp_onboarding_sessions").insert({
+      phone,
+      token,
+      step: "awaiting_name",
+      status: "pending",
+    });
+    await sendWhatsAppReply(
+      phone,
+      "Olá! Sou o Alfred, concierge de investimentos da Whaile.\n\n" +
+        "Posso abrir sua conta agora mesmo por aqui. Em menos de 2 minutos você já pode investir em dólar rendendo, ouro digital, ações tokenizadas e mais — tudo em reais.\n\n" +
+        "Para começar: como você se chama?"
+    );
+    return;
+  }
+
+  if (existing.step === "awaiting_name") {
+    if (!looksLikeName(messageText)) {
+      await sendWhatsAppReply(phone, "Me diga só o seu primeiro nome, por favor. Exemplo: Matheus");
+      return;
+    }
+    const displayName = messageText.trim().split(/\s+/)[0];
+    await admin
+      .from("whatsapp_onboarding_sessions")
+      .update({ display_name: displayName, step: "awaiting_signup", updated_at: new Date().toISOString() })
+      .eq("id", existing.id);
+
+    await sendWhatsAppReply(
+      phone,
+      `Prazer, ${displayName}.\n\n` +
+        "Agora falta só criar sua carteira segura (leva 1 minuto e é protegida por criptografia — só você tem acesso).\n\n" +
+        `Toque no link para finalizar:\n${APP_URL}/?wa=${existing.token}\n\n` +
+        "Assim que terminar, eu te aviso por aqui e já podemos começar."
+    );
+    return;
+  }
+
+  // awaiting_signup -> resend link
+  await sendWhatsAppReply(
+    phone,
+    `${existing.display_name ? existing.display_name + ", f" : "F"}alta só finalizar a criação da sua carteira:\n${APP_URL}/?wa=${existing.token}\n\n` +
+      "Depois disso eu cuido do resto por aqui."
+  );
 }

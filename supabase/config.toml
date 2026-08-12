@@ -136,3 +136,6 @@ verify_jwt = false
 
 [functions.alfred-tts]
 verify_jwt = false
+
+[functions.whatsapp-onboarding]
+verify_jwt = false

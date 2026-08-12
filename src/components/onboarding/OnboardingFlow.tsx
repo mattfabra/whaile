@@ -12,6 +12,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { ensureSupabaseUser } from '@/lib/auth/ensureSupabaseProfile';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import {
+  getWhatsAppInviteToken,
+  peekWhatsAppInvite,
+  completeWhatsAppInvite,
+  type WhatsAppInviteSession,
+} from '@/lib/onboarding/whatsappInvite';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -29,6 +35,33 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
+
+  // Cadastro iniciado pelo WhatsApp (link ?wa=TOKEN enviado pelo Alfred)
+  const [waToken] = useState<string | null>(() => getWhatsAppInviteToken());
+  const [waSession, setWaSession] = useState<WhatsAppInviteSession | null>(null);
+
+  useEffect(() => {
+    if (!waToken) return;
+    let cancelled = false;
+    peekWhatsAppInvite(waToken).then((session) => {
+      if (!cancelled && session) setWaSession(session);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [waToken]);
+
+  // Vincula o número do WhatsApp ao perfil recém-criado e finaliza
+  const finishWithWhatsAppInvite = async (userId: string) => {
+    if (!waToken) return false;
+    const linked = await completeWhatsAppInvite(waToken, userId);
+    if (!linked) return false;
+    await refreshProfile(userId);
+    toast.success('Conta criada! Alfred já te chamou no WhatsApp.');
+    onComplete();
+    return true;
+  };
+
 
   // After Privy account created look up prior profile by wallet; if found, restore and skip personalization
   const handleAccountCreated = async (address: string) => {
@@ -65,10 +98,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         localStorage.setItem('onboardingCompleted', 'true');
         localStorage.setItem('whAileUsername', priorProfile.display_name);
         setIsCreatingProfile(false);
+        if (user && (await finishWithWhatsAppInvite(user.id))) return;
         // Jump straight to WhatsApp step (or complete if you prefer)
         setShowAccountCreation(false);
         setShowWhatsApp(true);
         return;
+
       }
     } catch (e) {
       console.warn('[ONBOARDING] Falha ao buscar perfil anterior:', e);
@@ -125,9 +160,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       localStorage.setItem('userProfile', state.userProfile || '');
       localStorage.setItem('whAileUsername', username);
 
+      // Cadastro veio do WhatsApp: já temos o número, vincula e finaliza
+      if (await finishWithWhatsAppInvite(user.id)) return;
+
       // Show WhatsApp step instead of completing
       setShowPersonalization(false);
       setShowWhatsApp(true);
+
     } catch (error) {
       console.error('❌ [ONBOARDING] Erro:', error);
       toast.error('Erro ao criar perfil. Tente novamente.');
@@ -164,7 +203,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       <PersonalizationStep
         onComplete={handlePersonalizationComplete}
         isLoading={isCreatingProfile}
+        suggestedName={waSession?.displayName || undefined}
       />
+
     );
   }
 
