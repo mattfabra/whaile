@@ -98,10 +98,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         localStorage.setItem('onboardingCompleted', 'true');
         localStorage.setItem('whAileUsername', priorProfile.display_name);
         setIsCreatingProfile(false);
+        if (user && (await finishWithWhatsAppInvite(user.id))) return;
         // Jump straight to WhatsApp step (or complete if you prefer)
         setShowAccountCreation(false);
         setShowWhatsApp(true);
         return;
+
       }
     } catch (e) {
       console.warn('[ONBOARDING] Falha ao buscar perfil anterior:', e);
