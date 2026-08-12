@@ -24,6 +24,13 @@ const Index = () => {
     if (authLoading) return;
     if (user && !profile) return;
 
+    // Cadastro iniciado no WhatsApp: sempre abre o onboarding
+    const hasWaInvite = new URLSearchParams(window.location.search).has('wa');
+    if (hasWaInvite && needsOnboarding()) {
+      setShowOnboarding(true);
+      return;
+    }
+
     if (sessionStorage.getItem('onboardingChecked')) {
       setShowOnboarding(false);
       return;
@@ -36,6 +43,7 @@ const Index = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user, profile]);
+
 
   useEffect(() => {
     document.title = "Whaile - Home";
