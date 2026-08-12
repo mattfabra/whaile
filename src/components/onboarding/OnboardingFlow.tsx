@@ -160,9 +160,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       localStorage.setItem('userProfile', state.userProfile || '');
       localStorage.setItem('whAileUsername', username);
 
+      // Cadastro veio do WhatsApp: já temos o número, vincula e finaliza
+      if (await finishWithWhatsAppInvite(user.id)) return;
+
       // Show WhatsApp step instead of completing
       setShowPersonalization(false);
       setShowWhatsApp(true);
+
     } catch (error) {
       console.error('❌ [ONBOARDING] Erro:', error);
       toast.error('Erro ao criar perfil. Tente novamente.');
