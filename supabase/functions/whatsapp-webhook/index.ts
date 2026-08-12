@@ -70,16 +70,14 @@ serve(async (req: Request) => {
     }
 
     if (!profile) {
-      console.log(`No user found for phone ${senderPhone}`);
-      await sendWhatsAppReply(
-        senderPhone,
-        "Número não cadastrado na Whaile. Acesse a plataforma para conectar seu WhatsApp. 🐳"
-      );
-      return new Response(JSON.stringify({ ok: true, unregistered: true }), {
+      console.log(`No user found for phone ${senderPhone} - starting WhatsApp onboarding`);
+      await handleOnboarding(supabaseAdmin, senderPhone, messageText);
+      return new Response(JSON.stringify({ ok: true, onboarding: true }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     console.log(`User found: ${profile.user_id} (${profile.display_name || profile.username})`);
 
