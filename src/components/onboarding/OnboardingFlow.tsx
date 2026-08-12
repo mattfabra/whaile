@@ -203,7 +203,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       <PersonalizationStep
         onComplete={handlePersonalizationComplete}
         isLoading={isCreatingProfile}
+        suggestedName={waSession?.displayName || undefined}
       />
+
     );
   }
 
