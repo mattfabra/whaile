@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 interface PersonalizationStepProps {
   onComplete: (username: string, emoji: string) => void;
   isLoading?: boolean;
+  /** Nome informado ao Alfred no WhatsApp (pré-preenche o campo) */
+  suggestedName?: string;
 }
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
@@ -19,9 +21,12 @@ type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
 
 export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({ 
   onComplete, 
-  isLoading 
+  isLoading,
+  suggestedName,
 }) => {
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(
+    (suggestedName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20)
+  );
   const [selectedEmoji, setSelectedEmoji] = useState("🐳");
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
   const [validationError, setValidationError] = useState<string | null>(null);
