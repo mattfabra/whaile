@@ -232,6 +232,18 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
   const [externalWalletClientType, setExternalWalletClientType] = useState<string | null>(null);
+  // Preferência de carteira ativa: quando o usuário conecta uma carteira externa,
+  // ela passa a ser a única ativa (a Whaile Wallet fica desconectada da sessão).
+  const [preferExternal, setPreferExternal] = useState<boolean>(() => {
+    try { return localStorage.getItem('whaile.walletPreference') === 'external'; } catch { return false; }
+  });
+  const applyPreference = useCallback((pref: 'external' | 'whaile') => {
+    try {
+      if (pref === 'external') localStorage.setItem('whaile.walletPreference', 'external');
+      else localStorage.removeItem('whaile.walletPreference');
+    } catch { /* noop */ }
+    setPreferExternal(pref === 'external');
+  }, []);
   const { connectWallet: privyConnectWallet } = useConnectWallet({
     onSuccess: ({ wallet }) => {
       const addr = getSolanaWalletAddress(wallet);
@@ -244,6 +256,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       });
       setExternalAddress(addr);
       setExternalWalletClientType(clientType);
+      applyPreference('external');
       setIsLocked(false);
     },
     onError: (error) => {
