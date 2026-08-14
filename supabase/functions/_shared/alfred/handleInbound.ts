@@ -40,7 +40,7 @@ export async function transcribeAudio(bytes: Uint8Array, mime: string): Promise<
     const ext = mime.includes("mp4") ? "mp4" : mime.includes("mpeg") ? "mp3" : "ogg";
     const form = new FormData();
     form.append("model", "openai/gpt-4o-mini-transcribe");
-    form.append("file", new File([bytes], `audio.${ext}`, { type: mime }));
+    form.append("file", new File([new Blob([bytes as BlobPart])], `audio.${ext}`, { type: mime }));
     form.append("language", "pt");
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
