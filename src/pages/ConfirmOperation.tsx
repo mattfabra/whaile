@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Check, X, Clock, AlertTriangle, Loader2 } from "lucide-react";
@@ -28,7 +28,8 @@ const operationLabels: Record<string, string> = {
 
 export default function ConfirmOperation() {
   const [searchParams] = useSearchParams();
-  const operationId = searchParams.get("id");
+  const routeParams = useParams<{ id?: string }>();
+  const operationId = routeParams.id || searchParams.get("id");
   const [operation, setOperation] = useState<PendingOperation | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);

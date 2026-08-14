@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1950,6 +1951,13 @@ serve(async (req: Request) => {
     }
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
+    // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
+    // montamos no servidor para o Alfred enxergar saldo e posicoes em qualquer canal.
+    let effectiveAssets = userAssets;
+    if (!effectiveAssets && channel && channel !== "web" && walletAddress) {
+      effectiveAssets = await buildServerSnapshot(supabaseAdmin, walletAddress);
+    }
+
     // Fetch portfolio + prices (crypto + xStocks) + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
     const [portfolioData, prices, xstockPrices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
@@ -1960,7 +1968,7 @@ serve(async (req: Request) => {
       fetchXStockPrices(usdBrlRate),
       doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
-      buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
+      buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
@@ -1998,9 +2006,13 @@ serve(async (req: Request) => {
       finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
         "Voce esta respondendo via WhatsApp. Regras especiais:\n" +
         "- Respostas CURTAS — maximo 5 linhas\n" +
-        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown)\n" +
-        "- Use apenas *negrito* e emojis\n" +
-        "- Para operacoes financeiras: NAO retorne JSON de confirmacao. Em vez disso, diga que o usuario precisa confirmar na plataforma Whaile e que um link sera enviado.\n" +
+        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown). Use apenas *negrito*\n" +
+        "- Voce tem as MESMAS capacidades do Alfred no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
+        "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
+        "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
+        "- Se o usuario pedir alerta de preco, responda UMA frase curta e adicione no fim o JSON:\n" +
+        '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
+        "  direction: below (cair abaixo) ou above (subir acima). currency: BRL ou USD. Nada depois do JSON\n" +
         "- Seja ainda mais direto e conciso que no chat web";
     }
 
@@ -2166,54 +2178,11 @@ serve(async (req: Request) => {
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
           controller.close();
 
-          // Best-effort: if WhatsApp channel and response contains confirmation JSON, create pending operation
-          if (isWhatsApp && fullText.includes('"confirmation_required"')) {
-            try {
-              const jsonMatch = fullText.match(/\{[\s\S]*"type"\s*:\s*"confirmation_required"[\s\S]*\}/);
-              if (jsonMatch) {
-                const parsed = JSON.parse(jsonMatch[0]);
-                // Look up user's WhatsApp number
-                const { data: profile } = await supabaseAdmin
-                  .from("profiles")
-                  .select("whatsapp_number, wallet_address")
-                  .eq("user_id", userId)
-                  .single();
+          // NOTE: Em canais externos (WhatsApp/Telegram), a criacao da
+          // pending_operation e o envio do link de confirmacao acontecem no
+          // handler compartilhado `_shared/alfred/handleInbound.ts`, que ja
+          // tem o texto completo e o provedor de mensagens. Nao duplique aqui.
 
-                if (profile?.whatsapp_number) {
-                  const { data: pendingOp } = await supabaseAdmin
-                    .from("pending_operations")
-                    .insert({
-                      wallet_address: walletAddress || profile.wallet_address || "",
-                      whatsapp_number: profile.whatsapp_number,
-                      user_id: userId,
-                      operation_type: parsed.operation || "swap",
-                      operation_data: parsed.details || parsed,
-                      status: "pending",
-                    })
-                    .select("id")
-                    .single();
-
-                  if (pendingOp) {
-                    // Send confirmation link via WhatsApp
-                    const baseUrl = Deno.env.get("SITE_URL") || "https://id-preview--6a70e386-1ffc-4629-beaf-030a79a458b9.lovable.app";
-                    const confirmUrl = `${baseUrl}/confirm?id=${pendingOp.id}`;
-                    const ZAPI_INSTANCE_ID = Deno.env.get("ZAPI_INSTANCE_ID");
-                    const ZAPI_TOKEN = Deno.env.get("ZAPI_TOKEN");
-                    if (ZAPI_INSTANCE_ID && ZAPI_TOKEN) {
-                      const whatsappMsg = `🎯 Confirmar operação na Whaile\n\n${parsed.summary || "Operação pendente"}\n\n👉 Clique para confirmar:\n${confirmUrl}\n\n⏱️ Link válido por 15 minutos`;
-                      await fetch(`https://api.z-api.io/instances/${ZAPI_INSTANCE_ID}/token/${ZAPI_TOKEN}/send-text`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ phone: profile.whatsapp_number, message: whatsappMsg }),
-                      });
-                    }
-                  }
-                }
-              }
-            } catch (e) {
-              console.error("Pending operation creation error:", e);
-            }
-          }
 
           // NOTE: Message persistence is handled client-side in
           // `useAlfredChat.persistMessage` so we can save the *cleaned*

@@ -302,6 +302,7 @@ export type Database = {
           created_at: string
           id: string
           metadata: Json | null
+          provider_message_id: string | null
           role: string
           session_id: string
         }
@@ -310,6 +311,7 @@ export type Database = {
           created_at?: string
           id?: string
           metadata?: Json | null
+          provider_message_id?: string | null
           role: string
           session_id: string
         }
@@ -318,6 +320,7 @@ export type Database = {
           created_at?: string
           id?: string
           metadata?: Json | null
+          provider_message_id?: string | null
           role?: string
           session_id?: string
         }
@@ -333,6 +336,7 @@ export type Database = {
       }
       conversation_sessions: {
         Row: {
+          channel: string
           created_at: string
           id: string
           updated_at: string
@@ -340,6 +344,7 @@ export type Database = {
           wallet_address: string | null
         }
         Insert: {
+          channel?: string
           created_at?: string
           id?: string
           updated_at?: string
@@ -347,6 +352,7 @@ export type Database = {
           wallet_address?: string | null
         }
         Update: {
+          channel?: string
           created_at?: string
           id?: string
           updated_at?: string
@@ -1026,6 +1032,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      price_alerts: {
+        Row: {
+          channel: string
+          created_at: string
+          currency: string
+          direction: string
+          id: string
+          status: string
+          target_price: number
+          token_symbol: string
+          triggered_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          channel?: string
+          created_at?: string
+          currency?: string
+          direction: string
+          id?: string
+          status?: string
+          target_price: number
+          token_symbol: string
+          triggered_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          currency?: string
+          direction?: string
+          id?: string
+          status?: string
+          target_price?: number
+          token_symbol?: string
+          triggered_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       price_history: {
         Row: {
