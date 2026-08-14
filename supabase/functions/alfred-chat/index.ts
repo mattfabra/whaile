@@ -2166,54 +2166,11 @@ serve(async (req: Request) => {
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
           controller.close();
 
-          // Best-effort: if WhatsApp channel and response contains confirmation JSON, create pending operation
-          if (isWhatsApp && fullText.includes('"confirmation_required"')) {
-            try {
-              const jsonMatch = fullText.match(/\{[\s\S]*"type"\s*:\s*"confirmation_required"[\s\S]*\}/);
-              if (jsonMatch) {
-                const parsed = JSON.parse(jsonMatch[0]);
-                // Look up user's WhatsApp number
-                const { data: profile } = await supabaseAdmin
-                  .from("profiles")
-                  .select("whatsapp_number, wallet_address")
-                  .eq("user_id", userId)
-                  .single();
+          // NOTE: Em canais externos (WhatsApp/Telegram), a criacao da
+          // pending_operation e o envio do link de confirmacao acontecem no
+          // handler compartilhado `_shared/alfred/handleInbound.ts`, que ja
+          // tem o texto completo e o provedor de mensagens. Nao duplique aqui.
 
-                if (profile?.whatsapp_number) {
-                  const { data: pendingOp } = await supabaseAdmin
-                    .from("pending_operations")
-                    .insert({
-                      wallet_address: walletAddress || profile.wallet_address || "",
-                      whatsapp_number: profile.whatsapp_number,
-                      user_id: userId,
-                      operation_type: parsed.operation || "swap",
-                      operation_data: parsed.details || parsed,
-                      status: "pending",
-                    })
-                    .select("id")
-                    .single();
-
-                  if (pendingOp) {
-                    // Send confirmation link via WhatsApp
-                    const baseUrl = Deno.env.get("SITE_URL") || "https://id-preview--6a70e386-1ffc-4629-beaf-030a79a458b9.lovable.app";
-                    const confirmUrl = `${baseUrl}/confirm?id=${pendingOp.id}`;
-                    const ZAPI_INSTANCE_ID = Deno.env.get("ZAPI_INSTANCE_ID");
-                    const ZAPI_TOKEN = Deno.env.get("ZAPI_TOKEN");
-                    if (ZAPI_INSTANCE_ID && ZAPI_TOKEN) {
-                      const whatsappMsg = `🎯 Confirmar operação na Whaile\n\n${parsed.summary || "Operação pendente"}\n\n👉 Clique para confirmar:\n${confirmUrl}\n\n⏱️ Link válido por 15 minutos`;
-                      await fetch(`https://api.z-api.io/instances/${ZAPI_INSTANCE_ID}/token/${ZAPI_TOKEN}/send-text`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ phone: profile.whatsapp_number, message: whatsappMsg }),
-                      });
-                    }
-                  }
-                }
-              }
-            } catch (e) {
-              console.error("Pending operation creation error:", e);
-            }
-          }
 
           // NOTE: Message persistence is handled client-side in
           // `useAlfredChat.persistMessage` so we can save the *cleaned*
