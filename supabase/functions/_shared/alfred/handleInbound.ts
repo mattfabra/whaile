@@ -205,6 +205,48 @@ export function extractConfirmation(text: string): { json: any; clean: string } 
   }
 }
 
+export function extractPriceAlert(text: string): { json: any; clean: string } {
+  if (!text.includes("price_alert")) return { json: null, clean: text };
+  const match = text.match(/\{[\s\S]*"type"\s*:\s*"price_alert"[\s\S]*?\}/);
+  if (!match) return { json: null, clean: text };
+  try {
+    const parsed = JSON.parse(match[0]);
+    return { json: parsed, clean: text.replace(match[0], "").replace(/```json|```/g, "").trim() };
+  } catch {
+    return { json: null, clean: text.replace(match[0], "").trim() };
+  }
+}
+
+async function createPriceAlert(admin: Admin, profile: InboundProfile, alert: any, channel: string): Promise<string> {
+  const symbol = String(alert.token || alert.token_symbol || "").toUpperCase();
+  const target = Number(alert.targetPrice ?? alert.target_price);
+  const direction = String(alert.direction || "above").toLowerCase() === "below" ? "below" : "above";
+  const currency = String(alert.currency || "BRL").toUpperCase() === "USD" ? "USD" : "BRL";
+
+  if (!symbol || !Number.isFinite(target) || target <= 0) return "";
+
+  const { error } = await admin.from("price_alerts").insert({
+    user_id: profile.user_id,
+    token_symbol: symbol,
+    direction,
+    target_price: target,
+    currency,
+    channel,
+    status: "active",
+  });
+
+  if (error) {
+    console.error("[handleInbound] price_alert erro:", error);
+    return "";
+  }
+
+  const price = currency === "USD"
+    ? `US$ ${target.toFixed(2)}`
+    : target.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  return `Alerta criado: te aviso aqui assim que ${symbol} ficar ${direction === "below" ? "abaixo" : "acima"} de ${price}.`;
+}
+
 export function cleanForWhatsApp(text: string): string {
   return text
     .replace(/```[\s\S]*?```/g, "")
