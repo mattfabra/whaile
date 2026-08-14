@@ -2010,7 +2010,9 @@ serve(async (req: Request) => {
         "- Voce tem as MESMAS capacidades do Alfred no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
         "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
         "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
-        "- Se o usuario pedir alerta de preco, confirme o token, o valor alvo e se e acima ou abaixo\n" +
+        "- Se o usuario pedir alerta de preco, responda UMA frase curta e adicione no fim o JSON:\n" +
+        '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
+        "  direction: below (cair abaixo) ou above (subir acima). currency: BRL ou USD. Nada depois do JSON\n" +
         "- Seja ainda mais direto e conciso que no chat web";
     }
 
