@@ -1950,6 +1950,13 @@ serve(async (req: Request) => {
     }
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
+    // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
+    // montamos no servidor para o Alfred enxergar saldo e posicoes em qualquer canal.
+    let effectiveAssets = userAssets;
+    if (!effectiveAssets && channel && channel !== "web" && walletAddress) {
+      effectiveAssets = await buildServerSnapshot(supabaseAdmin, walletAddress);
+    }
+
     // Fetch portfolio + prices (crypto + xStocks) + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
     const [portfolioData, prices, xstockPrices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
@@ -1960,7 +1967,7 @@ serve(async (req: Request) => {
       fetchXStockPrices(usdBrlRate),
       doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
-      buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
+      buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
