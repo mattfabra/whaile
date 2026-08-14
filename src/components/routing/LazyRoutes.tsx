@@ -113,6 +113,8 @@ export const LazyRoutes = () => {
         
         {/* WhatsApp operation confirmation */}
         <Route path="/confirm" element={<ConfirmOperation />} />
+        <Route path="/confirmar/:id" element={<ConfirmOperation />} />
+        <Route path="/confirmar" element={<ConfirmOperation />} />
         
         {/* Redirects - consolidate fragmented routes to Earn hub */}
         <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
