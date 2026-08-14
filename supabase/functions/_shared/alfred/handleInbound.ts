@@ -1,0 +1,366 @@
+// Núcleo compartilhado de mensagens recebidas em canais externos
+// (WhatsApp hoje, Telegram/SMS depois). Responsável por:
+// - deduplicar mensagens reenviadas pelo provedor
+// - transcrever áudio
+// - manter memória de conversa por canal
+// - chamar o Alfred com o snapshot real do usuário
+// - transformar operações em link de confirmação (assinatura fora do canal)
+
+import { buildServerSnapshot } from "./serverSnapshot.ts";
+import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
+
+const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
+const RATE_LIMIT_PER_MINUTE = 20;
+
+export interface InboundProfile {
+  user_id: string;
+  wallet_address?: string | null;
+  display_name?: string | null;
+  username?: string | null;
+  whatsapp_number?: string | null;
+}
+
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+export async function isDuplicate(admin: Admin, providerMessageId: string): Promise<boolean> {
+  if (!providerMessageId) return false;
+  const { data } = await admin
+    .from("conversation_messages")
+    .select("id")
+    .eq("provider_message_id", providerMessageId)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+export async function transcribeAudio(bytes: Uint8Array, mime: string): Promise<string> {
+  const apiKey = Deno.env.get("LOVABLE_API_KEY");
+  if (!apiKey) return "";
+  try {
+    const ext = mime.includes("mp4") ? "mp4" : mime.includes("mpeg") ? "mp3" : "ogg";
+    const form = new FormData();
+    form.append("model", "openai/gpt-4o-mini-transcribe");
+    form.append("file", new File([bytes], `audio.${ext}`, { type: mime }));
+    form.append("language", "pt");
+
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form,
+    });
+    if (!res.ok) {
+      console.error("[handleInbound] transcrição falhou:", res.status);
+      return "";
+    }
+    const data = await res.json();
+    return String(data?.text || "").trim();
+  } catch (e) {
+    console.error("[handleInbound] transcrição erro:", e);
+    return "";
+  }
+}
+
+async function getOrCreateSession(admin: Admin, userId: string, channel: string, wallet?: string | null) {
+  const { data: existing } = await admin
+    .from("conversation_sessions")
+    .select("id, updated_at")
+    .eq("user_id", userId)
+    .eq("channel", channel)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  // Sessão "viva" por 12h; depois disso começamos uma nova conversa.
+  if (existing && Date.now() - new Date(existing.updated_at).getTime() < 12 * 60 * 60 * 1000) {
+    return existing.id as string;
+  }
+
+  const { data: created } = await admin
+    .from("conversation_sessions")
+    .insert({ user_id: userId, channel, wallet_address: wallet || null })
+    .select("id")
+    .single();
+
+  return (created?.id as string) || null;
+}
+
+async function loadHistory(admin: Admin, sessionId: string) {
+  const { data } = await admin
+    .from("conversation_messages")
+    .select("role, content, created_at")
+    .eq("session_id", sessionId)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  return (data || [])
+    .reverse()
+    .map((m: any) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
+}
+
+async function isRateLimited(admin: Admin, sessionId: string): Promise<boolean> {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const { count } = await admin
+    .from("conversation_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("session_id", sessionId)
+    .eq("role", "user")
+    .gte("created_at", since);
+  return (count || 0) >= RATE_LIMIT_PER_MINUTE;
+}
+
+async function saveMessage(
+  admin: Admin,
+  sessionId: string,
+  role: "user" | "assistant",
+  content: string,
+  providerMessageId?: string,
+  metadata?: Record<string, unknown>
+) {
+  try {
+    await admin.from("conversation_messages").insert({
+      session_id: sessionId,
+      role,
+      content,
+      provider_message_id: providerMessageId || null,
+      metadata: metadata || null,
+    });
+    await admin
+      .from("conversation_sessions")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", sessionId);
+  } catch (e) {
+    console.error("[handleInbound] saveMessage erro:", e);
+  }
+}
+
+async function callAlfred(payload: Record<string, unknown>): Promise<string> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const key = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+
+  const res = await fetch(`${supabaseUrl}/functions/v1/alfred-chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok || !res.body) {
+    console.error("[handleInbound] alfred-chat erro:", res.status);
+    return "";
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let fullText = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf("\n")) !== -1) {
+      let line = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 1);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      if (!line.startsWith("data: ")) continue;
+      const json = line.slice(6).trim();
+      if (json === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(json);
+        if (parsed.fullText) fullText = parsed.fullText;
+      } catch { /* chunk parcial */ }
+    }
+  }
+
+  return fullText;
+}
+
+const OPERATION_LABELS: Record<string, string> = {
+  swap: "Troca de tokens",
+  comprar: "Compra",
+  vender: "Venda",
+  enviar: "Envio de tokens",
+  liquidez: "Depósito em liquidez",
+  liquidez_resgate: "Resgate de liquidez",
+  staking: "Staking de SOL",
+  staking_resgate: "Resgate de staking",
+  renda_real: "Investimento em renda real",
+  renda_real_resgate: "Resgate de renda real",
+  emprestar: "Empréstimo (depósito)",
+  emprestar_resgate: "Resgate do empréstimo",
+  pegar_emprestado: "Pegar emprestado",
+  pagar_emprestimo: "Pagamento de empréstimo",
+};
+
+export function extractConfirmation(text: string): { json: any; clean: string } {
+  if (!text.includes("confirmation_required")) return { json: null, clean: text };
+  const match = text.match(/\{[\s\S]*"type"\s*:\s*"confirmation_required"[\s\S]*\}/);
+  if (!match) return { json: null, clean: text };
+  try {
+    const parsed = JSON.parse(match[0]);
+    const clean = text.replace(match[0], "").replace(/```json|```/g, "").trim();
+    return { json: parsed, clean };
+  } catch {
+    return { json: null, clean: text.replace(match[0], "").trim() };
+  }
+}
+
+export function cleanForWhatsApp(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/\*\*(.*?)\*\*/g, "*$1*")
+    .replace(/#{1,6}\s/g, "")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1: $2")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+async function createConfirmationLink(
+  admin: Admin,
+  profile: InboundProfile,
+  confirmation: any
+): Promise<{ url: string; label: string; summary: string } | null> {
+  try {
+    const operationType = String(confirmation.operation || "swap");
+    const { data: pendingOp, error } = await admin
+      .from("pending_operations")
+      .insert({
+        wallet_address: profile.wallet_address || "",
+        whatsapp_number: profile.whatsapp_number || "",
+        user_id: profile.user_id,
+        operation_type: operationType,
+        operation_data: confirmation.details || confirmation,
+        status: "pending",
+        expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      })
+      .select("id")
+      .single();
+
+    if (error || !pendingOp) {
+      console.error("[handleInbound] pending_operation erro:", error);
+      return null;
+    }
+
+    await admin.from("audit_log").insert({
+      user_id: profile.user_id,
+      event_type: "external_channel_operation_created",
+      severity: "info",
+      source: "whatsapp",
+      metadata: { operation_type: operationType, pending_operation_id: pendingOp.id },
+    }).then(() => {}, () => {});
+
+    return {
+      url: `${APP_URL}/confirmar/${pendingOp.id}`,
+      label: OPERATION_LABELS[operationType] || "Operação",
+      summary: String(confirmation.summary || ""),
+    };
+  } catch (e) {
+    console.error("[handleInbound] createConfirmationLink erro:", e);
+    return null;
+  }
+}
+
+export async function handleInbound(params: {
+  admin: Admin;
+  provider: WhatsAppProvider;
+  inbound: InboundMessage;
+  profile: InboundProfile;
+  channel?: string;
+}): Promise<void> {
+  const { admin, provider, inbound, profile } = params;
+  const channel = params.channel || "whatsapp";
+
+  const sessionId = await getOrCreateSession(admin, profile.user_id, channel, profile.wallet_address);
+  if (!sessionId) {
+    await provider.sendText(inbound.phone, "Tive um problema por aqui. Pode repetir em instantes?");
+    return;
+  }
+
+  if (await isRateLimited(admin, sessionId)) {
+    console.warn("[handleInbound] rate limit:", profile.user_id);
+    return;
+  }
+
+  // Texto: direto ou transcrito do áudio
+  let userText = inbound.text?.trim() || "";
+  let viaAudio = false;
+
+  if (!userText && inbound.audio) {
+    const media = await provider.downloadMedia(inbound.audio.ref);
+    if (media) {
+      userText = await transcribeAudio(media.bytes, media.mime || "audio/ogg");
+      viaAudio = true;
+    }
+    if (!userText) {
+      await provider.sendText(
+        inbound.phone,
+        "Não consegui entender o áudio. Pode mandar de novo ou escrever?"
+      );
+      return;
+    }
+  }
+
+  if (!userText) return;
+
+  await saveMessage(admin, sessionId, "user", userText, inbound.providerMessageId, {
+    channel,
+    via: viaAudio ? "audio" : "text",
+  });
+
+  const history = await loadHistory(admin, sessionId);
+  const snapshot = await buildServerSnapshot(admin, profile.wallet_address);
+
+  const reply = await callAlfred({
+    message: userText,
+    walletAddress: profile.wallet_address || undefined,
+    userId: profile.user_id,
+    channel,
+    conversationHistory: history.slice(0, -1),
+    userAssets: snapshot,
+    userProfile: {
+      userName: profile.display_name || profile.username || "Usuário",
+      userLevel: "iniciante",
+    },
+  });
+
+  if (!reply) {
+    await provider.sendText(
+      inbound.phone,
+      "Estou com dificuldade de acessar os dados agora. Tenta de novo em alguns instantes."
+    );
+    return;
+  }
+
+  const { json: confirmation, clean } = extractConfirmation(reply);
+  let outbound = cleanForWhatsApp(clean);
+
+  if (confirmation) {
+    const link = await createConfirmationLink(admin, profile, confirmation);
+    if (link) {
+      const summary = link.summary || confirmation.summary || "";
+      outbound = [
+        outbound,
+        "",
+        `*${link.label}*`,
+        summary ? summary : "",
+        "",
+        "Confirme e assine com segurança na Whaile:",
+        link.url,
+        "",
+        "O link vale por 15 minutos e só pode ser usado uma vez.",
+      ]
+        .filter((l) => l !== "")
+        .join("\n");
+    } else {
+      outbound += "\n\nNão consegui gerar o link de confirmação agora. Pode tentar de novo?";
+    }
+  }
+
+  if (viaAudio) {
+    outbound = `Entendi: "${userText}"\n\n${outbound}`;
+  }
+
+  await saveMessage(admin, sessionId, "assistant", outbound, undefined, { channel });
+  await provider.sendText(inbound.phone, outbound);
+}
