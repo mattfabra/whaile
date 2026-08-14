@@ -374,8 +374,15 @@ export async function handleInbound(params: {
     return;
   }
 
-  const { json: confirmation, clean } = extractConfirmation(reply);
+  const { json: alertJson, clean: withoutAlert } = extractPriceAlert(reply);
+  const { json: confirmation, clean } = extractConfirmation(withoutAlert);
   let outbound = cleanForWhatsApp(clean);
+
+  if (alertJson) {
+    const confirmText = await createPriceAlert(admin, profile, alertJson, channel);
+    outbound = confirmText ? `${outbound}\n\n${confirmText}`.trim() : outbound;
+  }
+
 
   if (confirmation) {
     const link = await createConfirmationLink(admin, profile, confirmation);
