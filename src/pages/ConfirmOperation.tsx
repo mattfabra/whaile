@@ -28,7 +28,8 @@ const operationLabels: Record<string, string> = {
 
 export default function ConfirmOperation() {
   const [searchParams] = useSearchParams();
-  const operationId = searchParams.get("id");
+  const routeParams = useParams<{ id?: string }>();
+  const operationId = routeParams.id || searchParams.get("id");
   const [operation, setOperation] = useState<PendingOperation | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
