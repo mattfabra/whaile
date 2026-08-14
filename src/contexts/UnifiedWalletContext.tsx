@@ -320,11 +320,13 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [authenticated, ready, wallets, user]);
 
 
-  // Derive active address based on mutual exclusion policy
-  // Privy (Whaile Wallet) takes priority. External only if no Privy.
-  const activeAddress = privyAddress ?? externalAddress ?? null;
-  const activeWalletType: WalletType = privyAddress ? 'whaile' : externalAddress ? 'external' : null;
-  const isExternalConnected = Boolean(externalAddress && !privyAddress);
+  // Derive active address based on mutual exclusion policy.
+  // Se o usuário conectou uma carteira externa, ela vira a única ativa
+  // (a Whaile Wallet é ignorada até ele voltar por "Whaile Wallet").
+  const effectivePrivyAddress = preferExternal && externalAddress ? null : privyAddress;
+  const activeAddress = effectivePrivyAddress ?? externalAddress ?? null;
+  const activeWalletType: WalletType = effectivePrivyAddress ? 'whaile' : externalAddress ? 'external' : null;
+  const isExternalConnected = Boolean(externalAddress && !effectivePrivyAddress);
 
   // Robust signability check
   const walletCanSign = React.useMemo(() => {
