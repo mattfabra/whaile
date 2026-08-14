@@ -76,6 +76,60 @@ async function sendTelegram(chatId: number, message: string, order: any) {
 }
 
 
+// --- Alertas de preco criados pelo usuario (WhatsApp/site) ---
+// deno-lint-ignore no-explicit-any
+async function processPriceAlerts(admin: any, prices: Record<string, number>, brlRate: number): Promise<number> {
+  const { data: alerts } = await admin
+    .from("price_alerts")
+    .select("id, user_id, token_symbol, direction, target_price, currency, channel")
+    .eq("status", "active");
+
+  if (!alerts?.length) return 0;
+
+  let count = 0;
+  for (const alert of alerts) {
+    const symbol = String(alert.token_symbol || "").toUpperCase();
+    const usdPrice = prices[symbol];
+    if (!usdPrice) continue;
+
+    const currency = String(alert.currency || "BRL").toUpperCase();
+    const current = currency === "USD" ? usdPrice : usdPrice * brlRate;
+    const target = Number(alert.target_price);
+    const hit = alert.direction === "below" ? current <= target : current >= target;
+    if (!hit) continue;
+
+    const fmt = (v: number) =>
+      currency === "USD"
+        ? `US$ ${v.toFixed(2)}`
+        : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    const message =
+      `*Alerta de preco*\n\n${symbol} chegou a ${fmt(current)} ` +
+      `(seu alvo era ${alert.direction === "below" ? "abaixo de" : "acima de"} ${fmt(target)}).\n\n` +
+      `Quer fazer alguma operacao com isso? E so me falar.`;
+
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("whatsapp_number")
+      .eq("user_id", alert.user_id)
+      .maybeSingle();
+
+    if (profile?.whatsapp_number) {
+      await sendWhatsApp(profile.whatsapp_number, message, alert.user_id, "");
+    }
+
+    await admin
+      .from("price_alerts")
+      .update({ status: "triggered", triggered_at: new Date().toISOString() })
+      .eq("id", alert.id);
+
+    count++;
+  }
+
+  return count;
+}
+
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -100,11 +154,6 @@ serve(async (req: Request) => {
       });
     }
 
-    if (!orders?.length) {
-      return new Response(JSON.stringify({ message: "No active orders", processed: 0 }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
 
     // Fetch current prices
     const prices = await fetchPrices();
@@ -120,7 +169,7 @@ serve(async (req: Request) => {
       }
     } catch {}
 
-    for (const order of orders) {
+    for (const order of orders || []) {
       const token = order.trigger_token?.toUpperCase();
       const currentPrice = prices[token];
 
@@ -196,8 +245,10 @@ serve(async (req: Request) => {
 
     }
 
+    const alertsTriggered = await processPriceAlerts(supabaseAdmin, prices, brlRate);
+
     return new Response(
-      JSON.stringify({ message: `Processed ${orders.length} orders, ${triggered} triggered` }),
+      JSON.stringify({ message: `Processed ${orders.length} orders, ${triggered} triggered, ${alertsTriggered} price alerts` }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {
