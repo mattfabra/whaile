@@ -1998,9 +1998,11 @@ serve(async (req: Request) => {
       finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
         "Voce esta respondendo via WhatsApp. Regras especiais:\n" +
         "- Respostas CURTAS — maximo 5 linhas\n" +
-        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown)\n" +
-        "- Use apenas *negrito* e emojis\n" +
-        "- Para operacoes financeiras: NAO retorne JSON de confirmacao. Em vez disso, diga que o usuario precisa confirmar na plataforma Whaile e que um link sera enviado.\n" +
+        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown). Use apenas *negrito*\n" +
+        "- Voce tem as MESMAS capacidades do Alfred no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
+        "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
+        "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
+        "- Se o usuario pedir alerta de preco, confirme o token, o valor alvo e se e acima ou abaixo\n" +
         "- Seja ainda mais direto e conciso que no chat web";
     }
 
