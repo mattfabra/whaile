@@ -352,10 +352,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       if (w?.walletClientType === 'privy') return true;
     }
 
-    if (activeWalletType === 'whaile' && privyAddress) return true;
+    if (activeWalletType === 'whaile' && effectivePrivyAddress) return true;
 
     return false;
-  }, [ready, authenticated, activeAddress, activeWalletType, wallets, privyAddress]);
+  }, [ready, authenticated, activeAddress, activeWalletType, wallets, effectivePrivyAddress]);
 
 
   // Load Jupiter token cache on mount
