@@ -232,6 +232,18 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
   const [externalWalletClientType, setExternalWalletClientType] = useState<string | null>(null);
+  // Preferência de carteira ativa: quando o usuário conecta uma carteira externa,
+  // ela passa a ser a única ativa (a Whaile Wallet fica desconectada da sessão).
+  const [preferExternal, setPreferExternal] = useState<boolean>(() => {
+    try { return localStorage.getItem('whaile.walletPreference') === 'external'; } catch { return false; }
+  });
+  const applyPreference = useCallback((pref: 'external' | 'whaile') => {
+    try {
+      if (pref === 'external') localStorage.setItem('whaile.walletPreference', 'external');
+      else localStorage.removeItem('whaile.walletPreference');
+    } catch { /* noop */ }
+    setPreferExternal(pref === 'external');
+  }, []);
   const { connectWallet: privyConnectWallet } = useConnectWallet({
     onSuccess: ({ wallet }) => {
       const addr = getSolanaWalletAddress(wallet);
@@ -244,6 +256,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       });
       setExternalAddress(addr);
       setExternalWalletClientType(clientType);
+      applyPreference('external');
       setIsLocked(false);
     },
     onError: (error) => {
@@ -307,11 +320,13 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [authenticated, ready, wallets, user]);
 
 
-  // Derive active address based on mutual exclusion policy
-  // Privy (Whaile Wallet) takes priority. External only if no Privy.
-  const activeAddress = privyAddress ?? externalAddress ?? null;
-  const activeWalletType: WalletType = privyAddress ? 'whaile' : externalAddress ? 'external' : null;
-  const isExternalConnected = Boolean(externalAddress && !privyAddress);
+  // Derive active address based on mutual exclusion policy.
+  // Se o usuário conectou uma carteira externa, ela vira a única ativa
+  // (a Whaile Wallet é ignorada até ele voltar por "Whaile Wallet").
+  const effectivePrivyAddress = preferExternal && externalAddress ? null : privyAddress;
+  const activeAddress = effectivePrivyAddress ?? externalAddress ?? null;
+  const activeWalletType: WalletType = effectivePrivyAddress ? 'whaile' : externalAddress ? 'external' : null;
+  const isExternalConnected = Boolean(externalAddress && !effectivePrivyAddress);
 
   // Robust signability check
   const walletCanSign = React.useMemo(() => {
@@ -337,10 +352,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       if (w?.walletClientType === 'privy') return true;
     }
 
-    if (activeWalletType === 'whaile' && privyAddress) return true;
+    if (activeWalletType === 'whaile' && effectivePrivyAddress) return true;
 
     return false;
-  }, [ready, authenticated, activeAddress, activeWalletType, wallets, privyAddress]);
+  }, [ready, authenticated, activeAddress, activeWalletType, wallets, effectivePrivyAddress]);
 
 
   // Load Jupiter token cache on mount
@@ -440,12 +455,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     return await signLegacyTransaction(tx, walletsRef.current as any[], activeAddressRef.current ?? undefined);
   }, []);
 
-  const login = useCallback(() => { privyLogin(); }, [privyLogin]);
-  const connectExternalWallet = useCallback(() => {
-    privyConnectWallet({ walletChainType: 'solana-only' });
-  }, [privyConnectWallet]);
-  const logout = useCallback(async () => {
-    // Desconecta wallet externa (Phantom etc.) se conectada sem sessão Privy
+  const disconnectExternalWallets = useCallback(async () => {
     try {
       const externalWallets = (walletsRef.current ?? []).filter(
         (w: any) => w?.walletClientType && w.walletClientType !== 'privy'
@@ -453,10 +463,29 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       for (const w of externalWallets as any[]) {
         try { await w?.disconnect?.(); } catch { /* noop */ }
       }
+      const injected = (typeof window !== 'undefined' ? (window as any).solana : null);
+      try { await injected?.disconnect?.(); } catch { /* noop */ }
     } catch { /* noop */ }
+  }, []);
+
+  const login = useCallback(() => {
+    // Voltar para a Whaile Wallet desconecta qualquer carteira externa ativa.
+    applyPreference('whaile');
+    void disconnectExternalWallets();
+    setExternalAddress(null);
+    setExternalWalletClientType(null);
+    if (!authenticated) privyLogin();
+  }, [privyLogin, authenticated, applyPreference, disconnectExternalWallets]);
+  const connectExternalWallet = useCallback(() => {
+    privyConnectWallet({ walletChainType: 'solana-only' });
+  }, [privyConnectWallet]);
+  const logout = useCallback(async () => {
+    // Desconecta wallet externa (Phantom etc.) se conectada sem sessão Privy
+    await disconnectExternalWallets();
     try { await privyLogout(); } catch { /* noop */ }
+    applyPreference('whaile');
     setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setExternalWalletClientType(null); setSolBalance(0); setTokens([]); setLastFetchedBalanceAddress(null);
-  }, [privyLogout]);
+  }, [privyLogout, applyPreference, disconnectExternalWallets]);
   const lock = useCallback(() => setIsLocked(true), []);
   const unlock = useCallback(() => setIsLocked(false), []);
 
@@ -470,7 +499,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     isConnected: !!activeAddress,
 
     isLoading: !ready, chainId: null,
-    switchWalletType: async () => {},
+    switchWalletType: async (type) => {
+      if (type === 'external') { connectExternalWallet(); return; }
+      if (type === 'whaile') { login(); }
+    },
     disconnectWallet: () => { logout(); },
     lockAllWallets: lock, unlockWallet: unlock,
     isWalletLocked: isLocked,
@@ -478,8 +510,8 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     isExternalConnected,
     externalWalletClientType: isExternalConnected ? externalWalletClientType : null,
 
-    privyAddress,
-    isPrivyConnected: authenticated && !!privyAddress,
+    privyAddress: effectivePrivyAddress,
+    isPrivyConnected: authenticated && !!effectivePrivyAddress,
     isWalletReady: walletCanSign,
     isBalanceReady: !!activeAddress && lastFetchedBalanceAddress === activeAddress && !isLoadingBalance,
   };
