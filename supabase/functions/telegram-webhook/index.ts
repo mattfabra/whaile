@@ -193,6 +193,7 @@ async function forwardToAlfred(
       "Content-Type": "application/json",
       Authorization: `Bearer ${anonKey}`,
       apikey: anonKey,
+      "x-internal-secret": Deno.env.get("INTERNAL_SECRET") ?? "",
     },
     body: JSON.stringify({
       message: text,

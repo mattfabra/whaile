@@ -139,7 +139,11 @@ async function callAlfred(payload: Record<string, unknown>): Promise<string> {
 
   const res = await fetch(`${supabaseUrl}/functions/v1/alfred-chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${key}`,
+      "x-internal-secret": Deno.env.get("INTERNAL_SECRET") ?? "",
+    },
     body: JSON.stringify(payload),
   });
 
