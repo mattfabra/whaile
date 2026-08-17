@@ -160,12 +160,18 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       return;
     }
 
-    const percentChange = previousTotalValue > 0
-      ? ((totalValue - previousTotalValue) / previousTotalValue) * 100
-      : 0;
-
     const finalTotal = totalValue + (extraPositionsUsd || 0);
     const finalAvailable = totalAvailableValue + (extraPositionsUsd || 0);
+
+    // Baseline de 24h atrás inclui as posições (valor de ontem = hoje − rendimento
+    // do dia), então o "hoje" passa a somar o rendimento gerado pelas posições.
+    const prevPositions =
+      extraPositionsPrevUsd !== undefined ? extraPositionsPrevUsd : extraPositionsUsd || 0;
+    const finalPrevious = previousTotalValue + prevPositions;
+
+    const percentChange = finalPrevious > 0
+      ? ((finalTotal - finalPrevious) / finalPrevious) * 100
+      : 0;
 
     setPortfolioValue(finalTotal);
     setAvailableValue(finalAvailable);
@@ -182,7 +188,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         savedAt: Date.now(),
       });
     }
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, assetsReady, extraPositionsReady, walletAddress]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, extraPositionsPrevUsd, assetsReady, extraPositionsReady, walletAddress]);
 
   return {
     // Numeric fallbacks for existing consumers that expect a number.
