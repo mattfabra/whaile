@@ -1939,6 +1939,29 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
+    // Teto diário de uso do Alfred por usuário (protege o custo de IA).
+    if (userId) {
+      try {
+        const { data: used } = await supabaseAdmin.rpc("bump_ai_usage", {
+          p_user_id: userId,
+          p_messages: 1,
+          p_audio_seconds: 0,
+        });
+        if (typeof used === "number" && used > DAILY_AI_MESSAGE_CAP) {
+          return new Response(
+            JSON.stringify({
+              error: "Você atingiu o limite diário de conversas com o Alfred. Ele volta amanhã.",
+            }),
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      } catch (e) {
+        console.error("[alfred-chat] ai usage cap:", e);
+      }
+    }
+
+
+
     // Fetch USD/BRL rate as numeric (reused for assets context)
     // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
     let usdBrlRate = 5.5;
