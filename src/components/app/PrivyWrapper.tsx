@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import { PrivyProvider } from '@privy-io/react-auth';
 import { toSolanaWalletConnectors } from '@privy-io/react-auth/solana';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
@@ -162,15 +163,12 @@ const PrivyOverlayCleanup: React.FC = () => {
 
 export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
   const appId = import.meta.env.VITE_PRIVY_APP_ID;
-  const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL;
+  // Sempre usa o RPC centralizado (proxy da edge function) como padrão.
+  const rpcUrl = getSolanaRpcUrl();
 
   if (!appId) {
     console.warn('[PrivyWrapper] VITE_PRIVY_APP_ID not set, rendering without Privy');
     return <>{children}</>;
-  }
-
-  if (!rpcUrl) {
-    console.error('[PrivyWrapper] VITE_SOLANA_RPC_URL not set — Privy will not work correctly without a configured Solana RPC');
   }
 
   return (
