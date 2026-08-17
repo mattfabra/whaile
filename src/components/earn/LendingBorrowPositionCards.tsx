@@ -3,6 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Landmark, ArrowUpRight, ArrowDownLeft, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { resolveInvestedBrl } from "@/utils/investedBasis";
+
 
 const fmtBrl = (n: number) =>
   `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
