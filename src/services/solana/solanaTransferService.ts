@@ -6,7 +6,6 @@ import {
   LAMPORTS_PER_SOL,
 } from '@solana/web3.js';
 import {
-import { getSolanaRpcUrl } from './rpc';
   getAssociatedTokenAddressSync,
   createAssociatedTokenAccountInstruction,
   createTransferCheckedInstruction,
@@ -15,6 +14,7 @@ import { getSolanaRpcUrl } from './rpc';
   TOKEN_PROGRAM_ID,
   TOKEN_2022_PROGRAM_ID,
 } from '@solana/spl-token';
+import { getSolanaRpcUrl } from './rpc';
 
 const RPC_URL = getSolanaRpcUrl();
 

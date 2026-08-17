@@ -9,13 +9,13 @@
  */
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 import {
-import { getSolanaRpcUrl } from './rpc';
   buildKaminoDeposit,
   buildKaminoWithdraw,
   buildKaminoBorrow,
   buildKaminoRepay,
   sendSignedTx,
 } from './kaminoKtx';
+import { getSolanaRpcUrl } from './rpc';
 
 
 const SOLANA_RPC_URL =
