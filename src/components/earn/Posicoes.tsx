@@ -763,6 +763,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       const res = await hook.withdraw();
                       if (res.success) {
                         clearFirstSeen(address, `rwa:${key}`);
+                        clearInvestedBrl(address, `rwa:${key}`);
+
                         refreshAll();
                       }
                     }}
