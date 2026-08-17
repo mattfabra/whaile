@@ -39,6 +39,8 @@ import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
 import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
+import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
+
 
 // Fallback só usado se as taxas ao vivo ainda não chegaram.
 const fmtApy = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
