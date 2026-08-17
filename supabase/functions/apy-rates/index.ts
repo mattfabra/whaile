@@ -12,6 +12,7 @@
  * Cache: 5 minutos em memória do worker (globalThis).
  */
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { jsonResponse } from '../_shared/jsonResponse.ts';
 
 type Rates = {
   fetchedAt: string;
