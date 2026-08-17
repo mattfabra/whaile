@@ -432,6 +432,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   onClick={async () => {
                     await staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true);
                     clearFirstSeen(address, `staking:${item.type}`);
+                    clearInvestedBrl(address, `staking:${item.type}`);
+
                   }}
                 >
                   Resgatar tudo
