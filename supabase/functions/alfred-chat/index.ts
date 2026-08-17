@@ -1,6 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
+import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
+
+/** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
+const DAILY_AI_MESSAGE_CAP = 250;
+
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
