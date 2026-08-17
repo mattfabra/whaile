@@ -104,6 +104,10 @@ export interface PositionsSnapshot {
     stakingCurrentUsd: number;
     rwaCurrentUsd: number;
     lendingCurrentUsd: number;
+    /** Rendimento estimado gerado pelas posições nas últimas 24h (USD). */
+    dailyYieldUsd: number;
+    /** Valor das posições 24h atrás (USD) = atual − rendimento do dia. */
+    prevTotalUsd: number;
   };
 }
 
