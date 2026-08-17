@@ -787,6 +787,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
           if (ok) {
             clearFirstSeen(address, `liq:${key}`);
+            clearInvestedBrl(address, `liq:${key}`);
+
             refreshAll();
           }
           return ok;
