@@ -375,15 +375,18 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         (p.lockedRentSol || 0) * (solPrice ?? 0),
       0,
     );
-    // Valor de mercado "puro" das posições de liquidez (sem caução nem taxas
-    // não coletadas) — é o número exibido na aba Posições dentro de Investir.
+    // Valor "de mercado" das posições de liquidez = tokens na pool + taxas
+    // acumuladas (sem a caução) — é o número exibido na aba Posições.
     const liquidityMarketUsd = liquidityPositions.reduce(
       (sum, p) =>
         sum +
         tokenUsd(p.tokenASymbol, p.currentA, solPrice) +
-        tokenUsd(p.tokenBSymbol, p.currentB, solPrice),
+        tokenUsd(p.tokenBSymbol, p.currentB, solPrice) +
+        tokenUsd(p.tokenASymbol, p.earningsA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.earningsB, solPrice),
       0,
     );
+
     const stakingCurrentUsd = stakingPositions.reduce(
 
       (sum, s) => sum + s.solEquivalent * (solPrice ?? 0),
