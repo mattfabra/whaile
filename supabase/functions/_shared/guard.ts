@@ -66,3 +66,59 @@ export function clientKey(req: Request, suffix = ""): string {
   const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
   return `${ip}:${suffix}`;
 }
+
+/**
+ * Per-IP rate limit for public/proxy functions.
+ * Returns a 429 Response when the caller exceeded the budget, otherwise null.
+ */
+export function rateLimit(
+  req: Request,
+  corsHeaders: Record<string, string>,
+  opts: { name: string; limit: number; windowMs?: number },
+): Response | null {
+  const windowMs = opts.windowMs ?? 60_000;
+  if (allowRate(clientKey(req, opts.name), opts.limit, windowMs)) return null;
+  return new Response(
+    JSON.stringify({ error: "Rate limit exceeded. Tente novamente em instantes." }),
+    {
+      status: 429,
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": "60" },
+    },
+  );
+}
+
+/**
+ * Cron/server-to-server only: accepts `x-cron-secret` (CRON_SECRET) or
+ * `x-internal-secret` (INTERNAL_SECRET). Returns a 401 Response when neither matches.
+ */
+export function requireMachineCaller(
+  req: Request,
+  corsHeaders: Record<string, string>,
+): Response | null {
+  const cron = Deno.env.get("CRON_SECRET");
+  const internal = Deno.env.get("INTERNAL_SECRET");
+  const cronHeader = req.headers.get("x-cron-secret") ?? "";
+  const internalHeader = req.headers.get("x-internal-secret") ?? "";
+  const ok =
+    (!!cron && cronHeader === cron) || (!!internal && internalHeader === internal);
+  if (ok) return null;
+  return new Response(JSON.stringify({ error: "Unauthorized" }), {
+    status: 401,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/** Generic client-facing error message; full detail stays in the function logs. */
+export function safeError(
+  e: unknown,
+  corsHeaders: Record<string, string>,
+  context: string,
+  status = 500,
+): Response {
+  console.error(`[${context}]`, e);
+  return new Response(
+    JSON.stringify({ error: "Erro interno. Tente novamente em instantes." }),
+    { status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+  );
+}
+
