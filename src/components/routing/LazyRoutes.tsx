@@ -46,7 +46,24 @@ const Diagnostico = lazy(() => import('../../pages/Diagnostico'));
 
 const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
+/** Pré-carrega as rotas mais usadas quando o browser está ocioso. */
+const prefetchCriticalRoutes = () => {
+  void import('../../pages/Wallet');
+  void import('../../pages/Earn');
+  void import('../../pages/BuyTokens');
+};
+
 export const LazyRoutes = () => {
+  useEffect(() => {
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void) => number };
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(prefetchCriticalRoutes);
+    } else {
+      const id = window.setTimeout(prefetchCriticalRoutes, 2500);
+      return () => window.clearTimeout(id);
+    }
+  }, []);
+
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
