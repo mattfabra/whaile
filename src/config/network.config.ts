@@ -1,5 +1,4 @@
 /**
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
  * Configuração centralizada de redes blockchain.
  * 
  * REDE ATIVA: Solana (mainnet-beta)
@@ -8,6 +7,7 @@ import { getSolanaRpcUrl } from '@/services/solana/rpc';
  * Para adicionar uma nova rede, basta incluir uma entrada em SUPPORTED_NETWORKS
  * e atualizar ACTIVE_NETWORK_ID se necessário.
  */
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 export interface NetworkConfig {
   id: string;
