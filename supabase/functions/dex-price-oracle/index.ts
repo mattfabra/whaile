@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { jsonResponse } from '../_shared/jsonResponse.ts';
+import { rateLimit } from "../_shared/guard.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -52,6 +53,9 @@ export default async function handler(req: Request) {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const guard = rateLimit(req, corsHeaders, { name: "price-oracle", limit: 120 });
+  if (guard) return guard;
 
   try {
     const supabase = createClient(

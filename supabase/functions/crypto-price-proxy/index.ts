@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { jsonResponse } from "../_shared/jsonResponse.ts"
+import { rateLimit } from "../_shared/guard.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,6 +12,9 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  const guard = rateLimit(req, corsHeaders, { name: "price-proxy", limit: 120 });
+  if (guard) return guard;
 
   try {
     const url = new URL(req.url);

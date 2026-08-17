@@ -1,4 +1,5 @@
 import { jsonResponse } from '../_shared/jsonResponse.ts'
+import { rateLimit } from "../_shared/guard.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,6 +41,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+
+  const guard = rateLimit(req, corsHeaders, { name: "jupiter", limit: 300 });
+  if (guard) return guard;
 
   try {
     const { endpoint, params } = await req.json()
