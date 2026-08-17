@@ -46,6 +46,7 @@ async function sendWhatsApp(phone: string, message: string, userId: string | nul
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${anonKey}`,
+        "x-internal-secret": Deno.env.get("INTERNAL_SECRET") ?? "",
       },
       body: JSON.stringify({ phone, message, type: "order", userId, walletAddress }),
     });
