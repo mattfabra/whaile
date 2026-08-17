@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { jsonResponse } from "../_shared/jsonResponse.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -97,16 +98,7 @@ serve(async (req) => {
     
     console.log(`Successfully fetched ${data.prices?.length || 0} price points for ${symbol}`);
 
-    return new Response(
-      JSON.stringify(data),
-      { 
-        headers: { 
-          ...corsHeaders, 
-          'Content-Type': 'application/json',
-          'Cache-Control': 'max-age=30' // Cache for 30 seconds
-        }
-      }
-    );
+    return await jsonResponse(req, data, { headers: corsHeaders, cacheSeconds: 30 });
 
   } catch (error) {
     console.error('Proxy error:', error);

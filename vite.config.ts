@@ -135,4 +135,34 @@ export default defineConfig(({ mode }) => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  esbuild: mode === 'production' ? { drop: ['console', 'debugger'] } : undefined,
+  build: {
+    target: 'es2020',
+    cssCodeSplit: true,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('ethers') || id.includes('@ethersproject') || id.includes('@noble') || id.includes('@scure') || id.includes('elliptic')) {
+            return 'vendor-crypto';
+          }
+          if (id.includes('@solana') || id.includes('solana') || id.includes('borsh') || id.includes('bn.js') || id.includes('bs58') || id.includes('buffer-layout')) {
+            return 'vendor-solana';
+          }
+          if (id.includes('@meteora-ag') || id.includes('@kamino') || id.includes('@jup-ag') || id.includes('@coral-xyz') || id.includes('anchor')) return 'vendor-defi';
+          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory')) return 'vendor-charts';
+          if (id.includes('@walletconnect') || id.includes('@reown') || id.includes('@metamask') || id.includes('@coinbase') || id.includes('@base-org') || id.includes('porto') || id.includes('x402') || id.includes('libphonenumber')) {
+            return 'vendor-wallets';
+          }
+          if (id.includes('@privy-io') || id.includes('viem') || id.includes('wagmi') || id.includes('permissionless')) return 'vendor-privy';
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('@radix-ui') || id.includes('lucide-react') || id.includes('cmdk') || id.includes('vaul')) return 'vendor-ui';
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('react-router') || id.includes('@tanstack')) return 'vendor-react';
+          if (id.includes('lodash') || id.includes('date-fns') || id.includes('qrcode') || id.includes('zod')) return 'vendor-utils';
+          return 'vendor';
+        },
+      },
+    },
+  },
 }));

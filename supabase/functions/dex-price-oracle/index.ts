@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { jsonResponse } from '../_shared/jsonResponse.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -83,9 +84,7 @@ export default async function handler(req: Request) {
           source: 'coingecko_cached'
         }));
 
-        return new Response(JSON.stringify({ prices }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return await jsonResponse(req, { prices }, { headers: corsHeaders, cacheSeconds: 30 });
       }
     }
 
@@ -113,9 +112,11 @@ export default async function handler(req: Request) {
     console.log('CoinGecko response:', data);
 
     const prices: TokenPrice[] = [];
-    const priceUpdatePromises = [];
 
     // Process each token
+    const nowIso = new Date().toISOString();
+    const rowsToUpsert: Record<string, unknown>[] = [];
+
     for (const symbol of symbols) {
       const tokenId = TOKEN_ID_MAP[symbol.toUpperCase()];
       if (!tokenId || !data[tokenId]) {
@@ -126,7 +127,7 @@ export default async function handler(req: Request) {
       const tokenData = data[tokenId];
       const price = tokenData.usd;
       const change24h = tokenData.usd_24h_change || 0;
-      
+
       prices.push({
         symbol: symbol.toUpperCase(),
         price,
@@ -135,39 +136,35 @@ export default async function handler(req: Request) {
         source: 'coingecko'
       });
 
-      // Update price oracle in database
-      priceUpdatePromises.push(
-        supabase
-          .from('price_oracles')
-          .upsert({
-            token_symbol: symbol.toUpperCase(),
-            oracle_type: 'coingecko',
-            price: price.toString(),
-            confidence_score: 0.95,
-            last_updated: new Date().toISOString(),
-            metadata: {
-              change24h: change24h.toString(),
-              source: 'coingecko_api'
-            },
-            is_active: true
-          }, {
-            onConflict: 'token_symbol,oracle_type'
-          })
-      );
+      rowsToUpsert.push({
+        token_symbol: symbol.toUpperCase(),
+        oracle_type: 'coingecko',
+        price: price.toString(),
+        confidence_score: 0.95,
+        last_updated: nowIso,
+        metadata: {
+          change24h: change24h.toString(),
+          source: 'coingecko_api'
+        },
+        is_active: true
+      });
     }
 
-    // Wait for all database updates
-    await Promise.all(priceUpdatePromises);
+    // Escrita em lote: 1 chamada ao banco em vez de 1 por token
+    if (rowsToUpsert.length > 0) {
+      const { error: upsertError } = await supabase
+        .from('price_oracles')
+        .upsert(rowsToUpsert, { onConflict: 'token_symbol,oracle_type' });
+      if (upsertError) console.error('price_oracles upsert error:', upsertError.message);
+    }
 
     console.log(`Updated ${prices.length} token prices`);
 
-    return new Response(JSON.stringify({ 
+    return await jsonResponse(req, {
       prices,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
       source: 'coingecko'
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    }, { headers: corsHeaders, cacheSeconds: 30 });
 
   } catch (error) {
     console.error('Price oracle error:', error);

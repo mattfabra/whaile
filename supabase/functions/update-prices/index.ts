@@ -63,76 +63,84 @@ Deno.serve(async (req) => {
     const symbols = Array.from(tokenSymbols);
     console.log(`📊 [Update Prices] Found ${symbols.length} unique tokens:`, symbols);
 
-    // 2. Fetch prices from CoinGecko
+    // 2. Fetch prices from CoinGecko (leitura em lote + 1 requisição só)
     const prices: TokenPrice[] = [];
-    
+    const nowIso = new Date().toISOString();
+
+    // 2a. Uma leitura de cache para todos os símbolos
+    const { data: cachedRows } = await supabase
+      .from('price_oracles')
+      .select('*')
+      .in('symbol', symbols)
+      .gte('last_updated', new Date(Date.now() - 5 * 60 * 1000).toISOString());
+
+    const cachedBySymbol = new Map((cachedRows || []).map((r: any) => [r.symbol, r]));
+    const toFetch: string[] = [];
+
     for (const symbol of symbols) {
+      const tokenId = TOKEN_ID_MAP[symbol.toUpperCase()];
+      if (!tokenId) {
+        console.warn(`No CoinGecko ID for ${symbol}`);
+        continue;
+      }
+      const cached = cachedBySymbol.get(symbol);
+      if (cached) {
+        prices.push({
+          symbol,
+          price: parseFloat(cached.price.toString()),
+          volume24h: parseFloat(cached.volume_24h?.toString() || '0'),
+          change24h: parseFloat(cached.change_24h?.toString() || '0'),
+          source: 'cache'
+        });
+        continue;
+      }
+      toFetch.push(symbol);
+    }
+
+    // 2b. Uma única chamada à CoinGecko para todos os símbolos que faltam
+    if (toFetch.length > 0) {
+      const ids = toFetch.map((s) => TOKEN_ID_MAP[s.toUpperCase()]).filter(Boolean).join(',');
       try {
-        const tokenId = TOKEN_ID_MAP[symbol.toUpperCase()];
-        if (!tokenId) {
-          console.warn(`⚠️ [Update Prices] No CoinGecko ID for ${symbol}`);
-          continue;
-        }
-
-        // Check cache first
-        const { data: cached } = await supabase
-          .from('price_oracles')
-          .select('*')
-          .eq('symbol', symbol)
-          .gte('last_updated', new Date(Date.now() - 5 * 60 * 1000).toISOString())
-          .single();
-
-        if (cached) {
-          console.log(`💾 [Update Prices] Using cached price for ${symbol}`);
-          prices.push({
-            symbol,
-            price: parseFloat(cached.price.toString()),
-            volume24h: parseFloat(cached.volume_24h?.toString() || '0'),
-            change24h: parseFloat(cached.change_24h?.toString() || '0'),
-            source: 'cache'
-          });
-          continue;
-        }
-
-        // Fetch from CoinGecko
         const response = await fetch(
-          `https://api.coingecko.com/api/v3/simple/price?ids=${tokenId}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true`
+          `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true`
         );
 
         if (!response.ok) {
-          console.error(`❌ [Update Prices] CoinGecko API error for ${symbol}:`, response.status);
-          continue;
+          console.error('CoinGecko API error:', response.status);
+        } else {
+          const data = await response.json();
+          const oracleRows: Record<string, unknown>[] = [];
+
+          for (const symbol of toFetch) {
+            const tokenId = TOKEN_ID_MAP[symbol.toUpperCase()];
+            const priceData = data?.[tokenId];
+            if (!priceData?.usd) continue;
+
+            prices.push({
+              symbol,
+              price: priceData.usd,
+              volume24h: priceData.usd_24h_vol || 0,
+              change24h: priceData.usd_24h_change || 0,
+              source: 'coingecko'
+            });
+
+            oracleRows.push({
+              symbol,
+              price: priceData.usd,
+              volume_24h: priceData.usd_24h_vol || 0,
+              change_24h: priceData.usd_24h_change || 0,
+              last_updated: nowIso
+            });
+          }
+
+          // Escrita em lote: 1 upsert em vez de 1 por token
+          if (oracleRows.length > 0) {
+            const { error: oracleError } = await supabase.from('price_oracles').upsert(oracleRows);
+            if (oracleError) console.error('price_oracles upsert error:', oracleError.message);
+          }
         }
-
-        const data = await response.json();
-        const priceData = data[tokenId];
-
-        if (priceData?.usd) {
-          prices.push({
-            symbol,
-            price: priceData.usd,
-            volume24h: priceData.usd_24h_vol || 0,
-            change24h: priceData.usd_24h_change || 0,
-            source: 'coingecko'
-          });
-
-          // Update price_oracles cache
-          await supabase.from('price_oracles').upsert({
-            symbol,
-            price: priceData.usd,
-            volume_24h: priceData.usd_24h_vol || 0,
-            change_24h: priceData.usd_24h_change || 0,
-            last_updated: new Date().toISOString()
-          });
-
-          console.log(`✅ [Update Prices] ${symbol}: $${priceData.usd.toFixed(2)}`);
-        }
-
-        // Rate limiting: wait 1 second between requests
-        await new Promise(resolve => setTimeout(resolve, 1000));
-
       } catch (error) {
-        console.error(`❌ [Update Prices] Error fetching ${symbol}:`, error);
+        console.error('Error fetching prices:', error);
       }
     }
 

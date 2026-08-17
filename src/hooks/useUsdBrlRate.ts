@@ -1,35 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useSharedPoll } from '@/utils/sharedPoll';
 
+const KEY = 'usd-brl-rate';
+const INTERVAL_MS = 5 * 60 * 1000;
+
+async function fetchUsdBrl(): Promise<number | null> {
+  try {
+    const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL');
+    const data = await res.json();
+    const bid = data?.USDBRL?.bid ? parseFloat(data.USDBRL.bid) : null;
+    return bid && bid > 0 ? bid : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Cotação USD-BRL compartilhada: um único fetch e um único timer para toda a
+ * aplicação, independentemente de quantos componentes usarem o hook.
+ */
 export const useUsdBrlRate = () => {
-  const [rate, setRate] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const fetchRate = async () => {
-      setIsLoading(true);
-      try {
-        const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL');
-        const data = await res.json();
-        if (!cancelled && data?.USDBRL?.bid) {
-          setRate(parseFloat(data.USDBRL.bid));
-        }
-      } catch (err) {
-        console.warn('[USD-BRL] Failed to fetch rate:', err);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    fetchRate();
-    // Enquanto ainda não há cotação, tenta novamente rapidamente. Depois de
-    // carregar, mantém a atualização normal a cada cinco minutos.
-    const retry = setInterval(() => {
-      if (!cancelled && rate === null) void fetchRate();
-    }, 4000);
-    const interval = setInterval(fetchRate, 5 * 60 * 1000);
-    return () => { cancelled = true; clearInterval(retry); clearInterval(interval); };
-  }, [rate]);
-
-  return { rate, isLoading };
+  const rate = useSharedPoll<number>(KEY, fetchUsdBrl, INTERVAL_MS);
+  return { rate, isLoading: rate === null };
 };
