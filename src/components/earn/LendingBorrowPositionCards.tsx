@@ -37,6 +37,7 @@ export const LendingPositionCard = ({
   token, depositedAmount, depositDate, brlRate, tokenPriceUsd,
 }: LendingPositionCardProps) => {
   const navigate = useNavigate();
+  const { address } = useUnifiedWallet();
   const apy = TOKEN_APYS[token] ?? 5;
   const label = TOKEN_LABELS[token] ?? token;
 
@@ -50,6 +51,15 @@ export const LendingPositionCard = ({
 
   const yieldUsd = accumulatedYield * tokenPriceUsd;
   const depositedUsd = depositedAmount * tokenPriceUsd;
+  // Valor em reais do aporte CONGELADO na primeira vez que vimos a posição —
+  // evita que o "Depositado" fique oscilando com preço/câmbio.
+  const depositedBrlFrozen = resolveInvestedBrl(
+    address,
+    `lending:${token}`,
+    null,
+    brlRate && depositedUsd > 0 ? depositedUsd * brlRate : null,
+  );
+
 
   return (
     <Card className="p-4 space-y-3">
