@@ -1894,8 +1894,28 @@ serve(async (req: Request) => {
   }
 
   try {
+    // Abuse control: quem chama (usuário logado, servidor interno ou anônimo)
+    const caller = await resolveCaller(req);
+    const rlKey = caller.kind === "user" ? `user:${caller.userId}` : clientKey(req, "alfred");
+    if (caller.kind !== "internal" && !allowRate(rlKey, caller.kind === "user" ? 30 : 10, 60_000)) {
+      return new Response(
+        JSON.stringify({ error: "Muitas mensagens em pouco tempo. Aguarde alguns segundos." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const body = await req.json();
-    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets, voiceMode, pageContext } = body;
+    const { message, walletAddress, conversationHistory, userProfile, channel, userAssets, voiceMode, pageContext } = body;
+    // Nunca confia no userId do corpo quando há um token válido.
+    const userId = caller.kind === "user" ? caller.userId : body?.userId;
+
+    if (typeof message === "string" && message.length > 8000) {
+      return new Response(
+        JSON.stringify({ error: "Mensagem muito longa." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
 
     console.log('[alfred-chat] Received:', {
       hasWallet: !!walletAddress,
