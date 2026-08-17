@@ -4,13 +4,6 @@ import App from './App.tsx'
 import './index.css'
 import { initializeDataCleanup } from './services/crypto/lending/dataValidation';
 
-// Log startup information
-console.log("=== Application Starting ===");
-console.log("App starting with URL:", window.location.href);
-console.log("Pathname:", window.location.pathname);
-console.log("URL Search:", window.location.search);
-console.log("Hash:", window.location.hash);
-
 // Get the root element
 const root = document.getElementById("root");
 
