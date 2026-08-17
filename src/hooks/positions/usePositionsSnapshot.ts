@@ -408,9 +408,35 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       (sum, l) => sum + tokenUsd(l.token, l.amount, solPrice),
       0,
     );
+    // Rendimento gerado pelas posições nas últimas 24h (estimativa via APY
+    // real de cada produto). Serve para que a variação diária do Portfolio
+    // Value reflita também o que as posições renderam, não só o preço dos tokens.
+    const perDay = (usd: number, apy: number) => (usd > 0 && apy > 0 ? (usd * (apy / 100)) / 365 : 0);
+
+    const liquidityDailyYieldUsd = liquidityPositions.reduce((sum, p) => {
+      const poolApy = liquidity.pools.find((pool) => pool.key === p.poolKey)?.apy ?? 0;
+      const marketUsd =
+        tokenUsd(p.tokenASymbol, p.currentA, solPrice) + tokenUsd(p.tokenBSymbol, p.currentB, solPrice);
+      return sum + perDay(marketUsd, poolApy);
+    }, 0);
+    const stakingDailyYieldUsd = stakingPositions.reduce(
+      (sum, s) => sum + perDay(s.solEquivalent * (solPrice ?? 0), s.apy),
+      0,
+    );
+    const rwaDailyYieldUsd = rwaPositions.reduce((sum, r) => sum + perDay(r.currentValueUsd, r.apy), 0);
+    const lendingDailyYieldUsd = lendingPositions.reduce(
+      (sum, l) => sum + perDay(tokenUsd(l.token, l.amount, solPrice), l.apy),
+      0,
+    );
+
+    const dailyYieldUsd =
+      liquidityDailyYieldUsd + stakingDailyYieldUsd + rwaDailyYieldUsd + lendingDailyYieldUsd;
+
+    const totalCurrentUsd =
+      liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd;
+
     return {
-      totalCurrentUsd:
-        liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd,
+      totalCurrentUsd,
       liquidityCurrentUsd,
       liquidityMarketUsd,
 
@@ -418,8 +444,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       stakingCurrentUsd,
       rwaCurrentUsd,
       lendingCurrentUsd,
+      dailyYieldUsd,
+      prevTotalUsd: Math.max(0, totalCurrentUsd - dailyYieldUsd),
     };
-  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice]);
+  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice, liquidity.pools]);
 
   return {
     isAuthenticated,
