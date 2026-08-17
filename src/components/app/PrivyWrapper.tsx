@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import { PrivyProvider } from '@privy-io/react-auth';
 import { toSolanaWalletConnectors } from '@privy-io/react-auth/solana';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
