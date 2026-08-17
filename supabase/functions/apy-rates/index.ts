@@ -168,19 +168,12 @@ Deno.serve(async (req) => {
   try {
     const now = Date.now();
     if (g.__apyCache && now - g.__apyCache.at < CACHE_TTL_MS) {
-      return new Response(JSON.stringify(g.__apyCache.rates), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
-      });
+      return await jsonResponse(req, g.__apyCache.rates, { headers: corsHeaders, cacheSeconds: 300 });
     }
     const rates = await buildRates();
     g.__apyCache = { at: now, rates };
-    return new Response(JSON.stringify(rates), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
-    });
+    return await jsonResponse(req, rates, { headers: corsHeaders, cacheSeconds: 300 });
   } catch (e) {
-    return new Response(JSON.stringify({ ...FALLBACK, error: String(e) }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 200,
-    });
+    return await jsonResponse(req, { ...FALLBACK, error: String(e) }, { headers: corsHeaders });
   }
 });
