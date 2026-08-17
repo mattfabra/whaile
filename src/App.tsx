@@ -10,28 +10,28 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
+      refetchOnReconnect: true,
       retry: 1,
-      staleTime: 30000
+      // Dados de mercado/posições mudam devagar: evita refetch em cascata
+      staleTime: 60_000,
+      gcTime: 10 * 60_000,
+      // Renderização otimista: mantém o dado anterior enquanto revalida
+      placeholderData: (prev: unknown) => prev,
     },
   },
 });
 
 const App = () => {
-  console.log("App component initializing");
-  console.log("Window location:", window.location.href);
-  console.log("User agent:", navigator.userAgent);
-  
   // Apply theme from storage on mount
   useEffect(() => {
     applyThemeFromStorage();
-    
+
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'whAileUserData') {
         applyThemeFromStorage();
-        console.log("Theme reapplied due to storage change");
       }
     };
-    
+
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
