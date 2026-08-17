@@ -26,11 +26,12 @@ import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0; // Taxas temporariamente desativadas — restaurar para 0.001 quando reativar.
 const SOL_FEE_BUFFER = 0.01;
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
 export interface ExecutionResult {

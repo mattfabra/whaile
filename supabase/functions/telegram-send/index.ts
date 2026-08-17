@@ -1,11 +1,8 @@
 // Send a message via Telegram Bot API. Internal helper used by schedulers and the connect flow.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { buildCorsHeaders } from "../_shared/cors.ts";
+import { requireCaller, allowRate, clientKey } from "../_shared/guard.ts";
 
 interface InlineButton {
   text: string;
@@ -39,11 +36,27 @@ async function sendTelegramMessage(
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
+    const caller = await requireCaller(req);
+    if (!caller) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const rateKey = caller.kind === "user" ? `user:${caller.userId}` : clientKey(req, "tg");
+    if (caller.kind !== "internal" && !allowRate(rateKey, 20, 60_000)) {
+      return new Response(
+        JSON.stringify({ error: "Rate limit exceeded" }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
     if (!token) {
       return new Response(
@@ -53,7 +66,8 @@ serve(async (req: Request) => {
     }
 
     const { chatId, message, parseMode, buttons } = await req.json();
-    if (!chatId || !message) {
+    const validChat = typeof chatId === "number" || (typeof chatId === "string" && /^-?\d{1,20}$/.test(chatId));
+    if (!validChat || typeof message !== "string" || message.length < 1 || message.length > 4000) {
       return new Response(
         JSON.stringify({ error: "chatId and message are required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }

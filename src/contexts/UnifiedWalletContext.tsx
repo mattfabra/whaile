@@ -5,10 +5,11 @@ import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 type WalletType = 'whaile' | 'external' | null;
 
-const FALLBACK_RPC_URL = 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const FALLBACK_RPC_URL = getSolanaRpcUrl();
 const TOKEN_PROGRAM_IDS = [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID] as const;
 
 interface TokenInfo {
@@ -56,7 +57,7 @@ interface UnifiedWalletContextType {
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
 
-const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const RPC_URL = getSolanaRpcUrl();
 const BALANCE_RPC_URLS = Array.from(new Set([RPC_URL, FALLBACK_RPC_URL].filter(Boolean)));
 
 const parseRawTokenAmount = (rawAmount: string, decimals: number): number => {

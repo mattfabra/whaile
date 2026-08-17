@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local env files (never commit — may contain provider keys)
+.env
+.env.*
+!.env.example

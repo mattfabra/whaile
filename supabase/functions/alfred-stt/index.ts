@@ -1,8 +1,16 @@
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { allowRate, clientKey } from "../_shared/guard.ts";
 
 Deno.serve(async (req) => {
   const cors = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  if (!allowRate(clientKey(req, "voice"), 30, 60_000)) {
+    return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um instante." }), {
+      status: 429,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
 
   try {
     const apiKey = Deno.env.get("LOVABLE_API_KEY");

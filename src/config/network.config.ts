@@ -7,6 +7,7 @@
  * Para adicionar uma nova rede, basta incluir uma entrada em SUPPORTED_NETWORKS
  * e atualizar ACTIVE_NETWORK_ID se necessário.
  */
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 export interface NetworkConfig {
   id: string;
@@ -31,7 +32,7 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     name: 'Solana',
     displayName: 'Solana',
     chain: 'solana',
-    rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef',
+    rpcUrl: getSolanaRpcUrl(),
     explorerUrl: 'https://solscan.io',
     explorerName: 'Solscan',
     nativeCurrency: {

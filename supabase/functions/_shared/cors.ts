@@ -10,7 +10,7 @@ const ALLOWED_ORIGINS = new Set<string>([
   'http://localhost:8080',
 ]);
 
-const ALLOWED_HEADERS = 'authorization, x-client-info, apikey, content-type, x-cron-secret';
+const ALLOWED_HEADERS = 'authorization, x-client-info, apikey, content-type, x-cron-secret, x-internal-secret';
 const ALLOWED_METHODS = 'GET, POST, OPTIONS';
 
 export function buildCorsHeaders(req: Request): Record<string, string> {

@@ -1,11 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { buildCorsHeaders } from "../_shared/cors.ts";
+import { requireCaller, allowRate, clientKey } from "../_shared/guard.ts";
 
 function formatPhone(phone: string): string {
   // Remove everything except digits
@@ -13,16 +9,41 @@ function formatPhone(phone: string): string {
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { phone, message, type, userId, walletAddress } = await req.json();
-
-    if (!phone || !message) {
+    // Auth: end-user JWT or internal server-to-server secret.
+    const caller = await requireCaller(req);
+    if (!caller) {
       return new Response(
-        JSON.stringify({ error: "phone and message are required" }),
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const rateKey = caller.kind === "user" ? `user:${caller.userId}` : clientKey(req, "wa");
+    if (caller.kind !== "internal" && !allowRate(rateKey, 10, 60_000)) {
+      return new Response(
+        JSON.stringify({ error: "Rate limit exceeded" }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    const message = typeof body?.message === "string" ? body.message : "";
+    const type = typeof body?.type === "string" ? body.type.slice(0, 40) : undefined;
+    const walletAddress = typeof body?.walletAddress === "string" ? body.walletAddress.slice(0, 64) : null;
+    // Never trust a client-supplied user id: bind to the authenticated caller.
+    const userId = caller.kind === "user"
+      ? caller.userId
+      : (typeof body?.userId === "string" ? body.userId : null);
+
+    if (!/^[0-9+()\s-]{8,20}$/.test(phone) || message.length < 1 || message.length > 4000) {
+      return new Response(
+        JSON.stringify({ error: "phone and message are required and must be valid" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
