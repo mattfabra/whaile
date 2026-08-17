@@ -414,7 +414,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     const perDay = (usd: number, apy: number) => (usd > 0 && apy > 0 ? (usd * (apy / 100)) / 365 : 0);
 
     const liquidityDailyYieldUsd = liquidityPositions.reduce((sum, p) => {
-      const poolApy = liquidity.pools.find((pool) => pool.key === p.poolKey)?.apy ?? 0;
+      const poolApy = liquidity.pools.find((pool) => pool.key === p.poolKey)?.estimatedApy ?? 0;
       const marketUsd =
         tokenUsd(p.tokenASymbol, p.currentA, solPrice) + tokenUsd(p.tokenBSymbol, p.currentB, solPrice);
       return sum + perDay(marketUsd, poolApy);
