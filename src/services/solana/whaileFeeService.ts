@@ -1,5 +1,6 @@
 import { Connection, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { supabase } from '@/integrations/supabase/client';
+import { getSolanaRpcUrl } from './rpc';
 
 // Fee wallet
 export const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
@@ -30,7 +31,7 @@ export async function sendWhaileFeeSOL(
   try {
     if (amountSol <= 0) return { success: true };
 
-    const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+    const rpcUrl = getSolanaRpcUrl();
     const connection = new Connection(rpcUrl);
     const fromPubkey = new PublicKey(fromAddress);
     const toPubkey = new PublicKey(WHAILE_FEE_WALLET);

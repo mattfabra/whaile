@@ -6,6 +6,7 @@ import {
   LAMPORTS_PER_SOL,
 } from '@solana/web3.js';
 import {
+import { getSolanaRpcUrl } from './rpc';
   getAssociatedTokenAddressSync,
   createAssociatedTokenAccountInstruction,
   createTransferCheckedInstruction,
@@ -15,7 +16,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
 } from '@solana/spl-token';
 
-const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const RPC_URL = getSolanaRpcUrl();
 
 export interface TransferResult {
   success: boolean;

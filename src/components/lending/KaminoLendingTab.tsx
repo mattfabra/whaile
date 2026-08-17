@@ -22,6 +22,7 @@ import {
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -105,8 +106,7 @@ export function KaminoLendingTab() {
       const tokenInfo = KAMINO_TOKENS[depositModal];
       if (tokenInfo) {
         try {
-          const rpc = (import.meta as any).env?.VITE_SOLANA_RPC_URL
-            || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+          const rpc = getSolanaRpcUrl();
           const conn = new Connection(rpc, 'confirmed');
           const owner = new PublicKey(address);
           let available = 0;
