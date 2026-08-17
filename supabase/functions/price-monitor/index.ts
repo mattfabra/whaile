@@ -68,7 +68,11 @@ async function sendTelegram(chatId: number, message: string, order: any) {
   try {
     await fetch(`${supabaseUrl}/functions/v1/telegram-send`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${anonKey}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${anonKey}`,
+        "x-internal-secret": Deno.env.get("INTERNAL_SECRET") ?? "",
+      },
       body: JSON.stringify({ chatId, message, parseMode: "Markdown", buttons }),
     });
   } catch (e) {
