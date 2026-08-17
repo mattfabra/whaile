@@ -135,4 +135,27 @@ export default defineConfig(({ mode }) => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  esbuild: mode === 'production' ? { drop: ['console', 'debugger'] } : undefined,
+  build: {
+    target: 'es2020',
+    cssCodeSplit: true,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@solana') || id.includes('solana') || id.includes('borsh') || id.includes('bn.js') || id.includes('bs58') || id.includes('buffer-layout')) {
+            return 'vendor-solana';
+          }
+          if (id.includes('@meteora-ag') || id.includes('@kamino')) return 'vendor-defi';
+          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory')) return 'vendor-charts';
+          if (id.includes('@privy-io')) return 'vendor-privy';
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('@radix-ui') || id.includes('lucide-react') || id.includes('cmdk') || id.includes('vaul')) return 'vendor-ui';
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('react-router') || id.includes('@tanstack')) return 'vendor-react';
+          return 'vendor';
+        },
+      },
+    },
+  },
 }));
