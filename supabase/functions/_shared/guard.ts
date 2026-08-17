@@ -96,11 +96,15 @@ export function requireMachineCaller(
   corsHeaders: Record<string, string>,
 ): Response | null {
   const cron = Deno.env.get("CRON_SECRET");
+  const cronToken = Deno.env.get("CRON_TASK_TOKEN");
   const internal = Deno.env.get("INTERNAL_SECRET");
   const cronHeader = req.headers.get("x-cron-secret") ?? "";
   const internalHeader = req.headers.get("x-internal-secret") ?? "";
   const ok =
-    (!!cron && cronHeader === cron) || (!!internal && internalHeader === internal);
+    (!!cron && cronHeader === cron) ||
+    (!!cronToken && cronHeader === cronToken) ||
+    (!!internal && internalHeader === internal);
+
   if (ok) return null;
   return new Response(JSON.stringify({ error: "Unauthorized" }), {
     status: 401,
