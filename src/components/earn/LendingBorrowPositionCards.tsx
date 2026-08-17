@@ -81,7 +81,7 @@ export const LendingPositionCard = ({
           <span className="text-muted-foreground text-xs">Depositado</span>
           <div className="font-semibold">{fmtNum(depositedAmount)} {label}</div>
           {brlRate && (
-            <span className="text-xs text-muted-foreground">~{fmtBrl(depositedUsd * brlRate)}</span>
+            <span className="text-xs text-muted-foreground">~{fmtBrl(depositedBrlFrozen ?? depositedUsd * brlRate)}</span>
           )}
         </div>
         <div>
