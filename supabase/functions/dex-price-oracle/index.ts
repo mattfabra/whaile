@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { jsonResponse } from '../_shared/jsonResponse.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -83,9 +84,7 @@ export default async function handler(req: Request) {
           source: 'coingecko_cached'
         }));
 
-        return new Response(JSON.stringify({ prices }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return await jsonResponse(req, { prices }, { headers: corsHeaders, cacheSeconds: 30 });
       }
     }
 
@@ -113,7 +112,6 @@ export default async function handler(req: Request) {
     console.log('CoinGecko response:', data);
 
     const prices: TokenPrice[] = [];
-    const priceUpdatePromises = [];
 
     // Process each token
     const nowIso = new Date().toISOString();
