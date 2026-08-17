@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage_daily: {
+        Row: {
+          audio_seconds: number
+          chat_messages: number
+          created_at: string
+          id: string
+          updated_at: string
+          usage_date: string
+          user_id: string
+        }
+        Insert: {
+          audio_seconds?: number
+          chat_messages?: number
+          created_at?: string
+          id?: string
+          updated_at?: string
+          usage_date?: string
+          user_id: string
+        }
+        Update: {
+          audio_seconds?: number
+          chat_messages?: number
+          created_at?: string
+          id?: string
+          updated_at?: string
+          usage_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       alfred_preferences: {
         Row: {
           created_at: string
@@ -1720,6 +1750,14 @@ export type Database = {
       }
       apply_time_lock_boost: {
         Args: { p_lock_days: number; p_user_id: string }
+        Returns: number
+      }
+      bump_ai_usage: {
+        Args: {
+          p_audio_seconds?: number
+          p_messages?: number
+          p_user_id: string
+        }
         Returns: number
       }
       calculate_mining_rewards: {

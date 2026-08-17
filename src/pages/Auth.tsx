@@ -171,7 +171,20 @@ export default function Auth() {
     setIsLoading(true);
     try {
       console.log('🔐 [AUTH] Attempting login for:', loginEmail);
-      
+
+      // Proteção contra força bruta (5 falhas / 15 min por e-mail)
+      try {
+        const { data: gate } = await supabase.functions.invoke('login-guard', {
+          body: { action: 'check', email: loginEmail },
+        });
+        if (gate && gate.allowed === false) {
+          toast.error('Muitas tentativas de login. Aguarde 15 minutos e tente novamente.');
+          return;
+        }
+      } catch (gateErr) {
+        console.warn('[AUTH] login-guard indisponível:', gateErr);
+      }
+
       const { error, data } = await supabase.auth.signInWithPassword({
         email: loginEmail,
         password: loginPassword,
@@ -179,7 +192,10 @@ export default function Auth() {
 
       if (error) {
         console.error('🔐 [AUTH] Login error:', error.message, error.status);
-        
+        void supabase.functions.invoke('login-guard', {
+          body: { action: 'record', email: loginEmail, success: false, reason: error.message },
+        });
+
         // Tratamento específico de erros
         if (error.message.includes('Invalid login credentials')) {
           toast.error('Email ou senha incorretos. Verifique suas credenciais e tente novamente.');
@@ -207,6 +223,10 @@ export default function Auth() {
       }
       
       console.log('🔐 [AUTH] Login successful for user:', data.user?.id);
+      void supabase.functions.invoke('login-guard', {
+        body: { action: 'record', email: loginEmail, success: true },
+      });
+
       
       // Check if user has 2FA enabled
       if (data.user) {
