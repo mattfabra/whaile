@@ -180,9 +180,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    return new Response(JSON.stringify(data), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    return await jsonResponse(req, data, { headers: corsHeaders })
   } catch (error: any) {
     const isDns = error.message?.includes('dns') || error.message?.includes('NotFound') || error.message?.includes('not resolve')
     const isTimeout = error.name === 'AbortError'
