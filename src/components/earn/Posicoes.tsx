@@ -306,8 +306,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
 
   // Totals
   const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * (solPrice ?? 0), 0);
+  // Liquidez = tokens na pool + taxas acumuladas (ambos saem no resgate).
   const liquidityUsd = liquidityItems.reduce((s, i) =>
-    s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
+    s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice)
+      + tokenUsd(i.tokenASymbol, i.earningsA, solPrice) + tokenUsd(i.tokenBSymbol, i.earningsB, solPrice), 0);
+
   const farmingUsd = farmingItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
   const rwaMarket = (h: { balance: number; currentValueUsd?: number }) =>
