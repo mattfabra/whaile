@@ -66,12 +66,14 @@ export const LiquidityPositionsBlock: React.FC = () => {
       </CardHeader>
       <CardContent className="space-y-3">
         {liquidityPositions.map((p) => {
-          const currentUsd =
-            tokenUsd(p.tokenASymbol, p.currentA) + tokenUsd(p.tokenBSymbol, p.currentB);
           // Rendimento real = somente taxas acumuladas na pool (igual à aba Posições).
           const earningsUsd =
             tokenUsd(p.tokenASymbol, p.earningsA) + tokenUsd(p.tokenBSymbol, p.earningsB);
+          // Vale hoje = tokens na pool + taxas acumuladas (ambos saem no resgate).
+          const currentUsd =
+            tokenUsd(p.tokenASymbol, p.currentA) + tokenUsd(p.tokenBSymbol, p.currentB) + earningsUsd;
           const hasEarnings = earningsUsd > 0;
+
 
           return (
             <div

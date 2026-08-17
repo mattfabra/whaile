@@ -54,15 +54,15 @@ const getStoredDepositInfo = async (
     const total = data.reduce((sum, row) => sum + Number(row.amount_sol), 0);
     const firstPositive = data.find((row) => Number(row.amount_sol) > 0);
     // Valor investido em reais CONGELADO: soma do que foi gravado na data de
-    // cada aporte. Só é usado quando todas as linhas têm o valor histórico —
-    // linhas antigas (sem amount_brl) caem no cálculo ao vivo.
-    const allHaveBrl = data.every((row: any) => row.amount_brl !== null && row.amount_brl !== undefined);
+    // cada aporte. Linhas antigas (sem amount_brl) não invalidam mais o total —
+    // usamos a soma parcial e o card completa com a base congelada local.
     const investedBrlSum = data.reduce((sum, row: any) => sum + Number(row.amount_brl || 0), 0);
     return {
       total: total > 0 ? total : null,
       firstDepositAt: firstPositive?.created_at ?? null,
-      investedBrl: allHaveBrl && investedBrlSum > 0 ? investedBrlSum : null,
+      investedBrl: investedBrlSum > 0 ? investedBrlSum : null,
     };
+
   } catch {
     return { total: null, firstDepositAt: null, investedBrl: null };
   }

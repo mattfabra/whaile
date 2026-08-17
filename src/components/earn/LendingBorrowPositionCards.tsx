@@ -3,6 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Landmark, ArrowUpRight, ArrowDownLeft, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { resolveInvestedBrl } from "@/utils/investedBasis";
+
 
 const fmtBrl = (n: number) =>
   `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -37,6 +40,7 @@ export const LendingPositionCard = ({
   token, depositedAmount, depositDate, brlRate, tokenPriceUsd,
 }: LendingPositionCardProps) => {
   const navigate = useNavigate();
+  const { address } = useUnifiedWallet();
   const apy = TOKEN_APYS[token] ?? 5;
   const label = TOKEN_LABELS[token] ?? token;
 
@@ -50,6 +54,15 @@ export const LendingPositionCard = ({
 
   const yieldUsd = accumulatedYield * tokenPriceUsd;
   const depositedUsd = depositedAmount * tokenPriceUsd;
+  // Valor em reais do aporte CONGELADO na primeira vez que vimos a posição —
+  // evita que o "Depositado" fique oscilando com preço/câmbio.
+  const depositedBrlFrozen = resolveInvestedBrl(
+    address,
+    `lending:${token}`,
+    null,
+    brlRate && depositedUsd > 0 ? depositedUsd * brlRate : null,
+  );
+
 
   return (
     <Card className="p-4 space-y-3">
@@ -68,7 +81,7 @@ export const LendingPositionCard = ({
           <span className="text-muted-foreground text-xs">Depositado</span>
           <div className="font-semibold">{fmtNum(depositedAmount)} {label}</div>
           {brlRate && (
-            <span className="text-xs text-muted-foreground">~{fmtBrl(depositedUsd * brlRate)}</span>
+            <span className="text-xs text-muted-foreground">~{fmtBrl(depositedBrlFrozen ?? depositedUsd * brlRate)}</span>
           )}
         </div>
         <div>

@@ -39,6 +39,8 @@ import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
 import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
+import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
+
 
 // Fallback só usado se as taxas ao vivo ainda não chegaram.
 const fmtApy = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -304,8 +306,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
 
   // Totals
   const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * (solPrice ?? 0), 0);
+  // Liquidez = tokens na pool + taxas acumuladas (ambos saem no resgate).
   const liquidityUsd = liquidityItems.reduce((s, i) =>
-    s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
+    s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice)
+      + tokenUsd(i.tokenASymbol, i.earningsA, solPrice) + tokenUsd(i.tokenBSymbol, i.earningsB, solPrice), 0);
+
   const farmingUsd = farmingItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
   const rwaMarket = (h: { balance: number; currentValueUsd?: number }) =>
@@ -381,16 +386,26 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const principalSol = item.type === "classic"
               ? (staking.classicPrincipalSol ?? 0)
               : (staking.premiumPrincipalSol ?? 0);
-            const investedUsd = principalSol * (solPrice ?? 0);
-            // Valor em reais congelado na data do aporte (quando disponível).
-            const investedFrozenBrl = item.type === "classic"
-              ? (staking as any).classicInvestedBrl ?? null
-              : (staking as any).premiumInvestedBrl ?? null;
+            const investedUsdRaw = principalSol * (solPrice ?? 0);
+            // Valor em reais congelado: banco (histórico) ou base local travada
+            // na primeira vez que vimos a posição. Nunca recalculado ao vivo.
+            const investedFrozenBrl = resolveInvestedBrl(
+              address,
+              `staking:${item.type}`,
+              item.type === "classic"
+                ? (staking as any).classicInvestedBrl ?? null
+                : (staking as any).premiumInvestedBrl ?? null,
+              brlRate && investedUsdRaw > 0 ? investedUsdRaw * brlRate : null,
+            );
+            // Base efetiva em USD coerente com o "Investido" exibido.
+            const investedUsd =
+              investedFrozenBrl && brlRate ? investedFrozenBrl / brlRate : investedUsdRaw;
             // Variação real com sinal: valor de mercado atual − investido.
             const earnUsd = investedUsd > 0 ? usd - investedUsd : earningsSol * (solPrice ?? 0);
             const hasEarnings = Math.abs(earnUsd) > 0.0001;
             const yieldColor = earnUsd > 0 ? 'text-accent' : earnUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
             const pctLabel = investedUsd > 0 ? fmtPct(usd, investedUsd) : null;
+
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
@@ -420,6 +435,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   onClick={async () => {
                     await staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true);
                     clearFirstSeen(address, `staking:${item.type}`);
+                    clearInvestedBrl(address, `staking:${item.type}`);
+
                   }}
                 >
                   Resgatar tudo
@@ -443,8 +460,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <>
             {/* Liquidez clássica (sem auto-compound) */}
             {liquidityItems.map(item => {
-              const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
+              const poolUsd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
               const earnUsdReal = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
+              // "Vale hoje" = tokens na pool + taxas acumuladas ainda não coletadas.
+              // As taxas também saem no resgate, então fazem parte do valor da posição.
+              const usd = poolUsd + earnUsdReal;
               const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
@@ -452,6 +472,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const days = daysSince(baseDate);
               const earnUsd = earnUsdReal;
               const hasEarnings = earnUsd > 0;
+              const investedBrl = resolveInvestedBrl(
+                address,
+                `liq:${item.poolKey}`,
+                item.investedBrl > 0 ? item.investedBrl : null,
+                brlRate && poolUsd > 0 ? poolUsd * brlRate : null,
+              );
+              const pctLabel =
+                investedBrl && brlRate ? fmtPct(usd * brlRate, investedBrl) : null;
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
                 Math.abs(item.currentB - item.depositedB) > 1e-6;
@@ -477,14 +505,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           </TooltipProvider>
                         )}
                       </p>
-                      {item.investedBrl > 0 && (
+                      {investedBrl && investedBrl > 0 && (
                         <p className="text-xs text-muted-foreground">
-                          Investido: {item.investedBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                          Investido: {fmtBrl(investedBrl)}
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : 'rendimento variável'}</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                        Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
+                        Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
+                        {pctLabel ? ` · ${pctLabel}` : ''})
                       </p>
                     </div>
                     <div className="text-right shrink-0">
@@ -494,6 +523,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       )}
                     </div>
                   </div>
+
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
                       Adicionar mais
@@ -675,9 +705,18 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const days = daysSince(baseDate);
             // Rendimento REAL on-chain apenas — o que sai no resgate.
             // Ouro pode ser negativo (variação de mercado).
-            const investedUsd = hook.balance;
+            const investedUsdRaw = hook.balance;
             // Valor de MERCADO — mesmo cálculo usado em Minha Carteira.
-            const totalUsd = hook.currentValueUsd && hook.currentValueUsd > 0 ? hook.currentValueUsd : investedUsd;
+            const totalUsd = hook.currentValueUsd && hook.currentValueUsd > 0 ? hook.currentValueUsd : investedUsdRaw;
+            // "Investido" congelado: banco quando existe, senão base local travada.
+            const investedFrozenBrl = resolveInvestedBrl(
+              address,
+              `rwa:${key}`,
+              (hook as any).investedBrl ?? null,
+              brlRate && investedUsdRaw > 0 ? investedUsdRaw * brlRate : null,
+            );
+            const investedUsd =
+              investedFrozenBrl && brlRate ? investedFrozenBrl / brlRate : investedUsdRaw;
             // Variação REAL com sinal (pode ser negativa logo após o depósito).
             const yieldUsd = hook.variationUsd ?? (totalUsd - investedUsd);
             const hasEarnings = Math.abs(yieldUsd) > 0.0001;
@@ -691,8 +730,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtInvested(investedUsd, brlRate, hook.investedBrl ?? null)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
+                      Investido: {fmtInvested(investedUsd, brlRate, investedFrozenBrl)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
+
                     <p className="text-xs text-muted-foreground">
                       Desde {fmtDateTime(baseDate)}{hook.approximateDate ? ' (aproximado)' : ''}
                     </p>
@@ -723,6 +763,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       const res = await hook.withdraw();
                       if (res.success) {
                         clearFirstSeen(address, `rwa:${key}`);
+                        clearInvestedBrl(address, `rwa:${key}`);
+
                         refreshAll();
                       }
                     }}
@@ -745,6 +787,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
           if (ok) {
             clearFirstSeen(address, `liq:${key}`);
+            clearInvestedBrl(address, `liq:${key}`);
+
             refreshAll();
           }
           return ok;

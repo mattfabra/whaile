@@ -102,7 +102,8 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Valor estimado</span>
-              <span className="font-semibold">{fmtMoney(currentUsd)}</span>
+              <span className="font-semibold">{fmtMoney(currentUsd + feesUsd)}</span>
+
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Rendimento acumulado</span>
