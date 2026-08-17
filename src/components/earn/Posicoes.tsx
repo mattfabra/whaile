@@ -705,9 +705,18 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const days = daysSince(baseDate);
             // Rendimento REAL on-chain apenas — o que sai no resgate.
             // Ouro pode ser negativo (variação de mercado).
-            const investedUsd = hook.balance;
+            const investedUsdRaw = hook.balance;
             // Valor de MERCADO — mesmo cálculo usado em Minha Carteira.
-            const totalUsd = hook.currentValueUsd && hook.currentValueUsd > 0 ? hook.currentValueUsd : investedUsd;
+            const totalUsd = hook.currentValueUsd && hook.currentValueUsd > 0 ? hook.currentValueUsd : investedUsdRaw;
+            // "Investido" congelado: banco quando existe, senão base local travada.
+            const investedFrozenBrl = resolveInvestedBrl(
+              address,
+              `rwa:${key}`,
+              (hook as any).investedBrl ?? null,
+              brlRate && investedUsdRaw > 0 ? investedUsdRaw * brlRate : null,
+            );
+            const investedUsd =
+              investedFrozenBrl && brlRate ? investedFrozenBrl / brlRate : investedUsdRaw;
             // Variação REAL com sinal (pode ser negativa logo após o depósito).
             const yieldUsd = hook.variationUsd ?? (totalUsd - investedUsd);
             const hasEarnings = Math.abs(yieldUsd) > 0.0001;
@@ -721,8 +730,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtInvested(investedUsd, brlRate, hook.investedBrl ?? null)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
+                      Investido: {fmtInvested(investedUsd, brlRate, investedFrozenBrl)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
+
                     <p className="text-xs text-muted-foreground">
                       Desde {fmtDateTime(baseDate)}{hook.approximateDate ? ' (aproximado)' : ''}
                     </p>
