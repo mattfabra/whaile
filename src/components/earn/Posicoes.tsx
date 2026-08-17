@@ -457,8 +457,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <>
             {/* Liquidez clássica (sem auto-compound) */}
             {liquidityItems.map(item => {
-              const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
+              const poolUsd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
               const earnUsdReal = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
+              // "Vale hoje" = tokens na pool + taxas acumuladas ainda não coletadas.
+              // As taxas também saem no resgate, então fazem parte do valor da posição.
+              const usd = poolUsd + earnUsdReal;
               const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
@@ -466,6 +469,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const days = daysSince(baseDate);
               const earnUsd = earnUsdReal;
               const hasEarnings = earnUsd > 0;
+              const investedBrl = resolveInvestedBrl(
+                address,
+                `liq:${item.poolKey}`,
+                item.investedBrl > 0 ? item.investedBrl : null,
+                brlRate && poolUsd > 0 ? poolUsd * brlRate : null,
+              );
+              const pctLabel =
+                investedBrl && brlRate ? fmtPct(usd * brlRate, investedBrl) : null;
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
                 Math.abs(item.currentB - item.depositedB) > 1e-6;
@@ -491,14 +502,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           </TooltipProvider>
                         )}
                       </p>
-                      {item.investedBrl > 0 && (
+                      {investedBrl && investedBrl > 0 && (
                         <p className="text-xs text-muted-foreground">
-                          Investido: {item.investedBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                          Investido: {fmtBrl(investedBrl)}
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : 'rendimento variável'}</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                        Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
+                        Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
+                        {pctLabel ? ` · ${pctLabel}` : ''})
                       </p>
                     </div>
                     <div className="text-right shrink-0">
@@ -508,6 +520,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       )}
                     </div>
                   </div>
+
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
                       Adicionar mais
