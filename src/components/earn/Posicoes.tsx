@@ -383,16 +383,26 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const principalSol = item.type === "classic"
               ? (staking.classicPrincipalSol ?? 0)
               : (staking.premiumPrincipalSol ?? 0);
-            const investedUsd = principalSol * (solPrice ?? 0);
-            // Valor em reais congelado na data do aporte (quando disponível).
-            const investedFrozenBrl = item.type === "classic"
-              ? (staking as any).classicInvestedBrl ?? null
-              : (staking as any).premiumInvestedBrl ?? null;
+            const investedUsdRaw = principalSol * (solPrice ?? 0);
+            // Valor em reais congelado: banco (histórico) ou base local travada
+            // na primeira vez que vimos a posição. Nunca recalculado ao vivo.
+            const investedFrozenBrl = resolveInvestedBrl(
+              address,
+              `staking:${item.type}`,
+              item.type === "classic"
+                ? (staking as any).classicInvestedBrl ?? null
+                : (staking as any).premiumInvestedBrl ?? null,
+              brlRate && investedUsdRaw > 0 ? investedUsdRaw * brlRate : null,
+            );
+            // Base efetiva em USD coerente com o "Investido" exibido.
+            const investedUsd =
+              investedFrozenBrl && brlRate ? investedFrozenBrl / brlRate : investedUsdRaw;
             // Variação real com sinal: valor de mercado atual − investido.
             const earnUsd = investedUsd > 0 ? usd - investedUsd : earningsSol * (solPrice ?? 0);
             const hasEarnings = Math.abs(earnUsd) > 0.0001;
             const yieldColor = earnUsd > 0 ? 'text-accent' : earnUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
             const pctLabel = investedUsd > 0 ? fmtPct(usd, investedUsd) : null;
+
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
