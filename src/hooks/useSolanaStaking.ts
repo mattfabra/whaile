@@ -322,10 +322,17 @@ export const useSolanaStaking = (
     const onchainFirstSeenAt = (dbInfo.firstDepositAt || read.tokenBalance <= EPS)
       ? null
       : await getFirstTokenActivityDate(connection, walletAddress, mintAddress);
-    const firstDepositAt = dbInfo.firstDepositAt || onchainFirstSeenAt;
+    const prevFirstDepositAt =
+      type === 'classic' ? prev.classicFirstDepositAt : prev.premiumFirstDepositAt;
+    // Data grudenta: uma vez resolvida (banco ou on-chain), não volta atrás nem
+    // troca de fonte entre um refresh e outro.
+    const firstDepositAt =
+      getStickyDate(walletAddress, `staking:${type}`, dbInfo.firstDepositAt || onchainFirstSeenAt) ||
+      prevFirstDepositAt;
     const dbPrincipal = dbInfo.total || 0;
     const displaySolEquivalent = Math.max(dbPrincipal, read.solEquivalent);
     const earnings = dbPrincipal > 0 ? Math.max(0, read.solEquivalent - dbPrincipal) : null;
+
 
     setBalances(p => ({
       ...p,
