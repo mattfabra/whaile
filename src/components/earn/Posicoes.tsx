@@ -38,7 +38,7 @@ import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
 import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
-import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
+import { getOrSetFirstSeen, clearFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
 
 
