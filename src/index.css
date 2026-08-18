@@ -14,30 +14,27 @@
     --popover: 0 0% 8%;
     --popover-foreground: 0 0% 100%;
     
-    --primary: 205 68% 85%;
-    --primary-foreground: 210 30% 6%;
+    --primary: 210 100% 50%;
+    --primary-foreground: 0 0% 100%;
     
     --secondary: 0 0% 8%;
     --secondary-foreground: 0 0% 100%;
     
     --muted: 0 0% 12%;
-    --muted-foreground: 210 12% 65%;
+    --muted-foreground: 0 0% 60%;
     
-    --accent: 205 68% 85%;
-    --accent-foreground: 210 30% 6%;
+    --accent: 210 100% 50%;
+    --accent-foreground: 0 0% 100%;
     
     --destructive: 0 85% 60%;
     --destructive-foreground: 0 0% 100%;
     
     --border: 0 0% 12%;
     --input: 0 0% 12%;
-    --ring: 205 68% 85%;
-
-    --primary-hover: 205 60% 74%;
+    --ring: 210 100% 50%;
     
     --radius: 0.75rem;
   }
-
 }
 
 @layer base {

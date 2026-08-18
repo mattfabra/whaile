@@ -5,7 +5,6 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { WhaleMascot, type WhaleMood } from '@/components/mascot/WhaleMascot';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -33,7 +32,6 @@ export default function Auth() {
   
   const [isLoading, setIsLoading] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, message: '' });
-  const [whaleMood, setWhaleMood] = useState<WhaleMood>('idle');
   
   const { user } = useAuth();
   const { address, isConnected } = useUnifiedWallet();
@@ -199,7 +197,6 @@ export default function Auth() {
         });
 
         // Tratamento específico de erros
-        setWhaleMood('confused');
         if (error.message.includes('Invalid login credentials')) {
           toast.error('Email ou senha incorretos. Verifique suas credenciais e tente novamente.');
           return;
@@ -247,8 +244,7 @@ export default function Auth() {
         }
       }
       
-      setWhaleMood('happy');
-    toast.success('Login realizado com sucesso!');
+      toast.success('Login realizado com sucesso!');
     } catch (error: any) {
       console.error('🔐 [AUTH] Unexpected login error:', error);
       toast.error('Erro inesperado ao fazer login. Verifique sua conexão e tente novamente.');
@@ -293,7 +289,7 @@ export default function Auth() {
         <Card className="border-2 border-primary/20 shadow-lg">
           <CardHeader className="space-y-1 text-center">
             <div className="flex items-center justify-center mb-2">
-              <WhaleMascot mood={whaleMood} className="h-12 mr-2" />
+              <Shield className="h-8 w-8 text-primary mr-2" />
               <CardTitle className="text-3xl font-bold">Whaile</CardTitle>
             </div>
             <CardDescription className="text-base">
@@ -301,14 +297,7 @@ export default function Auth() {
             </CardDescription>
 
           </CardHeader>
-          <CardContent
-            className="space-y-6"
-            onFocusCapture={(e) => {
-              const t = e.target as HTMLInputElement;
-              if (t?.tagName === 'INPUT') setWhaleMood(t.type === 'password' ? 'shy' : 'looking');
-            }}
-            onBlurCapture={() => setWhaleMood('idle')}
-          >
+          <CardContent className="space-y-6">
             {/* Wallet Connect */}
             <Button 
               onClick={handleWalletAuth} 

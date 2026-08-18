@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Minus, X } from "lucide-react";
-import { AlfredOrb } from "@/components/mascot/AlfredOrb";
+import { MessageCircle, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
@@ -36,7 +35,7 @@ export const AlfredFloatingWidget: React.FC = () => {
             "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
           )}
         >
-          <AlfredOrb expression="idle" className="h-8 w-8" />
+          <MessageCircle className="h-6 w-6" />
         </Button>
       )}
 
