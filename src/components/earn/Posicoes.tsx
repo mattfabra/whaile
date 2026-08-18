@@ -38,7 +38,7 @@ import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
 import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
-import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
+import { getOrSetFirstSeen, clearFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
 
 
@@ -378,7 +378,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               ? (staking.classicFirstDepositAt ?? null)
               : (staking.premiumFirstDepositAt ?? null);
             const firstSeen = getOrSetFirstSeen(address, `staking:${item.type}`, item.solEquiv > 0);
-            const baseDate = dbDate || firstSeen;
+            const baseDate = getStickyDate(address, `staking:${item.type}`, dbDate) || firstSeen;
             const days = daysSince(baseDate);
             const apy = item.type === "classic" ? liveApy.staking.bsol : liveApy.staking.jitosol;
             // Rendimento REAL on-chain apenas: (LST × taxa atual do protocolo) − principal.
@@ -468,7 +468,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
-              const baseDate = item.firstDepositAt || firstSeen;
+              const baseDate = getStickyDate(address, `liq:${item.poolKey}`, item.firstDepositAt) || firstSeen;
               const days = daysSince(baseDate);
               const earnUsd = earnUsdReal;
               const hasEarnings = earnUsd > 0;
@@ -549,7 +549,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const poolInfo = farming.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `farm:${item.poolKey}`, usd > 0);
-              const baseDate = item.firstDepositAt || firstSeen;
+              const baseDate = getStickyDate(address, `farm:${item.poolKey}`, item.firstDepositAt) || firstSeen;
               const days = daysSince(baseDate);
               const realEarnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
               const earnUsd = realEarnUsd;
@@ -701,7 +701,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             // vimos essa posição pela primeira vez localmente. Isso garante que
             // "0.0 dias" pare de mascarar rendimento pequeno mas real.
             const firstSeen = getOrSetFirstSeen(address, `rwa:${key}`, hook.balance > 0);
-            const baseDate = hook.firstDepositAt || firstSeen;
+            const baseDate = getStickyDate(address, `rwa:${key}`, hook.firstDepositAt) || firstSeen;
             const days = daysSince(baseDate);
             // Rendimento REAL on-chain apenas — o que sai no resgate.
             // Ouro pode ser negativo (variação de mercado).

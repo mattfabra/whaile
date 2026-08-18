@@ -8,6 +8,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { solToBrlNow } from '@/services/exchange/costBasis';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getStickyDate } from '@/utils/positionFirstSeen';
 
 const RPC_URL = getSolanaRpcUrl();
 
@@ -38,11 +39,20 @@ interface StakingBalances {
   premiumInvestedBrl: number | null;
 }
 
+// Cache do último resultado BOM por carteira+tipo. Se a consulta falhar ou
+// voltar vazia por um instante (rede/RLS/refresh concorrente), reutilizamos o
+// último valor conhecido em vez de devolver null — era isso que fazia o card
+// trocar de data e de rendimento ao alternar de aba.
+type DepositInfo = { total: number | null; firstDepositAt: string | null; investedBrl: number | null };
+const depositInfoCache: Record<string, DepositInfo> = {};
+
 // Supabase helpers for deposit tracking
 const getStoredDepositInfo = async (
   walletAddress: string,
   type: StakingType,
-): Promise<{ total: number | null; firstDepositAt: string | null; investedBrl: number | null }> => {
+): Promise<DepositInfo> => {
+  const cacheKey = `${walletAddress}:${type}`;
+  const cached = depositInfoCache[cacheKey];
   try {
     const { data, error } = await supabase
       .from('staking_deposits')
@@ -51,23 +61,30 @@ const getStoredDepositInfo = async (
       .eq('type', type)
       .order('created_at', { ascending: true });
 
-    if (error || !data || data.length === 0) return { total: null, firstDepositAt: null, investedBrl: null };
+    if (error) return cached ?? { total: null, firstDepositAt: null, investedBrl: null };
+    if (!data || data.length === 0) {
+      const empty: DepositInfo = { total: null, firstDepositAt: null, investedBrl: null };
+      depositInfoCache[cacheKey] = empty;
+      return empty;
+    }
     const total = data.reduce((sum, row) => sum + Number(row.amount_sol), 0);
     const firstPositive = data.find((row) => Number(row.amount_sol) > 0);
     // Valor investido em reais CONGELADO: soma do que foi gravado na data de
     // cada aporte. Linhas antigas (sem amount_brl) não invalidam mais o total —
     // usamos a soma parcial e o card completa com a base congelada local.
     const investedBrlSum = data.reduce((sum, row: any) => sum + Number(row.amount_brl || 0), 0);
-    return {
+    const info: DepositInfo = {
       total: total > 0 ? total : null,
-      firstDepositAt: firstPositive?.created_at ?? null,
+      firstDepositAt: firstPositive?.created_at ?? cached?.firstDepositAt ?? null,
       investedBrl: investedBrlSum > 0 ? investedBrlSum : null,
     };
-
+    depositInfoCache[cacheKey] = info;
+    return info;
   } catch {
-    return { total: null, firstDepositAt: null, investedBrl: null };
+    return cached ?? { total: null, firstDepositAt: null, investedBrl: null };
   }
 };
+
 
 const getStoredDeposit = async (walletAddress: string, type: StakingType): Promise<number | null> => {
   const info = await getStoredDepositInfo(walletAddress, type);
@@ -306,10 +323,17 @@ export const useSolanaStaking = (
     const onchainFirstSeenAt = (dbInfo.firstDepositAt || read.tokenBalance <= EPS)
       ? null
       : await getFirstTokenActivityDate(connection, walletAddress, mintAddress);
-    const firstDepositAt = dbInfo.firstDepositAt || onchainFirstSeenAt;
+    const prevFirstDepositAt =
+      type === 'classic' ? prev.classicFirstDepositAt : prev.premiumFirstDepositAt;
+    // Data grudenta: uma vez resolvida (banco ou on-chain), não volta atrás nem
+    // troca de fonte entre um refresh e outro.
+    const firstDepositAt =
+      getStickyDate(walletAddress, `staking:${type}`, dbInfo.firstDepositAt || onchainFirstSeenAt) ||
+      prevFirstDepositAt;
     const dbPrincipal = dbInfo.total || 0;
     const displaySolEquivalent = Math.max(dbPrincipal, read.solEquivalent);
     const earnings = dbPrincipal > 0 ? Math.max(0, read.solEquivalent - dbPrincipal) : null;
+
 
     setBalances(p => ({
       ...p,

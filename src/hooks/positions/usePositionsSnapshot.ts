@@ -21,7 +21,7 @@ import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
-import { getOrSetFirstSeen } from "@/utils/positionFirstSeen";
+import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 
 export interface LiquidityPositionLite {
@@ -218,7 +218,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     if (staking.classicBalance > 1e-6 || staking.classicSolEquivalent > 1e-6) {
       // Mesma data-base do card: DB, com fallback local "primeira vez que vimos".
       const firstDepositAt =
-        staking.classicFirstDepositAt ??
+        getStickyDate(address, "staking:classic", staking.classicFirstDepositAt) ??
         getOrSetFirstSeen(address, "staking:classic", staking.classicSolEquivalent > 0);
       const days = daysFrom(firstDepositAt);
       const apy = STAKING_APY.classic;
@@ -246,7 +246,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     }
     if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
       const firstDepositAt =
-        staking.premiumFirstDepositAt ??
+        getStickyDate(address, "staking:premium", staking.premiumFirstDepositAt) ??
         getOrSetFirstSeen(address, "staking:premium", staking.premiumSolEquivalent > 0);
       const days = daysFrom(firstDepositAt);
       const apy = STAKING_APY.premium;
@@ -318,7 +318,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     ) => {
       // Mesma data-base do card de Posições: DB, com fallback local.
       const firstDepositAt =
-        firstDepositAtRaw ?? getOrSetFirstSeen(address, `rwa:${productKey}`, balance > 0);
+        getStickyDate(address, `rwa:${productKey}`, firstDepositAtRaw) ??
+        getOrSetFirstSeen(address, `rwa:${productKey}`, balance > 0);
       const days = firstDepositAt
         ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
         : 0;
