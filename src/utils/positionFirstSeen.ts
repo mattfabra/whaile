@@ -51,12 +51,45 @@ export function getOrSetFirstSeen(
   return store[key];
 }
 
+/**
+ * Data "grudenta" de início da posição.
+ *
+ * Problema que isso resolve: dependendo da aba/momento, a data do primeiro
+ * aporte pode vir do banco, do RPC (primeira atividade do token) ou do
+ * fallback local — e o card ficava trocando de data ao navegar. Aqui
+ * congelamos a PRIMEIRA data válida que enxergamos para a posição e sempre
+ * devolvemos a mesma, independente da fonte que respondeu naquele render.
+ */
+export function getStickyDate(
+  wallet: string | null | undefined,
+  assetKey: string,
+  candidate: string | null | undefined,
+): string | null {
+  const store = readStore();
+  const key = makeKey(wallet, `date::${assetKey}`);
+  const existing = store[key];
+  if (existing) return existing;
+  if (!candidate) return null;
+  const parsed = new Date(candidate);
+  if (Number.isNaN(parsed.getTime())) return null;
+  store[key] = parsed.toISOString();
+  writeStore(store);
+  return store[key];
+}
+
 /** Limpa o registro (chamar após resgate total). */
 export function clearFirstSeen(wallet: string | null | undefined, assetKey: string) {
   const store = readStore();
   const key = makeKey(wallet, assetKey);
+  const dateKey = makeKey(wallet, `date::${assetKey}`);
+  let dirty = false;
   if (store[key]) {
     delete store[key];
-    writeStore(store);
+    dirty = true;
   }
+  if (store[dateKey]) {
+    delete store[dateKey];
+    dirty = true;
+  }
+  if (dirty) writeStore(store);
 }
