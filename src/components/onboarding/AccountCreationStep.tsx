@@ -5,6 +5,7 @@ import { Wallet, Mail, Sparkles } from "lucide-react";
 import { usePrivy } from "@privy-io/react-auth";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { WhaleMascot } from "@/components/mascot/WhaleMascot";
 
 interface AccountCreationStepProps {
   onComplete: (walletAddress: string) => void;
@@ -61,7 +62,7 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
       <div className="w-full max-w-md space-y-8 animate-fade-in">
         <div className="text-center space-y-3">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-            <Wallet className="h-8 w-8 text-primary" />
+            <WhaleMascot mood={acceptedTerms ? "happy" : "idle"} className="h-10" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">
             Crie sua Conta Whaile

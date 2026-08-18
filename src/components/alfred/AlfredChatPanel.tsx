@@ -8,6 +8,7 @@ import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
 import ReactMarkdown from "react-markdown";
+import { AlfredOrb } from "@/components/mascot/AlfredOrb";
 import { cn } from "@/lib/utils";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
@@ -180,6 +181,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       {!isFloating && isExpanded && (
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
           <div className="flex items-center gap-2">
+            <AlfredOrb expression={isLoading ? "thinking" : "idle"} className="h-6 w-6 shrink-0" />
             <span className="text-sm font-semibold text-foreground">
               Alfred — Seu Assistente Financeiro
             </span>
