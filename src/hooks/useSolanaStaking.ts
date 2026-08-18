@@ -8,6 +8,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { solToBrlNow } from '@/services/exchange/costBasis';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getStickyDate } from '@/utils/positionFirstSeen';
 
 const RPC_URL = getSolanaRpcUrl();
 
