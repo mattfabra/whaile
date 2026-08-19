@@ -126,15 +126,15 @@ const TransactionItem: React.FC<{ transaction: Transaction }> = ({ transaction }
     switch (transaction.type) {
       case 'buy':
       case 'deposit':
-        return <ArrowDown className="h-4 w-4 text-green-500" />;
+        return <ArrowDown className="h-4 w-4 text-success" />;
       case 'sell':
       case 'withdrawal':
-        return <ArrowUp className="h-4 w-4 text-red-500" />;
+        return <ArrowUp className="h-4 w-4 text-destructive" />;
       case 'stake':
       case 'unstake':
-        return <RefreshCcw className="h-4 w-4 text-blue-500" />;
+        return <RefreshCcw className="h-4 w-4 text-primary" />;
       default:
-        return <RefreshCcw className="h-4 w-4 text-blue-500" />;
+        return <RefreshCcw className="h-4 w-4 text-primary" />;
     }
   };
   

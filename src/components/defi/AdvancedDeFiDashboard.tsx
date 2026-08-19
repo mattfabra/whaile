@@ -33,7 +33,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Zap className="h-5 w-5 text-yellow-500" />
+                <Zap className="h-5 w-5 text-warning" />
                 Flash Loans
               </CardTitle>
             </CardHeader>
@@ -70,7 +70,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Estimated Profit</span>
-                  <span className="font-medium text-green-600">${(Number(amount) * 0.005).toFixed(2)}</span>
+                  <span className="font-medium text-success">${(Number(amount) * 0.005).toFixed(2)}</span>
                 </div>
               </div>
 
@@ -100,7 +100,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-green-600">{opp.profit}</p>
+                      <p className="font-bold text-success">{opp.profit}</p>
                       <Badge variant="outline">{opp.percent}</Badge>
                     </div>
                   </div>
@@ -123,14 +123,14 @@ const AdvancedDeFiDashboard: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <Button variant="outline" className="h-20">
                   <div className="text-center">
-                    <TrendingUp className="h-6 w-6 mx-auto mb-1 text-green-500" />
+                    <TrendingUp className="h-6 w-6 mx-auto mb-1 text-success" />
                     <p className="font-semibold">Call Option</p>
                     <p className="text-xs text-muted-foreground">Bullish bet</p>
                   </div>
                 </Button>
                 <Button variant="outline" className="h-20">
                   <div className="text-center">
-                    <TrendingUp className="h-6 w-6 mx-auto mb-1 text-red-500 rotate-180" />
+                    <TrendingUp className="h-6 w-6 mx-auto mb-1 text-destructive rotate-180" />
                     <p className="font-semibold">Put Option</p>
                     <p className="text-xs text-muted-foreground">Bearish bet</p>
                   </div>
@@ -167,7 +167,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Max Profit</span>
-                  <span className="font-medium text-green-600">Unlimited</span>
+                  <span className="font-medium text-success">Unlimited</span>
                 </div>
               </div>
 
@@ -185,7 +185,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
             <CardContent className="space-y-4">
               <div className="p-4 bg-orange-50 dark:bg-orange-950 rounded-lg">
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-5 w-5 text-orange-600 mt-0.5" />
+                  <AlertTriangle className="h-5 w-5 text-warning mt-0.5" />
                   <div>
                     <p className="text-sm font-semibold text-orange-900 dark:text-orange-100">
                       High Risk Trading
@@ -226,7 +226,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Liquidation Price</span>
-                  <span className="font-medium text-red-600">$90,000.00</span>
+                  <span className="font-medium text-destructive">$90,000.00</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Funding Rate</span>
@@ -235,10 +235,10 @@ const AdvancedDeFiDashboard: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <Button className="bg-green-600 hover:bg-green-700">
+                <Button className="bg-success hover:bg-green-700">
                   Long (Buy)
                 </Button>
-                <Button className="bg-red-600 hover:bg-red-700">
+                <Button className="bg-destructive hover:bg-red-700">
                   Short (Sell)
                 </Button>
               </div>

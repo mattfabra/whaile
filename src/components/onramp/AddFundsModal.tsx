@@ -118,7 +118,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
               className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs font-mono hover:bg-muted/50 transition-colors"
             >
               <span className="truncate">{walletAddress}</span>
-              {copied ? <Check className="h-3.5 w-3.5 text-green-500 shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-success shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
             </button>
           </div>
         </div>
@@ -130,7 +130,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
           <Button
             onClick={handleFund}
             disabled={loading || !walletAddress}
-            className="sm:flex-1 gap-2 bg-gradient-to-r from-primary to-accent"
+            className="sm:flex-1 gap-2 bg-primary"
           >
             {loading ? (
               <>

@@ -62,7 +62,7 @@ export const VotingPowerCard: React.FC<VotingPowerCardProps> = ({
 
         {votingPower.delegatedTo && (
           <div className="p-3 bg-muted rounded-lg flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-blue-500" />
+            <UserCheck className="h-4 w-4 text-primary" />
             <div className="flex-1">
               <p className="text-sm font-medium">Delegated To</p>
               <p className="text-xs text-muted-foreground">

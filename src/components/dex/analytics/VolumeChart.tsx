@@ -59,7 +59,7 @@ export const VolumeChart: React.FC<VolumeChartProps> = ({
               </div>
               <div>
                 <span className="text-muted-foreground">Total Fees: </span>
-                <span className="font-semibold text-green-500">${formatCurrency(totalFees, 0)}</span>
+                <span className="font-semibold text-success">${formatCurrency(totalFees, 0)}</span>
               </div>
             </div>
           </div>
@@ -115,7 +115,7 @@ export const VolumeChart: React.FC<VolumeChartProps> = ({
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-muted-foreground">Fees:</span>
-                          <span className="font-medium text-green-500">${formatCurrency(data.fees, 0)}</span>
+                          <span className="font-medium text-success">${formatCurrency(data.fees, 0)}</span>
                         </div>
                         <div className="flex justify-between gap-4 pt-1 border-t border-border">
                           <span className="text-muted-foreground">Fee Rate:</span>

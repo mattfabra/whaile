@@ -84,9 +84,9 @@ export const SecurityAuditDashboard = () => {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-600';
-    if (score >= 60) return 'text-yellow-600';
-    return 'text-red-600';
+    if (score >= 80) return 'text-success';
+    if (score >= 60) return 'text-warning';
+    return 'text-destructive';
   };
 
   return (
@@ -144,8 +144,8 @@ export const SecurityAuditDashboard = () => {
             <CardContent>
               <div className="text-3xl font-bold">{scanResult.summary.total}</div>
               <div className="text-xs text-muted-foreground mt-2 flex gap-2">
-                <span className="text-red-600">{scanResult.summary.critical} Critical</span>
-                <span className="text-orange-600">{scanResult.summary.high} High</span>
+                <span className="text-destructive">{scanResult.summary.critical} Critical</span>
+                <span className="text-warning">{scanResult.summary.high} High</span>
               </div>
             </CardContent>
           </Card>
@@ -201,9 +201,9 @@ export const SecurityAuditDashboard = () => {
                       <CardDescription>{vuln.description}</CardDescription>
                     </div>
                     {vuln.status === 'resolved' ? (
-                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <CheckCircle className="h-5 w-5 text-success" />
                     ) : (
-                      <XCircle className="h-5 w-5 text-red-600" />
+                      <XCircle className="h-5 w-5 text-destructive" />
                     )}
                   </div>
                 </CardHeader>
@@ -305,7 +305,7 @@ export const SecurityAuditDashboard = () => {
                   <ul className="space-y-2">
                     {complianceReport.recommendations.map((rec, idx) => (
                       <li key={idx} className="text-sm flex items-start gap-2">
-                        <AlertTriangle className="h-4 w-4 mt-0.5 text-yellow-600" />
+                        <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" />
                         {rec}
                       </li>
                     ))}

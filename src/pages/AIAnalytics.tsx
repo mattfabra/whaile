@@ -8,7 +8,7 @@ const AIAnalytics = () => {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+          <h1 className="text-3xl font-bold text-foreground">
             AI Analytics
           </h1>
           <p className="text-muted-foreground">
@@ -21,7 +21,7 @@ const AIAnalytics = () => {
         </Badge>
       </div>
 
-      <Card className="border-primary/20 bg-gradient-to-r from-primary/5 to-accent/5">
+      <Card className="border-primary/20 bg-muted/30">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Zap className="w-5 h-5 text-primary" />

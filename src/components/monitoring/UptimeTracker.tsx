@@ -25,9 +25,9 @@ export const UptimeTracker = () => {
 
   const uptimePercentage = uptime?.uptimePercentage || 100;
   const getUptimeColor = (percentage: number) => {
-    if (percentage >= 99.9) return 'text-green-600';
-    if (percentage >= 99) return 'text-yellow-600';
-    return 'text-red-600';
+    if (percentage >= 99.9) return 'text-success';
+    if (percentage >= 99) return 'text-warning';
+    return 'text-destructive';
   };
 
   return (
@@ -53,7 +53,7 @@ export const UptimeTracker = () => {
               <p className="text-xs text-muted-foreground">Total Checks</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-semibold text-green-600">{uptime?.successfulChecks || 0}</p>
+              <p className="text-2xl font-semibold text-success">{uptime?.successfulChecks || 0}</p>
               <p className="text-xs text-muted-foreground">Successful</p>
             </div>
           </div>
@@ -62,7 +62,7 @@ export const UptimeTracker = () => {
           <div className="space-y-2">
             <div className="h-2 bg-muted rounded-full overflow-hidden">
               <div 
-                className="h-full bg-green-600 transition-all"
+                className="h-full bg-success transition-all"
                 style={{ width: `${uptimePercentage}%` }}
               />
             </div>

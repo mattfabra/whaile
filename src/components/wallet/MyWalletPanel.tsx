@@ -491,7 +491,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               </p>
             )}
             {addressValid && sendTo && !addressIsSelf && isNewAddress && (
-              <p className="text-xs text-amber-500 flex items-center gap-1">
+              <p className="text-xs text-warning flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" /> Primeiro envio para esse endereço. Confirme que está correto.
               </p>
             )}
@@ -560,8 +560,8 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           </div>
 
           {isNewAddress && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
               <div className="text-xs text-amber-200">
                 <p className="font-semibold">Primeiro envio para esse endereço.</p>
                 <p className="text-amber-200/80">Confira cuidadosamente — transações on-chain são irreversíveis.</p>
@@ -570,8 +570,8 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           )}
 
           {!isNewAddress && walletAddress && (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 flex gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-success/40 bg-success/10 p-3 flex gap-2">
+              <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
               <p className="text-xs text-emerald-200">Você já enviou para esse endereço antes.</p>
             </div>
           )}

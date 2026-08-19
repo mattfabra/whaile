@@ -31,9 +31,9 @@ export const TransactionSimulator: React.FC = () => {
   const getRecommendationBadge = (recommendation: string) => {
     switch (recommendation) {
       case 'safe':
-        return <Badge className="bg-green-500 gap-1"><CheckCircle className="h-3 w-3" /> Safe</Badge>;
+        return <Badge className="bg-success gap-1"><CheckCircle className="h-3 w-3" /> Safe</Badge>;
       case 'warning':
-        return <Badge className="bg-yellow-500 gap-1"><AlertTriangle className="h-3 w-3" /> Warning</Badge>;
+        return <Badge className="bg-warning gap-1"><AlertTriangle className="h-3 w-3" /> Warning</Badge>;
       case 'danger':
         return <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" /> Danger</Badge>;
       default:
@@ -44,13 +44,13 @@ export const TransactionSimulator: React.FC = () => {
   const getSeverityIcon = (severity: string) => {
     switch (severity) {
       case 'critical':
-        return <XCircle className="h-4 w-4 text-red-500" />;
+        return <XCircle className="h-4 w-4 text-destructive" />;
       case 'high':
-        return <AlertTriangle className="h-4 w-4 text-orange-500" />;
+        return <AlertTriangle className="h-4 w-4 text-warning" />;
       case 'medium':
-        return <AlertTriangle className="h-4 w-4 text-yellow-500" />;
+        return <AlertTriangle className="h-4 w-4 text-warning" />;
       case 'low':
-        return <Info className="h-4 w-4 text-blue-500" />;
+        return <Info className="h-4 w-4 text-primary" />;
       default:
         return <Info className="h-4 w-4" />;
     }
@@ -128,10 +128,10 @@ export const TransactionSimulator: React.FC = () => {
                 <div
                   className={`h-2 rounded-full ${
                     simulationResult.riskScore < 30
-                      ? 'bg-green-500'
+                      ? 'bg-success'
                       : simulationResult.riskScore < 60
-                      ? 'bg-yellow-500'
-                      : 'bg-red-500'
+                      ? 'bg-warning'
+                      : 'bg-destructive'
                   }`}
                   style={{ width: `${simulationResult.riskScore}%` }}
                 />

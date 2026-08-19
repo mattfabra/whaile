@@ -25,22 +25,22 @@ export const TierBenefitsCard: React.FC<TierBenefitsCardProps> = ({
 
   const benefits = {
     contributor: [
-      { icon: <MessageSquare className="h-4 w-4 text-green-500" />, text: "Acesso ao chat da comunidade" },
+      { icon: <MessageSquare className="h-4 w-4 text-success" />, text: "Acesso ao chat da comunidade" },
     ],
     expert: [
-      { icon: <MessageSquare className="h-4 w-4 text-green-500" />, text: "Acesso ao chat da comunidade" },
-      { icon: <Rocket className="h-4 w-4 text-blue-500" />, text: "Descontos em taxas de swap e seguros" },
+      { icon: <MessageSquare className="h-4 w-4 text-success" />, text: "Acesso ao chat da comunidade" },
+      { icon: <Rocket className="h-4 w-4 text-primary" />, text: "Descontos em taxas de swap e seguros" },
     ],
     oracle: [
-      { icon: <MessageSquare className="h-4 w-4 text-green-500" />, text: "Acesso ao chat da comunidade" },
-      { icon: <Rocket className="h-4 w-4 text-blue-500" />, text: "Descontos em taxas de swap e seguros" },
-      { icon: <Gift className="h-4 w-4 text-purple-500" />, text: "IA com mais comandos + canal alpha fechado" },
+      { icon: <MessageSquare className="h-4 w-4 text-success" />, text: "Acesso ao chat da comunidade" },
+      { icon: <Rocket className="h-4 w-4 text-primary" />, text: "Descontos em taxas de swap e seguros" },
+      { icon: <Gift className="h-4 w-4 text-primary" />, text: "IA com mais comandos + canal alpha fechado" },
     ],
     core_whale: [
-      { icon: <MessageSquare className="h-4 w-4 text-green-500" />, text: "Acesso ao chat da comunidade" },
-      { icon: <Rocket className="h-4 w-4 text-blue-500" />, text: "Descontos em taxas de swap e seguros" },
-      { icon: <Gift className="h-4 w-4 text-purple-500" />, text: "IA com mais comandos + canal alpha fechado" },
-      { icon: <Award className="h-4 w-4 text-amber-500" />, text: "Airdrops, early access, reuniões com os founders" },
+      { icon: <MessageSquare className="h-4 w-4 text-success" />, text: "Acesso ao chat da comunidade" },
+      { icon: <Rocket className="h-4 w-4 text-primary" />, text: "Descontos em taxas de swap e seguros" },
+      { icon: <Gift className="h-4 w-4 text-primary" />, text: "IA com mais comandos + canal alpha fechado" },
+      { icon: <Award className="h-4 w-4 text-warning" />, text: "Airdrops, early access, reuniões com os founders" },
     ]
   };
 

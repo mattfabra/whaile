@@ -130,12 +130,12 @@ export function CreateWETHWHAIPoolButton() {
             <span className="flex items-center gap-1">
               {poolExists ? (
                 <>
-                  <CheckCircle className="h-4 w-4 text-green-500" />
+                  <CheckCircle className="h-4 w-4 text-success" />
                   Pool Ativo
                 </>
               ) : (
                 <>
-                  <AlertCircle className="h-4 w-4 text-yellow-500" />
+                  <AlertCircle className="h-4 w-4 text-warning" />
                   Pool não criado
                 </>
               )}

@@ -61,11 +61,11 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
             </div>
             <div className="flex items-center justify-center space-x-2">
               {isPositiveChange ? (
-                <TrendingUp className="h-4 w-4 text-green-500" />
+                <TrendingUp className="h-4 w-4 text-success" />
               ) : (
-                <TrendingDown className="h-4 w-4 text-red-500" />
+                <TrendingDown className="h-4 w-4 text-destructive" />
               )}
-              <span className={`text-sm font-medium ${isPositiveChange ? 'text-green-500' : 'text-red-500'}`}>
+              <span className={`text-sm font-medium ${isPositiveChange ? 'text-success' : 'text-destructive'}`}>
                 {isPositiveChange ? '+' : ''}{portfolioChange.toFixed(2)}% (24h)
               </span>
             </div>

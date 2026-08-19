@@ -15,12 +15,12 @@ export const ContractStatus: React.FC = () => {
 
   const getStatusIcon = () => {
     if (isInitialized && isSupported) {
-      return <CheckCircle2 className="h-5 w-5 text-green-500" />;
+      return <CheckCircle2 className="h-5 w-5 text-success" />;
     }
     if (!isSupported) {
-      return <AlertCircle className="h-5 w-5 text-yellow-500" />;
+      return <AlertCircle className="h-5 w-5 text-warning" />;
     }
-    return <XCircle className="h-5 w-5 text-red-500" />;
+    return <XCircle className="h-5 w-5 text-destructive" />;
   };
 
   const getStatusText = () => {
@@ -72,16 +72,16 @@ export const ContractStatus: React.FC = () => {
         )}
 
         {!isSupported && (
-          <div className="rounded-lg bg-yellow-500/10 p-3">
-            <p className="text-sm text-yellow-700 dark:text-yellow-500">
+          <div className="rounded-lg bg-warning/10 p-3">
+            <p className="text-sm text-warning dark:text-warning">
               Whaile contracts are not deployed on this network. Please switch to a supported network or deploy the contracts.
             </p>
           </div>
         )}
 
         {isInitialized && isSupported && (
-          <div className="rounded-lg bg-green-500/10 p-3">
-            <p className="text-sm text-green-700 dark:text-green-500">
+          <div className="rounded-lg bg-success/10 p-3">
+            <p className="text-sm text-success dark:text-success">
               All contracts are initialized and ready to use.
             </p>
           </div>

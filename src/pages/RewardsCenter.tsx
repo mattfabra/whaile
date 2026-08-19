@@ -83,7 +83,7 @@ const RewardsCenter = () => {
           </Button>
         </div>
         
-        <Card className="mb-6 p-4 bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20">
+        <Card className="mb-6 p-4 bg-muted/30 border border-primary/20">
           <div className="flex items-center gap-3">
             <Gift className="h-5 w-5 text-primary" />
             <div>
@@ -113,7 +113,7 @@ const RewardsCenter = () => {
           <div className="space-y-6">
             <Card className="p-4">
               <div className="flex items-center gap-2 mb-4">
-                <Trophy className="h-5 w-5 text-amber-500" />
+                <Trophy className="h-5 w-5 text-warning" />
                 <h3 className="font-semibold">Comunidade em Destaque</h3>
               </div>
               

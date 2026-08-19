@@ -36,7 +36,7 @@ const SocialDashboard: React.FC = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-yellow-500" />
+                <Trophy className="h-5 w-5 text-warning" />
                 Top Traders
               </CardTitle>
             </CardHeader>
@@ -56,7 +56,7 @@ const SocialDashboard: React.FC = () => {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-lg font-bold text-green-500">
+                      <div className="text-lg font-bold text-success">
                         +${entry.totalPnL.toLocaleString()}
                       </div>
                       <Badge variant="outline">{entry.streak} streak</Badge>

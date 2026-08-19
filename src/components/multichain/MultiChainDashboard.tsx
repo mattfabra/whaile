@@ -135,7 +135,7 @@ export const MultiChainDashboard: React.FC = () => {
               <CardContent>
                 <p className="text-3xl font-bold">$12,345,678</p>
                 <p className="text-sm text-muted-foreground mt-2">
-                  <span className="text-green-500 inline-flex items-center">
+                  <span className="text-success inline-flex items-center">
                     <TrendingUp className="h-3 w-3 mr-1" />
                     +12.5%
                   </span>
@@ -152,7 +152,7 @@ export const MultiChainDashboard: React.FC = () => {
               <CardContent>
                 <p className="text-3xl font-bold">$2,456,789</p>
                 <p className="text-sm text-muted-foreground mt-2">
-                  <span className="text-red-500 inline-flex items-center">
+                  <span className="text-destructive inline-flex items-center">
                     <TrendingDown className="h-3 w-3 mr-1" />
                     -3.2%
                   </span>

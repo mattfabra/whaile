@@ -84,7 +84,7 @@ const TermsOfService: React.FC = () => {
             </Section>
 
             <Section title="6. Riscos">
-              <div className="bg-orange-500/10 border border-orange-500/30 p-4 rounded-lg space-y-2">
+              <div className="bg-warning/10 border border-warning/30 p-4 rounded-lg space-y-2">
                 <p className="font-semibold text-foreground">Aviso importante de risco:</p>
                 <ul className="list-disc pl-5 space-y-1">
                   <li>Criptoativos são de alto risco e alta volatilidade — você pode perder todo o valor investido.</li>

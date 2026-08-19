@@ -42,8 +42,8 @@ const MAX_LTV_UX = 0.50; // Whaile UX cap — máximo 50% do colateral
 
 const RISK_META: Record<LiquidationRisk, { label: string; color: string; icon: typeof Shield }> = {
   none:   { label: 'Sem dívida',  color: 'text-muted-foreground',                icon: Shield },
-  safe:   { label: 'Saudável',    color: 'text-green-500',                       icon: ShieldCheck },
-  warn:   { label: 'Atenção',     color: 'text-yellow-500',                      icon: ShieldAlert },
+  safe:   { label: 'Saudável',    color: 'text-success',                       icon: ShieldCheck },
+  warn:   { label: 'Atenção',     color: 'text-warning',                      icon: ShieldAlert },
   danger: { label: 'Risco alto',  color: 'text-destructive',                     icon: AlertTriangle },
 };
 
@@ -286,8 +286,8 @@ export function KaminoBorrowTab() {
           </div>
 
           {snapshot.liquidationRisk === 'warn' && (
-            <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 flex gap-2">
-              <ShieldAlert className="h-4 w-4 text-yellow-500 mt-0.5" />
+            <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 flex gap-2">
+              <ShieldAlert className="h-4 w-4 text-warning mt-0.5" />
               <p className="text-sm text-yellow-200">
                 Seu empréstimo está ficando próximo da liquidação. Considere pagar parte da dívida ou
                 adicionar mais garantia.
@@ -366,7 +366,7 @@ export function KaminoBorrowTab() {
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="font-semibold">Novo empréstimo com garantia</h4>
-          <Badge className="bg-green-500/15 text-green-600 border-green-500/30">Disponível</Badge>
+          <Badge className="bg-success/15 text-success border-success/30">Disponível</Badge>
         </div>
         <p className="text-sm text-muted-foreground">
           Deposite SOL ou USDC como garantia e receba USDC ou USDT emprestado via Kamino.
@@ -379,8 +379,8 @@ export function KaminoBorrowTab() {
           <div><span className="text-muted-foreground">Taxa Whaile:</span> <span className="font-medium">0,1% sobre valor emprestado</span></div>
         </div>
 
-        <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 flex gap-2">
-          <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0 mt-0.5" />
+        <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 flex gap-2">
+          <AlertTriangle className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
           <div className="text-xs text-yellow-200 space-y-1">
             <p className="font-semibold">Atenção: empréstimo com garantia tem risco.</p>
             <p>
@@ -495,8 +495,8 @@ export function KaminoBorrowTab() {
                   <span className="text-muted-foreground">Saúde estimada (HF):</span>
                   <span className={`font-semibold ${
                     !hypoHealthFactor ? '' :
-                    hypoHealthFactor < 1.3 ? 'text-yellow-500' :
-                    hypoHealthFactor < 1.05 ? 'text-destructive' : 'text-green-500'
+                    hypoHealthFactor < 1.3 ? 'text-warning' :
+                    hypoHealthFactor < 1.05 ? 'text-destructive' : 'text-success'
                   }`}>
                     {hypoHealthFactor ? hypoHealthFactor.toFixed(2) : '—'}
                   </span>

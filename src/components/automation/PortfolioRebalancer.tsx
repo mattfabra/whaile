@@ -145,16 +145,16 @@ export const PortfolioRebalancer: React.FC = () => {
 
   const getDeviationColor = (deviation: number) => {
     const abs = Math.abs(deviation);
-    if (abs >= 5) return 'text-red-500';
-    if (abs >= 3) return 'text-yellow-500';
-    return 'text-green-500';
+    if (abs >= 5) return 'text-destructive';
+    if (abs >= 3) return 'text-warning';
+    return 'text-success';
   };
 
   const getProgressColor = (deviation: number) => {
     const abs = Math.abs(deviation);
-    if (abs >= 5) return 'bg-red-500';
-    if (abs >= 3) return 'bg-yellow-500';
-    return 'bg-green-500';
+    if (abs >= 5) return 'bg-destructive';
+    if (abs >= 3) return 'bg-warning';
+    return 'bg-success';
   };
 
   return (
@@ -282,7 +282,7 @@ export const PortfolioRebalancer: React.FC = () => {
       {needsRebalancing && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-orange-600">Rebalancing Recommended</CardTitle>
+            <CardTitle className="text-warning">Rebalancing Recommended</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground mb-4">

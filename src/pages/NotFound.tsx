@@ -41,7 +41,7 @@ const NotFound = () => {
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="text-center p-8 max-w-lg">
         <div className="flex justify-center mb-4">
-          <AlertTriangle className="h-16 w-16 text-yellow-500" />
+          <AlertTriangle className="h-16 w-16 text-warning" />
         </div>
         <h1 className="text-6xl font-bold mb-4">404</h1>
         <div className="bg-muted/30 p-4 rounded-md mb-6">

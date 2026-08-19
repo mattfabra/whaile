@@ -56,10 +56,10 @@ export const ContractSecurityDashboard = () => {
   const getSeverityColor = (severity: SecurityIssue['severity']) => {
     switch (severity) {
       case 'critical': return 'text-destructive';
-      case 'high': return 'text-orange-500';
-      case 'medium': return 'text-yellow-500';
-      case 'low': return 'text-blue-500';
-      case 'info': return 'text-green-500';
+      case 'high': return 'text-warning';
+      case 'medium': return 'text-warning';
+      case 'low': return 'text-primary';
+      case 'info': return 'text-success';
     }
   };
 
@@ -102,9 +102,9 @@ export const ContractSecurityDashboard = () => {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-500';
-    if (score >= 60) return 'text-yellow-500';
-    if (score >= 40) return 'text-orange-500';
+    if (score >= 80) return 'text-success';
+    if (score >= 60) return 'text-warning';
+    if (score >= 40) return 'text-warning';
     return 'text-destructive';
   };
 
@@ -166,13 +166,13 @@ export const ContractSecurityDashboard = () => {
           </div>
         </Card>
 
-        <Card className="p-6 border-orange-500/50">
+        <Card className="p-6 border-warning/50">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-2xl font-bold text-orange-500">{highIssues}</div>
+              <div className="text-2xl font-bold text-warning">{highIssues}</div>
               <div className="text-sm text-muted-foreground">High Severity</div>
             </div>
-            <AlertTriangle className="h-8 w-8 text-orange-500" />
+            <AlertTriangle className="h-8 w-8 text-warning" />
           </div>
         </Card>
       </div>
@@ -222,19 +222,19 @@ export const ContractSecurityDashboard = () => {
                   <div className="text-xs text-muted-foreground">Critical</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold text-orange-500">{report.highIssues}</div>
+                  <div className="text-2xl font-bold text-warning">{report.highIssues}</div>
                   <div className="text-xs text-muted-foreground">High</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold text-yellow-500">{report.mediumIssues}</div>
+                  <div className="text-2xl font-bold text-warning">{report.mediumIssues}</div>
                   <div className="text-xs text-muted-foreground">Medium</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold text-blue-500">{report.lowIssues}</div>
+                  <div className="text-2xl font-bold text-primary">{report.lowIssues}</div>
                   <div className="text-xs text-muted-foreground">Low</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-bold text-green-500">{report.infoIssues}</div>
+                  <div className="text-2xl font-bold text-success">{report.infoIssues}</div>
                   <div className="text-xs text-muted-foreground">Info</div>
                 </div>
               </div>
@@ -269,7 +269,7 @@ export const ContractSecurityDashboard = () => {
               <h4 className="font-semibold">Security Issues</h4>
               {report.issues.length === 0 ? (
                 <Card className="p-6 text-center text-muted-foreground">
-                  <CheckCircle className="h-12 w-12 mx-auto mb-2 text-green-500" />
+                  <CheckCircle className="h-12 w-12 mx-auto mb-2 text-success" />
                   <p>Nenhum issue detectado</p>
                 </Card>
               ) : (

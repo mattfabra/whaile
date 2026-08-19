@@ -87,7 +87,7 @@ export const PerformanceHistoryChart = ({ data }: PerformanceHistoryChartProps) 
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground mb-1">Retorno do Período</p>
-            <p className={`font-semibold ${isPositiveTrend ? 'text-green-500' : 'text-red-500'}`}>
+            <p className={`font-semibold ${isPositiveTrend ? 'text-success' : 'text-destructive'}`}>
               {data.length > 0 ? formatPercent(data[data.length - 1].cumulativeReturn) : '-'}
             </p>
           </div>

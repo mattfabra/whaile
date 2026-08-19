@@ -97,7 +97,7 @@ export const RouteVisualization: React.FC<RouteVisualizationProps> = ({
 
       {/* Multi-Hop Warning */}
       {isMultiHop && (
-        <div className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 p-2 rounded">
+        <div className="text-xs text-warning dark:text-warning bg-amber-50 dark:bg-amber-900/20 p-2 rounded">
           ℹMulti-hop routes may have higher gas costs and cumulative slippage. Consider if a direct route becomes available.
         </div>
       )}

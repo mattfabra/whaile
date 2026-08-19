@@ -133,15 +133,15 @@ export const ActivityLogs = () => {
 
   const getEventIcon = (eventName: string) => {
     if (eventName.includes('failed') || eventName.includes('error')) {
-      return <XCircle className="h-4 w-4 text-red-500" />;
+      return <XCircle className="h-4 w-4 text-destructive" />;
     }
     if (eventName.includes('suspicious') || eventName.includes('alert')) {
-      return <AlertCircle className="h-4 w-4 text-orange-500" />;
+      return <AlertCircle className="h-4 w-4 text-warning" />;
     }
     if (eventName.includes('success') || eventName.includes('verified')) {
-      return <CheckCircle className="h-4 w-4 text-green-500" />;
+      return <CheckCircle className="h-4 w-4 text-success" />;
     }
-    return <Info className="h-4 w-4 text-blue-500" />;
+    return <Info className="h-4 w-4 text-primary" />;
   };
 
   const getEventBadge = (eventName: string) => {

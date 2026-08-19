@@ -69,14 +69,14 @@ export const PortfolioChartTooltipModern = ({
       {currentIndex > 0 && (
         <div className="flex items-center gap-2">
           {isPositive ? (
-            <TrendingUp className="w-4 h-4 text-green-500" />
+            <TrendingUp className="w-4 h-4 text-success" />
           ) : (
-            <TrendingDown className="w-4 h-4 text-red-500" />
+            <TrendingDown className="w-4 h-4 text-destructive" />
           )}
           <div>
             <p className="text-xs text-muted-foreground">Variação</p>
             <p className={`text-sm font-semibold ${
-              isPositive ? 'text-green-500' : 'text-red-500'
+              isPositive ? 'text-success' : 'text-destructive'
             }`}>
               {isPositive ? '+' : ''}{percentageChange.toFixed(2)}%
             </p>

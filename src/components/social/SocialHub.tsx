@@ -275,7 +275,7 @@ export const SocialHub: React.FC = () => {
                         <div className="grid grid-cols-4 gap-4 text-sm">
                           <div>
                             <div className="text-muted-foreground">Prize Pool</div>
-                            <div className="font-medium text-green-600">${comp.prize.toLocaleString()}</div>
+                            <div className="font-medium text-success">${comp.prize.toLocaleString()}</div>
                           </div>
                           <div>
                             <div className="text-muted-foreground">Participants</div>
@@ -313,7 +313,7 @@ export const SocialHub: React.FC = () => {
                           <div>
                             <div className="font-medium flex items-center gap-2">
                               {portfolio.title}
-                              {portfolio.performance > 50 && <Crown className="h-4 w-4 text-yellow-500" />}
+                              {portfolio.performance > 50 && <Crown className="h-4 w-4 text-warning" />}
                             </div>
                             <div className="text-sm text-muted-foreground">
                               by @{portfolio.username} • {portfolio.followers.toLocaleString()} followers
@@ -321,7 +321,7 @@ export const SocialHub: React.FC = () => {
                             <div className="text-sm mt-1">{portfolio.description}</div>
                           </div>
                           <div className="text-right">
-                            <div className="text-lg font-bold text-green-600">
+                            <div className="text-lg font-bold text-success">
                               +{portfolio.performance}%
                             </div>
                             <div className="text-sm text-muted-foreground">Performance</div>
@@ -405,7 +405,7 @@ export const SocialHub: React.FC = () => {
                           </div>
                           <div>
                             <div className="text-muted-foreground">YTD Performance</div>
-                            <div className="font-medium text-green-600">+{fund.performanceYTD}%</div>
+                            <div className="font-medium text-success">+{fund.performanceYTD}%</div>
                           </div>
                         </div>
 

@@ -71,11 +71,11 @@ export const TransactionMonitor = ({ transactions, onRemove }: TransactionMonito
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'pending':
-        return <Loader2 className="h-4 w-4 animate-spin text-yellow-500" />;
+        return <Loader2 className="h-4 w-4 animate-spin text-warning" />;
       case 'confirmed':
-        return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+        return <CheckCircle2 className="h-4 w-4 text-success" />;
       case 'failed':
-        return <XCircle className="h-4 w-4 text-red-500" />;
+        return <XCircle className="h-4 w-4 text-destructive" />;
       default:
         return null;
     }

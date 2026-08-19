@@ -82,7 +82,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
   const canSubmit = username.trim().length >= MIN_LENGTH && usernameStatus === 'available' && !isLoading;
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="w-full max-w-md space-y-8 animate-fade-in">
         {/* Header */}
         <div className="text-center space-y-3">
@@ -114,7 +114,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
                 onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))}
                 placeholder="ex: crypto_whale"
                 className={`text-lg pr-10 ${
-                  usernameStatus === 'available' ? 'border-green-500 focus-visible:ring-green-500' :
+                  usernameStatus === 'available' ? 'border-success focus-visible:ring-green-500' :
                   usernameStatus === 'taken' || usernameStatus === 'invalid' ? 'border-destructive focus-visible:ring-destructive' : ''
                 }`}
                 maxLength={MAX_LENGTH}
@@ -123,7 +123,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
                 {usernameStatus === 'checking' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-                {usernameStatus === 'available' && <CheckCircle className="h-4 w-4 text-green-500" />}
+                {usernameStatus === 'available' && <CheckCircle className="h-4 w-4 text-success" />}
                 {(usernameStatus === 'taken' || usernameStatus === 'invalid') && <XCircle className="h-4 w-4 text-destructive" />}
               </div>
             </div>
@@ -135,7 +135,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
                 <p className="text-xs text-destructive">Este nome de usuário já está em uso</p>
               )}
               {usernameStatus === 'available' && (
-                <p className="text-xs text-green-500">Nome de usuário disponível!</p>
+                <p className="text-xs text-success">Nome de usuário disponível!</p>
               )}
               {usernameStatus === 'idle' && username.length === 0 && (
                 <p className="text-xs text-muted-foreground">Letras, números e underline (_). 3-20 caracteres.</p>

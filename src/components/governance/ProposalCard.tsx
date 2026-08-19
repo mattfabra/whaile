@@ -33,11 +33,11 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
   const getStatusBadge = () => {
     switch (state) {
       case 'Active':
-        return <Badge variant="default" className="bg-blue-500">Active</Badge>;
+        return <Badge variant="default" className="bg-primary">Active</Badge>;
       case 'Passed':
-        return <Badge variant="default" className="bg-green-500">Passed</Badge>;
+        return <Badge variant="default" className="bg-success">Passed</Badge>;
       case 'Executed':
-        return <Badge variant="default" className="bg-purple-500">Executed</Badge>;
+        return <Badge variant="default" className="bg-primary">Executed</Badge>;
       case 'Rejected':
         return <Badge variant="destructive">Rejected</Badge>;
       default:
@@ -74,7 +74,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <CheckCircle2 className="h-4 w-4 text-success" />
                 <span>For</span>
               </div>
               <span className="font-medium">{formatVotes(proposal.votesFor)} ({forPercentage.toFixed(1)}%)</span>
@@ -86,7 +86,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-red-500" />
+                <XCircle className="h-4 w-4 text-destructive" />
                 <span>Against</span>
               </div>
               <span className="font-medium">{formatVotes(proposal.votesAgainst)} ({againstPercentage.toFixed(1)}%)</span>

@@ -72,27 +72,27 @@ export const VotingInterface = ({
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="flex items-center">
-                <ThumbsUp className="h-4 w-4 mr-1 text-green-600" />
+                <ThumbsUp className="h-4 w-4 mr-1 text-success" />
                 A Favor
               </span>
               <span className="font-semibold">
                 {parseFloat(forVotes).toFixed(2)} ({forPercentage.toFixed(1)}%)
               </span>
             </div>
-            <Progress value={forPercentage} className="h-2 [&>div]:bg-green-600" />
+            <Progress value={forPercentage} className="h-2 [&>div]:bg-success" />
           </div>
 
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="flex items-center">
-                <ThumbsDown className="h-4 w-4 mr-1 text-red-600" />
+                <ThumbsDown className="h-4 w-4 mr-1 text-destructive" />
                 Contra
               </span>
               <span className="font-semibold">
                 {parseFloat(againstVotes).toFixed(2)} ({againstPercentage.toFixed(1)}%)
               </span>
             </div>
-            <Progress value={againstPercentage} className="h-2 [&>div]:bg-red-600" />
+            <Progress value={againstPercentage} className="h-2 [&>div]:bg-destructive" />
           </div>
 
           <div>
@@ -143,7 +143,7 @@ export const VotingInterface = ({
                 variant="outline"
                 onClick={() => handleVote(VoteType.For)}
                 disabled={isLoading}
-                className="border-green-600 text-green-600 hover:bg-green-600 hover:text-white"
+                className="border-success text-success hover:bg-success hover:text-white"
               >
                 {isLoading && selectedVote === VoteType.For ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -159,7 +159,7 @@ export const VotingInterface = ({
                 variant="outline"
                 onClick={() => handleVote(VoteType.Against)}
                 disabled={isLoading}
-                className="border-red-600 text-red-600 hover:bg-red-600 hover:text-white"
+                className="border-destructive text-destructive hover:bg-destructive hover:text-white"
               >
                 {isLoading && selectedVote === VoteType.Against ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

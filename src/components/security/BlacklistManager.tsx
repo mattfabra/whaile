@@ -56,7 +56,7 @@ export const BlacklistManager: React.FC<BlacklistManagerProps> = ({ onUpdate }) 
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-red-500" />
+          <AlertTriangle className="h-5 w-5 text-destructive" />
           Blocked Addresses
         </CardTitle>
         <CardDescription>Manage your blacklist of blocked addresses</CardDescription>
@@ -106,8 +106,8 @@ export const BlacklistManager: React.FC<BlacklistManagerProps> = ({ onUpdate }) 
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-red-500" />
-                      <p className="font-medium text-red-600 dark:text-red-400">Blocked</p>
+                      <AlertTriangle className="h-4 w-4 text-destructive" />
+                      <p className="font-medium text-destructive dark:text-destructive">Blocked</p>
                       {getSourceBadge(addr.source)}
                     </div>
                     <p className="text-sm text-muted-foreground font-mono mt-1">{addr.address}</p>

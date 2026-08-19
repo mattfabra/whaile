@@ -9,7 +9,7 @@ const AdvancedTrading = () => {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+          <h1 className="text-3xl font-bold text-foreground">
             Advanced Trading
           </h1>
           <p className="text-muted-foreground">

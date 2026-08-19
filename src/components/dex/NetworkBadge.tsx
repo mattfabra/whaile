@@ -38,12 +38,12 @@ export function NetworkBadge() {
           variant="outline"
           className={cn(
             "gap-2 font-medium",
-            isTestnet ? "border-orange-500/50 bg-orange-500/10" : "border-green-500/50 bg-green-500/10"
+            isTestnet ? "border-warning/50 bg-warning/10" : "border-success/50 bg-success/10"
           )}
         >
           <Circle className={cn(
             "h-2 w-2 fill-current",
-            isTestnet ? "text-orange-500" : "text-green-500"
+            isTestnet ? "text-warning" : "text-success"
           )} />
           <span className="text-sm">{getNetworkIcon(currentNetwork.name)}</span>
           <span className="hidden sm:inline">{currentNetwork.name}</span>
@@ -82,12 +82,12 @@ export function NetworkBadge() {
             >
               <Circle className={cn(
                 "h-2 w-2 fill-current",
-                networkIsTestnet ? "text-orange-500" : "text-green-500"
+                networkIsTestnet ? "text-warning" : "text-success"
               )} />
               <span className="text-sm">{getNetworkIcon(network.name)}</span>
               <span className="flex-1">{network.name}</span>
               {networkIsTestnet && (
-                <Badge variant="outline" className="text-xs border-orange-500/50">
+                <Badge variant="outline" className="text-xs border-warning/50">
                   Testnet
                 </Badge>
               )}

@@ -75,7 +75,7 @@ export const GenericInvestModal = ({
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Investimento realizado!</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
-            <CheckCircle2 className="h-12 w-12 text-green-500" />
+            <CheckCircle2 className="h-12 w-12 text-success" />
             <p className="text-sm text-muted-foreground">{successText}</p>
             <Button onClick={() => onOpenChange(false)} className="w-full">Fechar</Button>
           </div>
@@ -107,11 +107,11 @@ export const GenericInvestModal = ({
               <div className="space-y-1">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Em 6 meses:</span>
-                  <span className="font-medium text-green-600">+{formatBrl(yield6m)} USDC</span>
+                  <span className="font-medium text-success">+{formatBrl(yield6m)} USDC</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Em 1 ano:</span>
-                  <span className="font-medium text-green-600">+{formatBrl(yield1y)} USDC</span>
+                  <span className="font-medium text-success">+{formatBrl(yield1y)} USDC</span>
                 </div>
                 <div className="flex justify-between border-t pt-1">
                   <span className="text-muted-foreground">Em 1 ano (total):</span>

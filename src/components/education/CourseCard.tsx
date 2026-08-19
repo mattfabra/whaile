@@ -25,7 +25,7 @@ export const CourseCard = ({
 }: CourseCardProps) => {
   return (
     <Card key={course.id} className="overflow-hidden">
-      <div className="h-40 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+      <div className="h-40 bg-muted/30 flex items-center justify-center">
         <BookOpen className="h-12 w-12 text-primary" />
       </div>
       <div className="p-4">

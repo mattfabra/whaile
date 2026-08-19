@@ -359,7 +359,7 @@ export function KaminoLendingTab() {
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold">Emprestar {tokenInfo.label}</h4>
-                <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+                <Badge className="bg-success/15 text-success border-success/30 hover:bg-success/20">
                   <TrendingUp className="h-3 w-3 mr-1" />Ativo
                 </Badge>
               </div>

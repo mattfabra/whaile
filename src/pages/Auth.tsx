@@ -266,13 +266,13 @@ export default function Auth() {
 
   const getPasswordStrengthColor = () => {
     if (passwordStrength.score <= 1) return 'bg-destructive';
-    if (passwordStrength.score === 2) return 'bg-yellow-500';
-    if (passwordStrength.score === 3) return 'bg-blue-500';
-    return 'bg-green-500';
+    if (passwordStrength.score === 2) return 'bg-warning';
+    if (passwordStrength.score === 3) return 'bg-primary';
+    return 'bg-success';
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-2xl space-y-6">
         {/* Back Button */}
         <Button

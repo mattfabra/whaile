@@ -28,7 +28,7 @@ export const LeaderboardCard: React.FC<LeaderboardCardProps> = ({ users, current
               {user.tier && renderTierBadge(user.tier, "xs")}
             </div>
           </div>
-          <Badge className={user.tier === 'core_whale' ? "bg-gradient-to-r from-amber-400 to-amber-500" : ""}>
+          <Badge className={user.tier === 'core_whale' ? "bg-warning" : ""}>
             {user.points} pts
           </Badge>
         </div>

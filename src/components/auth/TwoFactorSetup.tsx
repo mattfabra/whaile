@@ -223,7 +223,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
         {step === 'backup' && (
           <div className="space-y-4">
             <Alert>
-              <CheckCircle className="h-4 w-4 text-green-500" />
+              <CheckCircle className="h-4 w-4 text-success" />
               <AlertDescription>
                 2FA ativado com sucesso! Guarde seus códigos de backup em um local seguro.
               </AlertDescription>

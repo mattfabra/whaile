@@ -14,9 +14,9 @@ interface RiskAnalysisCardProps {
 
 export const RiskAnalysisCard = (props: RiskAnalysisCardProps) => {
   const getRiskLevel = (score: number) => {
-    if (score >= 80) return { label: 'Baixo', variant: 'default' as const, color: 'text-green-500' };
-    if (score >= 60) return { label: 'Médio', variant: 'secondary' as const, color: 'text-yellow-500' };
-    return { label: 'Alto', variant: 'destructive' as const, color: 'text-red-500' };
+    if (score >= 80) return { label: 'Baixo', variant: 'default' as const, color: 'text-success' };
+    if (score >= 60) return { label: 'Médio', variant: 'secondary' as const, color: 'text-warning' };
+    return { label: 'Alto', variant: 'destructive' as const, color: 'text-destructive' };
   };
 
   const overallRisk = getRiskLevel(props.overallScore);
@@ -78,10 +78,10 @@ export const RiskAnalysisCard = (props: RiskAnalysisCardProps) => {
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                <AlertTriangle className="w-4 h-4 text-warning" />
                 Risco de Concentração
               </span>
-              <span className="text-sm font-bold text-yellow-500">
+              <span className="text-sm font-bold text-warning">
                 {props.concentrationRisk.toFixed(0)}%
               </span>
             </div>
@@ -95,10 +95,10 @@ export const RiskAnalysisCard = (props: RiskAnalysisCardProps) => {
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-500" />
+                <AlertTriangle className="w-4 h-4 text-destructive" />
                 Risco de Volatilidade
               </span>
-              <span className="text-sm font-bold text-red-500">
+              <span className="text-sm font-bold text-destructive">
                 {props.volatilityRisk.toFixed(0)}%
               </span>
             </div>

@@ -54,7 +54,7 @@ export const PurchaseForm: React.FC<PurchaseFormProps> = ({
           </span>
         </div>
         {!getPriceBySymbol(safeSymbol) && (
-          <div className="text-xs text-yellow-600 mt-1">
+          <div className="text-xs text-warning mt-1">
             Preço offline - será atualizado automaticamente
           </div>
         )}

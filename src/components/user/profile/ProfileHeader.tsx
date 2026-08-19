@@ -15,7 +15,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     <div className="text-center space-y-4">
       {/* Avatar */}
       <Avatar className="h-24 w-24 mx-auto border-2 border-primary/30">
-        <AvatarFallback className="text-5xl bg-gradient-to-br from-primary/10 to-primary/5">
+        <AvatarFallback className="text-5xl bg-muted/30">
           {profile?.preferences?.emoji || "👤"}
         </AvatarFallback>
       </Avatar>
@@ -26,7 +26,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         
         {/* Connection Status */}
         <div className="flex items-center justify-center gap-2">
-          <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-muted-foreground'}`} />
+          <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-success' : 'bg-muted-foreground'}`} />
           <p className="text-sm text-muted-foreground">
             {isConnected ? "Carteira Conectada" : "Carteira Desconectada"}
           </p>

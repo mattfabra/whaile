@@ -64,7 +64,7 @@ export const PriceChart: React.FC<PriceChartProps> = ({ tokenSymbol }) => {
               <span className="text-3xl font-bold">
                 ${formatCurrency(currentPrice, 2)}
               </span>
-              <div className={`flex items-center gap-1 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
+              <div className={`flex items-center gap-1 ${isPositive ? 'text-success' : 'text-destructive'}`}>
                 {isPositive ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
                 <span className="font-medium">
                   {isPositive ? '+' : ''}{priceChange.toFixed(2)}%
@@ -130,11 +130,11 @@ export const PriceChart: React.FC<PriceChartProps> = ({ tokenSymbol }) => {
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-muted-foreground">High:</span>
-                          <span className="font-medium text-green-500">${formatCurrency(data.high, 2)}</span>
+                          <span className="font-medium text-success">${formatCurrency(data.high, 2)}</span>
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-muted-foreground">Low:</span>
-                          <span className="font-medium text-red-500">${formatCurrency(data.low, 2)}</span>
+                          <span className="font-medium text-destructive">${formatCurrency(data.low, 2)}</span>
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-muted-foreground">Close:</span>

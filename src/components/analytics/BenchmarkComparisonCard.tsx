@@ -46,7 +46,7 @@ export const BenchmarkComparisonCard = ({ benchmarks, portfolioReturn }: Benchma
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-muted-foreground text-xs mb-1">Retorno</p>
-                  <div className={`font-semibold flex items-center gap-1 ${benchmark.return >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                  <div className={`font-semibold flex items-center gap-1 ${benchmark.return >= 0 ? 'text-success' : 'text-destructive'}`}>
                     {benchmark.return >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                     {formatPercent(benchmark.return)}
                   </div>
@@ -75,7 +75,7 @@ export const BenchmarkComparisonCard = ({ benchmarks, portfolioReturn }: Benchma
               <div className="pt-2 border-t">
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-muted-foreground">vs Seu Portfolio:</span>
-                  <span className={`font-semibold ${portfolioReturn >= benchmark.return ? 'text-green-500' : 'text-red-500'}`}>
+                  <span className={`font-semibold ${portfolioReturn >= benchmark.return ? 'text-success' : 'text-destructive'}`}>
                     {portfolioReturn >= benchmark.return ? '+' : ''}{(portfolioReturn - benchmark.return).toFixed(2)}%
                   </span>
                 </div>

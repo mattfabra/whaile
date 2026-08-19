@@ -61,7 +61,7 @@ export const HomeGreeting: React.FC = () => {
           <div className="text-4xl font-extrabold text-primary tracking-tight">
             {formatBRL(valueBrl)}
           </div>
-          <div className={`text-sm font-bold mt-1 ${isPositive ? "text-green-500" : "text-red-500"}`}>
+          <div className={`text-sm font-bold mt-1 ${isPositive ? "text-success" : "text-destructive"}`}>
             {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
           </div>
         </>
