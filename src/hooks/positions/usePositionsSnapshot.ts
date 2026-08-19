@@ -65,8 +65,10 @@ export interface PositionsSnapshot {
     solEquivalent: number;
     principalSol: number;
     earningsSol: number;
-    /** Principal investido em USD (principalSol × preço SOL) — igual ao card */
+    /** Principal investido em USD (derivado da base em reais congelada) — igual ao card */
     investedUsd: number;
+    /** "Investido" em reais CONGELADO — exatamente o número do card de Posições */
+    investedBrl: number | null;
     /** Valor de mercado atual em USD — igual ao card */
     currentUsd: number;
     /** Variação real COM SINAL (mercado − investido) — igual ao card */
