@@ -274,7 +274,14 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const apy = STAKING_APY.classic;
       const onChainEarn = Math.max(0, staking.classicEarnings || 0);
       const principalSol = staking.classicPrincipalSol || 0;
-      const investedUsd = principalSol * px;
+      const investedRaw = principalSol * px;
+      const investedBrl = resolveInvestedBrl(
+        address,
+        "staking:classic",
+        staking.classicInvestedBrl ?? null,
+        rate && investedRaw > 0 ? investedRaw * rate : null,
+      );
+      const investedUsd = investedBrl && rate ? investedBrl / rate : investedRaw;
       const currentUsd = staking.classicSolEquivalent * px;
       // Idêntico ao card de Posições: variação real COM SINAL.
       const variationUsd = investedUsd > 0 ? currentUsd - investedUsd : onChainEarn * px;
@@ -287,6 +294,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         principalSol,
         earningsSol: onChainEarn,
         investedUsd,
+        investedBrl,
         currentUsd,
         variationUsd,
         firstDepositAt,
@@ -294,6 +302,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         apy,
       });
     }
+
     if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
       const firstDepositAt =
         getStickyDate(address, "staking:premium", staking.premiumFirstDepositAt) ??
