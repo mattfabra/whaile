@@ -86,9 +86,9 @@ export const LendingPositionCard = ({
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Rendimento acumulado</span>
-          <div className="font-semibold text-accent">+{fmtNum(accumulatedYield)} {label}</div>
+          <div className="font-semibold text-success">+{fmtNum(accumulatedYield)} {label}</div>
           {brlRate && (
-            <span className="text-xs text-accent">+{fmtBrl(yieldUsd * brlRate)}</span>
+            <span className="text-xs text-success">+{fmtBrl(yieldUsd * brlRate)}</span>
           )}
         </div>
         <div>
@@ -97,7 +97,7 @@ export const LendingPositionCard = ({
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Projeção em 1 ano</span>
-          <div className="font-semibold text-accent">+{fmtNum(projectionOneYear)} {label}</div>
+          <div className="font-semibold text-success">+{fmtNum(projectionOneYear)} {label}</div>
         </div>
       </div>
 

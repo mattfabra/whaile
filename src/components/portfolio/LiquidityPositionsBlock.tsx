@@ -88,14 +88,14 @@ export const LiquidityPositionsBlock: React.FC = () => {
                   {fmt(p.currentA)} {p.tokenASymbol} + {fmt(p.currentB)} {p.tokenBSymbol}
                 </p>
                 {hasEarnings && (
-                  <p className="text-[11px] text-accent mt-0.5">
+                  <p className="text-[11px] text-success mt-0.5">
                     Rendimento: +{fmt(p.earningsA, 6)} {p.tokenASymbol} • +{fmt(p.earningsB, 6)} {p.tokenBSymbol}
                   </p>
                 )}
               </div>
               <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(currentUsd)}</p>
-                <p className={`text-xs ${hasEarnings ? "text-accent" : "text-muted-foreground"}`}>
+                <p className={`text-xs ${hasEarnings ? "text-success" : "text-muted-foreground"}`}>
                   {hasEarnings ? `+${fmtMoney(earningsUsd)}` : "Rendimento: R$ 0,00"}
                 </p>
               </div>

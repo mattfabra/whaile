@@ -309,7 +309,7 @@ export function KaminoLendingTab() {
                         {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
                       </p>
                       {p.earningsAmount > 0 && (
-                        <p className="text-xs text-accent">
+                        <p className="text-xs text-success">
                           Rendimento acumulado: +{p.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
                           {' '}({formatBrl(p.earningsAmount * priceUsd * brl)})
                         </p>

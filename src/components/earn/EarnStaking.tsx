@@ -199,7 +199,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       return <span className="text-xs text-muted-foreground italic">Calculando...</span>;
     }
     if (earnings > 0) {
-      return <span className="text-sm font-semibold text-accent">+{earnings.toFixed(4)} SOL</span>;
+      return <span className="text-sm font-semibold text-success">+{earnings.toFixed(4)} SOL</span>;
     }
     return <span className="text-sm font-semibold text-muted-foreground">0.0000 SOL</span>;
   };
@@ -334,15 +334,15 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-center">
                   <p className="text-xs text-muted-foreground">Em 1 mês</p>
-                  <p className="text-sm font-bold text-accent">+{stakingSimulation.gain1m.toFixed(4)} SOL</p>
+                  <p className="text-sm font-bold text-success">+{stakingSimulation.gain1m.toFixed(4)} SOL</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-muted-foreground">Em 6 meses</p>
-                  <p className="text-sm font-bold text-accent">+{stakingSimulation.gain6m.toFixed(4)} SOL</p>
+                  <p className="text-sm font-bold text-success">+{stakingSimulation.gain6m.toFixed(4)} SOL</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-muted-foreground">Em 1 ano</p>
-                  <p className="text-sm font-bold text-accent">+{stakingSimulation.gain1y.toFixed(4)} SOL</p>
+                  <p className="text-sm font-bold text-success">+{stakingSimulation.gain1y.toFixed(4)} SOL</p>
                 </div>
               </div>
               {stakingSimulation.brlEquivalent !== null && (
