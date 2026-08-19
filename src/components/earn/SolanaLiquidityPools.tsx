@@ -61,7 +61,7 @@ export const SolanaLiquidityPools = () => {
           <div className="flex items-start gap-3">
             <ArrowDownUp className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Forneça liquidez para que outros usuários possam fazer trocas. Informe quanto quer investir em reais — o sistema converte automaticamente para o par escolhido e você ganha uma parte de cada troca.
+              Forneça liquidez para que outros usuários possam fazer trocas. Informe quanto quer investir em reais, o sistema converte automaticamente para o par escolhido e você ganha uma parte de cada troca.
             </p>
           </div>
         </CardContent>

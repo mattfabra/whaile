@@ -87,7 +87,7 @@ const TermsOfService: React.FC = () => {
               <div className="bg-warning/10 border border-warning/30 p-4 rounded-lg space-y-2">
                 <p className="font-semibold text-foreground">Aviso importante de risco:</p>
                 <ul className="list-disc pl-5 space-y-1">
-                  <li>Criptoativos são de alto risco e alta volatilidade — você pode perder todo o valor investido.</li>
+                  <li>Criptoativos são de alto risco e alta volatilidade, você pode perder todo o valor investido.</li>
                   <li>Rentabilidade passada não garante rentabilidade futura. APYs exibidos são estimativas de terceiros e podem variar.</li>
                   <li>Protocolos DeFi (Meteora, Kamino, Jito, BlazeStake, Ondo, Paxos, Backed, Jupiter) possuem riscos próprios de smart contract, oráculo e liquidez.</li>
                   <li>Em pools de liquidez existe risco de <em>impermanent loss</em>.</li>

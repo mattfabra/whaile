@@ -38,7 +38,7 @@ import {
 import { calculateBorrowFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 
-const MAX_LTV_UX = 0.50; // Whaile UX cap — máximo 50% do colateral
+const MAX_LTV_UX = 0.50; // Whaile UX cap, máximo 50% do colateral
 
 const RISK_META: Record<LiquidationRisk, { label: string; color: string; icon: typeof Shield }> = {
   none:   { label: 'Sem dívida',  color: 'text-muted-foreground',                icon: Shield },

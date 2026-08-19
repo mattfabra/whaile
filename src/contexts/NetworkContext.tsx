@@ -4,7 +4,7 @@ import { getNetworkService, NetworkConfig, SUPPORTED_NETWORKS } from '@/services
 interface NetworkContextType {
   currentNetwork: NetworkConfig;
   currentNetworkKey: string;
-  provider: any; // Compatibilidade — usar getNetworkService().getConnection() para Solana
+  provider: any; // Compatibilidade, usar getNetworkService().getConnection() para Solana
   chainId: number;
   switchNetwork: (networkKey: string) => Promise<boolean>;
   allNetworks: NetworkConfig[];

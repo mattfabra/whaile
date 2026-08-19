@@ -55,7 +55,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
     try {
       const ok = await Promise.race([onConfirm(position.poolKey as LiquidityPoolKey), hardTimeout]);
       if (timedOut) {
-        toast.info('A transação pode ter sido concluída — verifique sua carteira em alguns segundos.', { duration: 8000 });
+        toast.info('A transação pode ter sido concluída, verifique sua carteira em alguns segundos.', { duration: 8000 });
         onClose();
         return;
       }

@@ -197,7 +197,7 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
             <p className="text-xs text-foreground">
               <span className="font-semibold">Reinvestimento automático ativo.</span>{' '}
               <span className="text-muted-foreground">
-                Sempre que abrir a Whaile, seu rendimento é reinvestido — gerando juros sobre juros.
+                Sempre que abrir a Whaile, seu rendimento é reinvestido, gerando juros sobre juros.
               </span>
             </p>
           </div>

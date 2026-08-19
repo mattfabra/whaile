@@ -53,7 +53,7 @@ export const AlfredFloatingWidget: React.FC = () => {
         >
           <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
             <span className="text-sm font-semibold text-foreground truncate">
-              Alfred — Seu Assistente Financeiro
+              Alfred, Seu Assistente Financeiro
             </span>
             <div className="flex items-center gap-1 shrink-0">
               <Button

@@ -58,7 +58,7 @@ const Staking = () => {
       <div className="mb-6">
         <h1 className="text-3xl font-bold mb-2">Earn</h1>
         <p className="text-muted-foreground">
-          Rendimentos e Liquidez — ganhe com seus ativos
+          Rendimentos e Liquidez, ganhe com seus ativos
         </p>
       </div>
 

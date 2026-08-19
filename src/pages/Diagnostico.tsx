@@ -174,7 +174,7 @@ const Diagnostico = () => {
             <li>Staking Clássico (bSOL): depositar o mínimo, conferir principal e rendimento, resgatar.</li>
             <li>Staking Premium (jitoSOL): mesmo roteiro.</li>
             <li>Liquidez Zap-In: R$ 80 num par suportado, conferir os passos dos swaps, retirar.</li>
-            <li>Renda Real: Dólar Rendendo, Crédito Privado e Ouro Digital — investir e resgatar.</li>
+            <li>Renda Real: Dólar Rendendo, Crédito Privado e Ouro Digital, investir e resgatar.</li>
             <li>Ações tokenizadas: comprar e vender uma xStock.</li>
             <li>Alfred texto: pedir cada operação e conferir valor no modal e botão clicável.</li>
             <li>Alfred voz: mesma coisa por voz, conferir áudio e interrupção.</li>

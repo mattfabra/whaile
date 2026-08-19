@@ -599,7 +599,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                             <AlertDialogDescription>
                               Use esta opção apenas se este card não corresponde a nenhuma posição ativa
                               (por exemplo, foi um resgate que ficou preso). A remoção apenas apaga o
-                              registro visual — não movimenta fundos.
+                              registro visual, não movimenta fundos.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -673,7 +673,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         )}
       </section>
 
-      {/* RWA — Minha Renda Real (sempre visível, igual às outras seções) */}
+      {/* RWA, Minha Renda Real (sempre visível, igual às outras seções) */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Landmark className="h-4 w-4 text-primary" />

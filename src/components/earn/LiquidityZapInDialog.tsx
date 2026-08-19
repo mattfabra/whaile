@@ -338,7 +338,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
     if (effectiveBrl > 0 && effectiveBrl < LIQUIDITY_MIN_HARD_BRL)
-      return `Depois da reserva de rede sobrariam ${fmtBrl(effectiveBrl)} — abaixo do mínimo de ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
+      return `Depois da reserva de rede sobrariam ${fmtBrl(effectiveBrl)}, abaixo do mínimo de ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
     if (!balanceValidation.ok) return balanceMessage;
 
     if (hasPreviewErrors) return previewErrors[0];
@@ -395,7 +395,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
 
 
-          {/* Source selector — inline buttons (no portal) */}
+          {/* Source selector, inline buttons (no portal) */}
           <div>
             <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
             <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>

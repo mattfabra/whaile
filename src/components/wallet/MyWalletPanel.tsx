@@ -457,13 +457,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                 aria-label="Token para envio"
                 className="flex h-10 w-full appearance-none items-center rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm text-foreground ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <option value="SOL">SOL — {solBalance.toFixed(4)} disponível</option>
+                <option value="SOL">SOL, {solBalance.toFixed(4)} disponível</option>
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
                   const sym = token.symbol || resolved.symbol;
                   return (
                     <option key={i} value={token.mint}>
-                      {sym} — {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
+                      {sym}, {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
                     </option>
                   );
                 })}
@@ -564,7 +564,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
               <div className="text-xs text-amber-200">
                 <p className="font-semibold">Primeiro envio para esse endereço.</p>
-                <p className="text-amber-200/80">Confira cuidadosamente — transações on-chain são irreversíveis.</p>
+                <p className="text-amber-200/80">Confira cuidadosamente, transações on-chain são irreversíveis.</p>
               </div>
             </div>
           )}

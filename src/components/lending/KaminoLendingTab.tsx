@@ -142,7 +142,7 @@ export function KaminoLendingTab() {
             toast.error(
               hasObligation
                 ? `Você precisa de pelo menos ${solNeeded.toFixed(3)} SOL na carteira para pagar a taxa de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`
-                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL — saldo atual: ${solBalance.toFixed(4)} SOL.`
+                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL, saldo atual: ${solBalance.toFixed(4)} SOL.`
             );
             setIsDepositing(false);
             return;
@@ -281,7 +281,7 @@ export function KaminoLendingTab() {
         </p>
       </div>
 
-      {/* Meus Empréstimos — grid no padrão Renda Real / Liquidez */}
+      {/* Meus Empréstimos, grid no padrão Renda Real / Liquidez */}
       {positions.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">

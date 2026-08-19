@@ -55,7 +55,7 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
   }
   if (operation === "emprestar" || operation === "emprestar_resgate") {
     return {
-      title: "Emprestar — Depósito de garantia (Kamino Lending)",
+      title: "Emprestar, Depósito de garantia (Kamino Lending)",
       subtitle: "Deposita o token como colateral para liberar crédito depois. Não é o produto Dólar Rendendo.",
       tone: "collateral",
     };
@@ -63,7 +63,7 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
   if (operation === "pegar_emprestado" || operation === "pagar_emprestimo" || operation === "adicionar_garantia") {
     return {
       title: "Empréstimo (Kamino)",
-      subtitle: "Operação de crédito — diferente de Renda Real.",
+      subtitle: "Operação de crédito, diferente de Renda Real.",
       tone: "borrow",
     };
   }

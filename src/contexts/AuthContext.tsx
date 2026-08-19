@@ -121,7 +121,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       // Build signed message with nonce
       const timestamp = new Date().toISOString();
-      const message = `Whaile DEX — Login com carteira\n\nEndereço: ${account}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
+      const message = `Whaile DEX, Login com carteira\n\nEndereço: ${account}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
 
       // Request wallet signature
       const signature = await signer.signMessage(message);
@@ -201,7 +201,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (error) throw error;
 
       if (!data && address) {
-        console.log('🪪 [AUTH] No profile for user_id — trying wallet relink:', address);
+        console.log('🪪 [AUTH] No profile for user_id, trying wallet relink:', address);
         const { data: priorProfile } = await supabase
           .rpc('get_public_profile_by_wallet', { p_wallet_address: address })
           .maybeSingle();

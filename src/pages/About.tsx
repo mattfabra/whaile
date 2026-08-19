@@ -38,7 +38,7 @@ const About: React.FC = () => {
             <p>
               A Whaile é uma plataforma brasileira de <strong>finanças descentralizadas</strong> construída
               sobre a blockchain <strong>Solana</strong>. Nosso objetivo é remover a complexidade típica do
-              universo cripto — jargões em inglês, múltiplas carteiras, redes confusas — para que qualquer
+              universo cripto, jargões em inglês, múltiplas carteiras, redes confusas, para que qualquer
               pessoa possa participar de operações on-chain reais com a mesma facilidade de usar um app de banco.
             </p>
             <p>
@@ -66,7 +66,7 @@ const About: React.FC = () => {
               Renda em SOL com bSOL (BlazeStake) e jitoSOL (Jito), mantendo a liquidez do seu SOL.
             </Feature>
             <Feature icon={<Sparkles className="h-5 w-5" />} title="Liquidez com Zap-In">
-              Adicione liquidez em pools da Meteora DLMM pagando com um único token — a Whaile cuida dos swaps
+              Adicione liquidez em pools da Meteora DLMM pagando com um único token, a Whaile cuida dos swaps
               e do depósito em uma única operação.
             </Feature>
             <Feature icon={<Landmark className="h-5 w-5" />} title="Emprestar (Lending)">
