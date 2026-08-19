@@ -57,6 +57,8 @@ const prefetchCriticalRoutes = () => {
 };
 
 export const LazyRoutes = () => {
+  const location = useLocation();
+
   useEffect(() => {
     const w = window as unknown as { requestIdleCallback?: (cb: () => void) => number };
     if (typeof w.requestIdleCallback === 'function') {
@@ -69,7 +71,9 @@ export const LazyRoutes = () => {
 
   return (
     <Suspense fallback={<PageLoader />}>
-      <Routes>
+      <AnimatePresence mode="wait" initial={false}>
+        <PageTransition key={location.pathname}>
+      <Routes location={location}>
         {/* Critical routes - no lazy loading */}
         <Route path="/" element={<Index />} />
         <Route path="/auth" element={<Auth />} />
@@ -159,6 +163,8 @@ export const LazyRoutes = () => {
         {/* 404 */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+        </PageTransition>
+      </AnimatePresence>
     </Suspense>
   );
 };
