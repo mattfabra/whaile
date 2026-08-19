@@ -3,7 +3,7 @@ import { Header } from "@/components/layout/Header";
 import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
-import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
+import { HomeActionGrid } from "@/components/home/HomeActionGrid";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -76,9 +76,7 @@ const Index = () => {
           <HomeGreeting />
           <HomeAlfredChat />
           <HomeGrid />
-          <div className="mx-auto">
-            <FeatureCarousel />
-          </div>
+          <HomeActionGrid />
         </div>
       </main>
     </div>

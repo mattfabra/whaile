@@ -3,7 +3,6 @@ import { Card } from "@/components/ui/card";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
 import { PersonalPortfolio } from "@/components/portfolio/PersonalPortfolio";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
-import { HomeActivePositionsCard } from "./HomeActivePositionsCard";
 
 export const HomeGrid: React.FC = () => {
   return (
@@ -14,12 +13,9 @@ export const HomeGrid: React.FC = () => {
       <Card className="overflow-hidden p-3">
         <PersonalPortfolio />
       </Card>
-      <Card className="overflow-hidden p-3">
+      <Card className="overflow-hidden p-3 sm:col-span-2">
         <AssetDistribution />
       </Card>
-      <div className="overflow-hidden">
-        <HomeActivePositionsCard />
-      </div>
     </div>
   );
 };
