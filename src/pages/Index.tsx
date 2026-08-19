@@ -76,9 +76,7 @@ const Index = () => {
           <HomeGreeting />
           <HomeAlfredChat />
           <HomeGrid />
-          <div className="mx-auto">
-            <FeatureCarousel />
-          </div>
+          <HomeActionGrid />
         </div>
       </main>
     </div>
