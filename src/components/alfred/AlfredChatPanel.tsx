@@ -15,6 +15,7 @@ import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
 import { toast } from "sonner";
+import { BorderBeam } from "@/components/ui/border-beam";
 
 const SUGGESTION_CHIPS = [
   { label: "Meu rendimento", message: "Como está meu rendimento?" },
@@ -359,21 +360,45 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   return (
     <>
       {!isExpanded ? (
-        <motion.div
-          layoutId={layoutId}
-          onClick={() => setIsExpanded(true)}
-          transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
-          className={cn(
-            "mb-4 mx-auto w-full max-w-[420px] cursor-text rounded-full border border-border bg-card px-4 h-12 flex items-center gap-2 shadow-sm hover:border-primary/40 transition-colors",
-            className
+        <div className={cn("mb-4 mx-auto w-full max-w-[420px]", className)}>
+          <BorderBeam
+            size="sm"
+            colorVariant="ocean"
+            theme="dark"
+            strength={0.6}
+            borderRadius={9999}
+          >
+            <motion.div
+              layoutId={layoutId}
+              onClick={() => setIsExpanded(true)}
+              transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
+              className="w-full cursor-text rounded-full border border-border bg-card px-4 h-12 flex items-center gap-2 hover:border-primary/40 transition-colors"
+            >
+              <motion.span
+                layoutId={`${layoutId}-placeholder`}
+                className="flex-1 text-sm text-muted-foreground truncate"
+              >
+                Fale com o Alfred...
+              </motion.span>
+              <Mic className="h-4 w-4 text-muted-foreground shrink-0" />
+              <Send className="h-4 w-4 text-primary shrink-0" />
+            </motion.div>
+          </BorderBeam>
+
+          {!privyLoading && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+              {SUGGESTION_CHIPS.map((chip) => (
+                <button
+                  key={chip.label}
+                  onClick={() => handleChipClick(chip.message)}
+                  className="w-full h-9 px-3 flex items-center justify-center text-center text-xs leading-tight rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           )}
-        >
-          <motion.span layoutId={`${layoutId}-placeholder`} className="flex-1 text-sm text-muted-foreground truncate">
-            Fale com o Alfred...
-          </motion.span>
-          <Mic className="h-4 w-4 text-muted-foreground shrink-0" />
-          <Send className="h-4 w-4 text-primary shrink-0" />
-        </motion.div>
+        </div>
       ) : (
         <motion.div
           layoutId={layoutId}
