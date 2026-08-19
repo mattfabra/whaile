@@ -9,7 +9,6 @@ import { RwaInvestModal } from './RwaInvestModal';
 import { RwaRedeemModal } from './RwaRedeemModal';
 
 export interface RwaCardProps {
-  emoji: string;
   title: string;
   description: string;
   apyText: string;
@@ -23,7 +22,7 @@ export interface RwaCardProps {
 }
 
 export const RwaCard = ({
-  emoji, title, description, apyText, profile, product,
+  title, description, apyText, profile, product,
   investOpen: investOpenProp, onInvestOpenChange,
   redeemOpen: redeemOpenProp, onRedeemOpenChange,
   defaultInvestAmount,
