@@ -832,7 +832,7 @@ export function useAlfredChat() {
           principalSol: p.principalSol,
           earningsSol: p.earningsSol,
           investedUsd: p.investedUsd,
-          investedBrl: p.investedUsd * brlRate,
+          investedBrl: p.investedBrl ?? p.investedUsd * brlRate,
           earningsUsd,
           earningsBrl: earningsUsd * brlRate,
           firstDepositAt: p.firstDepositAt,
