@@ -2,12 +2,13 @@ import React, { useState, useRef, useEffect } from "react";
 import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
 import ReactMarkdown from "react-markdown";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
@@ -353,18 +354,40 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     );
   }
 
+  const layoutId = "alfred-inline-chat";
+
   return (
     <>
-      <Card
-        className={cn(
-          "p-3 mb-4 border-primary/20 transition-all duration-300",
-          isExpanded && "shadow-lg",
-          className
-        )}
-      >
-        {body}
-      </Card>
+      {!isExpanded ? (
+        <motion.div
+          layoutId={layoutId}
+          onClick={() => setIsExpanded(true)}
+          transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
+          className={cn(
+            "mb-4 mx-auto w-full max-w-[420px] cursor-text rounded-full border border-border bg-card px-4 h-12 flex items-center gap-2 shadow-sm hover:border-primary/40 transition-colors",
+            className
+          )}
+        >
+          <motion.span layoutId={`${layoutId}-placeholder`} className="flex-1 text-sm text-muted-foreground truncate">
+            Fale com o Alfred...
+          </motion.span>
+          <Mic className="h-4 w-4 text-muted-foreground shrink-0" />
+          <Send className="h-4 w-4 text-primary shrink-0" />
+        </motion.div>
+      ) : (
+        <motion.div
+          layoutId={layoutId}
+          transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
+          className={cn(
+            "p-3 mb-4 rounded-xl border border-primary/20 bg-card shadow-lg",
+            className
+          )}
+        >
+          {body}
+        </motion.div>
+      )}
       {modals}
     </>
   );
 };
+
