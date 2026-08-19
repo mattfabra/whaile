@@ -1511,6 +1511,8 @@ async function buildUserAssetsContext(
   for (const l of p.liquidity || []) {
     const a = l.tokenASymbol || "A"; const b = l.tokenBSymbol || "B";
     let line = `- Liquidez ${l.pool}: ${l.amountA.toFixed(6)} ${a} + ${l.amountB.toFixed(6)} ${b}${fmtVal(l.valueUsd, l.valueBrl)}${fmtApy(l.apy)}`;
+    const invBrl = (l as any).investedBrl ?? 0;
+    if (invBrl > 0) line += ` | investido ${fmtBrl(invBrl)} [USE EXATAMENTE ESTE VALOR COMO "INVESTIDO"]`;
     const feeA = l.feesA ?? 0; const feeB = l.feesB ?? 0;
     // FONTE DE VERDADE: earningsUsd/earningsBrl já vêm calculados pelo app
     // (mesma conta do card de Posições). Nunca recalcular aqui.
@@ -1522,6 +1524,7 @@ async function buildUserAssetsContext(
     }
     posLines.push(line);
   }
+
 
   for (const r of p.rwa || []) {
     const usd = r.amountUsdc;
