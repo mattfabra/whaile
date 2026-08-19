@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { TrendingUp, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { RwaInvestModal } from './RwaInvestModal';
