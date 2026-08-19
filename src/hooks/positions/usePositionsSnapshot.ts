@@ -38,7 +38,16 @@ export interface LiquidityPositionLite {
   depositedB: number;
   /** Caução (rent) de SOL travada pela conta da posição — volta ao resgatar. */
   lockedRentSol: number;
+  /** Data do primeiro aporte (banco, com fallback local travado) — igual ao card */
+  firstDepositAt: string | null;
+  /** "Investido" em reais CONGELADO — exatamente o número do card de Posições */
+  investedBrl: number | null;
+  /** "Vale hoje" em USD = tokens na pool + taxas acumuladas — igual ao card */
+  currentUsd: number;
+  /** Rendimento real (somente taxas do pool) em USD — igual ao card */
+  earningsUsd: number;
 }
+
 
 export interface PositionsSnapshot {
   isAuthenticated: boolean;
