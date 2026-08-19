@@ -15,6 +15,7 @@ import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
 import { toast } from "sonner";
+import { BorderBeam } from "@/components/ui/border-beam";
 
 const SUGGESTION_CHIPS = [
   { label: "Meu rendimento", message: "Como está meu rendimento?" },
