@@ -57,34 +57,34 @@ export const HomeActivePositionsCard: React.FC = () => {
           <>
             <div>
               <div className="text-xs text-muted-foreground">Total investido</div>
-              <div className="text-xl font-bold text-primary">
+              <div className="text-xl font-semibold text-foreground">
                 {formatBRL(total, brlRate)}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="p-2 rounded-md border border-border/40">
-                <div className="text-muted-foreground">Staking</div>
-                <div className="font-semibold">
+            <dl className="text-xs divide-y divide-border/60">
+              <div className="flex items-center justify-between py-1.5">
+                <dt className="text-muted-foreground">Staking</dt>
+                <dd className="font-medium">
                   {formatBRL(summary?.stakingCurrentUsd || 0, brlRate)}
-                </div>
+                </dd>
               </div>
-              <div className="p-2 rounded-md border border-border/40">
-                <div className="text-muted-foreground">Liquidez</div>
-                <div className="font-semibold">
+              <div className="flex items-center justify-between py-1.5">
+                <dt className="text-muted-foreground">Liquidez</dt>
+                <dd className="font-medium">
                   {formatBRL(summary?.liquidityMarketUsd || 0, brlRate)}
-                </div>
+                </dd>
               </div>
-              <div className="p-2 rounded-md border border-border/40">
-                <div className="text-muted-foreground">Renda Real</div>
-                <div className="font-semibold">
+              <div className="flex items-center justify-between py-1.5">
+                <dt className="text-muted-foreground">Renda Real</dt>
+                <dd className="font-medium">
                   {formatBRL(summary?.rwaCurrentUsd || 0, brlRate)}
-                </div>
+                </dd>
               </div>
-            </div>
+            </dl>
 
-            <div className="text-[11px] text-muted-foreground text-center pt-1">
-              {count} {count === 1 ? "posição ativa" : "posições ativas"} • toque para gerenciar
+            <div className="text-[11px] text-muted-foreground pt-1">
+              {count} {count === 1 ? "posição ativa" : "posições ativas"}
             </div>
           </>
         )}
