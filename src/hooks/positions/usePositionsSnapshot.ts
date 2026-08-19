@@ -253,7 +253,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
     return items;
 
-  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
+  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools, address, rate, solPrice]);
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
