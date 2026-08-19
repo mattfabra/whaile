@@ -3,7 +3,6 @@ import { Card } from "@/components/ui/card";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
 import { PersonalPortfolio } from "@/components/portfolio/PersonalPortfolio";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
-import { HomeActivePositionsCard } from "./HomeActivePositionsCard";
 
 export const HomeGrid: React.FC = () => {
   return (
