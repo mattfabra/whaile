@@ -57,7 +57,7 @@ export const HomeGreeting: React.FC = () => {
       </div>
       {showValue ? (
         <>
-          <div className="text-4xl font-extrabold text-primary tracking-tight">
+          <div className="text-4xl font-semibold text-foreground tracking-tight">
             {formatBRL(valueBrl)}
           </div>
           <div className={`text-sm font-bold mt-1 ${isPositive ? "text-success" : "text-destructive"}`}>
