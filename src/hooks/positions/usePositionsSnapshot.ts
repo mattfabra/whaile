@@ -22,6 +22,7 @@ import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPosit
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
+import { resolveInvestedBrl } from "@/utils/investedBasis";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 
 export interface LiquidityPositionLite {
