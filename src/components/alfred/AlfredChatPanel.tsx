@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
