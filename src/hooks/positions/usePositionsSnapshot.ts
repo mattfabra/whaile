@@ -311,7 +311,14 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const apy = STAKING_APY.premium;
       const onChainEarn = Math.max(0, staking.premiumEarnings || 0);
       const principalSol = staking.premiumPrincipalSol || 0;
-      const investedUsd = principalSol * px;
+      const investedRaw = principalSol * px;
+      const investedBrl = resolveInvestedBrl(
+        address,
+        "staking:premium",
+        staking.premiumInvestedBrl ?? null,
+        rate && investedRaw > 0 ? investedRaw * rate : null,
+      );
+      const investedUsd = investedBrl && rate ? investedBrl / rate : investedRaw;
       const currentUsd = staking.premiumSolEquivalent * px;
       const variationUsd = investedUsd > 0 ? currentUsd - investedUsd : onChainEarn * px;
       items.push({
@@ -323,6 +330,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         principalSol,
         earningsSol: onChainEarn,
         investedUsd,
+        investedBrl,
         currentUsd,
         variationUsd,
         firstDepositAt,
@@ -332,11 +340,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     }
     return items;
   }, [
-    address, solPrice,
-    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt,
-    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt,
+    address, solPrice, rate,
+    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt, staking.classicInvestedBrl,
+    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt, staking.premiumInvestedBrl,
     liveApy.staking.bsol, liveApy.staking.jitosol,
   ]);
+
 
   const farmingPositions = useMemo(() => {
     const uniquePools = [
