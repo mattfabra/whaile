@@ -29,7 +29,7 @@ export const OnchainBalanceIndicator = ({
 
   return (
     <div className="flex items-center gap-2 flex-nowrap">
-      <Badge variant="default" className="gap-1 bg-green-500/10 text-green-600 border-green-500/20 shrink-0">
+      <Badge variant="default" className="gap-1 bg-success/10 text-success border-success/20 shrink-0">
         <Link2 className="w-3 h-3" />
         Conectado
       </Badge>

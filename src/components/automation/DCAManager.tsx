@@ -91,9 +91,9 @@ export const DCAManager: React.FC = () => {
 
   const getFrequencyColor = (frequency: string) => {
     switch (frequency) {
-      case 'daily': return 'bg-green-500';
-      case 'weekly': return 'bg-blue-500';
-      case 'monthly': return 'bg-purple-500';
+      case 'daily': return 'bg-success';
+      case 'weekly': return 'bg-primary';
+      case 'monthly': return 'bg-primary';
       default: return 'bg-gray-500';
     }
   };
@@ -195,7 +195,7 @@ export const DCAManager: React.FC = () => {
                 </div>
                 <div>
                   <div className="text-muted-foreground">Total Invested</div>
-                  <div className="font-medium text-green-600">${strategy.totalInvested}</div>
+                  <div className="font-medium text-success">${strategy.totalInvested}</div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Tokens Acquired</div>
@@ -210,13 +210,13 @@ export const DCAManager: React.FC = () => {
                   <div className="flex items-center gap-1">
                     {strategy.isActive ? (
                       <>
-                        <Play className="h-3 w-3 text-green-500" />
-                        <span className="text-green-600 text-sm">Active</span>
+                        <Play className="h-3 w-3 text-success" />
+                        <span className="text-success text-sm">Active</span>
                       </>
                     ) : (
                       <>
-                        <Pause className="h-3 w-3 text-yellow-500" />
-                        <span className="text-yellow-600 text-sm">Paused</span>
+                        <Pause className="h-3 w-3 text-warning" />
+                        <span className="text-warning text-sm">Paused</span>
                       </>
                     )}
                   </div>

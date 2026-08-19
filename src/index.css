@@ -23,11 +23,17 @@
     --muted: 0 0% 12%;
     --muted-foreground: 0 0% 60%;
     
-    --accent: 210 100% 50%;
+    --accent: 0 0% 14%;
     --accent-foreground: 0 0% 100%;
     
-    --destructive: 0 85% 60%;
+    --destructive: 0 62% 52%;
     --destructive-foreground: 0 0% 100%;
+
+    --success: 152 42% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 62% 52%;
+    --warning-foreground: 0 0% 8%;
     
     --border: 0 0% 12%;
     --input: 0 0% 12%;

@@ -86,9 +86,9 @@ export const LendingPositionCard = ({
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Rendimento acumulado</span>
-          <div className="font-semibold text-accent">+{fmtNum(accumulatedYield)} {label}</div>
+          <div className="font-semibold text-success">+{fmtNum(accumulatedYield)} {label}</div>
           {brlRate && (
-            <span className="text-xs text-accent">+{fmtBrl(yieldUsd * brlRate)}</span>
+            <span className="text-xs text-success">+{fmtBrl(yieldUsd * brlRate)}</span>
           )}
         </div>
         <div>
@@ -97,7 +97,7 @@ export const LendingPositionCard = ({
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Projeção em 1 ano</span>
-          <div className="font-semibold text-accent">+{fmtNum(projectionOneYear)} {label}</div>
+          <div className="font-semibold text-success">+{fmtNum(projectionOneYear)} {label}</div>
         </div>
       </div>
 
@@ -163,10 +163,10 @@ export const BorrowPositionCard = ({
     <Card className={`p-4 space-y-3 ${isAtRisk ? 'border-destructive/50' : ''}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ArrowDownLeft className="h-4 w-4 text-orange-500" />
+          <ArrowDownLeft className="h-4 w-4 text-warning" />
           <h4 className="font-semibold text-sm">Empréstimo em {borrowedLabel}</h4>
         </div>
-        <span className="text-xs font-bold text-orange-500 bg-orange-500/10 px-2 py-0.5 rounded-full">
+        <span className="text-xs font-bold text-warning bg-warning/10 px-2 py-0.5 rounded-full">
           {fmtNum(interestRate, 1)}% juros
         </span>
       </div>
@@ -192,7 +192,7 @@ export const BorrowPositionCard = ({
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Juros acumulados</span>
-          <div className="font-semibold text-orange-500">+{fmtNum(accruedInterest)} {borrowedLabel}</div>
+          <div className="font-semibold text-warning">+{fmtNum(accruedInterest)} {borrowedLabel}</div>
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Total a pagar</span>

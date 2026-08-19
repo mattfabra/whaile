@@ -34,11 +34,11 @@ export const SecurityDashboard: React.FC = () => {
 
   const getScoreBadge = (score: number) => {
     if (score >= 80) {
-      return <Badge className="bg-green-500">Excellent</Badge>;
+      return <Badge className="bg-success">Excellent</Badge>;
     } else if (score >= 60) {
-      return <Badge className="bg-yellow-500">Good</Badge>;
+      return <Badge className="bg-warning">Good</Badge>;
     } else if (score >= 40) {
-      return <Badge className="bg-orange-500">Fair</Badge>;
+      return <Badge className="bg-warning">Fair</Badge>;
     } else {
       return <Badge variant="destructive">Poor</Badge>;
     }
@@ -72,15 +72,15 @@ export const SecurityDashboard: React.FC = () => {
             </div>
             <div className="grid gap-4 text-sm">
               <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
+                <CheckCircle className="h-4 w-4 text-success" />
                 <span>{whitelistCount} Whitelisted Addresses</span>
               </div>
               <div className="flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-red-500" />
+                <XCircle className="h-4 w-4 text-destructive" />
                 <span>{blacklistCount} Blacklisted Addresses</span>
               </div>
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                <AlertTriangle className="h-4 w-4 text-warning" />
                 <span>Transaction Simulation Active</span>
               </div>
             </div>

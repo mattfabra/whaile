@@ -44,7 +44,6 @@ export const HomeGreeting: React.FC = () => {
   });
 
   const name = profile?.display_name || profile?.username || "Investidor";
-  const avatar = profile?.avatar_url || (profile?.preferences as any)?.emoji || "🐳";
 
   const showValue = isReady && !!brlRate;
   const valueBrl = portfolioValue * (brlRate || 0);
@@ -53,15 +52,15 @@ export const HomeGreeting: React.FC = () => {
 
   return (
     <div className="text-center mb-6 mt-4 space-y-2">
-      <div className="text-base font-bold text-foreground">
-        {greetingByHour()}, {name} <span aria-hidden>{avatar}</span>
+      <div className="text-sm font-medium text-muted-foreground">
+        {greetingByHour()}, {name}
       </div>
       {showValue ? (
         <>
-          <div className="text-4xl font-extrabold text-primary tracking-tight">
+          <div className="text-4xl font-semibold text-foreground tracking-tight">
             {formatBRL(valueBrl)}
           </div>
-          <div className={`text-sm font-bold mt-1 ${isPositive ? "text-green-500" : "text-red-500"}`}>
+          <div className={`text-sm font-bold mt-1 ${isPositive ? "text-success" : "text-destructive"}`}>
             {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
           </div>
         </>

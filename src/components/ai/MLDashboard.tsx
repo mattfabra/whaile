@@ -74,15 +74,15 @@ export const MLDashboard: React.FC = () => {
   };
 
   const getSentimentColor = (sentiment: number) => {
-    if (sentiment > 0.3) return 'text-green-600';
-    if (sentiment < -0.3) return 'text-red-600';
-    return 'text-yellow-600';
+    if (sentiment > 0.3) return 'text-success';
+    if (sentiment < -0.3) return 'text-destructive';
+    return 'text-warning';
   };
 
   const getConfidenceColor = (confidence: number) => {
-    if (confidence > 0.8) return 'bg-green-500';
-    if (confidence > 0.6) return 'bg-yellow-500';
-    return 'bg-red-500';
+    if (confidence > 0.8) return 'bg-success';
+    if (confidence > 0.6) return 'bg-warning';
+    return 'bg-destructive';
   };
 
   if (loading) {
@@ -167,7 +167,7 @@ export const MLDashboard: React.FC = () => {
                           <div className="text-center">
                             <div className="text-muted-foreground">Technical</div>
                             <div className={`font-medium ${
-                              prediction.signals.technical > 0 ? 'text-green-600' : 'text-red-600'
+                              prediction.signals.technical > 0 ? 'text-success' : 'text-destructive'
                             }`}>
                               {prediction.signals.technical > 0 ? '+' : ''}{(prediction.signals.technical * 100).toFixed(0)}
                             </div>
@@ -175,7 +175,7 @@ export const MLDashboard: React.FC = () => {
                           <div className="text-center">
                             <div className="text-muted-foreground">Sentiment</div>
                             <div className={`font-medium ${
-                              prediction.signals.sentiment > 0 ? 'text-green-600' : 'text-red-600'
+                              prediction.signals.sentiment > 0 ? 'text-success' : 'text-destructive'
                             }`}>
                               {prediction.signals.sentiment > 0 ? '+' : ''}{(prediction.signals.sentiment * 100).toFixed(0)}
                             </div>
@@ -183,7 +183,7 @@ export const MLDashboard: React.FC = () => {
                           <div className="text-center">
                             <div className="text-muted-foreground">Fundamental</div>
                             <div className={`font-medium ${
-                              prediction.signals.fundamental > 0 ? 'text-green-600' : 'text-red-600'
+                              prediction.signals.fundamental > 0 ? 'text-success' : 'text-destructive'
                             }`}>
                               {prediction.signals.fundamental > 0 ? '+' : ''}{(prediction.signals.fundamental * 100).toFixed(0)}
                             </div>
@@ -191,7 +191,7 @@ export const MLDashboard: React.FC = () => {
                           <div className="text-center">
                             <div className="text-muted-foreground">Momentum</div>
                             <div className={`font-medium ${
-                              prediction.signals.momentum > 0 ? 'text-green-600' : 'text-red-600'
+                              prediction.signals.momentum > 0 ? 'text-success' : 'text-destructive'
                             }`}>
                               {prediction.signals.momentum > 0 ? '+' : ''}{(prediction.signals.momentum * 100).toFixed(0)}
                             </div>
@@ -217,7 +217,7 @@ export const MLDashboard: React.FC = () => {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                       <Card className="bg-muted/50">
                         <CardContent className="pt-4">
-                          <div className="text-2xl font-bold text-green-600">
+                          <div className="text-2xl font-bold text-success">
                             {(optimization.expectedReturn * 100).toFixed(1)}%
                           </div>
                           <div className="text-sm text-muted-foreground">Expected Return</div>
@@ -225,7 +225,7 @@ export const MLDashboard: React.FC = () => {
                       </Card>
                       <Card className="bg-muted/50">
                         <CardContent className="pt-4">
-                          <div className="text-2xl font-bold text-yellow-600">
+                          <div className="text-2xl font-bold text-warning">
                             {(optimization.expectedRisk * 100).toFixed(1)}%
                           </div>
                           <div className="text-sm text-muted-foreground">Expected Risk</div>
@@ -380,11 +380,11 @@ export const MLDashboard: React.FC = () => {
                         <div className="grid grid-cols-4 gap-4 mb-3 text-sm">
                           <div>
                             <div className="text-muted-foreground">Expected Return</div>
-                            <div className="font-medium text-green-600">+{strategy.expectedReturn}%</div>
+                            <div className="font-medium text-success">+{strategy.expectedReturn}%</div>
                           </div>
                           <div>
                             <div className="text-muted-foreground">Max Drawdown</div>
-                            <div className="font-medium text-red-600">-{strategy.maxDrawdown}%</div>
+                            <div className="font-medium text-destructive">-{strategy.maxDrawdown}%</div>
                           </div>
                           <div>
                             <div className="text-muted-foreground">Win Rate</div>

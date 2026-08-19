@@ -59,7 +59,7 @@ export const PoolPerformance: React.FC = () => {
                   </div>
                   
                   <div className="text-right">
-                    <p className="text-lg font-bold text-green-500">
+                    <p className="text-lg font-bold text-success">
                       {pool.apy.toFixed(2)}% APY
                     </p>
                   </div>
@@ -74,7 +74,7 @@ export const PoolPerformance: React.FC = () => {
                     </div>
                     <p className="font-semibold">${formatCurrency(pool.tvl, 0)}</p>
                     <div className={`flex items-center gap-1 text-xs mt-1 ${
-                      pool.tvlChange24h >= 0 ? 'text-green-500' : 'text-red-500'
+                      pool.tvlChange24h >= 0 ? 'text-success' : 'text-destructive'
                     }`}>
                       {pool.tvlChange24h >= 0 ? (
                         <TrendingUp className="h-3 w-3" />
@@ -93,7 +93,7 @@ export const PoolPerformance: React.FC = () => {
                     </div>
                     <p className="font-semibold">${formatCurrency(pool.volume24h, 0)}</p>
                     <div className={`flex items-center gap-1 text-xs mt-1 ${
-                      pool.volumeChange24h >= 0 ? 'text-green-500' : 'text-red-500'
+                      pool.volumeChange24h >= 0 ? 'text-success' : 'text-destructive'
                     }`}>
                       {pool.volumeChange24h >= 0 ? (
                         <TrendingUp className="h-3 w-3" />
@@ -107,7 +107,7 @@ export const PoolPerformance: React.FC = () => {
                   {/* Fees 24h */}
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Fees 24h</p>
-                    <p className="font-semibold text-green-500">
+                    <p className="font-semibold text-success">
                       ${formatCurrency(pool.fees24h, 0)}
                     </p>
                   </div>

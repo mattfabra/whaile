@@ -301,7 +301,7 @@ export const AdvancedTradingHub: React.FC = () => {
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className={`font-medium ${position.pnl >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            <div className={`font-medium ${position.pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
                               {position.pnl >= 0 ? '+' : ''}${position.pnl.toFixed(2)}
                             </div>
                             <div className="text-sm text-muted-foreground">
@@ -377,7 +377,7 @@ export const AdvancedTradingHub: React.FC = () => {
                         <div className="mt-4 grid grid-cols-4 gap-4 text-sm">
                           <div>
                             <Label className="text-xs">Total Return</Label>
-                            <div className="font-medium text-green-600">+{trader.totalReturn}%</div>
+                            <div className="font-medium text-success">+{trader.totalReturn}%</div>
                           </div>
                           <div>
                             <Label className="text-xs">Win Rate</Label>
@@ -385,7 +385,7 @@ export const AdvancedTradingHub: React.FC = () => {
                           </div>
                           <div>
                             <Label className="text-xs">Max DD</Label>
-                            <div className="font-medium text-red-600">-{trader.maxDrawdown}%</div>
+                            <div className="font-medium text-destructive">-{trader.maxDrawdown}%</div>
                           </div>
                           <div>
                             <Label className="text-xs">Risk Score</Label>

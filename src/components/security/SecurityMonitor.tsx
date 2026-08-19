@@ -18,24 +18,24 @@ export const SecurityMonitor = () => {
   const getRiskColor = (level: string) => {
     switch (level) {
       case 'critical':
-        return 'bg-red-500';
+        return 'bg-destructive';
       case 'high':
-        return 'bg-orange-500';
+        return 'bg-warning';
       case 'medium':
-        return 'bg-yellow-500';
+        return 'bg-warning';
       case 'low':
-        return 'bg-blue-500';
+        return 'bg-primary';
       default:
-        return 'bg-green-500';
+        return 'bg-success';
     }
   };
 
   const getSeverityBadge = (severity: string) => {
     const colors = {
-      critical: 'bg-red-500',
-      high: 'bg-orange-500',
-      medium: 'bg-yellow-500',
-      low: 'bg-blue-500'
+      critical: 'bg-destructive',
+      high: 'bg-warning',
+      medium: 'bg-warning',
+      low: 'bg-primary'
     };
     
     return (
@@ -57,7 +57,7 @@ export const SecurityMonitor = () => {
               <p className="text-sm text-muted-foreground">
                 {isMonitoring ? (
                   <span className="flex items-center gap-2">
-                    <Activity className="h-4 w-4 animate-pulse text-green-500" />
+                    <Activity className="h-4 w-4 animate-pulse text-success" />
                     Real-time monitoring active
                   </span>
                 ) : (
@@ -86,8 +86,8 @@ export const SecurityMonitor = () => {
         </div>
 
         {riskScore === 0 && (
-          <Alert className="mt-6 border-green-500 bg-green-500/10">
-            <CheckCircle className="h-4 w-4 text-green-500" />
+          <Alert className="mt-6 border-success bg-success/10">
+            <CheckCircle className="h-4 w-4 text-success" />
             <AlertTitle>All Clear</AlertTitle>
             <AlertDescription>
               No suspicious activities detected. Your account is secure.
@@ -100,7 +100,7 @@ export const SecurityMonitor = () => {
       {alerts.length > 0 && (
         <Card className="p-6">
           <div className="flex items-center gap-3 mb-6">
-            <AlertTriangle className="h-6 w-6 text-orange-500" />
+            <AlertTriangle className="h-6 w-6 text-warning" />
             <div>
               <h3 className="text-lg font-semibold">Active Security Alerts</h3>
               <p className="text-sm text-muted-foreground">
@@ -151,19 +151,19 @@ export const SecurityMonitor = () => {
         <h3 className="text-lg font-semibold mb-4">Security Best Practices</h3>
         <ul className="space-y-2 text-sm text-muted-foreground">
           <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-green-500 mt-0.5" />
+            <CheckCircle className="h-4 w-4 text-success mt-0.5" />
             Enable two-factor authentication for enhanced security
           </li>
           <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-green-500 mt-0.5" />
+            <CheckCircle className="h-4 w-4 text-success mt-0.5" />
             Complete KYC verification to increase transaction limits
           </li>
           <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-green-500 mt-0.5" />
+            <CheckCircle className="h-4 w-4 text-success mt-0.5" />
             Use trusted devices and secure networks
           </li>
           <li className="flex items-start gap-2">
-            <CheckCircle className="h-4 w-4 text-green-500 mt-0.5" />
+            <CheckCircle className="h-4 w-4 text-success mt-0.5" />
             Review your security sessions regularly
           </li>
         </ul>

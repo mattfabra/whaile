@@ -457,13 +457,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                 aria-label="Token para envio"
                 className="flex h-10 w-full appearance-none items-center rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm text-foreground ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <option value="SOL">SOL — {solBalance.toFixed(4)} disponível</option>
+                <option value="SOL">SOL, {solBalance.toFixed(4)} disponível</option>
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
                   const sym = token.symbol || resolved.symbol;
                   return (
                     <option key={i} value={token.mint}>
-                      {sym} — {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
+                      {sym}, {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
                     </option>
                   );
                 })}
@@ -491,7 +491,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               </p>
             )}
             {addressValid && sendTo && !addressIsSelf && isNewAddress && (
-              <p className="text-xs text-amber-500 flex items-center gap-1">
+              <p className="text-xs text-warning flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" /> Primeiro envio para esse endereço. Confirme que está correto.
               </p>
             )}
@@ -560,18 +560,18 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           </div>
 
           {isNewAddress && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
               <div className="text-xs text-amber-200">
                 <p className="font-semibold">Primeiro envio para esse endereço.</p>
-                <p className="text-amber-200/80">Confira cuidadosamente — transações on-chain são irreversíveis.</p>
+                <p className="text-amber-200/80">Confira cuidadosamente, transações on-chain são irreversíveis.</p>
               </div>
             </div>
           )}
 
           {!isNewAddress && walletAddress && (
-            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 flex gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-success/40 bg-success/10 p-3 flex gap-2">
+              <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
               <p className="text-xs text-emerald-200">Você já enviou para esse endereço antes.</p>
             </div>
           )}

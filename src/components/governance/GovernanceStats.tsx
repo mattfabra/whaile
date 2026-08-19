@@ -54,7 +54,7 @@ export const GovernanceStats: React.FC<GovernanceStatsProps> = ({
       <Card className="p-6">
         <div className="flex items-center gap-4">
           <div className="p-3 bg-accent/10 rounded-lg">
-            <Target className="h-6 w-6 text-accent" />
+            <Target className="h-6 w-6 text-success" />
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Total Votes Cast</p>
@@ -65,8 +65,8 @@ export const GovernanceStats: React.FC<GovernanceStatsProps> = ({
 
       <Card className="p-6">
         <div className="flex items-center gap-4">
-          <div className="p-3 bg-orange-500/10 rounded-lg">
-            <Clock className="h-6 w-6 text-orange-500" />
+          <div className="p-3 bg-warning/10 rounded-lg">
+            <Clock className="h-6 w-6 text-warning" />
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Voting Period</p>

@@ -66,14 +66,14 @@ export const RealYieldBlock: React.FC = () => {
                   {fmt(r.balance, 6)} {r.asset} • {r.apy}% a.a.
                 </p>
                 <p
-                  className={`text-[11px] mt-0.5 ${positive ? "text-accent" : "text-destructive"}`}
+                  className={`text-[11px] mt-0.5 ${positive ? "text-success" : "text-destructive"}`}
                 >
                   Variação: {fmtSigned(r.yieldUsd)}
                 </p>
               </div>
               <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(r.currentValueUsd)}</p>
-                <p className={`text-xs ${positive ? "text-accent" : "text-destructive"}`}>
+                <p className={`text-xs ${positive ? "text-success" : "text-destructive"}`}>
                   {fmtSigned(r.yieldUsd)}
                 </p>
               </div>

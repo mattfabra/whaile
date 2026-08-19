@@ -106,7 +106,7 @@ export const SocialTradingHub = () => {
                     variant="ghost"
                     size="sm"
                     onClick={() => handleLikeActivity(activity.id)}
-                    className={activity.isLiked ? 'text-red-500' : ''}
+                    className={activity.isLiked ? 'text-destructive' : ''}
                   >
                     <Heart className={`h-4 w-4 mr-1 ${activity.isLiked ? 'fill-current' : ''}`} />
                     {activity.likes}
@@ -134,9 +134,9 @@ export const SocialTradingHub = () => {
                     <div className="flex items-center gap-4">
                       <div className="flex items-center gap-2">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${
-                          entry.rank === 1 ? 'bg-yellow-500' :
+                          entry.rank === 1 ? 'bg-warning' :
                           entry.rank === 2 ? 'bg-gray-400' :
-                          entry.rank === 3 ? 'bg-amber-600' : 'bg-muted'
+                          entry.rank === 3 ? 'bg-warning' : 'bg-muted'
                         }`}>
                           {entry.rank <= 3 ? <Trophy className="h-4 w-4" /> : entry.rank}
                         </div>
@@ -265,7 +265,7 @@ export const SocialTradingHub = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <Button variant="ghost" size="sm" className={post.isLiked ? 'text-red-500' : ''}>
+                  <Button variant="ghost" size="sm" className={post.isLiked ? 'text-destructive' : ''}>
                     <Heart className={`h-4 w-4 mr-1 ${post.isLiked ? 'fill-current' : ''}`} />
                     {post.likes}
                   </Button>

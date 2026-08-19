@@ -99,7 +99,7 @@ export const TopPools: React.FC = () => {
                     {pool.apy.toFixed(2)}%
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right text-green-600">
+                <TableCell className="text-right text-success">
                   ${formatCurrency(pool.fees_24h, 2)}
                 </TableCell>
               </TableRow>

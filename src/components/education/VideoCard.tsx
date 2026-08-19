@@ -25,7 +25,7 @@ export const VideoCard = ({
 }: VideoCardProps) => {
   return (
     <Card key={video.id} className="overflow-hidden">
-      <div className="h-40 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center relative">
+      <div className="h-40 bg-muted/30 flex items-center justify-center relative">
         <Film className="h-12 w-12 text-primary" />
         <div className="absolute inset-0 flex items-center justify-center">
           <Button 

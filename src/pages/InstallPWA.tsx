@@ -114,7 +114,7 @@ export default function InstallPWA() {
       </div>
 
       {isInstalled ? (
-        <Card className="p-8 text-center bg-gradient-to-br from-primary/10 to-secondary/10 border-primary/20">
+        <Card className="p-8 text-center bg-muted/30 border-primary/20">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/20 rounded-full mb-4">
             <Check className="h-8 w-8 text-primary" />
           </div>
@@ -129,7 +129,7 @@ export default function InstallPWA() {
       ) : (
         <>
           {isInstallable && (
-            <Card className="p-8 mb-8 bg-gradient-to-br from-primary/5 to-secondary/5 text-center">
+            <Card className="p-8 mb-8 bg-muted/30 text-center">
               <div className="inline-flex items-center justify-center w-20 h-20 bg-primary/10 rounded-full mb-6">
                 <Download className="h-10 w-10 text-primary" />
               </div>
@@ -146,7 +146,7 @@ export default function InstallPWA() {
 
           <div className="grid md:grid-cols-2 gap-6 mb-8">
             {/* iOS Installation */}
-            <Card className="p-6 bg-gradient-to-br from-primary/5 to-secondary/5">
+            <Card className="p-6 bg-muted/30">
               <div className="flex items-center gap-3 text-primary mb-4">
                 <Apple className="h-7 w-7" />
                 <h3 className="text-xl font-semibold">Como Instalar no iOS</h3>
@@ -163,7 +163,7 @@ export default function InstallPWA() {
             </Card>
 
             {/* Android Installation */}
-            <Card className="p-6 bg-gradient-to-br from-secondary/5 to-primary/5">
+            <Card className="p-6 bg-muted/30">
               <div className="flex items-center gap-3 text-primary mb-4">
                 <Chrome className="h-7 w-7" />
                 <h3 className="text-xl font-semibold">Como Instalar no Android</h3>

@@ -104,10 +104,10 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
 
   if (isConnected) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+      <div className="min-h-screen flex items-center justify-center p-6 bg-background">
         <div className="w-full max-w-md space-y-8 animate-fade-in text-center">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-500/10 mx-auto">
-            <CheckCircle className="h-10 w-10 text-green-500" />
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-success/10 mx-auto">
+            <CheckCircle className="h-10 w-10 text-success" />
           </div>
           <h2 className="text-2xl font-bold">WhatsApp Conectado!</h2>
           <p className="text-muted-foreground">
@@ -119,12 +119,12 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="w-full max-w-md space-y-8 animate-fade-in">
         {/* Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-500/10 mb-4">
-            <MessageCircle className="h-8 w-8 text-green-500" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-success/10 mb-4">
+            <MessageCircle className="h-8 w-8 text-success" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">
             Conecte seu WhatsApp
@@ -158,7 +158,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
             <Button
               onClick={handleConnect}
               disabled={!isValidPhone() || isLoading}
-              className="w-full h-12 text-lg bg-green-600 hover:bg-green-700"
+              className="w-full h-12 text-lg bg-success hover:bg-green-700"
               size="lg"
             >
               {isLoading ? (

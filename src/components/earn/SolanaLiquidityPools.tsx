@@ -61,7 +61,7 @@ export const SolanaLiquidityPools = () => {
           <div className="flex items-start gap-3">
             <ArrowDownUp className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Forneça liquidez para que outros usuários possam fazer trocas. Informe quanto quer investir em reais — o sistema converte automaticamente para o par escolhido e você ganha uma parte de cada troca.
+              Forneça liquidez para que outros usuários possam fazer trocas. Informe quanto quer investir em reais, o sistema converte automaticamente para o par escolhido e você ganha uma parte de cada troca.
             </p>
           </div>
         </CardContent>
@@ -140,7 +140,7 @@ export const SolanaLiquidityPools = () => {
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-muted-foreground">Rendimento acumulado</p>
-                      <p className="text-sm font-semibold text-accent">
+                      <p className="text-sm font-semibold text-success">
                         {onChainPosition
                           ? `+${earningsA.toFixed(4)} ${pool.tokenA.displayName} / +${earningsB.toFixed(2)} ${pool.tokenB.displayName}`
                           : 'Carregando...'}

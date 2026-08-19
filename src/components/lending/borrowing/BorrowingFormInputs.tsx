@@ -108,8 +108,8 @@ export function BorrowingFormInputs({
               {parseFloat(collateralAmount) > 0 && (
                 <div className={`text-sm font-medium ${
                   parseFloat(collateralAmount) >= minRequiredCollateral 
-                    ? 'text-green-600' 
-                    : 'text-red-600'
+                    ? 'text-success' 
+                    : 'text-destructive'
                 }`}>
                   {parseFloat(collateralAmount) >= minRequiredCollateral 
                     ? 'Colateral suficiente para garantir o empréstimo'

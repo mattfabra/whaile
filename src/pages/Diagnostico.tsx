@@ -13,8 +13,8 @@ type ResultMap = Record<string, CheckResult | 'running'>;
 const StatusIcon = ({ r }: { r?: CheckResult | 'running' }) => {
   if (r === 'running') return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
   if (!r) return <span className="h-4 w-4 rounded-full border border-muted-foreground/40 inline-block" />;
-  if (r.status === 'ok') return <CheckCircle2 className="h-4 w-4 text-green-500" />;
-  if (r.status === 'warn') return <AlertTriangle className="h-4 w-4 text-yellow-500" />;
+  if (r.status === 'ok') return <CheckCircle2 className="h-4 w-4 text-success" />;
+  if (r.status === 'warn') return <AlertTriangle className="h-4 w-4 text-warning" />;
   return <XCircle className="h-4 w-4 text-destructive" />;
 };
 
@@ -85,8 +85,8 @@ const Diagnostico = () => {
         </Button>
         {finished.length > 0 && (
           <div className="flex gap-2 text-xs">
-            <Badge variant="outline" className="text-green-600 border-green-600/40">{okCount} ok</Badge>
-            <Badge variant="outline" className="text-yellow-600 border-yellow-600/40">{warnCount} atenção</Badge>
+            <Badge variant="outline" className="text-success border-success/40">{okCount} ok</Badge>
+            <Badge variant="outline" className="text-warning border-warning/40">{warnCount} atenção</Badge>
             <Badge variant="outline" className="text-destructive border-destructive/40">{failCount} falha</Badge>
           </div>
         )}
@@ -141,7 +141,7 @@ const Diagnostico = () => {
               <div key={row.id} className="flex items-start gap-3 py-2 border-b border-border/50 last:border-0">
                 <div className="pt-0.5">
                   {consistent ? (
-                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <CheckCircle2 className="h-4 w-4 text-success" />
                   ) : (
                     <XCircle className="h-4 w-4 text-destructive" />
                   )}
@@ -174,7 +174,7 @@ const Diagnostico = () => {
             <li>Staking Clássico (bSOL): depositar o mínimo, conferir principal e rendimento, resgatar.</li>
             <li>Staking Premium (jitoSOL): mesmo roteiro.</li>
             <li>Liquidez Zap-In: R$ 80 num par suportado, conferir os passos dos swaps, retirar.</li>
-            <li>Renda Real: Dólar Rendendo, Crédito Privado e Ouro Digital — investir e resgatar.</li>
+            <li>Renda Real: Dólar Rendendo, Crédito Privado e Ouro Digital, investir e resgatar.</li>
             <li>Ações tokenizadas: comprar e vender uma xStock.</li>
             <li>Alfred texto: pedir cada operação e conferir valor no modal e botão clicável.</li>
             <li>Alfred voz: mesma coisa por voz, conferir áudio e interrupção.</li>

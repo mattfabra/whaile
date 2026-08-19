@@ -82,7 +82,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const handleConfirm = async () => {
     // Block double-clicks while a swap is already running
     if (isExecuting) {
-      console.log('[TradingDialog] Already executing — ignoring duplicate click');
+      console.log('[TradingDialog] Already executing, ignoring duplicate click');
       return;
     }
     if (!walletAddress) { toast.error("Conecte sua carteira primeiro"); return; }
@@ -93,7 +93,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     forceCloseTimerRef.current = setTimeout(() => setCanForceClose(true), ALLOW_CLOSE_AFTER_MS);
 
     let progressToastId: string | number | null = null;
-    let toastResolved = false; // true once we've called confirm() or fail() — prevents finally from dismissing a success/error toast.
+    let toastResolved = false; // true once we've called confirm() or fail(), prevents finally from dismissing a success/error toast.
     let modalClosed = false;
 
     try {
@@ -271,7 +271,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           )}
           {canForceClose && isExecuting && (
             <p className="text-xs text-muted-foreground text-center">
-              Está demorando? Você pode fechar — a transação continua em segundo plano.
+              Está demorando? Você pode fechar, a transação continua em segundo plano.
             </p>
           )}
         </div>

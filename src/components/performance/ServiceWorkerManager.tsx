@@ -123,12 +123,12 @@ export const ServiceWorkerManager: React.FC = () => {
           <CardTitle className="flex items-center gap-2">
             {isOnline ? (
               <>
-                <Wifi className="h-5 w-5 text-green-500" />
+                <Wifi className="h-5 w-5 text-success" />
                 Online
               </>
             ) : (
               <>
-                <WifiOff className="h-5 w-5 text-red-500" />
+                <WifiOff className="h-5 w-5 text-destructive" />
                 Offline
               </>
             )}
@@ -166,7 +166,7 @@ export const ServiceWorkerManager: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Download className="h-5 w-5 text-blue-500" />
+              <Download className="h-5 w-5 text-primary" />
               Update Available
             </CardTitle>
           </CardHeader>
@@ -259,15 +259,15 @@ export const ServiceWorkerManager: React.FC = () => {
         <CardContent>
           <div className="space-y-3 text-sm">
             <div className="flex items-start gap-2">
-              <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
+              <div className="w-2 h-2 bg-success rounded-full mt-2 flex-shrink-0" />
               <p>App data is cached for faster loading and offline access</p>
             </div>
             <div className="flex items-start gap-2">
-              <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+              <div className="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0" />
               <p>Clear cache if you experience issues or need to free storage</p>
             </div>
             <div className="flex items-start gap-2">
-              <div className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0" />
+              <div className="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0" />
               <p>Updates are downloaded automatically when available</p>
             </div>
           </div>

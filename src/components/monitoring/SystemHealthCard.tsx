@@ -36,15 +36,15 @@ export const SystemHealthCard = () => {
   );
 
   const getLatencyColor = (latency: number) => {
-    if (latency < 200) return 'text-green-600';
-    if (latency < 500) return 'text-yellow-600';
-    return 'text-red-600';
+    if (latency < 200) return 'text-success';
+    if (latency < 500) return 'text-warning';
+    return 'text-destructive';
   };
 
   const getMemoryColor = (usage: number) => {
-    if (usage < 60) return 'text-green-600';
-    if (usage < 80) return 'text-yellow-600';
-    return 'text-red-600';
+    if (usage < 60) return 'text-success';
+    if (usage < 80) return 'text-warning';
+    return 'text-destructive';
   };
 
   return (

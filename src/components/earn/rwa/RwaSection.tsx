@@ -5,7 +5,6 @@ import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
-import { Card } from '@/components/ui/card';
 import { RwaCard } from './RwaCard';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
@@ -64,19 +63,18 @@ export const RwaSection = () => {
         <p className="text-muted-foreground">Invista em ativos reais e receba rendimento estável.</p>
       </div>
 
-      <Card className="p-5 bg-primary/5 border-primary/20">
-        <p className="text-sm text-foreground leading-relaxed">
-          Aqui seu dinheiro fica aplicado em ativos do mundo real — títulos do Tesouro americano,
-          crédito privado em dólar e ouro físico — tudo em versão digital. Você investe em dólar (USDC),
+      <div>
+        <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
+          Aqui seu dinheiro fica aplicado em ativos do mundo real, títulos do Tesouro americano,
+          crédito privado em dólar e ouro físico, tudo em versão digital. Você investe em dólar (USDC),
           acompanha o rendimento todos os dias e resgata quando quiser.
         </p>
-      </Card>
+      </div>
 
 
       <RwaCard
-        emoji=""
         title="Dólar Rendendo"
-        description="Seu dinheiro em USDY da Ondo — dólar tokenizado lastreado em títulos do Tesouro dos Estados Unidos, com rendimento diário em dólar."
+        description="Seu dinheiro em USDY da Ondo, dólar tokenizado lastreado em títulos do Tesouro dos Estados Unidos, com rendimento diário em dólar."
         apyText={`~${fmt(liveApy.rwa.ondoUsdy)}% a.a.`}
         profile="Estável"
         product={kamino}
@@ -88,9 +86,8 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        emoji="🇺🇸"
         title="Crédito Privado Americano"
-        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance — crédito privado em dólar, emprestado a instituições com rendimento estável."
+        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance, crédito privado em dólar, emprestado a instituições com rendimento estável."
         apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
         profile="Estável"
         product={maple}
@@ -102,9 +99,8 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        emoji=""
         title="Ouro Digital"
-        description="Seu dinheiro em PAXG da Paxos — cada token é lastreado por 1 onça de ouro físico. Você ganha se o preço do ouro subir em dólar."
+        description="Seu dinheiro em PAXG da Paxos, cada token é lastreado por 1 onça de ouro físico. Você ganha se o preço do ouro subir em dólar."
         apyText="Variação do ouro"
         profile="Reserva de valor"
         product={gold}

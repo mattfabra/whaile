@@ -73,14 +73,14 @@ const PrivacyPolicy: React.FC = () => {
             <Section title="5. Compartilhamento com terceiros">
               <p>Para funcionar, a Whaile utiliza provedores especializados. Ao usar a plataforma você reconhece o compartilhamento estritamente necessário com:</p>
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Supabase</strong> — banco de dados, autenticação e backend.</li>
-                <li><strong>Privy</strong> — carteira MPC, autenticação social e onramp de fiat (via Stripe, MoonPay, Coinbase).</li>
-                <li><strong>Helius</strong> — RPC de acesso à blockchain Solana.</li>
-                <li><strong>Jupiter Aggregator</strong> — roteamento de swaps.</li>
-                <li><strong>Meteora, Kamino, Jito, BlazeStake, Ondo Finance, Paxos, Backed Finance</strong> — protocolos DeFi/RWA utilizados nas operações.</li>
-                <li><strong>Z-API</strong> — envio e recebimento de mensagens no WhatsApp.</li>
-                <li><strong>Lovable AI Gateway</strong> e provedores de IA — processamento das mensagens do Alfred.</li>
-                <li><strong>AwesomeAPI / CoinGecko</strong> — cotações de câmbio e preços.</li>
+                <li><strong>Supabase</strong>, banco de dados, autenticação e backend.</li>
+                <li><strong>Privy</strong>, carteira MPC, autenticação social e onramp de fiat (via Stripe, MoonPay, Coinbase).</li>
+                <li><strong>Helius</strong>, RPC de acesso à blockchain Solana.</li>
+                <li><strong>Jupiter Aggregator</strong>, roteamento de swaps.</li>
+                <li><strong>Meteora, Kamino, Jito, BlazeStake, Ondo Finance, Paxos, Backed Finance</strong>, protocolos DeFi/RWA utilizados nas operações.</li>
+                <li><strong>Z-API</strong>, envio e recebimento de mensagens no WhatsApp.</li>
+                <li><strong>Lovable AI Gateway</strong> e provedores de IA, processamento das mensagens do Alfred.</li>
+                <li><strong>AwesomeAPI / CoinGecko</strong>, cotações de câmbio e preços.</li>
               </ul>
               <p>Não vendemos seus dados pessoais.</p>
             </Section>

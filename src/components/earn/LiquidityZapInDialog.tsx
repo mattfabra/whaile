@@ -338,7 +338,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
     if (effectiveBrl > 0 && effectiveBrl < LIQUIDITY_MIN_HARD_BRL)
-      return `Depois da reserva de rede sobrariam ${fmtBrl(effectiveBrl)} — abaixo do mínimo de ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
+      return `Depois da reserva de rede sobrariam ${fmtBrl(effectiveBrl)}, abaixo do mínimo de ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
     if (!balanceValidation.ok) return balanceMessage;
 
     if (hasPreviewErrors) return previewErrors[0];
@@ -395,7 +395,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
 
 
-          {/* Source selector — inline buttons (no portal) */}
+          {/* Source selector, inline buttons (no portal) */}
           <div>
             <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
             <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
@@ -505,15 +505,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                     <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado (cenário conservador):</p>
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">Em 1 mês</span>
-                      <span className="text-accent font-medium">+{fmtBrl(gain1m)} estimado</span>
+                      <span className="text-success font-medium">+{fmtBrl(gain1m)} estimado</span>
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">Em 6 meses</span>
-                      <span className="text-accent font-medium">+{fmtBrl(gain6m)} estimado</span>
+                      <span className="text-success font-medium">+{fmtBrl(gain6m)} estimado</span>
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">Em 1 ano</span>
-                      <span className="text-accent font-medium">+{fmtBrl(gain1y)} estimado</span>
+                      <span className="text-success font-medium">+{fmtBrl(gain1y)} estimado</span>
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -539,7 +539,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
               <p className="text-xs font-medium text-muted-foreground">Andamento da operação</p>
               {progress.map((s, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs">
-                  {s.state === 'done' && <CheckCircle2 className="w-4 h-4 text-accent" />}
+                  {s.state === 'done' && <CheckCircle2 className="w-4 h-4 text-success" />}
                   {s.state === 'running' && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
                   {s.state === 'pending' && <div className="w-4 h-4 rounded-full border border-muted-foreground/30" />}
                   {s.state === 'error' && <AlertTriangle className="w-4 h-4 text-destructive" />}

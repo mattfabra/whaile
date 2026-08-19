@@ -403,7 +403,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             // Variação real com sinal: valor de mercado atual − investido.
             const earnUsd = investedUsd > 0 ? usd - investedUsd : earningsSol * (solPrice ?? 0);
             const hasEarnings = Math.abs(earnUsd) > 0.0001;
-            const yieldColor = earnUsd > 0 ? 'text-accent' : earnUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
+            const yieldColor = earnUsd > 0 ? 'text-success' : earnUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
             const pctLabel = investedUsd > 0 ? fmtPct(usd, investedUsd) : null;
 
             return (
@@ -511,7 +511,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : 'rendimento variável'}</p>
-                      <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
+                      <p className={`text-xs ${hasEarnings ? 'text-success' : 'text-muted-foreground'}`}>
                         Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
                         {pctLabel ? ` · ${pctLabel}` : ''})
                       </p>
@@ -519,7 +519,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <div className="text-right shrink-0">
                       <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                       {hasEarnings && (
-                        <p className="text-xs text-accent">{fmtRealYield(earnUsd, brlRate)}</p>
+                        <p className="text-xs text-success">{fmtRealYield(earnUsd, brlRate)}</p>
                       )}
                     </div>
                   </div>
@@ -571,7 +571,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                         {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
                       </p>
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
-                      <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
+                      <p className={`text-xs ${hasEarnings ? 'text-success' : 'text-muted-foreground'}`}>
                         Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                       </p>
                     </div>
@@ -579,7 +579,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <div>
                         <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                         {hasEarnings && (
-                          <p className="text-xs text-accent">{fmtRealYield(earnUsd, brlRate)}</p>
+                          <p className="text-xs text-success">{fmtRealYield(earnUsd, brlRate)}</p>
                         )}
                       </div>
                       <AlertDialog>
@@ -599,7 +599,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                             <AlertDialogDescription>
                               Use esta opção apenas se este card não corresponde a nenhuma posição ativa
                               (por exemplo, foi um resgate que ficou preso). A remoção apenas apaga o
-                              registro visual — não movimenta fundos.
+                              registro visual, não movimenta fundos.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -673,7 +673,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         )}
       </section>
 
-      {/* RWA — Minha Renda Real (sempre visível, igual às outras seções) */}
+      {/* RWA, Minha Renda Real (sempre visível, igual às outras seções) */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Landmark className="h-4 w-4 text-primary" />
@@ -721,7 +721,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const yieldUsd = hook.variationUsd ?? (totalUsd - investedUsd);
             const hasEarnings = Math.abs(yieldUsd) > 0.0001;
             const isGold = key === 'gold';
-            const yieldColor = yieldUsd > 0 ? 'text-accent' : yieldUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
+            const yieldColor = yieldUsd > 0 ? 'text-success' : yieldUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
             const pctLabel = fmtPct(totalUsd, investedUsd);
             const busy = hook.status === 'withdrawing' || hook.status === 'depositing' || hook.status === 'loading';
             return (

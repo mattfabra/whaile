@@ -173,7 +173,7 @@ export default function ConfirmOperation() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-sm w-full text-center space-y-4">
-          <Check className="h-12 w-12 text-green-500 mx-auto" />
+          <Check className="h-12 w-12 text-success mx-auto" />
           <h1 className="text-xl font-bold text-foreground">Operação realizada!</h1>
           <p className="text-muted-foreground">Sua operação foi confirmada com sucesso.</p>
         </div>

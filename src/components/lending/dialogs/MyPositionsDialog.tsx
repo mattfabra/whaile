@@ -81,9 +81,9 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
   };
 
   const getLTVColor = (ltv: number) => {
-    if (ltv < 30) return 'text-green-500';
-    if (ltv < 40) return 'text-yellow-500';
-    return 'text-red-500';
+    if (ltv < 30) return 'text-success';
+    if (ltv < 40) return 'text-warning';
+    return 'text-destructive';
   };
 
   const renderLendingPosition = (position: LendingPosition) => (
@@ -101,7 +101,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
               <p className="text-xs text-muted-foreground">{position.apy}% APY</p>
             </div>
           </div>
-          <Badge variant="outline" className="bg-green-50 text-green-700">
+          <Badge variant="outline" className="bg-green-50 text-success">
             <TrendingUp className="w-3 h-3 mr-1" />
             Ativo
           </Badge>
@@ -120,7 +120,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           
           <div className="flex justify-between">
             <span className="text-muted-foreground">Rendimento acumulado:</span>
-            <span className="font-medium text-green-500">
+            <span className="font-medium text-success">
               +<CryptoBalanceDisplay 
                 value={position.interest} 
                 symbol={position.asset}
@@ -175,9 +175,9 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
       : 0;
     
     const getHealthFactorColor = (hf: number) => {
-      if (hf > 150) return 'text-green-500';
-      if (hf > 120) return 'text-yellow-500';
-      return 'text-red-500';
+      if (hf > 150) return 'text-success';
+      if (hf > 120) return 'text-warning';
+      return 'text-destructive';
     };
     
     return (
@@ -196,7 +196,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
               </div>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <Badge variant="outline" className="bg-orange-50 text-orange-700">
+              <Badge variant="outline" className="bg-orange-50 text-warning">
                 <TrendingDown className="w-3 h-3 mr-1" />
                 Ativo
               </Badge>
@@ -222,7 +222,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             
             <div className="flex justify-between">
               <span className="text-muted-foreground">Dívida atual:</span>
-              <span className="font-medium text-orange-500">
+              <span className="font-medium text-warning">
                 <CryptoBalanceDisplay 
                   value={currentDebt} 
                   symbol={position.asset}
@@ -236,7 +236,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
               <>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Colateral:</span>
-                  <span className="font-medium text-blue-500 flex items-center gap-1">
+                  <span className="font-medium text-primary flex items-center gap-1">
                     <CryptoLogo 
                       symbol={position.collateral.asset} 
                       size="sm"
@@ -301,9 +301,9 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isLending ? (
-              <TrendingUp className="w-5 h-5 text-green-500" />
+              <TrendingUp className="w-5 h-5 text-success" />
             ) : (
-              <TrendingDown className="w-5 h-5 text-orange-500" />
+              <TrendingDown className="w-5 h-5 text-warning" />
             )}
             Minhas Posições - {isLending ? 'Emprestar' : 'Tomar Emprestado'}
           </DialogTitle>
@@ -341,7 +341,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
                       <div className="text-sm text-muted-foreground">
                         {isLending ? `Rendimento (${asset})` : `Juros acumulados (${asset})`}
                       </div>
-                      <div className={`text-lg font-semibold flex items-center gap-2 ${isLending ? 'text-green-500' : 'text-orange-500'}`}>
+                      <div className={`text-lg font-semibold flex items-center gap-2 ${isLending ? 'text-success' : 'text-warning'}`}>
                         <CryptoLogo symbol={asset} size="sm" />
                         {isLending ? '+' : ''}
                         <CryptoBalanceDisplay 

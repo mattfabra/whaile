@@ -142,7 +142,7 @@ export function KaminoLendingTab() {
             toast.error(
               hasObligation
                 ? `Você precisa de pelo menos ${solNeeded.toFixed(3)} SOL na carteira para pagar a taxa de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`
-                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL — saldo atual: ${solBalance.toFixed(4)} SOL.`
+                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL, saldo atual: ${solBalance.toFixed(4)} SOL.`
             );
             setIsDepositing(false);
             return;
@@ -281,7 +281,7 @@ export function KaminoLendingTab() {
         </p>
       </div>
 
-      {/* Meus Empréstimos — grid no padrão Renda Real / Liquidez */}
+      {/* Meus Empréstimos, grid no padrão Renda Real / Liquidez */}
       {positions.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
@@ -309,7 +309,7 @@ export function KaminoLendingTab() {
                         {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
                       </p>
                       {p.earningsAmount > 0 && (
-                        <p className="text-xs text-accent">
+                        <p className="text-xs text-success">
                           Rendimento acumulado: +{p.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
                           {' '}({formatBrl(p.earningsAmount * priceUsd * brl)})
                         </p>
@@ -359,7 +359,7 @@ export function KaminoLendingTab() {
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold">Emprestar {tokenInfo.label}</h4>
-                <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+                <Badge className="bg-success/15 text-success border-success/30 hover:bg-success/20">
                   <TrendingUp className="h-3 w-3 mr-1" />Ativo
                 </Badge>
               </div>

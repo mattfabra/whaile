@@ -22,7 +22,7 @@ export const MeteoraVaultCard = () => {
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="font-semibold">Rendimento Otimizado em Dólar</h4>
-          <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+          <Badge className="bg-success/15 text-success border-success/30 hover:bg-success/20">
             <TrendingUp className="h-3 w-3 mr-1" />Ativo
           </Badge>
         </div>
@@ -48,11 +48,11 @@ export const MeteoraVaultCard = () => {
             <div className="border-t pt-2 space-y-1">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Rendimento em 6 meses:</span>
-                <span className="font-medium text-green-600">+{yield6m.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
+                <span className="font-medium text-success">+{yield6m.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Rendimento em 1 ano:</span>
-                <span className="font-medium text-green-600">+{yield1y.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
+                <span className="font-medium text-success">+{yield1y.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
               </div>
             </div>
           </div>

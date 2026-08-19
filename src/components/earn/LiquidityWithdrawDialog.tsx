@@ -55,7 +55,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
     try {
       const ok = await Promise.race([onConfirm(position.poolKey as LiquidityPoolKey), hardTimeout]);
       if (timedOut) {
-        toast.info('A transação pode ter sido concluída — verifique sua carteira em alguns segundos.', { duration: 8000 });
+        toast.info('A transação pode ter sido concluída, verifique sua carteira em alguns segundos.', { duration: 8000 });
         onClose();
         return;
       }
@@ -107,7 +107,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Rendimento acumulado</span>
-              <span className={`font-semibold ${feesUsd > 0 ? 'text-accent' : 'text-muted-foreground'}`}>
+              <span className={`font-semibold ${feesUsd > 0 ? 'text-success' : 'text-muted-foreground'}`}>
                 {feesUsd > 0 ? `+${fmtMoney(feesUsd)}` : 'R$ 0,00'}
               </span>
             </div>

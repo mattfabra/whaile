@@ -41,10 +41,10 @@ export const LockedCollateralSection: React.FC = () => {
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg flex items-center">
-            <Lock className="h-4 w-4 mr-2 text-orange-500" />
+            <Lock className="h-4 w-4 mr-2 text-warning" />
             Colateral Bloqueado
           </CardTitle>
-          <Badge className="bg-orange-500/20 text-orange-400 hover:bg-orange-500/30">
+          <Badge className="bg-warning/20 text-warning hover:bg-warning/30">
             {badgeLabel}
           </Badge>
         </div>
@@ -55,8 +55,8 @@ export const LockedCollateralSection: React.FC = () => {
             <LockedCollateralItem key={collateral.positionId} collateral={collateral} />
           ))}
         </div>
-        <div className="mt-3 p-2 bg-orange-500/10 rounded-md">
-          <p className="text-xs text-orange-400">
+        <div className="mt-3 p-2 bg-warning/10 rounded-md">
+          <p className="text-xs text-warning">
  Este valor está bloqueado como garantia dos seus empréstimos ativos e será automaticamente liberado quando você quitar os empréstimos.
           </p>
         </div>
@@ -73,7 +73,7 @@ const LockedCollateralItem: React.FC<LockedCollateralItemProps> = ({ collateral 
   return (
     <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md">
       <div className="flex items-center space-x-3">
-        <div className="w-2 h-2 bg-orange-500 rounded-full" />
+        <div className="w-2 h-2 bg-warning rounded-full" />
         <div>
           <div className="font-medium text-sm">
             {formatCryptoAmount(collateral.amount)} {collateral.asset}

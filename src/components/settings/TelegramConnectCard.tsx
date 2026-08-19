@@ -90,7 +90,7 @@ export const TelegramConnectCard: React.FC = () => {
       setCode(data.code);
       setDeepLink(data.deepLink);
       setExpiresAt(Date.now() + (data.expiresInSeconds || 600) * 1000);
-      toast.success("Código gerado — válido por 10 minutos");
+      toast.success("Código gerado, válido por 10 minutos");
     } catch (e) {
       console.error(e);
       toast.error("Erro ao gerar código");
@@ -159,7 +159,7 @@ export const TelegramConnectCard: React.FC = () => {
         <CardContent className="space-y-5">
           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
             <div className="flex items-center gap-3">
-              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              <CheckCircle2 className="h-4 w-4 text-success" />
               <div>
                 <p className="text-sm font-medium">
  Conectado

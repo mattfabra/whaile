@@ -82,7 +82,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Resgate realizado!</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
-            <CheckCircle2 className="h-12 w-12 text-green-500" />
+            <CheckCircle2 className="h-12 w-12 text-success" />
             <p className="text-sm text-muted-foreground">Seu resgate foi processado com sucesso. O USDC já está na sua carteira.</p>
             <Button onClick={() => onOpenChange(false)} className="w-full">Fechar</Button>
           </div>

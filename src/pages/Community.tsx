@@ -256,7 +256,7 @@ const Community = () => {
           </div>
         </div>
         
-        <Card className="mb-4 sm:mb-6 p-3 sm:p-4 bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 overflow-hidden">
+        <Card className="mb-4 sm:mb-6 p-3 sm:p-4 bg-muted/30 border border-primary/20 overflow-hidden">
           <div className="flex items-start gap-3">
             <Users className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1">

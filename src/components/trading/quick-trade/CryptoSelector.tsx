@@ -71,7 +71,7 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
             )}
             <span>{selectedCrypto}</span>
             {isOnChain && selectedCrypto && (
-              <Link2 className="ml-1.5 h-3 w-3 text-emerald-500" />
+              <Link2 className="ml-1.5 h-3 w-3 text-success" />
             )}
           </div>
           <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -107,7 +107,7 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
                       <div className="flex items-center gap-1">
                         {crypto.symbol}
                         {isOnChain && hasBalance && (
-                          <Link2 className="h-3 w-3 text-emerald-500" />
+                          <Link2 className="h-3 w-3 text-success" />
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground">{crypto.name}</div>

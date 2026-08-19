@@ -172,7 +172,7 @@ export const ImpermanentLossCalculator = () => {
                 <CardDescription>Fees Earned</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-500">
+                <div className="text-2xl font-bold text-success">
                   +${ilData.feesEarned.toFixed(2)}
                 </div>
               </CardContent>
@@ -184,7 +184,7 @@ export const ImpermanentLossCalculator = () => {
               </CardHeader>
               <CardContent>
                 <div className={`text-2xl font-bold flex items-center gap-2 ${
-                  ilData.netProfitLoss >= 0 ? 'text-green-500' : 'text-red-500'
+                  ilData.netProfitLoss >= 0 ? 'text-success' : 'text-destructive'
                 }`}>
                   {ilData.netProfitLoss >= 0 ? <TrendingUp /> : <TrendingDown />}
                   {ilData.netProfitLoss >= 0 ? '+' : ''}${ilData.netProfitLoss.toFixed(2)}

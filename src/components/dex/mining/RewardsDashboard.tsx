@@ -51,7 +51,7 @@ export const RewardsDashboard = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-500">
+            <div className="text-2xl font-bold text-success">
               {summary.totalClaimed.toFixed(4)} WHAILE
             </div>
           </CardContent>
@@ -65,7 +65,7 @@ export const RewardsDashboard = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-500">
+            <div className="text-2xl font-bold text-warning">
               {summary.totalPending.toFixed(4)} WHAILE
             </div>
           </CardContent>
@@ -79,7 +79,7 @@ export const RewardsDashboard = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-purple-500">
+            <div className="text-2xl font-bold text-primary">
               {summary.totalBoostMultiplier.toFixed(2)}x
             </div>
           </CardContent>
@@ -128,7 +128,7 @@ export const RewardsDashboard = () => {
                     <h4 className="font-semibold">{reward.poolName}</h4>
                     <Badge variant="secondary">{reward.apy.toFixed(2)}% APY</Badge>
                     {reward.boostMultiplier > 1 && (
-                      <Badge variant="default" className="bg-purple-500">
+                      <Badge variant="default" className="bg-primary">
                         {reward.boostMultiplier.toFixed(2)}x Boost
                       </Badge>
                     )}
@@ -138,7 +138,7 @@ export const RewardsDashboard = () => {
                   </div>
                 </div>
                 <div className="text-right mr-4">
-                  <div className="text-xl font-bold text-green-500">
+                  <div className="text-xl font-bold text-success">
                     +{parseFloat(reward.rewardAmount).toFixed(4)}
                   </div>
                   <div className="text-sm text-muted-foreground">WHAILE</div>

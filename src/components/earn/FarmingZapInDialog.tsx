@@ -193,11 +193,11 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
         <div className="space-y-4">
           {/* Auto-compound highlight */}
           <div className="rounded-lg border border-accent/30 bg-accent/5 p-3 flex items-start gap-2">
-            <Sparkles className="h-4 w-4 text-accent mt-0.5 flex-shrink-0" />
+            <Sparkles className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
             <p className="text-xs text-foreground">
               <span className="font-semibold">Reinvestimento automático ativo.</span>{' '}
               <span className="text-muted-foreground">
-                Sempre que abrir a Whaile, seu rendimento é reinvestido — gerando juros sobre juros.
+                Sempre que abrir a Whaile, seu rendimento é reinvestido, gerando juros sobre juros.
               </span>
             </p>
           </div>
@@ -336,15 +336,15 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
                 <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado (com reinvestimento):</p>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Em 1 mês</span>
-                  <span className="text-accent font-medium">+{fmtBrl(gain1m)} estimado</span>
+                  <span className="text-success font-medium">+{fmtBrl(gain1m)} estimado</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Em 6 meses</span>
-                  <span className="text-accent font-medium">+{fmtBrl(gain6m)} estimado</span>
+                  <span className="text-success font-medium">+{fmtBrl(gain6m)} estimado</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Em 1 ano</span>
-                  <span className="text-accent font-medium">+{fmtBrl(gain1y)} estimado</span>
+                  <span className="text-success font-medium">+{fmtBrl(gain1y)} estimado</span>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -358,7 +358,7 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
               <p className="text-xs font-medium text-muted-foreground">Andamento da operação</p>
               {progress.map((s, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs">
-                  {s.state === 'done' && <CheckCircle2 className="w-4 h-4 text-accent" />}
+                  {s.state === 'done' && <CheckCircle2 className="w-4 h-4 text-success" />}
                   {s.state === 'running' && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
                   {s.state === 'pending' && <div className="w-4 h-4 rounded-full border border-muted-foreground/30" />}
                   {s.state === 'error' && <AlertTriangle className="w-4 h-4 text-destructive" />}

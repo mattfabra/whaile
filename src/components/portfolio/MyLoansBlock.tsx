@@ -70,7 +70,7 @@ export const MyLoansBlock: React.FC = () => {
                 <p className="text-xs text-muted-foreground truncate">
                   {fmt(d.amount, 6)} {d.token} • {apy}% a.a.
                 </p>
-                <p className="text-[11px] text-accent mt-0.5">Resgatável a qualquer momento</p>
+                <p className="text-[11px] text-success mt-0.5">Resgatável a qualquer momento</p>
               </div>
               <div className="text-right shrink-0 ml-3 flex items-center gap-2">
                 <div>

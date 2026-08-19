@@ -65,26 +65,26 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
           <div className="space-y-3">
             <h4 className="font-semibold text-sm sm:text-base">Níveis e Benefícios:</h4>
             <div className="space-y-2 text-sm">
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-green-500/10">
-                <Badge variant="outline" className="text-green-600 border-green-600">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-success/10">
+                <Badge variant="outline" className="text-success border-success">
  Contributor
                 </Badge>
                 <span className="text-xs sm:text-sm">10+ pontos - Chat da comunidade</span>
               </div>
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-500/10">
-                <Badge variant="outline" className="text-blue-600 border-blue-600">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/10">
+                <Badge variant="outline" className="text-primary border-primary">
  Expert
                 </Badge>
                 <span className="text-xs sm:text-sm">50+ pontos - Descontos em taxas</span>
               </div>
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-purple-500/10">
-                <Badge variant="outline" className="text-purple-600 border-purple-600">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/10">
+                <Badge variant="outline" className="text-primary border-primary">
  Oracle
                 </Badge>
                 <span className="text-xs sm:text-sm">Top 10 - Comandos extras + canal alpha</span>
               </div>
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-amber-500/10">
-                <Badge variant="outline" className="text-amber-600 border-amber-600">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-warning/10">
+                <Badge variant="outline" className="text-warning border-warning">
  Core Whale
                 </Badge>
                 <span className="text-xs sm:text-sm">Top 1 - Acesso exclusivo total</span>

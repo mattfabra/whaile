@@ -63,7 +63,7 @@ export const AssetListItem = ({
           <MoneyDisplay value={currentValue} symbol={asset.symbol} size="md" stack />
         </div>
         {lockedAmount > 0 && (
-          <div className="text-xs text-orange-400 flex items-center justify-end gap-1">
+          <div className="text-xs text-warning flex items-center justify-end gap-1">
             <Lock className="h-3 w-3" />
             <CryptoBalanceDisplay 
               value={lockedAmount} 
@@ -73,7 +73,7 @@ export const AssetListItem = ({
           </div>
         )}
         <div className="text-sm flex items-center justify-end gap-1">
-          <span className={change >= 0 ? "text-green-500" : "text-red-500"}>
+          <span className={change >= 0 ? "text-success" : "text-destructive"}>
             {change > 0 ? "+" : ""}{change.toFixed(2)}%
           </span>
         </div>

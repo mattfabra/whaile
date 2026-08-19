@@ -882,7 +882,7 @@ npm run test:e2e:ui        # Run with UI`}
                 Check real-time API and service status
               </p>
               <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-green-500" />
+                <div className="h-2 w-2 rounded-full bg-success" />
                 <span className="text-sm">All Systems Operational</span>
               </div>
             </CardContent>

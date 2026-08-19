@@ -112,14 +112,14 @@ export const LPProfitTracker: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Total Profit/Loss</p>
-                  <p className={`text-2xl font-bold ${totalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  <p className={`text-2xl font-bold ${totalProfit >= 0 ? 'text-success' : 'text-destructive'}`}>
                     {totalProfit >= 0 ? '+' : ''}${formatCurrency(totalProfit, 2)}
                   </p>
                 </div>
                 {totalProfit >= 0 ? (
-                  <TrendingUp className="h-8 w-8 text-green-600" />
+                  <TrendingUp className="h-8 w-8 text-success" />
                 ) : (
-                  <TrendingDown className="h-8 w-8 text-red-600" />
+                  <TrendingDown className="h-8 w-8 text-destructive" />
                 )}
               </div>
             </CardContent>
@@ -130,7 +130,7 @@ export const LPProfitTracker: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Total ROI</p>
-                  <p className={`text-2xl font-bold ${totalROI >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  <p className={`text-2xl font-bold ${totalROI >= 0 ? 'text-success' : 'text-destructive'}`}>
                     {totalROI >= 0 ? '+' : ''}{totalROI.toFixed(2)}%
                   </p>
                 </div>
@@ -191,13 +191,13 @@ export const LPProfitTracker: React.FC = () => {
                       </div>
                       <div>
                         <p className="text-muted-foreground">Rewards</p>
-                        <p className="font-medium text-green-600">
+                        <p className="font-medium text-success">
                           ${formatCurrency(position.earned_rewards, 2)}
                         </p>
                       </div>
                       <div>
                         <p className="text-muted-foreground">P/L</p>
-                        <p className={`font-medium ${profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        <p className={`font-medium ${profit >= 0 ? 'text-success' : 'text-destructive'}`}>
                           {profit >= 0 ? '+' : ''}${formatCurrency(profit, 2)}
                         </p>
                       </div>

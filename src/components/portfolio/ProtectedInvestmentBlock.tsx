@@ -46,7 +46,7 @@ export const ProtectedInvestmentBlock: React.FC = () => {
               {fmt(balance, 6)} USDC • {apy}% a.a.
             </p>
             {yieldUsd > 0 && (
-              <p className="text-[11px] text-accent mt-0.5">
+              <p className="text-[11px] text-success mt-0.5">
                 Rendimento: +{fmtMoney(yieldUsd)}
               </p>
             )}
@@ -54,7 +54,7 @@ export const ProtectedInvestmentBlock: React.FC = () => {
           <div className="text-right shrink-0 ml-3">
             <p className="font-semibold text-sm">{fmtMoney(balance)}</p>
             {yieldUsd > 0 && (
-              <p className="text-xs text-accent">+{fmtMoney(yieldUsd)}</p>
+              <p className="text-xs text-success">+{fmtMoney(yieldUsd)}</p>
             )}
           </div>
         </div>

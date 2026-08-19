@@ -56,7 +56,7 @@ export const DelegationPanel: React.FC<DelegationPanelProps> = ({
                 <>
                   {currentDelegate.slice(0, 6)}...{currentDelegate.slice(-4)}
                   {isDelegatingToSelf && (
-                    <CheckCircle className="inline-block ml-2 h-4 w-4 text-green-500" />
+                    <CheckCircle className="inline-block ml-2 h-4 w-4 text-success" />
                   )}
                 </>
               ) : (
@@ -95,9 +95,9 @@ export const DelegationPanel: React.FC<DelegationPanelProps> = ({
         </div>
       </form>
 
-      <Card className="p-4 border-amber-500/50 bg-amber-500/10">
+      <Card className="p-4 border-warning/50 bg-warning/10">
         <div className="flex items-start gap-3">
-          <Info className="h-5 w-5 text-amber-500 mt-0.5" />
+          <Info className="h-5 w-5 text-warning mt-0.5" />
           <div className="text-sm">
             <h4 className="font-semibold mb-1">About Delegation</h4>
             <ul className="space-y-1 text-muted-foreground">

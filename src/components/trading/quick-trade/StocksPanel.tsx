@@ -56,7 +56,7 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
         />
         {selectedStock && (
           <p className="text-xs text-muted-foreground mt-1.5">
-            {selectedStock.name} — ticker {selectedStock.ticker}
+            {selectedStock.name}, ticker {selectedStock.ticker}
           </p>
         )}
       </div>

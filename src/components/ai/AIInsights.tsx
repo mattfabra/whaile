@@ -85,7 +85,7 @@ export const AIInsights = () => {
             </Card>
           ) : (
             recommendations.map((rec) => (
-              <Card key={rec.id} className="border-l-4 border-l-primary">
+              <Card key={rec.id} className="">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle className="flex items-center gap-2">

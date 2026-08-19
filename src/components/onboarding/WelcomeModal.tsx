@@ -184,7 +184,7 @@ export const WelcomeModal: React.FC = () => {
           <div className="space-y-3">
             {currentStepData.features?.map((feature, index) => (
               <div key={index} className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
+                <CheckCircle className="h-4 w-4 text-success" />
                 <span className="text-sm">{feature}</span>
               </div>
             ))}

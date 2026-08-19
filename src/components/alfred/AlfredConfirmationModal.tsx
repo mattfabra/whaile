@@ -55,7 +55,7 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
   }
   if (operation === "emprestar" || operation === "emprestar_resgate") {
     return {
-      title: "Emprestar — Depósito de garantia (Kamino Lending)",
+      title: "Emprestar, Depósito de garantia (Kamino Lending)",
       subtitle: "Deposita o token como colateral para liberar crédito depois. Não é o produto Dólar Rendendo.",
       tone: "collateral",
     };
@@ -63,7 +63,7 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
   if (operation === "pegar_emprestado" || operation === "pagar_emprestimo" || operation === "adicionar_garantia") {
     return {
       title: "Empréstimo (Kamino)",
-      subtitle: "Operação de crédito — diferente de Renda Real.",
+      subtitle: "Operação de crédito, diferente de Renda Real.",
       tone: "borrow",
     };
   }
@@ -136,7 +136,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
               banner.tone === "yield"
                 ? "border-primary/40 bg-primary/10 text-foreground"
                 : banner.tone === "collateral"
-                ? "border-amber-500/40 bg-amber-500/10 text-foreground"
+                ? "border-warning/40 bg-warning/10 text-foreground"
                 : "border-destructive/40 bg-destructive/10 text-foreground";
             return (
               <div className={`rounded-lg border p-3 text-xs space-y-1 ${toneClass}`}>

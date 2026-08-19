@@ -252,7 +252,7 @@ const DepositPage = () => {
                       }}
                     >
                       {copyState[currentAddress] ? (
-                        <CheckCircle className="h-4 w-4 text-green-500" />
+                        <CheckCircle className="h-4 w-4 text-success" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
@@ -280,10 +280,10 @@ const DepositPage = () => {
                     )}
                   </Button>
                   
-                  <div className="mt-4 bg-amber-500/10 border border-amber-500/20 rounded-md p-3 flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <div className="mt-4 bg-warning/10 border border-warning/20 rounded-md p-3 flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
                     <div className="text-sm">
-                      <p className="font-medium text-amber-600 mb-1">Importante</p>
+                      <p className="font-medium text-warning mb-1">Importante</p>
                       <p className="text-muted-foreground">
                         Envie apenas {cryptoSelected} pela rede {networkSelected}. Enviar outros tokens ou usar uma rede diferente pode resultar na perda dos fundos.
                       </p>

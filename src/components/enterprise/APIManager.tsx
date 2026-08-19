@@ -141,10 +141,10 @@ export const APIManager: React.FC = () => {
 
   const getMethodColor = (method: string) => {
     switch (method) {
-      case 'GET': return 'bg-green-500';
-      case 'POST': return 'bg-blue-500';
-      case 'PUT': return 'bg-yellow-500';
-      case 'DELETE': return 'bg-red-500';
+      case 'GET': return 'bg-success';
+      case 'POST': return 'bg-primary';
+      case 'PUT': return 'bg-warning';
+      case 'DELETE': return 'bg-destructive';
       default: return 'bg-gray-500';
     }
   };

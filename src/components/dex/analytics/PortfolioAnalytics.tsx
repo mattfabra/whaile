@@ -86,14 +86,14 @@ export const PortfolioAnalytics: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Total P&L</p>
-                <p className={`text-2xl font-bold mt-1 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
+                <p className={`text-2xl font-bold mt-1 ${isPositive ? 'text-success' : 'text-destructive'}`}>
                   {isPositive ? '+' : ''}${formatCurrency(currentSnapshot?.profit || 0, 2)}
                 </p>
               </div>
               {isPositive ? (
-                <TrendingUp className="h-8 w-8 text-green-500" />
+                <TrendingUp className="h-8 w-8 text-success" />
               ) : (
-                <TrendingDown className="h-8 w-8 text-red-500" />
+                <TrendingDown className="h-8 w-8 text-destructive" />
               )}
             </div>
           </CardContent>
@@ -104,7 +104,7 @@ export const PortfolioAnalytics: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">ROI</p>
-                <p className={`text-2xl font-bold mt-1 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
+                <p className={`text-2xl font-bold mt-1 ${isPositive ? 'text-success' : 'text-destructive'}`}>
                   {isPositive ? '+' : ''}{currentSnapshot?.profitPercent.toFixed(2) || 0}%
                 </p>
               </div>
@@ -176,13 +176,13 @@ export const PortfolioAnalytics: React.FC = () => {
                           </div>
                           <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">P&L:</span>
-                            <span className={`font-medium ${data.profit >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            <span className={`font-medium ${data.profit >= 0 ? 'text-success' : 'text-destructive'}`}>
                               {data.profit >= 0 ? '+' : ''}${formatCurrency(data.profit, 2)}
                             </span>
                           </div>
                           <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">ROI:</span>
-                            <span className={`font-medium ${data.profitPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                            <span className={`font-medium ${data.profitPercent >= 0 ? 'text-success' : 'text-destructive'}`}>
                               {data.profitPercent >= 0 ? '+' : ''}{data.profitPercent.toFixed(2)}%
                             </span>
                           </div>
@@ -225,12 +225,12 @@ export const PortfolioAnalytics: React.FC = () => {
                   <div className="flex items-center gap-3">
                     <div className={`p-2 rounded-full ${
                       tx.type === 'swap' ? 'bg-primary/20' : 
-                      tx.type === 'add_liquidity' ? 'bg-green-500/20' : 'bg-red-500/20'
+                      tx.type === 'add_liquidity' ? 'bg-success/20' : 'bg-destructive/20'
                     }`}>
                       {tx.type === 'add_liquidity' ? (
-                        <ArrowDownRight className="h-4 w-4 text-green-500" />
+                        <ArrowDownRight className="h-4 w-4 text-success" />
                       ) : tx.type === 'remove_liquidity' ? (
-                        <ArrowUpRight className="h-4 w-4 text-red-500" />
+                        <ArrowUpRight className="h-4 w-4 text-destructive" />
                       ) : (
                         <Activity className="h-4 w-4 text-primary" />
                       )}

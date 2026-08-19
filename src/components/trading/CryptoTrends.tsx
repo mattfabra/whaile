@@ -98,8 +98,8 @@ export const CryptoTrends = () => {
                 ${formatDecimal(crypto.price, 2)}
               </div>
               <div className="flex items-center justify-end space-x-1">
-                <TrendingUp className="h-3 w-3 text-green-500" />
-                <span className="text-xs text-green-500 font-medium">
+                <TrendingUp className="h-3 w-3 text-success" />
+                <span className="text-xs text-success font-medium">
                   +{formatDecimal(crypto.change24h, 2)}%
                 </span>
               </div>
@@ -117,8 +117,8 @@ export const CryptoTrends = () => {
         ))}
       </div>
       
-      <div className="mt-3 p-2 bg-green-500/10 rounded-md">
-        <p className="text-xs text-green-600">
+      <div className="mt-3 p-2 bg-success/10 rounded-md">
+        <p className="text-xs text-success">
  Top 5 criptomoedas com maior crescimento nas últimas 24h
         </p>
       </div>

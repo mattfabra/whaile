@@ -42,8 +42,8 @@ export const EmailVerificationBanner: React.FC = () => {
   };
 
   return (
-    <Alert className="mb-4 border-yellow-500/50 bg-yellow-500/10">
-      <AlertCircle className="h-4 w-4 text-yellow-600" />
+    <Alert className="mb-4 border-warning/50 bg-warning/10">
+      <AlertCircle className="h-4 w-4 text-warning" />
       <AlertDescription className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 flex-1">
           <Mail className="h-4 w-4" />

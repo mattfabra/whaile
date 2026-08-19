@@ -181,7 +181,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-foreground">
-              Alfred — Seu Assistente Financeiro
+              Alfred, Seu Assistente Financeiro
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>

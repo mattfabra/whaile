@@ -54,20 +54,20 @@ export default {
           foreground: "hsl(var(--card-foreground))",
         },
         success: {
-          DEFAULT: "#22C55E",
-          hover: "#16A34A",
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
         },
         danger: {
-          DEFAULT: "#EF4444",
-          hover: "#DC2626",
+          DEFAULT: "hsl(var(--destructive))",
+          foreground: "hsl(var(--destructive-foreground))",
         },
         info: {
-          DEFAULT: "#38BDF8",
-          hover: "#0EA5E9",
+          DEFAULT: "hsl(var(--primary))",
+          foreground: "hsl(var(--primary-foreground))",
         },
         warning: {
-          DEFAULT: "#F59E0B",
-          hover: "#D97706",
+          DEFAULT: "hsl(var(--warning))",
+          foreground: "hsl(var(--warning-foreground))",
         },
       },
       borderRadius: {

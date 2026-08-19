@@ -25,11 +25,11 @@ export const AlertsList = () => {
   const getAlertIcon = (type: string) => {
     switch (type) {
       case 'critical':
-        return <AlertTriangle className="w-4 h-4 text-red-600" />;
+        return <AlertTriangle className="w-4 h-4 text-destructive" />;
       case 'warning':
-        return <AlertTriangle className="w-4 h-4 text-yellow-600" />;
+        return <AlertTriangle className="w-4 h-4 text-warning" />;
       default:
-        return <Info className="w-4 h-4 text-blue-600" />;
+        return <Info className="w-4 h-4 text-primary" />;
     }
   };
 
@@ -79,7 +79,7 @@ export const AlertsList = () => {
       <CardContent>
         {!alerts || alerts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
-            <CheckCircle2 className="w-12 h-12 text-green-600 mb-3" />
+            <CheckCircle2 className="w-12 h-12 text-success mb-3" />
             <p className="text-muted-foreground">No active alerts</p>
             <p className="text-sm text-muted-foreground">All systems operating normally</p>
           </div>

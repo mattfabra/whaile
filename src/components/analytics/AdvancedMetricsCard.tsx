@@ -38,7 +38,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{formatCurrency(props.totalValue)}</div>
-          <div className={`text-sm flex items-center gap-1 mt-1 ${props.totalReturn >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+          <div className={`text-sm flex items-center gap-1 mt-1 ${props.totalReturn >= 0 ? 'text-success' : 'text-destructive'}`}>
             {props.totalReturn >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
             {formatCurrency(props.totalReturn)} ({formatPercent(props.totalReturnPercentage)})
           </div>
@@ -102,7 +102,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
           <CardTitle className="text-sm font-medium">Max Drawdown</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-red-500">-{props.maxDrawdown.toFixed(2)}%</div>
+          <div className="text-2xl font-bold text-destructive">-{props.maxDrawdown.toFixed(2)}%</div>
           <Progress value={100 - props.maxDrawdown} className="mt-2" />
           <p className="text-xs text-muted-foreground mt-1">Maior queda do pico</p>
         </CardContent>
@@ -128,12 +128,12 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-green-500" />
+            <TrendingUp className="w-4 h-4 text-success" />
             Melhor Dia
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-green-500">
+          <div className="text-2xl font-bold text-success">
             {formatPercent(props.bestDay.return)}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
@@ -146,12 +146,12 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <TrendingDown className="w-4 h-4 text-red-500" />
+            <TrendingDown className="w-4 h-4 text-destructive" />
             Pior Dia
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-red-500">
+          <div className="text-2xl font-bold text-destructive">
             {formatPercent(props.worstDay.return)}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
@@ -168,11 +168,11 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardContent>
           <div className="flex justify-between items-center">
             <div>
-              <div className="text-lg font-bold text-green-500">{formatCurrency(props.avgWin)}</div>
+              <div className="text-lg font-bold text-success">{formatCurrency(props.avgWin)}</div>
               <p className="text-xs text-muted-foreground">Ganho médio</p>
             </div>
             <div className="text-right">
-              <div className="text-lg font-bold text-red-500">{formatCurrency(props.avgLoss)}</div>
+              <div className="text-lg font-bold text-destructive">{formatCurrency(props.avgLoss)}</div>
               <p className="text-xs text-muted-foreground">Perda média</p>
             </div>
           </div>

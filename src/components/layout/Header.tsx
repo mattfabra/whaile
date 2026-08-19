@@ -109,7 +109,7 @@ export const Header = () => {
               <>
                 {/* Solana network indicator */}
                 <div className="flex items-center gap-1 px-2 h-8 rounded-md bg-muted/50 border border-border">
-                  <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195]" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-primary" />
                   <span className="text-[10px] text-muted-foreground">Solana</span>
                 </div>
 
@@ -132,7 +132,7 @@ export const Header = () => {
 
                 <AddFundsButton
                   label="Adicionar fundos"
-                  className="h-8 gap-1 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold"
+                  className="h-8 gap-1 bg-primary text-primary-foreground font-semibold"
                 />
 
                 <Button

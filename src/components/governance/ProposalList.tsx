@@ -89,10 +89,10 @@ export const ProposalList: React.FC<ProposalListProps> = ({
           <div className="space-y-3 mb-4">
             <div className="flex justify-between items-center text-sm">
               <div className="flex items-center gap-4">
-                <span className="text-green-500">
+                <span className="text-success">
                   For: {formatVotes(proposal.forVotes)}
                 </span>
-                <span className="text-red-500">
+                <span className="text-destructive">
                   Against: {formatVotes(proposal.againstVotes)}
                 </span>
                 {proposal.abstainVotes && (
