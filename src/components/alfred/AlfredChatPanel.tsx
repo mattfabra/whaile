@@ -400,17 +400,25 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           )}
         </div>
       ) : (
-        <motion.div
-          layoutId={layoutId}
-          transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-          className={cn(
-            "p-3 mb-4 rounded-xl border border-primary/20 bg-card shadow-lg",
-            className
-          )}
-        >
-          {body}
-        </motion.div>
+        <div className={cn("mb-4", className)}>
+          <BorderBeam
+            size="sm"
+            colorVariant="ocean"
+            theme="dark"
+            strength={0.6}
+            borderRadius={12}
+          >
+            <motion.div
+              layoutId={layoutId}
+              transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
+              className="p-3 rounded-xl border border-primary/20 bg-card shadow-lg"
+            >
+              {body}
+            </motion.div>
+          </BorderBeam>
+        </div>
       )}
+
       {modals}
     </>
   );
