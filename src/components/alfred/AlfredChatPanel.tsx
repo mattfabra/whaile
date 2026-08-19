@@ -365,7 +365,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             size="sm"
             colorVariant="ocean"
             theme="dark"
-            strength={0.6}
+            strength={0.3}
+            brightness={0.9}
+            saturation={0.9}
+            hueRange={15}
+            duration={5}
             borderRadius={9999}
           >
             <motion.div
