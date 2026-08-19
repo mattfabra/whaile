@@ -52,8 +52,8 @@ export const HomeGreeting: React.FC = () => {
 
   return (
     <div className="text-center mb-6 mt-4 space-y-2">
-      <div className="text-base font-bold text-foreground">
-        {greetingByHour()}, {name} <span aria-hidden>{avatar}</span>
+      <div className="text-sm font-medium text-muted-foreground">
+        {greetingByHour()}, {name}
       </div>
       {showValue ? (
         <>
