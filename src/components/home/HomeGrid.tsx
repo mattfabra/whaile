@@ -13,12 +13,9 @@ export const HomeGrid: React.FC = () => {
       <Card className="overflow-hidden p-3">
         <PersonalPortfolio />
       </Card>
-      <Card className="overflow-hidden p-3">
+      <Card className="overflow-hidden p-3 sm:col-span-2">
         <AssetDistribution />
       </Card>
-      <div className="overflow-hidden">
-        <HomeActivePositionsCard />
-      </div>
     </div>
   );
 };
