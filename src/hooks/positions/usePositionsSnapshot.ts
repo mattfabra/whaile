@@ -157,6 +157,31 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
     const seen = new Set<string>();
+    const px = solPrice;
+
+    // Mesmos números do card: "vale hoje" = tokens na pool + taxas acumuladas,
+    // "investido" = base em reais congelada (banco > base local).
+    const finish = (
+      base: Omit<LiquidityPositionLite, "firstDepositAt" | "investedBrl" | "currentUsd" | "earningsUsd">,
+      firstDepositAtRaw: string | null,
+      investedBrlFromDb: number | null,
+    ): LiquidityPositionLite => {
+      const poolUsd =
+        tokenUsd(base.tokenASymbol, base.currentA, px) + tokenUsd(base.tokenBSymbol, base.currentB, px);
+      const earningsUsd =
+        tokenUsd(base.tokenASymbol, base.earningsA, px) + tokenUsd(base.tokenBSymbol, base.earningsB, px);
+      const currentUsd = poolUsd + earningsUsd;
+      const firstDepositAt =
+        getStickyDate(address, `liq:${base.poolKey}`, firstDepositAtRaw) ??
+        getOrSetFirstSeen(address, `liq:${base.poolKey}`, currentUsd > 0);
+      const investedBrl = resolveInvestedBrl(
+        address,
+        `liq:${base.poolKey}`,
+        investedBrlFromDb && investedBrlFromDb > 0 ? investedBrlFromDb : null,
+        rate && poolUsd > 0 ? poolUsd * rate : null,
+      );
+      return { ...base, firstDepositAt, investedBrl, currentUsd, earningsUsd };
+    };
 
     // PRIMARY: on-chain positions (sempre que houver valor real)
     for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
@@ -173,23 +198,29 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const depA = dep?.totalA ?? pos.totalTokenA;
       const depB = dep?.totalB ?? pos.totalTokenB;
       seen.add(poolKey);
-      items.push({
-        id: `liquidity-${poolKey}`,
-        poolKey,
-        tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
-        tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
-        currentA: pos.totalTokenA,
-        currentB: pos.totalTokenB,
-        // Rendimento REAL = apenas taxas acumuladas do pool (fees).
-        // Diferença de saldo vem do rebalanceamento da faixa, não é lucro.
-        earningsA: pos.feeA ?? 0,
-        earningsB: pos.feeB ?? 0,
-        depositedA: depA,
-        depositedB: depB,
-        // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
-        // volta ao encerrar. Precisa continuar contando no Portfolio Value.
-        lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
-      });
+      items.push(
+        finish(
+          {
+            id: `liquidity-${poolKey}`,
+            poolKey,
+            tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
+            tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
+            currentA: pos.totalTokenA,
+            currentB: pos.totalTokenB,
+            // Rendimento REAL = apenas taxas acumuladas do pool (fees).
+            // Diferença de saldo vem do rebalanceamento da faixa, não é lucro.
+            earningsA: pos.feeA ?? 0,
+            earningsB: pos.feeB ?? 0,
+            depositedA: depA,
+            depositedB: depB,
+            // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
+            // volta ao encerrar. Precisa continuar contando no Portfolio Value.
+            lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
+          },
+          (dep as any)?.createdAt ?? null,
+          (dep as any)?.investedBrl ?? null,
+        ),
+      );
     }
 
     // SECONDARY: depósitos Supabase sem contraparte on-chain
@@ -197,22 +228,29 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       if (seen.has(dep.pool)) continue;
       if (dep.totalA <= 0 && dep.totalB <= 0) continue;
       const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
-      items.push({
-        id: `liquidity-${dep.pool}`,
-        poolKey: dep.pool,
-        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
-        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
-        currentA: dep.totalA,
-        currentB: dep.totalB,
-        earningsA: 0,
-        earningsB: 0,
-        depositedA: dep.totalA,
-        depositedB: dep.totalB,
-        lockedRentSol: 0,
-      });
+      items.push(
+        finish(
+          {
+            id: `liquidity-${dep.pool}`,
+            poolKey: dep.pool,
+            tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
+            tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
+            currentA: dep.totalA,
+            currentB: dep.totalB,
+            earningsA: 0,
+            earningsB: 0,
+            depositedA: dep.totalA,
+            depositedB: dep.totalB,
+            lockedRentSol: 0,
+          },
+          (dep as any)?.createdAt ?? null,
+          (dep as any)?.investedBrl ?? null,
+        ),
+      );
     }
 
     return items;
+
   }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
 
   const stakingPositions = useMemo(() => {
