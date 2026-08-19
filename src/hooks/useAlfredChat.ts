@@ -832,7 +832,7 @@ export function useAlfredChat() {
           principalSol: p.principalSol,
           earningsSol: p.earningsSol,
           investedUsd: p.investedUsd,
-          investedBrl: p.investedUsd * brlRate,
+          investedBrl: p.investedBrl ?? p.investedUsd * brlRate,
           earningsUsd,
           earningsBrl: earningsUsd * brlRate,
           firstDepositAt: p.firstDepositAt,
@@ -855,14 +855,14 @@ export function useAlfredChat() {
         };
       });
       const liquidityEnriched = (earn.liquidityPositions || []).map((p) => {
+        // Fonte única de verdade: os MESMOS números do card de Posições.
+        // "Vale hoje" = tokens na pool + taxas acumuladas; rendimento = só taxas.
         const valueUsd =
-          tokenUsd(p.tokenASymbol, p.currentA) +
-          tokenUsd(p.tokenBSymbol, p.currentB);
-        // Rendimento = SOMENTE taxas acumuladas, convertidas em USD/BRL — mesma
-        // conta do card de Posições (fonte de verdade para o Alfred).
+          p.currentUsd ??
+          tokenUsd(p.tokenASymbol, p.currentA) + tokenUsd(p.tokenBSymbol, p.currentB);
         const earningsUsd =
-          tokenUsd(p.tokenASymbol, p.earningsA) +
-          tokenUsd(p.tokenBSymbol, p.earningsB);
+          p.earningsUsd ??
+          tokenUsd(p.tokenASymbol, p.earningsA) + tokenUsd(p.tokenBSymbol, p.earningsB);
         return {
           pool: p.poolKey,
           tokenASymbol: p.tokenASymbol,
@@ -875,11 +875,14 @@ export function useAlfredChat() {
           feesB: p.earningsB,
           earningsUsd,
           earningsBrl: earningsUsd * brlRate,
+          investedBrl: p.investedBrl ?? undefined,
+          firstDepositAt: p.firstDepositAt,
           apy: LIQUIDITY_APY,
           valueUsd,
           valueBrl: valueUsd * brlRate,
         };
       });
+
 
       const rwaEnriched = (earn.rwaPositions || []).map((r) => ({
         asset: r.asset,

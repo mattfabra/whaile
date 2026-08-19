@@ -36,9 +36,13 @@ export interface UserAssetsSnapshot {
       valueUsd?: number;
       valueBrl?: number;
       principalSol?: number;
+      investedUsd?: number;
+      investedBrl?: number | null;
       earningsSol?: number;
       earningsUsd?: number;
       earningsBrl?: number;
+      firstDepositAt?: string | null;
+      daysActive?: number;
     }>;
     farming?: Array<{
       pool: string;
@@ -63,7 +67,12 @@ export interface UserAssetsSnapshot {
       apy?: number;
       valueUsd?: number;
       valueBrl?: number;
+      earningsUsd?: number;
+      earningsBrl?: number;
+      investedBrl?: number;
+      firstDepositAt?: string | null;
     }>;
+
     rwa?: Array<{
       asset: string;
       productKey?: "kamino" | "ondo-dr" | "maple" | "protected" | "gold";

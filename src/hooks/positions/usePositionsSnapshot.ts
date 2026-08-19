@@ -22,6 +22,7 @@ import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPosit
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
+import { resolveInvestedBrl } from "@/utils/investedBasis";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 
 export interface LiquidityPositionLite {
@@ -37,7 +38,16 @@ export interface LiquidityPositionLite {
   depositedB: number;
   /** Caução (rent) de SOL travada pela conta da posição — volta ao resgatar. */
   lockedRentSol: number;
+  /** Data do primeiro aporte (banco, com fallback local travado) — igual ao card */
+  firstDepositAt: string | null;
+  /** "Investido" em reais CONGELADO — exatamente o número do card de Posições */
+  investedBrl: number | null;
+  /** "Vale hoje" em USD = tokens na pool + taxas acumuladas — igual ao card */
+  currentUsd: number;
+  /** Rendimento real (somente taxas do pool) em USD — igual ao card */
+  earningsUsd: number;
 }
+
 
 export interface PositionsSnapshot {
   isAuthenticated: boolean;
@@ -55,8 +65,10 @@ export interface PositionsSnapshot {
     solEquivalent: number;
     principalSol: number;
     earningsSol: number;
-    /** Principal investido em USD (principalSol × preço SOL) — igual ao card */
+    /** Principal investido em USD (derivado da base em reais congelada) — igual ao card */
     investedUsd: number;
+    /** "Investido" em reais CONGELADO — exatamente o número do card de Posições */
+    investedBrl: number | null;
     /** Valor de mercado atual em USD — igual ao card */
     currentUsd: number;
     /** Variação real COM SINAL (mercado − investido) — igual ao card */
@@ -147,6 +159,31 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
     const seen = new Set<string>();
+    const px = solPrice;
+
+    // Mesmos números do card: "vale hoje" = tokens na pool + taxas acumuladas,
+    // "investido" = base em reais congelada (banco > base local).
+    const finish = (
+      base: Omit<LiquidityPositionLite, "firstDepositAt" | "investedBrl" | "currentUsd" | "earningsUsd">,
+      firstDepositAtRaw: string | null,
+      investedBrlFromDb: number | null,
+    ): LiquidityPositionLite => {
+      const poolUsd =
+        tokenUsd(base.tokenASymbol, base.currentA, px) + tokenUsd(base.tokenBSymbol, base.currentB, px);
+      const earningsUsd =
+        tokenUsd(base.tokenASymbol, base.earningsA, px) + tokenUsd(base.tokenBSymbol, base.earningsB, px);
+      const currentUsd = poolUsd + earningsUsd;
+      const firstDepositAt =
+        getStickyDate(address, `liq:${base.poolKey}`, firstDepositAtRaw) ??
+        getOrSetFirstSeen(address, `liq:${base.poolKey}`, currentUsd > 0);
+      const investedBrl = resolveInvestedBrl(
+        address,
+        `liq:${base.poolKey}`,
+        investedBrlFromDb && investedBrlFromDb > 0 ? investedBrlFromDb : null,
+        rate && poolUsd > 0 ? poolUsd * rate : null,
+      );
+      return { ...base, firstDepositAt, investedBrl, currentUsd, earningsUsd };
+    };
 
     // PRIMARY: on-chain positions (sempre que houver valor real)
     for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
@@ -163,23 +200,29 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const depA = dep?.totalA ?? pos.totalTokenA;
       const depB = dep?.totalB ?? pos.totalTokenB;
       seen.add(poolKey);
-      items.push({
-        id: `liquidity-${poolKey}`,
-        poolKey,
-        tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
-        tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
-        currentA: pos.totalTokenA,
-        currentB: pos.totalTokenB,
-        // Rendimento REAL = apenas taxas acumuladas do pool (fees).
-        // Diferença de saldo vem do rebalanceamento da faixa, não é lucro.
-        earningsA: pos.feeA ?? 0,
-        earningsB: pos.feeB ?? 0,
-        depositedA: depA,
-        depositedB: depB,
-        // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
-        // volta ao encerrar. Precisa continuar contando no Portfolio Value.
-        lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
-      });
+      items.push(
+        finish(
+          {
+            id: `liquidity-${poolKey}`,
+            poolKey,
+            tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
+            tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
+            currentA: pos.totalTokenA,
+            currentB: pos.totalTokenB,
+            // Rendimento REAL = apenas taxas acumuladas do pool (fees).
+            // Diferença de saldo vem do rebalanceamento da faixa, não é lucro.
+            earningsA: pos.feeA ?? 0,
+            earningsB: pos.feeB ?? 0,
+            depositedA: depA,
+            depositedB: depB,
+            // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
+            // volta ao encerrar. Precisa continuar contando no Portfolio Value.
+            lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
+          },
+          (dep as any)?.createdAt ?? null,
+          (dep as any)?.investedBrl ?? null,
+        ),
+      );
     }
 
     // SECONDARY: depósitos Supabase sem contraparte on-chain
@@ -187,23 +230,30 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       if (seen.has(dep.pool)) continue;
       if (dep.totalA <= 0 && dep.totalB <= 0) continue;
       const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
-      items.push({
-        id: `liquidity-${dep.pool}`,
-        poolKey: dep.pool,
-        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
-        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
-        currentA: dep.totalA,
-        currentB: dep.totalB,
-        earningsA: 0,
-        earningsB: 0,
-        depositedA: dep.totalA,
-        depositedB: dep.totalB,
-        lockedRentSol: 0,
-      });
+      items.push(
+        finish(
+          {
+            id: `liquidity-${dep.pool}`,
+            poolKey: dep.pool,
+            tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
+            tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
+            currentA: dep.totalA,
+            currentB: dep.totalB,
+            earningsA: 0,
+            earningsB: 0,
+            depositedA: dep.totalA,
+            depositedB: dep.totalB,
+            lockedRentSol: 0,
+          },
+          (dep as any)?.createdAt ?? null,
+          (dep as any)?.investedBrl ?? null,
+        ),
+      );
     }
 
     return items;
-  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
+
+  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools, address, rate, solPrice]);
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
@@ -224,7 +274,14 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const apy = STAKING_APY.classic;
       const onChainEarn = Math.max(0, staking.classicEarnings || 0);
       const principalSol = staking.classicPrincipalSol || 0;
-      const investedUsd = principalSol * px;
+      const investedRaw = principalSol * px;
+      const investedBrl = resolveInvestedBrl(
+        address,
+        "staking:classic",
+        staking.classicInvestedBrl ?? null,
+        rate && investedRaw > 0 ? investedRaw * rate : null,
+      );
+      const investedUsd = investedBrl && rate ? investedBrl / rate : investedRaw;
       const currentUsd = staking.classicSolEquivalent * px;
       // Idêntico ao card de Posições: variação real COM SINAL.
       const variationUsd = investedUsd > 0 ? currentUsd - investedUsd : onChainEarn * px;
@@ -237,6 +294,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         principalSol,
         earningsSol: onChainEarn,
         investedUsd,
+        investedBrl,
         currentUsd,
         variationUsd,
         firstDepositAt,
@@ -244,6 +302,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         apy,
       });
     }
+
     if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
       const firstDepositAt =
         getStickyDate(address, "staking:premium", staking.premiumFirstDepositAt) ??
@@ -252,7 +311,14 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const apy = STAKING_APY.premium;
       const onChainEarn = Math.max(0, staking.premiumEarnings || 0);
       const principalSol = staking.premiumPrincipalSol || 0;
-      const investedUsd = principalSol * px;
+      const investedRaw = principalSol * px;
+      const investedBrl = resolveInvestedBrl(
+        address,
+        "staking:premium",
+        staking.premiumInvestedBrl ?? null,
+        rate && investedRaw > 0 ? investedRaw * rate : null,
+      );
+      const investedUsd = investedBrl && rate ? investedBrl / rate : investedRaw;
       const currentUsd = staking.premiumSolEquivalent * px;
       const variationUsd = investedUsd > 0 ? currentUsd - investedUsd : onChainEarn * px;
       items.push({
@@ -264,6 +330,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         principalSol,
         earningsSol: onChainEarn,
         investedUsd,
+        investedBrl,
         currentUsd,
         variationUsd,
         firstDepositAt,
@@ -273,11 +340,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     }
     return items;
   }, [
-    address, solPrice,
-    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt,
-    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt,
+    address, solPrice, rate,
+    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt, staking.classicInvestedBrl,
+    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt, staking.premiumInvestedBrl,
     liveApy.staking.bsol, liveApy.staking.jitosol,
   ]);
+
 
   const farmingPositions = useMemo(() => {
     const uniquePools = [

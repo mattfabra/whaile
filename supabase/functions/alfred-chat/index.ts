@@ -1273,7 +1273,7 @@ interface UserAssetsSnapshot {
   positions?: {
     staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     farming?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; apy?: number; valueUsd?: number; valueBrl?: number }>;
-    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; earningsUsd?: number; earningsBrl?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
+    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; earningsUsd?: number; earningsBrl?: number; investedBrl?: number; firstDepositAt?: string | null; apy?: number; valueUsd?: number; valueBrl?: number }>;
     rwa?: Array<{
       asset: string;
       productKey?: string;
@@ -1511,6 +1511,8 @@ async function buildUserAssetsContext(
   for (const l of p.liquidity || []) {
     const a = l.tokenASymbol || "A"; const b = l.tokenBSymbol || "B";
     let line = `- Liquidez ${l.pool}: ${l.amountA.toFixed(6)} ${a} + ${l.amountB.toFixed(6)} ${b}${fmtVal(l.valueUsd, l.valueBrl)}${fmtApy(l.apy)}`;
+    const invBrl = (l as any).investedBrl ?? 0;
+    if (invBrl > 0) line += ` | investido ${fmtBrl(invBrl)} [USE EXATAMENTE ESTE VALOR COMO "INVESTIDO"]`;
     const feeA = l.feesA ?? 0; const feeB = l.feesB ?? 0;
     // FONTE DE VERDADE: earningsUsd/earningsBrl já vêm calculados pelo app
     // (mesma conta do card de Posições). Nunca recalcular aqui.
@@ -1522,6 +1524,7 @@ async function buildUserAssetsContext(
     }
     posLines.push(line);
   }
+
 
   for (const r of p.rwa || []) {
     const usd = r.amountUsdc;
