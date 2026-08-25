@@ -3,14 +3,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Bot, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
-const AVAILABLE_TOKENS = ["BTC", "ETH", "SOL", "USDT", "USDC", "BONK", "JUP", "RAY", "PYTH", "RNDR"];
+const AVAILABLE_TOKENS = [
+  "BTC", "ETH", "SOL", "USDT", "USDC", "BONK", "JUP", "PAXG",
+  "AAPLx", "TSLAx", "NVDAx", "MSFTx", "GOOGLx", "AMZNx", "METAx", "COINx", "MSTRx", "SPYx",
+];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const DAYS = [
   { value: "0", label: "Domingo" },
@@ -165,22 +167,21 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
           {prefs.morning_call_enabled && (
             <div className="flex gap-3 items-center pl-1">
-              <Label className="text-sm text-muted-foreground">Horário:</Label>
-              <Select
-                value={String(prefs.morning_call_hour)}
-                onValueChange={(v) => setPrefs((p) => ({ ...p, morning_call_hour: Number(v) }))}
+              <Label htmlFor="morning-hour" className="text-sm text-muted-foreground">
+                Horário:
+              </Label>
+              <select
+                id="morning-hour"
+                value={prefs.morning_call_hour}
+                onChange={(e) => setPrefs((p) => ({ ...p, morning_call_hour: Number(e.target.value) }))}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
               >
-                <SelectTrigger className="w-20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {HOURS.map((h) => (
-                    <SelectItem key={h} value={String(h)}>
-                      {String(h).padStart(2, "0")}h
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}h
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </div>
@@ -203,22 +204,21 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
           {prefs.weekly_report_enabled && (
             <div className="flex gap-3 items-center pl-1">
-              <Label className="text-sm text-muted-foreground">Dia:</Label>
-              <Select
-                value={String(prefs.weekly_report_day)}
-                onValueChange={(v) => setPrefs((p) => ({ ...p, weekly_report_day: Number(v) }))}
+              <Label htmlFor="weekly-day" className="text-sm text-muted-foreground">
+                Dia:
+              </Label>
+              <select
+                id="weekly-day"
+                value={prefs.weekly_report_day}
+                onChange={(e) => setPrefs((p) => ({ ...p, weekly_report_day: Number(e.target.value) }))}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
               >
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DAYS.map((d) => (
-                    <SelectItem key={d.value} value={d.value}>
-                      {d.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {DAYS.map((d) => (
+                  <option key={d.value} value={Number(d.value)}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </div>

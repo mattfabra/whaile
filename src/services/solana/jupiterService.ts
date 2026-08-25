@@ -361,7 +361,14 @@ class JupiterService {
         userPublicKey,
         wrapAndUnwrapSol: true,
         dynamicComputeUnitLimit: true,
-        prioritizationFeeLamports: 'auto',
+        // Prioridade alta com teto de 0.0015 SOL: a transação entra em bloco
+        // muito mais rápido do que com 'auto' em momentos de congestionamento.
+        prioritizationFeeLamports: {
+          priorityLevelWithMaxLamports: {
+            maxLamports: 1_500_000,
+            priorityLevel: 'veryHigh',
+          },
+        },
       }, 20000);
 
       const { swapTransaction } = swapData;
