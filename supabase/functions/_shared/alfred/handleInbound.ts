@@ -389,7 +389,7 @@ export async function handleInbound(params: {
   const history = await loadHistory(admin, sessionId);
   const snapshot = await buildServerSnapshot(admin, profile.wallet_address);
 
-  const reply = await callAlfred({
+  let reply = await callAlfred({
     message: userText,
     walletAddress: profile.wallet_address || undefined,
     userId: profile.user_id,
@@ -410,8 +410,37 @@ export async function handleInbound(params: {
     return;
   }
 
-  const { json: alertJson, clean: withoutAlert } = extractPriceAlert(reply);
-  const { json: confirmation, clean } = extractConfirmation(withoutAlert);
+  let { json: alertJson, clean: withoutAlert } = extractPriceAlert(reply);
+  let { json: confirmation, clean } = extractConfirmation(withoutAlert);
+
+  // Recuperação defensiva: versões anteriores deixavam links de uso único no
+  // histórico. Se o modelo tentar repetir um deles sem gerar o JSON canônico,
+  // refazemos somente a interpretação do pedido atual e criamos uma operação nova.
+  if (!confirmation && reply.match(CONFIRMATION_LINK_PATTERN)) {
+    console.warn("[handleInbound] link histórico bloqueado; recriando operação", { userId: profile.user_id, channel });
+    const retryReply = await callAlfred({
+      message: [
+        `Pedido atual do usuário: ${userText}`,
+        "A resposta anterior reutilizou um link antigo e foi descartada.",
+        "Interprete novamente apenas este pedido e, se for uma operação, retorne somente o JSON confirmation_required canônico, sem URL.",
+      ].join("\n"),
+      walletAddress: profile.wallet_address || undefined,
+      userId: profile.user_id,
+      channel,
+      conversationHistory: [],
+      userAssets: snapshot,
+      userProfile: {
+        userName: profile.display_name || profile.username || "Usuário",
+        userLevel: "iniciante",
+      },
+    });
+    if (retryReply) {
+      reply = retryReply;
+      ({ json: alertJson, clean: withoutAlert } = extractPriceAlert(reply));
+      ({ json: confirmation, clean } = extractConfirmation(withoutAlert));
+    }
+  }
+
   // O modelo nunca é uma fonte válida de links de confirmação. Apenas o link
   // recém-criado e verificado abaixo pode sair para o usuário.
   let outbound = cleanForWhatsApp(clean.replace(CONFIRMATION_LINK_PATTERN, ""));
