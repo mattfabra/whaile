@@ -127,21 +127,31 @@ async function saveMessage(
   content: string,
   providerMessageId?: string,
   metadata?: Record<string, unknown>
-) {
+): Promise<boolean> {
   try {
-    await admin.from("conversation_messages").insert({
+    const { error } = await admin.from("conversation_messages").insert({
       session_id: sessionId,
       role,
       content,
       provider_message_id: providerMessageId || null,
       metadata: metadata || null,
     });
+    if (error) {
+      if (error.code === "23505" && providerMessageId) {
+        console.log("[handleInbound] mensagem já reservada:", providerMessageId);
+      } else {
+        console.error("[handleInbound] saveMessage erro:", error);
+      }
+      return false;
+    }
     await admin
       .from("conversation_sessions")
       .update({ updated_at: new Date().toISOString() })
       .eq("id", sessionId);
+    return true;
   } catch (e) {
     console.error("[handleInbound] saveMessage erro:", e);
+    return false;
   }
 }
 
@@ -381,10 +391,13 @@ export async function handleInbound(params: {
 
   if (!userText) return;
 
-  await saveMessage(admin, sessionId, "user", userText, inbound.providerMessageId, {
+  const reserved = await saveMessage(admin, sessionId, "user", userText, inbound.providerMessageId, {
     channel,
     via: viaAudio ? "audio" : "text",
   });
+  // A constraint única de provider_message_id transforma a gravação acima em
+  // uma reserva atômica. Só uma entrega do webhook pode criar a operação/link.
+  if (!reserved) return;
 
   const history = await loadHistory(admin, sessionId);
   const snapshot = await buildServerSnapshot(admin, profile.wallet_address);
