@@ -5,6 +5,7 @@ import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
+import { watchSignature } from "@/utils/solanaConfirm";
 import { Check, X, Clock, AlertTriangle, Loader2, Wallet, ArrowRight } from "lucide-react";
 
 interface PendingOperation {
