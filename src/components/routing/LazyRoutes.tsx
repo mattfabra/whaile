@@ -9,11 +9,13 @@ import { PageTransition } from './PageTransition';
 // Eager load - Critical pages
 import Index from '../../pages/Index';
 import Auth from '../../pages/Auth';
+import Earn from '../../pages/Earn';
+import BuyTokens from '../../pages/BuyTokens';
+import ConfirmOperation from '../../pages/ConfirmOperation';
 
 // Lazy load - Core features
 const Analytics = lazy(() => import('../../pages/Analytics'));
 const Wallet = lazy(() => import('../../pages/Wallet'));
-const Earn = lazy(() => import('../../pages/Earn'));
 const LendingPage = lazy(() => import('../../pages/LendingPage'));
 const Governance = lazy(() => import('../../pages/Governance'));
 const MonitoringDashboard = lazy(() => import('../../pages/MonitoringDashboard'));
@@ -25,7 +27,6 @@ const EducationPage = lazy(() => import('../../pages/Education'));
 const RewardsCenter = lazy(() => import('../../pages/RewardsCenter'));
 const DepositPage = lazy(() => import('../../pages/Deposit'));
 const CryptoPurchase = lazy(() => import('../../pages/CryptoPurchase'));
-const BuyTokens = lazy(() => import('../../pages/BuyTokens'));
 const CryptoDetails = lazy(() => import('../../pages/CryptoDetails'));
 
 // Lazy load - Advanced features
@@ -47,13 +48,10 @@ const About = lazy(() => import('../../pages/About'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
 const Diagnostico = lazy(() => import('../../pages/Diagnostico'));
 
-const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
 /** Pré-carrega as rotas mais usadas quando o browser está ocioso. */
 const prefetchCriticalRoutes = () => {
   void import('../../pages/Wallet');
-  void import('../../pages/Earn');
-  void import('../../pages/BuyTokens');
 };
 
 export const LazyRoutes = () => {

@@ -23,7 +23,7 @@ import type { ConfirmationData } from '@/hooks/useAlfredChat';
 
 interface Props {
   data: ConfirmationData;
-  onExecute: (data: ConfirmationData) => Promise<void>;
+  onExecute: (data: ConfirmationData, txSignature: string) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -229,9 +229,9 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
       onClose={() => { if (!completedRef.current) onCancel(); }}
       pool={pool}
       onSuccess={() => {}}
-      onExecute={async () => {
+      onExecute={async (txSignature) => {
         completedRef.current = true;
-        try { await onExecute(data); } catch (_) {}
+        try { await onExecute(data, txSignature); } catch (_) {}
       }}
       initialSource={source}
       initialSourceAmount={sourceAmount > 0 ? sourceAmount : undefined}

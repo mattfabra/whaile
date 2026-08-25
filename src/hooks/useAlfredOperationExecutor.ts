@@ -59,6 +59,20 @@ function parseNumeric(input: unknown): number {
   return isFinite(parsed) ? parsed : 0;
 }
 
+function extractBrlBasis(data: ConfirmationData): number | null {
+  const details: any = data.details || {};
+  const candidates = [details.amountBRL, details.amountBrl, details.totalBRL, details.totalBrl];
+  for (const candidate of candidates) {
+    if (candidate === null || candidate === undefined || candidate === '') continue;
+    const normalized = String(candidate).replace(/R\$|BRL/gi, '').replace(/\s/g, '');
+    const value = normalized.includes(',')
+      ? Number(normalized.replace(/\./g, '').replace(',', '.').replace(/[^0-9.-]/g, ''))
+      : Number(normalized.replace(/[^0-9.-]/g, ''));
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return null;
+}
+
 function extractAmount(data: ConfirmationData): number {
   if (data.amount && data.amount > 0) return data.amount;
   const d: any = data.details || {};
@@ -354,6 +368,7 @@ export function useAlfredOperationExecutor() {
       await supabase.from('staking_deposits').insert({
         wallet_address: address, amount_sol: amount,
         type: isPremium ? 'premium' : 'classic', exchange_rate: rate,
+        amount_brl: extractBrlBasis(data),
       });
     } catch (e) { console.warn('[AlfredExecutor] Staking DB save failed:', e); }
 
@@ -619,6 +634,7 @@ export function useAlfredOperationExecutor() {
         await supabase.from('farming_deposits').insert({
           wallet_address: address, pool: `liq-${poolKey}`,
           amount_token_a: zapResult.amountADeposited, amount_token_b: zapResult.amountBDeposited,
+          amount_brl: extractBrlBasis(data),
         });
       } catch (e) { console.warn('[AlfredExecutor] Liquidez DB save failed:', e); }
 
@@ -658,6 +674,7 @@ export function useAlfredOperationExecutor() {
     try {
       await supabase.from('farming_deposits').insert({
         wallet_address: address, pool: `liq-${poolKey}`, amount_token_a: amountA, amount_token_b: amountB,
+        amount_brl: extractBrlBasis(data),
       });
     } catch (e) { console.warn('[AlfredExecutor] Liquidez DB save failed:', e); }
 
