@@ -168,22 +168,21 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
           {prefs.morning_call_enabled && (
             <div className="flex gap-3 items-center pl-1">
-              <Label className="text-sm text-muted-foreground">Horário:</Label>
-              <Select
-                value={String(prefs.morning_call_hour)}
-                onValueChange={(v) => setPrefs((p) => ({ ...p, morning_call_hour: Number(v) }))}
+              <Label htmlFor="morning-hour" className="text-sm text-muted-foreground">
+                Horário:
+              </Label>
+              <select
+                id="morning-hour"
+                value={prefs.morning_call_hour}
+                onChange={(e) => setPrefs((p) => ({ ...p, morning_call_hour: Number(e.target.value) }))}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
               >
-                <SelectTrigger className="w-20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {HOURS.map((h) => (
-                    <SelectItem key={h} value={String(h)}>
-                      {String(h).padStart(2, "0")}h
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}h
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </div>
