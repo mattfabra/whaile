@@ -35,10 +35,19 @@ async function findProfile(admin: any, phone: string): Promise<InboundProfile | 
 
   const { data } = await admin
     .from("profiles")
-    .select("user_id, display_name, username, wallet_address, whatsapp_number")
+    .select("user_id, display_name, username, wallet_address, whatsapp_number, updated_at")
     .in("whatsapp_number", [...candidates]);
 
-  return (data?.[0] as InboundProfile) || null;
+  const rows = (data || []) as InboundProfile[];
+  if (!rows.length) return null;
+
+  // Prioriza o perfil que já tem carteira vinculada (mais recente primeiro)
+  const withWallet = rows
+    .filter((r) => !!r.wallet_address)
+    // deno-lint-ignore no-explicit-any
+    .sort((a: any, b: any) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+
+  return (withWallet[0] || rows[0]) as InboundProfile;
 }
 
 serve(async (req: Request) => {
