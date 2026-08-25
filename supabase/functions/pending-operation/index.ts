@@ -65,31 +65,29 @@ Deno.serve(async (req) => {
     if (!updated) return new Response(JSON.stringify({ error: "already_consumed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     if (action === "complete" && txSignature && op.whatsapp_number) {
-      const details = op.operation_data?.details && typeof op.operation_data.details === "object"
-        ? op.operation_data.details as Record<string, unknown>
-        : {};
-      const receipt = buildOperationReceipt(op.operation_type, details, txSignature, completedAt);
-      const sent = await getWhatsAppProvider().sendText(op.whatsapp_number, receipt);
-      await admin.from("whatsapp_messages").insert({
-        user_id: op.user_id,
-        wallet_address: op.wallet_address,
-        phone: op.whatsapp_number,
-        message: receipt,
-        type: "operation_receipt",
-        status: sent ? "sent" : "failed",
-      });
-
-      const { data: session } = await admin.from("conversation_sessions")
-        .select("id").eq("user_id", op.user_id).eq("channel", "whatsapp")
-        .order("updated_at", { ascending: false }).limit(1).maybeSingle();
-      if (session?.id) {
-        await admin.from("conversation_messages").insert({
-          session_id: session.id,
-          role: "assistant",
-          content: receipt,
+      const sendReceipt = async () => {
+        const details = op.operation_data?.details && typeof op.operation_data.details === "object"
+          ? op.operation_data.details as Record<string, unknown>
+          : {};
+        const receipt = buildOperationReceipt(op.operation_type, details, txSignature, completedAt);
+        const sent = await getWhatsAppProvider().sendText(op.whatsapp_number, receipt);
+        await admin.from("whatsapp_messages").insert({
+          user_id: op.user_id, wallet_address: op.wallet_address, phone: op.whatsapp_number,
+          message: receipt, type: "operation_receipt", status: sent ? "sent" : "failed",
+        });
+        const { data: session } = await admin.from("conversation_sessions")
+          .select("id").eq("user_id", op.user_id).eq("channel", "whatsapp")
+          .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+        if (session?.id) await admin.from("conversation_messages").insert({
+          session_id: session.id, role: "assistant", content: receipt,
           metadata: { channel: "whatsapp", type: "operation_receipt", pending_operation_id: op.id },
         });
-      }
+      };
+      // O check da página não deve esperar a latência do provedor de WhatsApp.
+      // deno-lint-ignore no-explicit-any
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(sendReceipt());
+      else sendReceipt().catch((error) => console.error("[pending-operation] receipt", error));
     }
     return new Response(JSON.stringify({ success: true, status: nextStatus }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {
