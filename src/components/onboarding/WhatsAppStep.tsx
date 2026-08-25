@@ -6,10 +6,12 @@ import { MessageCircle, Phone, Loader2, CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { toast } from "sonner";
+import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 
 interface WhatsAppStepProps {
   onComplete: () => void;
   onSkip: () => void;
+  displayName?: string | null;
 }
 
 function formatPhoneDisplay(value: string): string {
@@ -24,7 +26,7 @@ function getRawDigits(formatted: string): string {
   return formatted.replace(/\D/g, "");
 }
 
-export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }) => {
+export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, displayName }) => {
   const [phone, setPhone] = useState("+55 ");
   const [isLoading, setIsLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
@@ -78,7 +80,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
         const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
             phone: formattedPhone,
-            message: "Olá! Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso!",
+            message: buildAlfredWelcomeMessage(displayName),
             type: "verification",
             userId,
           },
@@ -111,7 +113,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
           </div>
           <h2 className="text-2xl font-bold">WhatsApp Conectado!</h2>
           <p className="text-muted-foreground">
-            Você receberá uma mensagem de confirmação em breve.
+            O Alfred já te mandou a primeira mensagem no WhatsApp.
           </p>
         </div>
       </div>

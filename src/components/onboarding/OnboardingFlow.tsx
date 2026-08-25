@@ -35,6 +35,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [profileName, setProfileName] = useState<string | null>(null);
 
   // Cadastro iniciado pelo WhatsApp (link ?wa=TOKEN enviado pelo Alfred)
   const [waToken] = useState<string | null>(() => getWhatsAppInviteToken());
@@ -76,6 +77,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       if (priorProfile?.display_name) {
         console.log('♻️ [ONBOARDING] Perfil anterior encontrado, restaurando...', priorProfile);
+        setProfileName(priorProfile.display_name);
         setIsCreatingProfile(true);
         const user = await ensureSupabaseUser();
         if (user) {
@@ -119,6 +121,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     try {
       console.log('📝 [ONBOARDING] Salvando perfil:', { username, selectedEmoji, walletAddress });
 
+      setProfileName(username);
       const user = await ensureSupabaseUser();
       
       if (!user) {
@@ -189,7 +192,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
   // RENDER: WhatsApp Step
   if (showWhatsApp) {
-    return <WhatsAppStep onComplete={handleWhatsAppComplete} onSkip={handleWhatsAppSkip} />;
+    return (
+      <WhatsAppStep
+        onComplete={handleWhatsAppComplete}
+        onSkip={handleWhatsAppSkip}
+        displayName={profileName}
+      />
+    );
   }
 
   // RENDER: Account Creation Step
