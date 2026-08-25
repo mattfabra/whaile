@@ -345,7 +345,7 @@ serve(async (req: Request) => {
         brtHour === pref.morning_call_hour &&
         Math.abs(brtMinute - (pref.morning_call_minute || 0)) < 30
       ) {
-        const message = buildMorningCallMessage(prices, brlRate, tokens);
+        const message = buildMorningCallMessage(prices, brlRate, tokens, dailyNews);
         if (profile?.whatsapp_number) {
           await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
         }
@@ -363,7 +363,7 @@ serve(async (req: Request) => {
         brtHour === 10 &&
         brtMinute < 30
       ) {
-        const message = buildWeeklyReportMessage(prices, brlRate, tokens);
+        const message = buildWeeklyReportMessage(prices, brlRate, tokens, weeklyNews);
         if (profile?.whatsapp_number) {
           await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
         }
