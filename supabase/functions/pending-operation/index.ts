@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3.23.8";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { getWhatsAppProvider } from "../_shared/whatsapp/provider.ts";
+import { buildOperationReceipt } from "../_shared/alfred/operationReceipt.ts";
 
 const BodySchema = z.object({
   id: z.string().uuid(),
@@ -32,7 +34,7 @@ Deno.serve(async (req) => {
     const { id, token, action, walletAddress, txSignature } = parsed.data;
     const tokenHash = await sha256Hex(token);
     const { data: op } = await admin.from("pending_operations")
-      .select("id, wallet_address, operation_type, operation_data, status, expires_at, created_at")
+      .select("id, user_id, whatsapp_number, wallet_address, operation_type, operation_data, status, expires_at, created_at")
       .eq("id", id).eq("confirmation_token_hash", tokenHash).maybeSingle();
 
     if (!op) return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -53,13 +55,42 @@ Deno.serve(async (req) => {
     }
 
     const nextStatus = action === "cancel" ? "cancelled" : "confirmed";
+    const completedAt = new Date();
     const operationData = action === "complete"
-      ? { ...op.operation_data, execution: { txSignature, completedAt: new Date().toISOString() } }
+      ? { ...op.operation_data, execution: { txSignature, completedAt: completedAt.toISOString() } }
       : op.operation_data;
     const { data: updated } = await admin.from("pending_operations")
       .update({ status: nextStatus, operation_data: operationData, confirmation_token_hash: null })
       .eq("id", id).eq("status", "pending").select("id").maybeSingle();
     if (!updated) return new Response(JSON.stringify({ error: "already_consumed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    if (action === "complete" && txSignature && op.whatsapp_number) {
+      const details = op.operation_data?.details && typeof op.operation_data.details === "object"
+        ? op.operation_data.details as Record<string, unknown>
+        : {};
+      const receipt = buildOperationReceipt(op.operation_type, details, txSignature, completedAt);
+      const sent = await getWhatsAppProvider().sendText(op.whatsapp_number, receipt);
+      await admin.from("whatsapp_messages").insert({
+        user_id: op.user_id,
+        wallet_address: op.wallet_address,
+        phone: op.whatsapp_number,
+        message: receipt,
+        type: "operation_receipt",
+        status: sent ? "sent" : "failed",
+      });
+
+      const { data: session } = await admin.from("conversation_sessions")
+        .select("id").eq("user_id", op.user_id).eq("channel", "whatsapp")
+        .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      if (session?.id) {
+        await admin.from("conversation_messages").insert({
+          session_id: session.id,
+          role: "assistant",
+          content: receipt,
+          metadata: { channel: "whatsapp", type: "operation_receipt", pending_operation_id: op.id },
+        });
+      }
+    }
     return new Response(JSON.stringify({ success: true, status: nextStatus }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {
     console.error("[pending-operation]", error);

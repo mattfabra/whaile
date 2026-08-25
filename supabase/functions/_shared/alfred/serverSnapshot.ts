@@ -5,6 +5,9 @@
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+// Caução de rent travada por cada posição Meteora. Ela sai do saldo livre,
+// mas continua fazendo parte do patrimônio e volta no resgate.
+const LIQUIDITY_RENT_DEPOSIT_SOL = 0.06;
 const INVESTMENT_TOKENS: Record<string, { symbol: string; product: string }> = {
   "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", product: "staking-classic" },
   "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", product: "staking-premium" },
@@ -190,6 +193,8 @@ async function fetchPositions(
       const valueBrl = valueUsd * usdBrl;
       return {
         ...row, tokenASymbol, tokenBSymbol, valueUsd, valueBrl,
+        lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
+        portfolioValueUsd: valueUsd + LIQUIDITY_RENT_DEPOSIT_SOL * (prices.SOL || 0),
         earningsUsd: row.investedBrl > 0 && usdBrl > 0 ? valueUsd - row.investedBrl / usdBrl : 0,
         earningsBrl: row.investedBrl > 0 ? valueBrl - row.investedBrl : 0,
         feesA: 0, feesB: 0,
@@ -262,7 +267,7 @@ export async function buildServerSnapshot(
       + onchain.tokens.reduce((sum, token) => sum + token.amount * (market.prices[token.symbol || ""] || 0), 0);
     const positionGroups = positions || {};
     const positionsUsd = Object.values(positionGroups).flatMap((rows) => Array.isArray(rows) ? rows : [])
-      .reduce((sum, row: any) => sum + Number(row.valueUsd ?? row.currentValueUsd ?? 0), 0);
+      .reduce((sum, row: any) => sum + Number(row.portfolioValueUsd ?? row.valueUsd ?? row.currentValueUsd ?? 0), 0);
     const walletBrl = walletUsd * market.usdBrl;
     const positionsBrl = positionsUsd * market.usdBrl;
 

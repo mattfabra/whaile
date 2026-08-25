@@ -5,7 +5,7 @@ import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
-import { Check, X, Clock, AlertTriangle, Loader2, Wallet } from "lucide-react";
+import { Check, X, Clock, AlertTriangle, Loader2, Wallet, ArrowRight } from "lucide-react";
 
 interface PendingOperation {
   id: string;
@@ -135,7 +135,18 @@ export default function ConfirmOperation() {
   if (status === "loading") return stateView(<Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />, "Validando operação", "Só um instante.");
   if (status === "not_found") return stateView(<AlertTriangle className="h-12 w-12 text-destructive mx-auto" />, "Operação não encontrada", "Este link não é válido ou já foi utilizado.");
   if (status === "expired") return stateView(<Clock className="h-12 w-12 text-muted-foreground mx-auto" />, "Link expirado", "Faça a solicitação novamente no WhatsApp.");
-  if (status === "confirmed") return stateView(<Check className="h-12 w-12 text-success mx-auto" />, "Operação realizada", "A transação foi assinada, enviada e confirmada.");
+  if (status === "confirmed") return (
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
+      <section className="max-w-sm w-full text-center space-y-4">
+        <Check className="h-12 w-12 text-success mx-auto" />
+        <h1 className="text-xl font-bold text-foreground">Operação realizada</h1>
+        <p className="text-muted-foreground">A transação foi assinada, enviada e confirmada. O recibo foi enviado pelo Alfred no WhatsApp.</p>
+        <Button className="w-full" onClick={() => window.location.assign("/")}>
+          Ir para a Whaile <ArrowRight className="h-4 w-4 ml-2" />
+        </Button>
+      </section>
+    </main>
+  );
   if (status === "cancelled") return stateView(<X className="h-12 w-12 text-destructive mx-auto" />, "Operação cancelada", "Nenhuma transação foi enviada.");
 
   const label = operationLabels[operation?.operation_type || ""] || operation?.operation_type || "operação";
