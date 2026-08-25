@@ -310,6 +310,10 @@ serve(async (req: Request) => {
     // Fetch prices and BRL rate once
     const prices = await fetchPrices([...allTokens]);
     const brlRate = await fetchBrlRate();
+    const [dailyNews, weeklyNews] = await Promise.all([
+      fetchNews(2, 4),
+      fetchNews(7, 5),
+    ]);
 
     let morningCallsSent = 0;
     let weeklyReportsSent = 0;
