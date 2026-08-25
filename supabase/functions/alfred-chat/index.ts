@@ -1454,7 +1454,7 @@ async function buildUserAssetsContext(
   }
 
   let block = walletHeader + "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
-  block += `\n\nTOTAL DO PORTFÓLIO: ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
+  block += `\n\nSALDO DA CARTEIRA (não é o Portfolio Value): ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
 
   // Active positions
   const posLines: string[] = [];
@@ -1630,6 +1630,12 @@ Seus ativos agora 📊
 Total: R$ [total]
 
 Quer fazer alguma operação com seus ativos?
+
+DEFINIÇÕES DE SALDO (VALEM IGUAL NO SITE, WHATSAPP E QUALQUER CANAL):
+- "Saldo total", "meu total", "portfólio total" e "Portfolio Value" significam EXATAMENTE a linha "TOTAL" de "PORTFÓLIO CONSOLIDADO". Copie o valor em BRL literalmente. Esse é o mesmo número grande da Home.
+- "Saldo da carteira" ou "saldo disponível" significa somente a linha "Carteira".
+- "Quanto tenho investido" significa somente "Posições ativas". Não some o saldo livre da carteira.
+- Nunca recalcule esses três totais a partir das linhas individuais e nunca troque um pelo outro.
 
 Quando perguntar "meus investimentos", "como estão meus investimentos", "como está meu rendimento", "quanto rendi", "quanto ganhei até agora", "quanto de dinheiro rendi":
 1. Use SEMPRE os valores da seção "POSIÇÕES ATIVAS" e da linha "RENDIMENTO ACUMULADO TOTAL". Esses números vêm da MESMA fonte dos cards da aba Posições (Earn) — copie-os literalmente. Nunca invente números nem projete ganhos futuros como se fossem reais.

@@ -5,6 +5,9 @@
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+// Caução de rent travada por cada posição Meteora. Ela sai do saldo livre,
+// mas continua fazendo parte do patrimônio e volta no resgate.
+const LIQUIDITY_RENT_DEPOSIT_SOL = 0.06;
 const INVESTMENT_TOKENS: Record<string, { symbol: string; product: string }> = {
   "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", product: "staking-classic" },
   "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", product: "staking-premium" },
@@ -164,11 +167,15 @@ async function fetchPositions(
   const liquidityRows = farmingRows.filter((r: any) => String(r.pool || "").startsWith("liq-"));
   const farmRows = farmingRows.filter((r: any) => !String(r.pool || "").startsWith("liq-"));
   if (farmRows.length) {
-    positions.farming = farmRows.map((r: any) => ({
-      pool: r.pool,
-      amountA: Number(r.amount_token_a || 0),
-      amountB: Number(r.amount_token_b || 0),
-    }));
+    positions.farming = farmRows.map((r: any) => {
+      const pool = String(r.pool || "").replace(/^farm-/, "");
+      const tokenASymbol = (pool.split("/")[0] || "").replace("Bitcoin", "WBTC").replace("Ethereum", "WETH");
+      const tokenBSymbol = (pool.split("/")[1] || "").replace("Bitcoin", "WBTC").replace("Ethereum", "WETH");
+      const amountA = Number(r.amount_token_a || 0);
+      const amountB = Number(r.amount_token_b || 0);
+      const valueUsd = amountA * (prices[tokenASymbol] || 0) + amountB * (prices[tokenBSymbol] || 0);
+      return { pool: r.pool, tokenASymbol, tokenBSymbol, amountA, amountB, valueUsd, valueBrl: valueUsd * usdBrl };
+    });
   }
   if (liquidityRows.length) {
     const grouped = new Map<string, any>();
@@ -190,6 +197,8 @@ async function fetchPositions(
       const valueBrl = valueUsd * usdBrl;
       return {
         ...row, tokenASymbol, tokenBSymbol, valueUsd, valueBrl,
+        lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
+        portfolioValueUsd: valueUsd + LIQUIDITY_RENT_DEPOSIT_SOL * (prices.SOL || 0),
         earningsUsd: row.investedBrl > 0 && usdBrl > 0 ? valueUsd - row.investedBrl / usdBrl : 0,
         earningsBrl: row.investedBrl > 0 ? valueBrl - row.investedBrl : 0,
         feesA: 0, feesB: 0,
@@ -257,14 +266,31 @@ export async function buildServerSnapshot(
 
   try {
     const [onchain, market] = await Promise.all([fetchOnchain(walletAddress), fetchMarketPrices()]);
-    const positions = await fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl);
+    const [positions, latestPortfolioSnapshot] = await Promise.all([
+      fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl),
+      admin.from("portfolio_value_snapshots")
+        .select("total_value_usd, updated_at")
+        .eq("wallet_address", walletAddress)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
     const walletUsd = onchain.solBalance * (market.prices.SOL || 0)
       + onchain.tokens.reduce((sum, token) => sum + token.amount * (market.prices[token.symbol || ""] || 0), 0);
     const positionGroups = positions || {};
     const positionsUsd = Object.values(positionGroups).flatMap((rows) => Array.isArray(rows) ? rows : [])
-      .reduce((sum, row: any) => sum + Number(row.valueUsd ?? row.currentValueUsd ?? 0), 0);
+      .reduce((sum, row: any) => sum + Number(row.portfolioValueUsd ?? row.valueUsd ?? row.currentValueUsd ?? 0), 0);
     const walletBrl = walletUsd * market.usdBrl;
     const positionsBrl = positionsUsd * market.usdBrl;
+
+    const calculatedTotalUsd = walletUsd + positionsUsd;
+    const savedTotalUsd = Number(latestPortfolioSnapshot?.data?.total_value_usd || 0);
+    const savedAt = new Date(latestPortfolioSnapshot?.data?.updated_at || 0).getTime();
+    // O snapshot é escrito pelo mesmo cálculo que alimenta o número grande da
+    // Home. Quando ele é recente, esta é a fonte canônica para qualquer canal.
+    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 24 * 60 * 60 * 1000
+      ? savedTotalUsd
+      : calculatedTotalUsd;
 
     return {
       walletStatus: "connected",
@@ -273,8 +299,8 @@ export async function buildServerSnapshot(
       positions,
       portfolioTotals: {
         walletUsd, walletBrl, positionsUsd, positionsBrl,
-        totalUsd: walletUsd + positionsUsd,
-        totalBrl: walletBrl + positionsBrl,
+        totalUsd: canonicalTotalUsd,
+        totalBrl: canonicalTotalUsd * market.usdBrl,
       },
     };
   } catch (e) {
