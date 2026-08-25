@@ -62,9 +62,13 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
         userId = ensuredProfile?.user_id ?? null;
 
         if (userId) {
+          const activeWallet = privyAddress || externalAccount || null;
           const { error: profileError } = await supabase
             .from("profiles")
-            .update({ whatsapp_number: formattedPhone } as any)
+            .update({
+              whatsapp_number: formattedPhone,
+              ...(activeWallet ? { wallet_address: activeWallet } : {}),
+            } as any)
             .eq("user_id", userId);
 
           if (profileError) {
