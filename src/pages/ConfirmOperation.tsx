@@ -107,11 +107,34 @@ export default function ConfirmOperation() {
     if (!confirmationData || !ensureWallet()) return;
     if (confirmationData.operation === "liquidez") { setShowLiquidity(true); return; }
     setStatus("executing");
-    const result = await execute(confirmationData);
+
+    // Assim que a assinatura entra na rede, acompanhamos o status direto no RPC
+    // e liberamos a tela no instante da confirmação — sem esperar o pós-processamento
+    // (taxas, registros no banco, atualização de posições) do executor.
+    let settled = false;
+    let stopWatch: (() => void) | null = null;
+
+    const finish = async (sig: string) => {
+      if (settled) return;
+      settled = true;
+      stopWatch?.();
+      try { await complete(sig); } catch { setStatus("confirmed"); }
+    };
+
+    const result = await execute(confirmationData, {
+      onSignatureSent: (sig) => {
+        stopWatch = watchSignature(sig, (res) => {
+          if (res.confirmed) void finish(sig);
+        }, { intervalMs: 500, timeoutMs: 60_000 });
+      },
+    });
+
     if (result.success && result.txSignature) {
-      await complete(result.txSignature);
+      await finish(result.txSignature);
       return;
     }
+    if (settled) return;
+    stopWatch?.();
     setErrorMessage(result.error || "A rede não confirmou a operação.");
     setStatus("valid");
   };
