@@ -167,11 +167,15 @@ async function fetchPositions(
   const liquidityRows = farmingRows.filter((r: any) => String(r.pool || "").startsWith("liq-"));
   const farmRows = farmingRows.filter((r: any) => !String(r.pool || "").startsWith("liq-"));
   if (farmRows.length) {
-    positions.farming = farmRows.map((r: any) => ({
-      pool: r.pool,
-      amountA: Number(r.amount_token_a || 0),
-      amountB: Number(r.amount_token_b || 0),
-    }));
+    positions.farming = farmRows.map((r: any) => {
+      const pool = String(r.pool || "").replace(/^farm-/, "");
+      const tokenASymbol = (pool.split("/")[0] || "").replace("Bitcoin", "WBTC").replace("Ethereum", "WETH");
+      const tokenBSymbol = (pool.split("/")[1] || "").replace("Bitcoin", "WBTC").replace("Ethereum", "WETH");
+      const amountA = Number(r.amount_token_a || 0);
+      const amountB = Number(r.amount_token_b || 0);
+      const valueUsd = amountA * (prices[tokenASymbol] || 0) + amountB * (prices[tokenBSymbol] || 0);
+      return { pool: r.pool, tokenASymbol, tokenBSymbol, amountA, amountB, valueUsd, valueBrl: valueUsd * usdBrl };
+    });
   }
   if (liquidityRows.length) {
     const grouped = new Map<string, any>();
@@ -284,7 +288,7 @@ export async function buildServerSnapshot(
     const savedAt = new Date(latestPortfolioSnapshot?.data?.updated_at || 0).getTime();
     // O snapshot é escrito pelo mesmo cálculo que alimenta o número grande da
     // Home. Quando ele é recente, esta é a fonte canônica para qualquer canal.
-    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 30 * 60 * 1000
+    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 24 * 60 * 60 * 1000
       ? savedTotalUsd
       : calculatedTotalUsd;
 

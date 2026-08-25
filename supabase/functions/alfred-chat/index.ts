@@ -1454,7 +1454,7 @@ async function buildUserAssetsContext(
   }
 
   let block = walletHeader + "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
-  block += `\n\nTOTAL DO PORTFÓLIO: ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
+  block += `\n\nSALDO DA CARTEIRA (não é o Portfolio Value): ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
 
   // Active positions
   const posLines: string[] = [];
