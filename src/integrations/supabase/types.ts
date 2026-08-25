@@ -797,6 +797,7 @@ export type Database = {
       }
       pending_operations: {
         Row: {
+          confirmation_token_hash: string | null
           created_at: string
           expires_at: string
           id: string
@@ -809,6 +810,7 @@ export type Database = {
           whatsapp_number: string
         }
         Insert: {
+          confirmation_token_hash?: string | null
           created_at?: string
           expires_at?: string
           id?: string
@@ -821,6 +823,7 @@ export type Database = {
           whatsapp_number: string
         }
         Update: {
+          confirmation_token_hash?: string | null
           created_at?: string
           expires_at?: string
           id?: string

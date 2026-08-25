@@ -12,6 +12,12 @@ import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
 
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export interface InboundProfile {
   user_id: string;
   wallet_address?: string | null;
@@ -269,6 +275,8 @@ async function createConfirmationLink(
 ): Promise<{ url: string; label: string; summary: string } | null> {
   try {
     const operationType = String(confirmation.operation || "swap");
+    const rawToken = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
+    const confirmationTokenHash = await sha256Hex(rawToken);
     const { data: pendingOp, error } = await admin
       .from("pending_operations")
       .insert({
@@ -276,7 +284,10 @@ async function createConfirmationLink(
         whatsapp_number: profile.whatsapp_number || "",
         user_id: profile.user_id,
         operation_type: operationType,
-        operation_data: confirmation.details || confirmation,
+        // Preserve the complete canonical payload. Legacy links stored only
+        // `details`, which lost the operation/summary needed by the executor.
+        operation_data: confirmation,
+        confirmation_token_hash: confirmationTokenHash,
         status: "pending",
         expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       })
@@ -297,7 +308,7 @@ async function createConfirmationLink(
     }).then(() => {}, () => {});
 
     return {
-      url: `${APP_URL}/confirmar/${pendingOp.id}`,
+      url: `${APP_URL}/confirmar/${pendingOp.id}?token=${encodeURIComponent(rawToken)}`,
       label: OPERATION_LABELS[operationType] || "Operação",
       summary: String(confirmation.summary || ""),
     };

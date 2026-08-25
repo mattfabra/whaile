@@ -5,7 +5,7 @@
  * picks a source token (SOL/USDC/USDT) and a Real amount; the system handles
  * the two Jupiter swaps and the addLiquidity call internally.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +37,7 @@ interface Props {
   pool: LiquidityPoolInfo | null;
   onSuccess: () => void;
   /** Optional external executor used by Alfred so the wrapper can close globally after signing. */
-  onExecute?: () => Promise<void>;
+  onExecute?: (txSignature: string) => Promise<void>;
   /** Optional pre-fill: source token (used when opened from Alfred) */
   initialSource?: ZapSourceToken;
   /** Optional pre-fill: amount in source-token units (e.g. 0.05 SOL). Converted to BRL on open. */
@@ -92,6 +92,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const [solUsd, setSolUsd] = useState<number>(0);
   const [preview, setPreview] = useState<ZapInPreview | null>(null);
   const [autoPickedSource, setAutoPickedSource] = useState(false);
+  const latestSignatureRef = useRef('');
   // Liquidez clássica: nunca faz auto-reinveste. Auto-reinveste vive somente
   // na seção Farming (Cofres), evitando cards duplicados nas Posições.
 
@@ -295,12 +296,13 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       // "Investido" = valor total comprometido pelo usuário (inclui a reserva
       // de rede/aluguel quando paga com SOL). Vale para todos os pares.
       amountBrl: parseBrlInput(brlAmount) || effectiveBrl,
+      onSignatureSent: (signature) => { latestSignatureRef.current = signature; },
       // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
       // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
     if (ok) {
       if (onExecute) {
-        try { await onExecute(); } catch (_) {}
+          try { await onExecute(latestSignatureRef.current); } catch (_) {}
       }
       onSuccess();
       onClose();

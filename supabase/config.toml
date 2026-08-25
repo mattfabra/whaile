@@ -139,3 +139,6 @@ verify_jwt = false
 
 [functions.whatsapp-onboarding]
 verify_jwt = false
+
+[functions.pending-operation]
+verify_jwt = false

@@ -1,0 +1,68 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { z } from "npm:zod@3.23.8";
+import { buildCorsHeaders } from "../_shared/cors.ts";
+
+const BodySchema = z.object({
+  id: z.string().uuid(),
+  token: z.string().min(32).max(256),
+  action: z.enum(["get", "complete", "cancel"]),
+  walletAddress: z.string().min(32).max(64).optional(),
+  txSignature: z.string().min(32).max(128).optional(),
+});
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return new Response(JSON.stringify({ error: "Método inválido" }), { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+  try {
+    const parsed = BodySchema.safeParse(await req.json());
+    if (!parsed.success) return new Response(JSON.stringify({ error: "Link inválido" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL") || "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+      { auth: { persistSession: false } },
+    );
+    const { id, token, action, walletAddress, txSignature } = parsed.data;
+    const tokenHash = await sha256Hex(token);
+    const { data: op } = await admin.from("pending_operations")
+      .select("id, wallet_address, operation_type, operation_data, status, expires_at, created_at")
+      .eq("id", id).eq("confirmation_token_hash", tokenHash).maybeSingle();
+
+    if (!op) return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (op.status !== "pending") return new Response(JSON.stringify({ error: "already_consumed", status: op.status }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (new Date(op.expires_at).getTime() <= Date.now()) {
+      await admin.from("pending_operations").update({ status: "expired" }).eq("id", id).eq("status", "pending");
+      return new Response(JSON.stringify({ error: "expired" }), { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (action === "get") {
+      return new Response(JSON.stringify({ operation: op }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
+    if (!walletAddress || walletAddress !== op.wallet_address) {
+      return new Response(JSON.stringify({ error: "wallet_mismatch" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (action === "complete" && !txSignature) {
+      return new Response(JSON.stringify({ error: "missing_signature" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    const nextStatus = action === "cancel" ? "cancelled" : "confirmed";
+    const operationData = action === "complete"
+      ? { ...op.operation_data, execution: { txSignature, completedAt: new Date().toISOString() } }
+      : op.operation_data;
+    const { data: updated } = await admin.from("pending_operations")
+      .update({ status: nextStatus, operation_data: operationData, confirmation_token_hash: null })
+      .eq("id", id).eq("status", "pending").select("id").maybeSingle();
+    if (!updated) return new Response(JSON.stringify({ error: "already_consumed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ success: true, status: nextStatus }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (error) {
+    console.error("[pending-operation]", error);
+    return new Response(JSON.stringify({ error: "Falha ao validar a operação" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+});

@@ -5,12 +5,59 @@
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+const INVESTMENT_TOKENS: Record<string, { symbol: string; product: string }> = {
+  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", product: "staking-classic" },
+  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", product: "staking-premium" },
+  "A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6": { symbol: "USDY", product: "ondo-dr" },
+  "AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj": { symbol: "syrupUSDC", product: "maple" },
+  "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW": { symbol: "PAXG", product: "gold" },
+  "B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D": { symbol: "kUSDC", product: "kamino" },
+  "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So": { symbol: "mSOL", product: "staking" },
+};
+const KNOWN_SYMBOLS: Record<string, string> = {
+  [SOL_MINT]: "SOL",
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC",
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
+  "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh": "WBTC",
+  "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs": "WETH",
+};
+
+type Prices = Record<string, number>;
+
+async function fetchMarketPrices(): Promise<{ prices: Prices; usdBrl: number }> {
+  const key = Deno.env.get("CRYPTOCOMPARE_API_KEY");
+  const headers = key ? { authorization: `Apikey ${key}` } : undefined;
+  const [cryptoResult, fxResult] = await Promise.allSettled([
+    fetch("https://min-api.cryptocompare.com/data/pricemulti?fsyms=SOL,BTC,ETH,PAXG&tsyms=USD", { headers, signal: AbortSignal.timeout(4500) })
+      .then((response) => response.ok ? response.json() : {}),
+    fetch("https://economia.awesomeapi.com.br/last/USD-BRL", { signal: AbortSignal.timeout(4500) })
+      .then((response) => response.ok ? response.json() : {}),
+  ]);
+  const crypto = cryptoResult.status === "fulfilled" ? cryptoResult.value : {};
+  const fx = fxResult.status === "fulfilled" ? fxResult.value : {};
+  return {
+    prices: {
+      SOL: Number(crypto?.SOL?.USD || 0),
+      WBTC: Number(crypto?.BTC?.USD || 0),
+      Bitcoin: Number(crypto?.BTC?.USD || 0),
+      WETH: Number(crypto?.ETH?.USD || 0),
+      Ethereum: Number(crypto?.ETH?.USD || 0),
+      PAXG: Number(crypto?.PAXG?.USD || 0),
+      USDC: 1, USDT: 1, USDY: 1, syrupUSDC: 1, kUSDC: 1,
+    },
+    usdBrl: Number(fx?.USDBRL?.bid || 0),
+  };
+}
 
 export interface ServerSnapshot {
   walletStatus: "connected" | "disconnected";
   solBalance: number;
   tokens: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
   positions?: Record<string, unknown>;
+  portfolioTotals?: {
+    walletUsd: number; walletBrl: number; positionsUsd: number;
+    positionsBrl: number; totalUsd: number; totalBrl: number;
+  };
 }
 
 async function rpc(method: string, params: unknown[]): Promise<any> {
@@ -40,29 +87,44 @@ async function fetchOnchain(wallet: string) {
 
   const solBalance = balance?.value ? Number(balance.value) / 1e9 : 0;
   const tokens: ServerSnapshot["tokens"] = [];
+  const investmentBalances: Record<string, { mint: string; symbol: string; product: string; amount: number }> = {};
 
   for (const source of [spl, spl2022]) {
     for (const acc of source?.value || []) {
       const info = acc?.account?.data?.parsed?.info;
       const amount = Number(info?.tokenAmount?.uiAmount || 0);
       if (!info?.mint || amount <= 0) continue;
+      const investment = INVESTMENT_TOKENS[info.mint];
+      if (investment) {
+        investmentBalances[investment.product] = {
+          mint: info.mint, symbol: investment.symbol, product: investment.product, amount,
+        };
+        continue;
+      }
       tokens.push({
         mint: info.mint,
+        symbol: KNOWN_SYMBOLS[info.mint],
         amount,
         decimals: Number(info?.tokenAmount?.decimals ?? 0),
       });
     }
   }
 
-  return { solBalance, tokens };
+  return { solBalance, tokens, investmentBalances };
 }
 
 // deno-lint-ignore no-explicit-any
-async function fetchPositions(admin: any, wallet: string) {
+async function fetchPositions(
+  admin: any,
+  wallet: string,
+  investmentBalances: Record<string, { mint: string; symbol: string; product: string; amount: number }>,
+  prices: Prices,
+  usdBrl: number,
+) {
   const [staking, farming, rwa, borrows] = await Promise.all([
-    admin.from("staking_deposits").select("type, amount_sol").eq("wallet_address", wallet),
-    admin.from("farming_deposits").select("pool, amount_token_a, amount_token_b").eq("wallet_address", wallet),
-    admin.from("rwa_investments").select("asset, amount_usdc, amount_brl, created_at").eq("wallet_address", wallet),
+    admin.from("staking_deposits").select("type, amount_sol, amount_brl, created_at").eq("wallet_address", wallet),
+    admin.from("farming_deposits").select("pool, amount_token_a, amount_token_b, amount_brl, created_at").eq("wallet_address", wallet),
+    admin.from("rwa_investments").select("asset, amount_usdc, amount_usdy, amount_brl, created_at").eq("wallet_address", wallet),
     admin.from("borrow_positions").select("collateral_token, collateral_amount, borrowed_token, borrowed_amount").eq("wallet_address", wallet),
   ]);
 
@@ -70,42 +132,105 @@ async function fetchPositions(admin: any, wallet: string) {
 
   const stakingRows = staking?.data || [];
   if (stakingRows.length) {
-    const byType = new Map<string, number>();
+    const byType = new Map<string, { sol: number; brl: number; firstAt?: string }>();
     for (const r of stakingRows) {
-      byType.set(r.type, (byType.get(r.type) || 0) + Number(r.amount_sol || 0));
+      const current = byType.get(r.type) || { sol: 0, brl: 0, firstAt: r.created_at };
+      current.sol += Number(r.amount_sol || 0);
+      current.brl += Number(r.amount_brl || 0);
+      byType.set(r.type, current);
     }
-    positions.staking = [...byType.entries()].map(([type, sol]) => ({
-      type: type === "premium" ? "premium" : "classic",
-      tokenBalance: sol,
-      solEquivalent: sol,
-      principalSol: sol,
-    }));
+    positions.staking = [...byType.entries()].map(([rawType, basis]) => {
+      const type = rawType === "premium" ? "premium" : "classic";
+      const chain = investmentBalances[`staking-${type}`];
+      const lstRate = type === "premium" ? 1.026 : 1.058;
+      const tokenBalance = chain?.amount || 0;
+      const solEquivalent = tokenBalance > 0 ? tokenBalance * lstRate : Math.max(0, basis.sol);
+      const valueUsd = solEquivalent * (prices.SOL || 0);
+      const valueBrl = valueUsd * usdBrl;
+      const investedBrl = basis.brl > 0 ? basis.brl : undefined;
+      return {
+        type, tokenBalance,
+        solEquivalent,
+        valueUsd, valueBrl,
+        principalSol: Math.max(0, basis.sol), investedBrl,
+        earningsUsd: investedBrl && usdBrl > 0 ? valueUsd - investedBrl / usdBrl : 0,
+        earningsBrl: investedBrl ? valueBrl - investedBrl : 0,
+        firstDepositAt: basis.firstAt,
+      };
+    }).filter((row) => row.tokenBalance > 0 || row.solEquivalent > 0);
   }
 
   const farmingRows = farming?.data || [];
-  if (farmingRows.length) {
-    positions.farming = farmingRows.map((r: any) => ({
+  const liquidityRows = farmingRows.filter((r: any) => String(r.pool || "").startsWith("liq-"));
+  const farmRows = farmingRows.filter((r: any) => !String(r.pool || "").startsWith("liq-"));
+  if (farmRows.length) {
+    positions.farming = farmRows.map((r: any) => ({
       pool: r.pool,
       amountA: Number(r.amount_token_a || 0),
       amountB: Number(r.amount_token_b || 0),
     }));
+  }
+  if (liquidityRows.length) {
+    const grouped = new Map<string, any>();
+    for (const r of liquidityRows) {
+      const pool = String(r.pool).replace(/^liq-/, "");
+      const current = grouped.get(pool) || { pool, amountA: 0, amountB: 0, investedBrl: 0, firstDepositAt: r.created_at };
+      current.amountA += Number(r.amount_token_a || 0);
+      current.amountB += Number(r.amount_token_b || 0);
+      current.investedBrl += Number(r.amount_brl || 0);
+      grouped.set(pool, current);
+    }
+    positions.liquidity = [...grouped.values()].map((row) => {
+      const rawA = row.pool.split("/")[0] || "";
+      const rawB = row.pool.split("/")[1] || "";
+      const tokenASymbol = rawA.replace("Bitcoin", "WBTC").replace("Ethereum", "WETH");
+      const tokenBSymbol = rawB.replace("Bitcoin", "WBTC").replace("Ethereum", "WETH");
+      const valueUsd = row.amountA * (prices[tokenASymbol] || prices[rawA] || 0)
+        + row.amountB * (prices[tokenBSymbol] || prices[rawB] || 0);
+      const valueBrl = valueUsd * usdBrl;
+      return {
+        ...row, tokenASymbol, tokenBSymbol, valueUsd, valueBrl,
+        earningsUsd: row.investedBrl > 0 && usdBrl > 0 ? valueUsd - row.investedBrl / usdBrl : 0,
+        earningsBrl: row.investedBrl > 0 ? valueBrl - row.investedBrl : 0,
+        feesA: 0, feesB: 0,
+      };
+    });
   }
 
   const rwaRows = rwa?.data || [];
   if (rwaRows.length) {
     positions.rwa = rwaRows
       .filter((r: any) => !String(r.asset || "").startsWith("KAMINO-LENDING"))
-      .map((r: any) => ({
+      .map((r: any) => {
+        const productKey = String(r.asset).includes("ONDO") ? "ondo-dr"
+          : String(r.asset).includes("MAPLE") ? "maple"
+          : String(r.asset).includes("PAXG") ? "gold" : "kamino";
+        const chain = investmentBalances[productKey];
+        const tokenAmount = chain?.amount ?? Number(r.amount_usdy || 0);
+        const tokenPrice = productKey === "gold" ? prices.PAXG || 0 : 1;
+        const currentValueUsd = tokenAmount > 0 ? tokenAmount * tokenPrice : Number(r.amount_usdc || 0);
+        const currentValueBrl = currentValueUsd * usdBrl;
+        const amountBrl = r.amount_brl ? Number(r.amount_brl) : undefined;
+        return {
         asset: r.asset,
+        productKey,
         amountUsdc: Number(r.amount_usdc || 0),
-        amountBrl: r.amount_brl ? Number(r.amount_brl) : undefined,
+        tokenAmount,
+        tokenMint: chain?.mint,
+        amountBrl,
+        currentValueUsd, currentValueBrl,
+        yieldUsd: amountBrl && usdBrl > 0 ? currentValueUsd - amountBrl / usdBrl : 0,
+        yieldBrl: amountBrl ? currentValueBrl - amountBrl : 0,
         firstDepositAt: r.created_at,
-      }));
+        };
+      });
     const lending = rwaRows.filter((r: any) => String(r.asset || "").startsWith("KAMINO-LENDING"));
     if (lending.length) {
       positions.lending = lending.map((r: any) => ({
         token: String(r.asset).replace("KAMINO-LENDING-", "") || "USDC",
         amount: Number(r.amount_usdc || 0),
+        valueUsd: Number(r.amount_usdc || 0),
+        valueBrl: Number(r.amount_usdc || 0) * usdBrl,
       }));
     }
   }
@@ -131,16 +256,26 @@ export async function buildServerSnapshot(
   }
 
   try {
-    const [onchain, positions] = await Promise.all([
-      fetchOnchain(walletAddress),
-      fetchPositions(admin, walletAddress),
-    ]);
+    const [onchain, market] = await Promise.all([fetchOnchain(walletAddress), fetchMarketPrices()]);
+    const positions = await fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl);
+    const walletUsd = onchain.solBalance * (market.prices.SOL || 0)
+      + onchain.tokens.reduce((sum, token) => sum + token.amount * (market.prices[token.symbol || ""] || 0), 0);
+    const positionGroups = positions || {};
+    const positionsUsd = Object.values(positionGroups).flatMap((rows) => Array.isArray(rows) ? rows : [])
+      .reduce((sum, row: any) => sum + Number(row.valueUsd ?? row.currentValueUsd ?? 0), 0);
+    const walletBrl = walletUsd * market.usdBrl;
+    const positionsBrl = positionsUsd * market.usdBrl;
 
     return {
       walletStatus: "connected",
       solBalance: onchain.solBalance,
       tokens: onchain.tokens,
       positions,
+      portfolioTotals: {
+        walletUsd, walletBrl, positionsUsd, positionsBrl,
+        totalUsd: walletUsd + positionsUsd,
+        totalBrl: walletBrl + positionsBrl,
+      },
     };
   } catch (e) {
     console.error("[serverSnapshot] falhou:", e);

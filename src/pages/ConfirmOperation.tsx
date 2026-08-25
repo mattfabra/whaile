@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from "react";
-import { useSearchParams, useParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check, X, Clock, AlertTriangle, Loader2 } from "lucide-react";
-import { useAlfredWhatsApp } from "@/hooks/useAlfredWhatsApp";
+import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
+import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import type { ConfirmationData } from "@/hooks/useAlfredChat";
+import { Check, X, Clock, AlertTriangle, Loader2, Wallet } from "lucide-react";
 
 interface PendingOperation {
   id: string;
   wallet_address: string;
-  whatsapp_number: string;
   operation_type: string;
   operation_data: Record<string, any>;
   status: string;
@@ -16,241 +17,167 @@ interface PendingOperation {
   created_at: string;
 }
 
+type PageStatus = "loading" | "valid" | "executing" | "expired" | "confirmed" | "cancelled" | "not_found" | "error";
+
 const operationLabels: Record<string, string> = {
-  swap: "Swap",
-  staking: "Staking",
-  farming: "Farming",
-  liquidez: "Liquidez",
-  renda_real: "Renda Real",
-  emprestar: "Emprestar",
-  pegar_emprestado: "Pegar Emprestado",
+  swap: "Troca", comprar: "Compra", vender: "Venda", enviar: "Envio",
+  staking: "Staking", staking_resgate: "Resgate de Staking",
+  liquidez: "Liquidez", liquidez_resgate: "Resgate de Liquidez",
+  renda_real: "Renda Real", renda_real_resgate: "Resgate de Renda Real",
+  emprestar: "Emprestar", emprestar_resgate: "Resgate",
+  pegar_emprestado: "Pegar Emprestado", pagar_emprestimo: "Pagar Empréstimo",
 };
 
 export default function ConfirmOperation() {
   const [searchParams] = useSearchParams();
   const routeParams = useParams<{ id?: string }>();
-  const operationId = routeParams.id || searchParams.get("id");
+  const operationId = routeParams.id || searchParams.get("id") || "";
+  const token = searchParams.get("token") || "";
   const [operation, setOperation] = useState<PendingOperation | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [confirming, setConfirming] = useState(false);
-  const [status, setStatus] = useState<"loading" | "valid" | "expired" | "confirmed" | "cancelled" | "not_found">("loading");
-  const { sendOperationNotification } = useAlfredWhatsApp();
+  const [status, setStatus] = useState<PageStatus>("loading");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [showLiquidity, setShowLiquidity] = useState(false);
+  const { address, isConnected, login, connectExternalWallet } = useUnifiedWallet();
+  const { execute, isExecuting } = useAlfredOperationExecutor();
+
+  const callPendingOperation = useCallback(async (
+    action: "get" | "complete" | "cancel",
+    extras: { walletAddress?: string; txSignature?: string } = {},
+  ) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const response = await fetch(`${supabaseUrl}/functions/v1/pending-operation`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: anonKey },
+      body: JSON.stringify({ id: operationId, token, action, ...extras }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(body.error || "Falha ao validar operação"), { status: response.status, body });
+    return body;
+  }, [operationId, token]);
 
   useEffect(() => {
-    if (!operationId) {
-      setStatus("not_found");
-      setLoading(false);
-      return;
+    let active = true;
+    if (!operationId || !token) { setStatus("not_found"); return; }
+    void callPendingOperation("get").then((body) => {
+      if (!active) return;
+      setOperation(body.operation as PendingOperation);
+      setStatus("valid");
+    }).catch((error: any) => {
+      if (!active) return;
+      setStatus(error?.status === 410 ? "expired" : error?.body?.status === "cancelled" ? "cancelled" : error?.body?.status === "confirmed" ? "confirmed" : "not_found");
+    });
+    return () => { active = false; };
+  }, [callPendingOperation, operationId, token]);
+
+  const confirmationData = useMemo<ConfirmationData | null>(() => {
+    if (!operation) return null;
+    const raw = operation.operation_data || {};
+    if (raw.operation) return { ...raw, id: operation.id } as ConfirmationData;
+    return {
+      id: operation.id,
+      type: "confirmation_required",
+      operation: operation.operation_type as ConfirmationData["operation"],
+      summary: String(raw.summary || `${operationLabels[operation.operation_type] || operation.operation_type}`),
+      details: raw,
+      message: String(raw.message || raw.summary || "Confirme a operação"),
+    } as ConfirmationData;
+  }, [operation]);
+
+  const ensureWallet = () => {
+    if (!isConnected || !address) {
+      setErrorMessage("Conecte a mesma carteira usada na solicitação para assinar.");
+      return false;
     }
-    fetchOperation();
-  }, [operationId]);
-
-  const fetchOperation = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("pending_operations" as any)
-        .select("*")
-        .eq("id", operationId!)
-        .single();
-
-      if (error || !data) {
-        setStatus("not_found");
-        setLoading(false);
-        return;
-      }
-
-      const op = data as unknown as PendingOperation;
-      setOperation(op);
-
-      if (op.status === "confirmed") {
-        setStatus("confirmed");
-      } else if (op.status === "cancelled") {
-        setStatus("cancelled");
-      } else if (new Date(op.expires_at) < new Date()) {
-        setStatus("expired");
-      } else {
-        setStatus("valid");
-      }
-    } catch {
-      setStatus("not_found");
-    } finally {
-      setLoading(false);
+    if (address !== operation?.wallet_address) {
+      setErrorMessage("A carteira conectada é diferente da carteira que iniciou esta operação.");
+      return false;
     }
+    setErrorMessage("");
+    return true;
+  };
+
+  const complete = async (txSignature: string) => {
+    if (!address) return;
+    await callPendingOperation("complete", { walletAddress: address, txSignature });
+    setStatus("confirmed");
   };
 
   const handleConfirm = async () => {
-    if (!operation) return;
-    setConfirming(true);
-
-    try {
-      // Atomic confirm via RPC — prevents double-execution & post-expiry use
-      const { data, error } = await supabase.rpc("consume_pending_operation" as any, {
-        p_operation_id: operation.id,
-        p_action: "confirmed",
-      });
-
-      const row = Array.isArray(data) ? data[0] : data;
-      if (error || !row?.success) {
-        const reason = row?.reason;
-        if (reason === "already_consumed") setStatus(row.new_status === "cancelled" ? "cancelled" : "confirmed");
-        else if (reason === "expired") setStatus("expired");
-        else setStatus("not_found");
-        return;
-      }
-
-      setStatus("confirmed");
-
-      const label = operationLabels[operation.operation_type] || operation.operation_type;
-      const details = operation.operation_data;
-      const summary = details?.summary || `${label} confirmado`;
-      await sendOperationNotification(`${summary}`);
-    } catch (e) {
-      console.error("Confirm error:", e);
-    } finally {
-      setConfirming(false);
+    if (!confirmationData || !ensureWallet()) return;
+    if (confirmationData.operation === "liquidez") { setShowLiquidity(true); return; }
+    setStatus("executing");
+    const result = await execute(confirmationData);
+    if (result.success && result.txSignature) {
+      await complete(result.txSignature);
+      return;
     }
+    setErrorMessage(result.error || "A rede não confirmou a operação.");
+    setStatus("valid");
   };
 
   const handleCancel = async () => {
-    if (!operation) return;
-
+    if (!operation || !ensureWallet() || !address) return;
     try {
-      const { data, error } = await supabase.rpc("consume_pending_operation" as any, {
-        p_operation_id: operation.id,
-        p_action: "cancelled",
-      });
-
-      const row = Array.isArray(data) ? data[0] : data;
-      if (error || !row?.success) {
-        const reason = row?.reason;
-        if (reason === "already_consumed") setStatus(row.new_status === "confirmed" ? "confirmed" : "cancelled");
-        else if (reason === "expired") setStatus("expired");
-        else setStatus("not_found");
-        return;
-      }
-
+      await callPendingOperation("cancel", { walletAddress: address });
       setStatus("cancelled");
-
-      await sendOperationNotification("Operação cancelada pelo usuário.");
-    } catch (e) {
-      console.error("Cancel error:", e);
+    } catch (error: any) {
+      setErrorMessage(error?.message || "Não foi possível cancelar.");
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  const stateView = (icon: React.ReactNode, title: string, description: string) => (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="max-w-sm w-full text-center space-y-4">{icon}<h1 className="text-xl font-bold text-foreground">{title}</h1><p className="text-muted-foreground">{description}</p></div>
+    </div>
+  );
 
-  if (status === "not_found") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="max-w-sm w-full text-center space-y-4">
-          <AlertTriangle className="h-12 w-12 text-destructive mx-auto" />
-          <h1 className="text-xl font-bold text-foreground">Operação não encontrada</h1>
-          <p className="text-muted-foreground">Este link não é válido ou a operação não existe.</p>
-        </div>
-      </div>
-    );
-  }
+  if (status === "loading") return stateView(<Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />, "Validando operação", "Só um instante.");
+  if (status === "not_found") return stateView(<AlertTriangle className="h-12 w-12 text-destructive mx-auto" />, "Operação não encontrada", "Este link não é válido ou já foi utilizado.");
+  if (status === "expired") return stateView(<Clock className="h-12 w-12 text-muted-foreground mx-auto" />, "Link expirado", "Faça a solicitação novamente no WhatsApp.");
+  if (status === "confirmed") return stateView(<Check className="h-12 w-12 text-success mx-auto" />, "Operação realizada", "A transação foi assinada, enviada e confirmada.");
+  if (status === "cancelled") return stateView(<X className="h-12 w-12 text-destructive mx-auto" />, "Operação cancelada", "Nenhuma transação foi enviada.");
 
-  if (status === "expired") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="max-w-sm w-full text-center space-y-4">
-          <Clock className="h-12 w-12 text-muted-foreground mx-auto" />
-          <h1 className="text-xl font-bold text-foreground">Link expirado</h1>
-          <p className="text-muted-foreground">Este link expirou. Faça a solicitação novamente no WhatsApp.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "confirmed") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="max-w-sm w-full text-center space-y-4">
-          <Check className="h-12 w-12 text-success mx-auto" />
-          <h1 className="text-xl font-bold text-foreground">Operação realizada!</h1>
-          <p className="text-muted-foreground">Sua operação foi confirmada com sucesso.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "cancelled") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="max-w-sm w-full text-center space-y-4">
-          <X className="h-12 w-12 text-destructive mx-auto" />
-          <h1 className="text-xl font-bold text-foreground">Operação cancelada</h1>
-          <p className="text-muted-foreground">Esta operação foi cancelada.</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Valid - show confirmation UI
-  const label = operationLabels[operation?.operation_type || ""] || operation?.operation_type;
-  const details = operation?.operation_data || {};
-  const expiresAt = operation ? new Date(operation.expires_at) : new Date();
-  const minutesLeft = Math.max(0, Math.round((expiresAt.getTime() - Date.now()) / 60000));
+  const label = operationLabels[operation?.operation_type || ""] || operation?.operation_type || "operação";
+  const details = confirmationData?.details || {};
+  const minutesLeft = operation ? Math.max(0, Math.ceil((new Date(operation.expires_at).getTime() - Date.now()) / 60000)) : 0;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="max-w-sm w-full space-y-6">
-        <div className="text-center space-y-2">
-          <h1 className="text-xl font-bold text-foreground">Confirmar {label}</h1>
-          <p className="text-sm text-muted-foreground">
- Link válido por {minutesLeft} minutos
-          </p>
+    <main className="min-h-screen flex items-center justify-center bg-background p-4">
+      <section className="max-w-md w-full space-y-6" aria-labelledby="confirm-title">
+        <header className="text-center space-y-2">
+          <h1 id="confirm-title" className="text-xl font-bold text-foreground">Confirmar {label}</h1>
+          <p className="text-sm text-muted-foreground">Link válido por {minutesLeft} minutos</p>
+        </header>
+        {confirmationData?.summary && <p className="text-sm text-foreground text-center">{confirmationData.summary}</p>}
+        <div className="border border-border rounded-lg p-4 space-y-2 text-sm">
+          {Object.entries(details).filter(([key]) => !["summary", "message", "type"].includes(key)).map(([key, value]) => (
+            <div key={key} className="flex justify-between gap-4"><span className="text-muted-foreground capitalize">{key.replace(/_/g, " ")}</span><span className="font-medium text-foreground text-right break-words">{typeof value === "object" ? JSON.stringify(value) : String(value)}</span></div>
+          ))}
         </div>
-
-        {details.summary && (
-          <p className="text-sm text-foreground text-center">{details.summary}</p>
+        {!isConnected && (
+          <div className="space-y-2"><Button onClick={login} className="w-full"><Wallet className="h-4 w-4 mr-2" />Conectar Whaile Wallet</Button><Button variant="outline" onClick={connectExternalWallet} className="w-full">Conectar carteira externa</Button></div>
         )}
-
-        <div className="bg-muted rounded-lg p-4 space-y-2 text-sm">
-          {Object.entries(details).map(([key, value]) => {
-            if (key === "summary" || key === "message" || key === "type") return null;
-            return (
-              <div key={key} className="flex justify-between">
-                <span className="text-muted-foreground capitalize">
-                  {key.replace(/_/g, " ")}
-                </span>
-                <span className="font-medium text-foreground">
-                  {typeof value === "object" ? JSON.stringify(value) : String(value)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
+        {errorMessage && <p role="alert" className="text-sm text-destructive text-center">{errorMessage}</p>}
         <div className="flex gap-3">
-          <Button
-            variant="outline"
-            onClick={handleCancel}
-            className="flex-1"
-          >
-            <X className="h-4 w-4 mr-1" /> Cancelar
-          </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={confirming}
-            className="flex-1"
-          >
-            {confirming ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-1" />
-            ) : (
-              <Check className="h-4 w-4 mr-1" />
-            )}
-            Confirmar
-          </Button>
+          <Button variant="outline" onClick={handleCancel} disabled={status === "executing" || isExecuting} className="flex-1"><X className="h-4 w-4 mr-1" />Cancelar</Button>
+          <Button onClick={handleConfirm} disabled={!isConnected || status === "executing" || isExecuting} className="flex-1">{status === "executing" || isExecuting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}Assinar e confirmar</Button>
         </div>
-      </div>
-    </div>
+      </section>
+      {showLiquidity && confirmationData && (
+        <AlfredLiquidityDialog
+          data={confirmationData}
+          onExecute={async (_data, txSignature) => {
+            if (!txSignature) {
+              setErrorMessage("A assinatura da transação não foi encontrada.");
+              setShowLiquidity(false);
+              return;
+            }
+            await complete(txSignature);
+          }}
+          onCancel={() => setShowLiquidity(false)}
+        />
+      )}
+    </main>
   );
 }
