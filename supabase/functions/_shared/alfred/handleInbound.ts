@@ -11,6 +11,7 @@ import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
 
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
+const CONFIRMATION_LINK_PATTERN = /https?:\/\/[^\s]+\/confirmar\/[0-9a-f-]{36}(?:\?token=[^\s]+)?/gi;
 
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
@@ -100,7 +101,12 @@ async function loadHistory(admin: Admin, sessionId: string) {
 
   return (data || [])
     .reverse()
-    .map((m: any) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
+    .map((m: any) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      // Links são credenciais de uso único. Nunca entram novamente no contexto
+      // do modelo, evitando que uma nova operação reutilize um link consumido.
+      content: String(m.content || "").replace(CONFIRMATION_LINK_PATTERN, "[link de confirmação removido]"),
+    }));
 }
 
 async function isRateLimited(admin: Admin, sessionId: string): Promise<boolean> {
@@ -299,6 +305,21 @@ async function createConfirmationLink(
       return null;
     }
 
+    // Só envie um link depois de confirmar que o par id + hash acabou de ser
+    // persistido. Isso impede links órfãos em caso de falha ou resposta anômala.
+    const { data: persisted, error: verifyError } = await admin
+      .from("pending_operations")
+      .select("id")
+      .eq("id", pendingOp.id)
+      .eq("confirmation_token_hash", confirmationTokenHash)
+      .eq("status", "pending")
+      .maybeSingle();
+
+    if (verifyError || !persisted) {
+      console.error("[handleInbound] pending_operation não persistida:", verifyError, pendingOp.id);
+      return null;
+    }
+
     await admin.from("audit_log").insert({
       user_id: profile.user_id,
       event_type: "external_channel_operation_created",
@@ -391,7 +412,9 @@ export async function handleInbound(params: {
 
   const { json: alertJson, clean: withoutAlert } = extractPriceAlert(reply);
   const { json: confirmation, clean } = extractConfirmation(withoutAlert);
-  let outbound = cleanForWhatsApp(clean);
+  // O modelo nunca é uma fonte válida de links de confirmação. Apenas o link
+  // recém-criado e verificado abaixo pode sair para o usuário.
+  let outbound = cleanForWhatsApp(clean.replace(CONFIRMATION_LINK_PATTERN, ""));
 
   if (alertJson) {
     const confirmText = await createPriceAlert(admin, profile, alertJson, channel);

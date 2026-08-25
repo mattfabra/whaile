@@ -17,6 +17,15 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function safeEqual(a: string | null, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let index = 0; index < a.length; index += 1) {
+    diff |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  }
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -33,11 +42,18 @@ Deno.serve(async (req) => {
     );
     const { id, token, action, walletAddress, txSignature } = parsed.data;
     const tokenHash = await sha256Hex(token);
-    const { data: op } = await admin.from("pending_operations")
-      .select("id, user_id, whatsapp_number, wallet_address, operation_type, operation_data, status, expires_at, created_at")
-      .eq("id", id).eq("confirmation_token_hash", tokenHash).maybeSingle();
+    const { data: op, error: lookupError } = await admin.from("pending_operations")
+      .select("id, user_id, whatsapp_number, wallet_address, operation_type, operation_data, status, expires_at, created_at, confirmation_token_hash")
+      .eq("id", id).maybeSingle();
 
-    if (!op) return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (lookupError) {
+      console.error("[pending-operation] lookup", id, lookupError);
+      return new Response(JSON.stringify({ error: "lookup_failed" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (!op || !safeEqual(op.confirmation_token_hash, tokenHash)) {
+      console.warn("[pending-operation] link inválido", { id, rowFound: Boolean(op), status: op?.status || null, hasToken: Boolean(op?.confirmation_token_hash) });
+      return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     if (op.status !== "pending") return new Response(JSON.stringify({ error: "already_consumed", status: op.status }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (new Date(op.expires_at).getTime() <= Date.now()) {
       await admin.from("pending_operations").update({ status: "expired" }).eq("id", id).eq("status", "pending");
