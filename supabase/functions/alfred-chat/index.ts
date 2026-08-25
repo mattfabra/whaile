@@ -1631,6 +1631,12 @@ Total: R$ [total]
 
 Quer fazer alguma operação com seus ativos?
 
+DEFINIÇÕES DE SALDO (VALEM IGUAL NO SITE, WHATSAPP E QUALQUER CANAL):
+- "Saldo total", "meu total", "portfólio total" e "Portfolio Value" significam EXATAMENTE a linha "TOTAL" de "PORTFÓLIO CONSOLIDADO". Copie o valor em BRL literalmente. Esse é o mesmo número grande da Home.
+- "Saldo da carteira" ou "saldo disponível" significa somente a linha "Carteira".
+- "Quanto tenho investido" significa somente "Posições ativas". Não some o saldo livre da carteira.
+- Nunca recalcule esses três totais a partir das linhas individuais e nunca troque um pelo outro.
+
 Quando perguntar "meus investimentos", "como estão meus investimentos", "como está meu rendimento", "quanto rendi", "quanto ganhei até agora", "quanto de dinheiro rendi":
 1. Use SEMPRE os valores da seção "POSIÇÕES ATIVAS" e da linha "RENDIMENTO ACUMULADO TOTAL". Esses números vêm da MESMA fonte dos cards da aba Posições (Earn) — copie-os literalmente. Nunca invente números nem projete ganhos futuros como se fossem reais.
 1b. REGRA DURA: reproduza "investido", "vale hoje", "dias ativo" e "rendimento acumulado" exatamente como vieram no contexto, inclusive quando o rendimento for NEGATIVO (mostre com "-R$"). É proibido arredondar para R$ 0,00, zerar, omitir sinal ou recalcular por conta própria. Se o contexto diz "+R$ 7,1700", responda "+R$ 7,17" — nunca "+R$ 0,00".
