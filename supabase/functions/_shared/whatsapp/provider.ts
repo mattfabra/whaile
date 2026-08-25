@@ -42,9 +42,13 @@ const zapiProvider: WhatsAppProvider = {
       return false;
     }
     try {
+      const clientToken = Deno.env.get("ZAPI_CLIENT_TOKEN") || "";
       const res = await fetch(`${base}/send-text`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(clientToken ? { "Client-Token": clientToken } : {}),
+        },
         body: JSON.stringify({ phone: normalizePhone(phone), message }),
       });
       if (!res.ok) console.error("[whatsapp] zapi send falhou:", res.status, await res.text());
