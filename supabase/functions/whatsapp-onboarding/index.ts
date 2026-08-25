@@ -19,9 +19,13 @@ async function sendWhatsApp(phone: string, message: string) {
   const token = Deno.env.get("ZAPI_TOKEN");
   if (!id || !token) return;
   try {
+    const clientToken = Deno.env.get("ZAPI_CLIENT_TOKEN") || "";
     await fetch(`https://api.z-api.io/instances/${id}/token/${token}/send-text`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(clientToken ? { "Client-Token": clientToken } : {}),
+      },
       body: JSON.stringify({ phone, message }),
     });
   } catch (e) {
