@@ -205,22 +205,21 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
           {prefs.weekly_report_enabled && (
             <div className="flex gap-3 items-center pl-1">
-              <Label className="text-sm text-muted-foreground">Dia:</Label>
-              <Select
-                value={String(prefs.weekly_report_day)}
-                onValueChange={(v) => setPrefs((p) => ({ ...p, weekly_report_day: Number(v) }))}
+              <Label htmlFor="weekly-day" className="text-sm text-muted-foreground">
+                Dia:
+              </Label>
+              <select
+                id="weekly-day"
+                value={prefs.weekly_report_day}
+                onChange={(e) => setPrefs((p) => ({ ...p, weekly_report_day: Number(e.target.value) }))}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
               >
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DAYS.map((d) => (
-                    <SelectItem key={d.value} value={d.value}>
-                      {d.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {DAYS.map((d) => (
+                  <option key={d.value} value={Number(d.value)}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
         </div>
