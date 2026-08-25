@@ -10,7 +10,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
-const AVAILABLE_TOKENS = ["BTC", "ETH", "SOL", "USDT", "USDC", "BONK", "JUP", "RAY", "PYTH", "RNDR"];
+const AVAILABLE_TOKENS = [
+  "BTC", "ETH", "SOL", "USDT", "USDC", "BONK", "JUP", "PAXG",
+  "AAPLx", "TSLAx", "NVDAx", "MSFTx", "GOOGLx", "AMZNx", "METAx", "COINx", "MSTRx", "SPYx",
+];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const DAYS = [
   { value: "0", label: "Domingo" },
