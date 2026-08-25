@@ -1790,14 +1790,6 @@ export type Database = {
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
       cleanup_old_monitoring_metrics: { Args: never; Returns: undefined }
       consume_auth_nonce: { Args: { p_nonce: string }; Returns: boolean }
-      consume_pending_operation: {
-        Args: { p_action: string; p_operation_id: string }
-        Returns: {
-          new_status: string
-          reason: string
-          success: boolean
-        }[]
-      }
       execute_governance_proposal: {
         Args: { p_proposal_id: string }
         Returns: boolean
