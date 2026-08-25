@@ -192,59 +192,65 @@ async function sendTelegram(
 }
 
 
+function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: string[]): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const raw of tokens) {
+    const token = raw.toUpperCase();
+    if (seen.has(token)) continue;
+    seen.add(token);
+    const price = prices[token];
+    if (!price) continue;
+    lines.push(`• ${label(token)}: US$ ${brl(price)} (R$ ${brl(price * brlRate)})`);
+  }
+  return lines.join("\n");
+}
+
+function buildNewsBlock(news: NewsItem[]): string {
+  if (!news.length) return "";
+  return (
+    "\n\nO que aconteceu:\n" +
+    news.map((n) => `• ${n.title}\n${n.url}`).join("\n")
+  );
+}
+
 function buildMorningCallMessage(
   prices: Record<string, number>,
   brlRate: number,
-  tokens: string[]
+  tokens: string[],
+  news: NewsItem[],
 ): string {
-  const now = new Date();
-  const dateStr = now.toLocaleDateString("pt-BR", {
+  const dateStr = new Date().toLocaleDateString("pt-BR", {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
 
-  let msg = `☀️ *Morning Call Whaile*\n${dateStr}\n\n`;
-
-  for (const token of tokens) {
-    const price = prices[token.toUpperCase()];
-    if (price) {
-      const brl = (price * brlRate).toFixed(2);
-      msg += `• *${token.toUpperCase()}*: $${price.toFixed(2)} (R$ ${brl})\n`;
-    }
-  }
-
-  msg += `\n💱 Dólar: R$ ${brlRate.toFixed(2)}`;
-  msg += `\n\n_Enviado pelo Alfred 🐳_`;
-
+  let msg = `*Morning Call Whaile*\n${dateStr}\n\nComo estão os preços agora:\n`;
+  msg += buildQuotes(prices, brlRate, tokens);
+  msg += `\n• Dólar: R$ ${brl(brlRate)}`;
+  msg += buildNewsBlock(news);
+  msg += `\n\nQualquer coisa, é só me chamar por aqui.`;
   return msg;
 }
 
 function buildWeeklyReportMessage(
   prices: Record<string, number>,
   brlRate: number,
-  tokens: string[]
+  tokens: string[],
+  news: NewsItem[],
 ): string {
-  const now = new Date();
-  const dateStr = now.toLocaleDateString("pt-BR", {
+  const dateStr = new Date().toLocaleDateString("pt-BR", {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
 
-  let msg = `📊 *Resumo Semanal Whaile*\n${dateStr}\n\n`;
-
-  for (const token of tokens) {
-    const price = prices[token.toUpperCase()];
-    if (price) {
-      const brl = (price * brlRate).toFixed(2);
-      msg += `• *${token.toUpperCase()}*: $${price.toFixed(2)} (R$ ${brl})\n`;
-    }
-  }
-
-  msg += `\n💱 Dólar: R$ ${brlRate.toFixed(2)}`;
-  msg += `\n\n_Resumo semanal gerado pelo Alfred 🐳_`;
-
+  let msg = `*Resumo Semanal Whaile*\n${dateStr}\n\nOnde os preços fecharam a semana:\n`;
+  msg += buildQuotes(prices, brlRate, tokens);
+  msg += `\n• Dólar: R$ ${brl(brlRate)}`;
+  msg += buildNewsBlock(news);
+  msg += `\n\nSe quiser revisar sua carteira, me chama por aqui.`;
   return msg;
 }
 
