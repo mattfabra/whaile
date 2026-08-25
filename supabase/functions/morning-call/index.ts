@@ -19,7 +19,97 @@ const MINT_MAP: Record<string, string> = {
   RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
   PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
   RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+  PAXG: "C6oFsE8nXRDStSQDe7HKsTv5LZgNCgSb4gcELWnicjLW",
+  // Ações tokenizadas (xStocks / Backed Finance)
+  AAPLX: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
+  TSLAX: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+  NVDAX: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+  MSFTX: "XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX",
+  GOOGLX: "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+  METAX: "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+  AMZNX: "Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg",
+  COINX: "Xs7ZdzSHLU9ftNJsii5fCeJhoRWSC32SQGzGQtePxNu",
+  MSTRX: "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ",
+  SPYX: "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
 };
+
+// Rótulo amigável para exibição (evita "AAPLX")
+const LABELS: Record<string, string> = {
+  AAPLX: "Apple (AAPLx)",
+  TSLAX: "Tesla (TSLAx)",
+  NVDAX: "Nvidia (NVDAx)",
+  MSFTX: "Microsoft (MSFTx)",
+  GOOGLX: "Google (GOOGLx)",
+  METAX: "Meta (METAx)",
+  AMZNX: "Amazon (AMZNx)",
+  COINX: "Coinbase (COINx)",
+  MSTRX: "MicroStrategy (MSTRx)",
+  SPYX: "S&P 500 (SPYx)",
+  PAXG: "Ouro digital (PAXG)",
+};
+
+function label(symbol: string): string {
+  return LABELS[symbol] || symbol;
+}
+
+function brl(value: number): string {
+  return value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+interface NewsItem {
+  title: string;
+  url: string;
+  date?: string;
+}
+
+/**
+ * Notícias recentes via Tavily, sem repetição de manchete.
+ * days = 2 no Morning Call (dia anterior), 7 no Resumo Semanal.
+ */
+async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
+  const key = Deno.env.get("TAVILY_API_KEY");
+  if (!key) return [];
+  try {
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: key,
+        query:
+          days > 3
+            ? "principais acontecimentos da semana no mercado cripto, bitcoin, solana e bolsa americana"
+            : "principais notícias de ontem sobre bitcoin, solana, cripto e bolsa americana",
+        topic: "news",
+        days,
+        max_results: 12,
+        search_depth: "basic",
+      }),
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const seenTitle = new Set<string>();
+    const seenHost = new Map<string, number>();
+    const out: NewsItem[] = [];
+    for (const r of (json?.results || []) as Array<Record<string, unknown>>) {
+      const title = String(r.title || "").trim();
+      if (!title) continue;
+      const norm = title.toLowerCase().replace(/[^a-z0-9à-ú ]/gi, "").slice(0, 60);
+      if (seenTitle.has(norm)) continue;
+      let host = "";
+      try { host = new URL(String(r.url || "")).hostname; } catch { /* ignore */ }
+      const perHost = seenHost.get(host) || 0;
+      if (perHost >= 2) continue;
+      seenTitle.add(norm);
+      seenHost.set(host, perHost + 1);
+      out.push({ title, url: String(r.url || ""), date: r.published_date as string | undefined });
+      if (out.length >= max) break;
+    }
+    return out;
+  } catch (e) {
+    console.error("[morning-call] Tavily error:", e);
+    return [];
+  }
+}
 
 async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
   const mints = tokens
