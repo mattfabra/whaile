@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { toast } from "sonner";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 
 interface WhatsAppStepProps {
   onComplete: () => void;
@@ -27,6 +28,7 @@ function getRawDigits(formatted: string): string {
 }
 
 export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, displayName }) => {
+  const { privyAddress, externalAccount } = useUnifiedWallet();
   const [phone, setPhone] = useState("+55 ");
   const [isLoading, setIsLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
