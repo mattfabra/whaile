@@ -211,9 +211,13 @@ const Settings: React.FC = () => {
     setSavingWhatsApp(true);
     try {
       console.log("📞 [SETTINGS] Salvando número:", formatted);
+      const activeWallet = privyAddress || externalAccount || null;
       const { error: dbError } = await supabase
         .from("profiles")
-        .update({ whatsapp_number: formatted } as any)
+        .update({
+          whatsapp_number: formatted,
+          ...(activeWallet ? { wallet_address: activeWallet } : {}),
+        } as any)
         .eq("user_id", userId);
 
       if (dbError) {
