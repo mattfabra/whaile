@@ -262,7 +262,15 @@ export async function buildServerSnapshot(
 
   try {
     const [onchain, market] = await Promise.all([fetchOnchain(walletAddress), fetchMarketPrices()]);
-    const positions = await fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl);
+    const [positions, latestPortfolioSnapshot] = await Promise.all([
+      fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl),
+      admin.from("portfolio_value_snapshots")
+        .select("total_value_usd, updated_at")
+        .eq("wallet_address", walletAddress)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
     const walletUsd = onchain.solBalance * (market.prices.SOL || 0)
       + onchain.tokens.reduce((sum, token) => sum + token.amount * (market.prices[token.symbol || ""] || 0), 0);
     const positionGroups = positions || {};
@@ -271,6 +279,15 @@ export async function buildServerSnapshot(
     const walletBrl = walletUsd * market.usdBrl;
     const positionsBrl = positionsUsd * market.usdBrl;
 
+    const calculatedTotalUsd = walletUsd + positionsUsd;
+    const savedTotalUsd = Number(latestPortfolioSnapshot?.data?.total_value_usd || 0);
+    const savedAt = new Date(latestPortfolioSnapshot?.data?.updated_at || 0).getTime();
+    // O snapshot é escrito pelo mesmo cálculo que alimenta o número grande da
+    // Home. Quando ele é recente, esta é a fonte canônica para qualquer canal.
+    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 30 * 60 * 1000
+      ? savedTotalUsd
+      : calculatedTotalUsd;
+
     return {
       walletStatus: "connected",
       solBalance: onchain.solBalance,
@@ -278,8 +295,8 @@ export async function buildServerSnapshot(
       positions,
       portfolioTotals: {
         walletUsd, walletBrl, positionsUsd, positionsBrl,
-        totalUsd: walletUsd + positionsUsd,
-        totalBrl: walletBrl + positionsBrl,
+        totalUsd: canonicalTotalUsd,
+        totalBrl: canonicalTotalUsd * market.usdBrl,
       },
     };
   } catch (e) {
