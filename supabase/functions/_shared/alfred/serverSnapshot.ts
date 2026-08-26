@@ -368,11 +368,13 @@ export async function buildServerSnapshot(
     const calculatedTotalUsd = walletUsd + positionsUsd;
     const savedTotalUsd = Number(latestPortfolioSnapshot?.data?.total_value_usd || 0);
     const savedAt = new Date(latestPortfolioSnapshot?.data?.updated_at || 0).getTime();
-    // O snapshot é escrito pelo mesmo cálculo que alimenta o número grande da
-    // Home. Quando ele é recente, esta é a fonte canônica para qualquer canal.
-    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 24 * 60 * 60 * 1000
+    // O snapshot escrito pela Home só é confiável enquanto está fresco (30 min).
+    // Antes usávamos 24h, o que fazia o WhatsApp responder um saldo antigo.
+    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 30 * 60 * 1000
       ? savedTotalUsd
       : calculatedTotalUsd;
+
+    const hasFx = market.usdBrl > 0;
 
     return {
       walletStatus: "connected",
@@ -382,9 +384,11 @@ export async function buildServerSnapshot(
       portfolioTotals: {
         walletUsd, walletBrl, positionsUsd, positionsBrl,
         totalUsd: canonicalTotalUsd,
-        totalBrl: canonicalTotalUsd * market.usdBrl,
+        // Sem câmbio confiável, não enviamos BRL: melhor omitir do que dizer R$ 0,00.
+        totalBrl: hasFx ? canonicalTotalUsd * market.usdBrl : undefined,
       },
     };
+
   } catch (e) {
     console.error("[serverSnapshot] falhou:", e);
     return { walletStatus: "connected", solBalance: 0, tokens: [] };
