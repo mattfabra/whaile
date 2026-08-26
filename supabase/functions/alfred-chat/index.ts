@@ -1461,7 +1461,9 @@ async function buildUserAssetsContext(
   const p = assets.positions || {};
   const fmtVal = (usd?: number, brl?: number) => {
     if (usd == null) return "";
-    const brlStr = brl != null ? ` / ${fmtBrl(brl)}` : "";
+    // BRL zerado significa câmbio indisponível na origem: convertemos aqui.
+    const brlValue = brl && brl !== 0 ? brl : usd * usdBrlRate;
+    const brlStr = brlValue ? ` / ${fmtBrl(brlValue)}` : "";
     return ` = ${fmtUsd(usd)}${brlStr}`;
   };
   const fmtApy = (apy?: number) => (apy != null ? ` | APY ~${apy.toFixed(1)}%` : "");
@@ -1473,7 +1475,7 @@ async function buildUserAssetsContext(
     if (s.tokenBalance > 0 || s.solEquivalent > 0) {
       const label = s.type === "premium" ? "Staking Premium (JitoSOL/Jito)" : "Staking Clássico (bSOL/BlazeStake)";
       const eUsd = (s as any).earningsUsd ?? 0;
-      const eBrl = (s as any).earningsBrl ?? eUsd * usdBrlRate;
+      const eBrl = (s as any).earningsBrl || eUsd * usdBrlRate;
       const eSol = (s as any).earningsSol ?? 0;
       const principalSol = (s as any).principalSol ?? 0;
       totalEarningsUsd += eUsd;
@@ -1481,7 +1483,7 @@ async function buildUserAssetsContext(
       const sign = eUsd >= 0 ? "+" : "-";
       const earnStr = ` | rendimento acumulado ${sign}${fmtUsd(Math.abs(eUsd)).replace("$", "$")} (${sign}R$ ${Math.abs(eBrl).toFixed(4)})`;
       const invUsd = (s as any).investedUsd ?? 0;
-      const invBrl = (s as any).investedBrl ?? invUsd * usdBrlRate;
+      const invBrl = (s as any).investedBrl || invUsd * usdBrlRate;
       const daysStr = (s as any).daysActive != null ? ` | ${(s as any).daysActive.toFixed(1)} dias ativo` : "";
       const principalStr = principalSol > 0
         ? ` | investido ${principalSol.toFixed(6)} SOL (${fmtUsd(invUsd)} / ${fmtBrl(invBrl)})`
@@ -1517,7 +1519,7 @@ async function buildUserAssetsContext(
     // FONTE DE VERDADE: earningsUsd/earningsBrl já vêm calculados pelo app
     // (mesma conta do card de Posições). Nunca recalcular aqui.
     const eUsd = (l as any).earningsUsd ?? 0;
-    const eBrl = (l as any).earningsBrl ?? eUsd * usdBrlRate;
+    const eBrl = (l as any).earningsBrl || eUsd * usdBrlRate;
     if (eUsd > 0) totalEarningsUsd += eUsd;
     if (feeA > 0 || feeB > 0 || eUsd > 0) {
       line += ` | Rendimento acumulado (taxas de swap): ${feeA.toFixed(6)} ${a} + ${feeB.toFixed(6)} ${b} = ${fmtUsd(eUsd)} (${fmtBrl4(eBrl)}) [USE EXATAMENTE ESTE VALOR EM BRL]`;
@@ -1530,9 +1532,9 @@ async function buildUserAssetsContext(
     const usd = r.amountUsdc;
     const brl = r.amountBrl ?? usd * usdBrlRate;
     const curUsd = (r as any).currentValueUsd ?? usd;
-    const curBrl = (r as any).currentValueBrl ?? curUsd * usdBrlRate;
+    const curBrl = (r as any).currentValueBrl || curUsd * usdBrlRate;
     const yUsd = r.yieldUsd ?? 0;
-    const yBrl = r.yieldBrl ?? yUsd * usdBrlRate;
+    const yBrl = r.yieldBrl || yUsd * usdBrlRate;
     totalEarningsUsd += yUsd;
     const days = r.daysActive != null ? r.daysActive.toFixed(1) : "?";
     const apy = r.apy != null ? `${r.apy.toFixed(1)}%` : "?";
@@ -1547,7 +1549,7 @@ async function buildUserAssetsContext(
       const principal = (d as any).principal ?? 0;
       const eAmt = (d as any).earningsAmount ?? 0;
       const eUsd = (d as any).earningsUsd ?? 0;
-      const eBrl = (d as any).earningsBrl ?? eUsd * usdBrlRate;
+      const eBrl = (d as any).earningsBrl || eUsd * usdBrlRate;
       totalEarningsUsd += eUsd;
       const principalStr = principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : "";
       const earnStr = eAmt > 0
