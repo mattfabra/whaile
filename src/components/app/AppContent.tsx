@@ -12,6 +12,7 @@ import { TestnetBanner } from "@/components/layout/TestnetBanner";
 import { NotificationListeners } from "@/components/app/NotificationListeners";
 import { AlfredVoiceMode } from "@/components/alfred/AlfredVoiceMode";
 import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
+import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPublisher";
 
 export const AppContent = () => {
   const navigate = useNavigate();
@@ -37,6 +38,7 @@ export const AppContent = () => {
       <RouteLogger />
       
       <NotificationListeners />
+      <AlfredSnapshotPublisher />
       <div className="container mx-auto px-4 py-4">
         <TestnetBanner />
       </div>

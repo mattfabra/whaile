@@ -338,6 +338,36 @@ async function fetchPositions(
   return Object.keys(positions).length ? positions : undefined;
 }
 
+// Foto canônica publicada pelo site (mesmo motor de cálculo dos cards).
+// Enquanto ela estiver fresca, o servidor NÃO recalcula nada: é isso que
+// garante que o Alfred do WhatsApp responda exatamente os números do site.
+const CANONICAL_MAX_AGE_MS = 20 * 60 * 1000;
+
+// deno-lint-ignore no-explicit-any
+async function readCanonicalSnapshot(admin: any, walletAddress: string): Promise<ServerSnapshot | null> {
+  try {
+    const { data } = await admin
+      .from("alfred_snapshots")
+      .select("snapshot, updated_at")
+      .eq("wallet_address", walletAddress)
+      .maybeSingle();
+
+    if (!data?.snapshot) return null;
+    const age = Date.now() - new Date(data.updated_at || 0).getTime();
+    if (age > CANONICAL_MAX_AGE_MS) {
+      console.log("[serverSnapshot] snapshot canônico velho:", Math.round(age / 60000), "min");
+      return null;
+    }
+    const snap = data.snapshot as ServerSnapshot;
+    if (snap?.walletStatus !== "connected") return null;
+    console.log("[serverSnapshot] usando snapshot canônico do site");
+    return snap;
+  } catch (e) {
+    console.warn("[serverSnapshot] leitura canônica falhou:", e);
+    return null;
+  }
+}
+
 export async function buildServerSnapshot(
   // deno-lint-ignore no-explicit-any
   admin: any,
@@ -346,6 +376,9 @@ export async function buildServerSnapshot(
   if (!walletAddress) {
     return { walletStatus: "disconnected", solBalance: 0, tokens: [] };
   }
+
+  const canonical = await readCanonicalSnapshot(admin, walletAddress);
+  if (canonical) return canonical;
 
   try {
     const [onchain, market] = await Promise.all([fetchOnchain(walletAddress), fetchMarketPrices()]);
