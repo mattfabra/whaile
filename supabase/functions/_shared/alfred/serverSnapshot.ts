@@ -27,20 +27,99 @@ const KNOWN_SYMBOLS: Record<string, string> = {
 
 type Prices = Record<string, number>;
 
+const JUP_QUOTE_HOSTS = ["https://api.jup.ag", "https://lite-api.jup.ag"];
+
+// Cotação 1 token -> SOL (usa quote da Jupiter, mesma fonte do site).
+async function quoteToSol(mint: string, decimals = 9): Promise<number | null> {
+  const amount = String(10 ** decimals);
+  const qs = new URLSearchParams({
+    inputMint: mint,
+    outputMint: SOL_MINT,
+    amount,
+    slippageBps: "50",
+  });
+  for (const host of JUP_QUOTE_HOSTS) {
+    try {
+      const res = await fetch(`${host}/swap/v1/quote?${qs}`, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const out = Number(json?.outAmount || 0);
+      if (out > 0) return out / 1e9;
+    } catch { /* tenta o próximo host */ }
+  }
+  return null;
+}
+
+// Taxa real dos LSTs (jitoSOL/bSOL valem cada vez mais SOL). Hardcode
+// desatualizado fazia o Alfred do WhatsApp mostrar valores menores que o site.
+async function fetchLstRates(): Promise<{ premium: number; classic: number }> {
+  const [premium, classic] = await Promise.all([
+    quoteToSol("J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn"),
+    quoteToSol("bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1"),
+  ]);
+  return {
+    premium: premium && premium > 1 ? premium : 1.29,
+    classic: classic && classic > 1 ? classic : 1.12,
+  };
+}
+
+// USD/BRL com cascata de fontes. A AwesomeAPI responde 429 com frequência e,
+// quando isso acontecia, todo valor em reais virava R$ 0,00 no WhatsApp.
+async function fetchUsdBrl(): Promise<number> {
+  try {
+    const res = await fetch("https://economia.awesomeapi.com.br/last/USD-BRL", { signal: AbortSignal.timeout(4000) });
+    if (res.ok) {
+      const json = await res.json();
+      const rate = Number(json?.USDBRL?.bid || 0);
+      if (rate > 0) return rate;
+    } else {
+      console.warn("[serverSnapshot] AwesomeAPI USD/BRL não-OK:", res.status);
+    }
+  } catch (e) { console.warn("[serverSnapshot] AwesomeAPI falhou:", e); }
+
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(4000) });
+    if (res.ok) {
+      const json = await res.json();
+      const rate = Number(json?.rates?.BRL || 0);
+      if (rate > 0) return rate;
+    }
+  } catch (e) { console.warn("[serverSnapshot] open-er-api falhou:", e); }
+
+  console.error("[serverSnapshot] nenhuma fonte de USD/BRL respondeu");
+  return 0;
+}
+
 async function fetchMarketPrices(): Promise<{ prices: Prices; usdBrl: number }> {
   const key = Deno.env.get("CRYPTOCOMPARE_API_KEY");
   const headers = key ? { authorization: `Apikey ${key}` } : undefined;
-  const [cryptoResult, fxResult] = await Promise.allSettled([
+  const [cryptoResult, usdBrl] = await Promise.all([
     fetch("https://min-api.cryptocompare.com/data/pricemulti?fsyms=SOL,BTC,ETH,PAXG&tsyms=USD", { headers, signal: AbortSignal.timeout(4500) })
-      .then((response) => response.ok ? response.json() : {}),
-    fetch("https://economia.awesomeapi.com.br/last/USD-BRL", { signal: AbortSignal.timeout(4500) })
-      .then((response) => response.ok ? response.json() : {}),
+      .then((response) => response.ok ? response.json() : {})
+      .catch(() => ({})),
+    fetchUsdBrl(),
   ]);
-  const crypto = cryptoResult.status === "fulfilled" ? cryptoResult.value : {};
-  const fx = fxResult.status === "fulfilled" ? fxResult.value : {};
+  const crypto = cryptoResult || {};
+  let solUsd = Number(crypto?.SOL?.USD || 0);
+  if (solUsd <= 0) {
+    // Fallback: preço do SOL derivado de um quote SOL -> USDC.
+    try {
+      const qs = new URLSearchParams({
+        inputMint: SOL_MINT,
+        outputMint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        amount: "1000000000",
+        slippageBps: "50",
+      });
+      const res = await fetch(`${JUP_QUOTE_HOSTS[0]}/swap/v1/quote?${qs}`, { signal: AbortSignal.timeout(5000) });
+      if (res.ok) {
+        const json = await res.json();
+        solUsd = Number(json?.outAmount || 0) / 1e6;
+      }
+    } catch { /* mantém 0 */ }
+  }
   return {
     prices: {
-      SOL: Number(crypto?.SOL?.USD || 0),
+      SOL: solUsd,
       WBTC: Number(crypto?.BTC?.USD || 0),
       Bitcoin: Number(crypto?.BTC?.USD || 0),
       WETH: Number(crypto?.ETH?.USD || 0),
@@ -48,9 +127,10 @@ async function fetchMarketPrices(): Promise<{ prices: Prices; usdBrl: number }> 
       PAXG: Number(crypto?.PAXG?.USD || 0),
       USDC: 1, USDT: 1, USDY: 1, syrupUSDC: 1, kUSDC: 1,
     },
-    usdBrl: Number(fx?.USDBRL?.bid || 0),
+    usdBrl,
   };
 }
+
 
 export interface ServerSnapshot {
   walletStatus: "connected" | "disconnected";
