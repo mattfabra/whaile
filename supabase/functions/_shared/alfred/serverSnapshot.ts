@@ -204,12 +204,14 @@ async function fetchPositions(
   prices: Prices,
   usdBrl: number,
 ) {
-  const [staking, farming, rwa, borrows] = await Promise.all([
+  const [staking, farming, rwa, borrows, lstRates] = await Promise.all([
     admin.from("staking_deposits").select("type, amount_sol, amount_brl, created_at").eq("wallet_address", wallet),
     admin.from("farming_deposits").select("pool, amount_token_a, amount_token_b, amount_brl, created_at").eq("wallet_address", wallet),
     admin.from("rwa_investments").select("asset, amount_usdc, amount_usdy, amount_brl, created_at").eq("wallet_address", wallet),
     admin.from("borrow_positions").select("collateral_token, collateral_amount, borrowed_token, borrowed_amount").eq("wallet_address", wallet),
+    fetchLstRates(),
   ]);
+
 
   const positions: Record<string, unknown> = {};
 
