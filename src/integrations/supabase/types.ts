@@ -98,6 +98,36 @@ export type Database = {
         }
         Relationships: []
       }
+      alfred_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          snapshot: Json
+          source: string
+          updated_at: string
+          user_id: string
+          wallet_address: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          snapshot: Json
+          source?: string
+          updated_at?: string
+          user_id: string
+          wallet_address: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          snapshot?: Json
+          source?: string
+          updated_at?: string
+          user_id?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       analytics: {
         Row: {
           created_at: string | null
