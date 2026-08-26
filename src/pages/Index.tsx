@@ -25,11 +25,15 @@ const Index = () => {
     if (user && !profile) return;
 
     // Cadastro iniciado no WhatsApp: sempre abre o onboarding
-    const hasWaInvite = new URLSearchParams(window.location.search).has('wa');
-    if (hasWaInvite && needsOnboarding()) {
+    const hasWaInvite =
+      new URLSearchParams(window.location.search).has('wa') ||
+      !!sessionStorage.getItem('whaileWaOnboardingToken');
+    if (hasWaInvite && !profile?.wallet_address) {
+      sessionStorage.removeItem('onboardingChecked');
       setShowOnboarding(true);
       return;
     }
+
 
     if (sessionStorage.getItem('onboardingChecked')) {
       setShowOnboarding(false);

@@ -203,7 +203,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
   // RENDER: Account Creation Step
   if (showAccountCreation) {
-    return <AccountCreationStep onComplete={handleAccountCreated} />;
+    return <AccountCreationStep onComplete={handleAccountCreated} autoLogin={!!waToken} />;
   }
 
   // RENDER: Personalization Step

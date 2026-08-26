@@ -8,12 +8,15 @@ import { toast } from "sonner";
 
 interface AccountCreationStepProps {
   onComplete: (walletAddress: string) => void;
+  /** Cadastro iniciado no WhatsApp: abre a tela de e-mail do Privy assim que os termos forem aceitos. */
+  autoLogin?: boolean;
 }
 
 
-export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComplete }) => {
+export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComplete, autoLogin }) => {
   const { ready, authenticated, user, login } = usePrivy();
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [autoOpened, setAutoOpened] = useState(false);
 
   const handleLogin = () => {
     if (!acceptedTerms) {
@@ -22,6 +25,16 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
     }
     login();
   };
+
+  // Vindo do WhatsApp: assim que o usuário aceita os termos, o Privy abre sozinho.
+  useEffect(() => {
+    if (!autoLogin || !ready || authenticated || autoOpened) return;
+    if (!acceptedTerms) return;
+    setAutoOpened(true);
+    login();
+  }, [autoLogin, ready, authenticated, acceptedTerms, autoOpened, login]);
+
+
 
 
   useEffect(() => {
