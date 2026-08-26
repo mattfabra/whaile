@@ -1582,11 +1582,16 @@ async function buildUserAssetsContext(
   // Consolidated portfolio totals (wallet + positions)
   const totals = (assets as any).portfolioTotals;
   if (totals && (totals.totalUsd ?? 0) > 0) {
+    // Se o snapshot não trouxe BRL (câmbio indisponível na origem), convertemos
+    // aqui com a cotação já resolvida pelo alfred-chat — nunca mostrar R$ 0,00.
+    const brl = (brlValue: number | undefined, usdValue: number) =>
+      brlValue && brlValue > 0 ? brlValue : usdValue * usdBrlRate;
     block += `\n\nPORTFÓLIO CONSOLIDADO:`;
-    block += `\n- Carteira: ${fmtUsd(totals.walletUsd ?? 0)} (${fmtBrl(totals.walletBrl ?? 0)})`;
-    block += `\n- Posições ativas: ${fmtUsd(totals.positionsUsd ?? 0)} (${fmtBrl(totals.positionsBrl ?? 0)})`;
-    block += `\n- TOTAL: ${fmtUsd(totals.totalUsd ?? 0)} (${fmtBrl(totals.totalBrl ?? 0)})`;
+    block += `\n- Carteira: ${fmtUsd(totals.walletUsd ?? 0)} (${fmtBrl(brl(totals.walletBrl, totals.walletUsd ?? 0))})`;
+    block += `\n- Posições ativas: ${fmtUsd(totals.positionsUsd ?? 0)} (${fmtBrl(brl(totals.positionsBrl, totals.positionsUsd ?? 0))})`;
+    block += `\n- TOTAL: ${fmtUsd(totals.totalUsd ?? 0)} (${fmtBrl(brl(totals.totalBrl, totals.totalUsd ?? 0))})`;
   }
+
 
   // Consolidated accumulated earnings (across staking + liquidity fees + RWA + lending)
   if (totalEarningsUsd > 0) {
