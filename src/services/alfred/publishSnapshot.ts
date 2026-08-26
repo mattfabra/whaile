@@ -29,13 +29,16 @@ export async function publishAlfredSnapshot(params: {
     const { error } = await supabase
       .from("alfred_snapshots")
       .upsert(
-        {
-          user_id: userId,
-          wallet_address: walletAddress,
-          snapshot: snapshot as unknown as Record<string, unknown>,
-          source: "web",
-          updated_at: new Date().toISOString(),
-        },
+        [
+          {
+            user_id: userId,
+            wallet_address: walletAddress,
+            // deno-lint-ignore no-explicit-any
+            snapshot: snapshot as any,
+            source: "web",
+            updated_at: new Date().toISOString(),
+          },
+        ],
         { onConflict: "wallet_address" }
       );
     if (error) {
