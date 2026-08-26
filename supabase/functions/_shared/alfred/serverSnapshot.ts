@@ -139,8 +139,9 @@ export interface ServerSnapshot {
   positions?: Record<string, unknown>;
   portfolioTotals?: {
     walletUsd: number; walletBrl: number; positionsUsd: number;
-    positionsBrl: number; totalUsd: number; totalBrl: number;
+    positionsBrl: number; totalUsd: number; totalBrl?: number;
   };
+
 }
 
 async function rpc(method: string, params: unknown[]): Promise<any> {
