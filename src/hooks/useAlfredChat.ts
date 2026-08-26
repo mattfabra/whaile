@@ -13,6 +13,8 @@ import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
 import { jupiterService } from "@/services/solana/jupiterService";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { generateAlfredOperationReceipt } from "@/utils/alfredOperationReceipt";
+import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
+import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
