@@ -227,7 +227,7 @@ async function fetchPositions(
     positions.staking = [...byType.entries()].map(([rawType, basis]) => {
       const type = rawType === "premium" ? "premium" : "classic";
       const chain = investmentBalances[`staking-${type}`];
-      const lstRate = type === "premium" ? 1.026 : 1.058;
+      const lstRate = type === "premium" ? lstRates.premium : lstRates.classic;
       const tokenBalance = chain?.amount || 0;
       const solEquivalent = tokenBalance > 0 ? tokenBalance * lstRate : Math.max(0, basis.sol);
       const valueUsd = solEquivalent * (prices.SOL || 0);
