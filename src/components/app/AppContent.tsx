@@ -37,6 +37,7 @@ export const AppContent = () => {
       <RouteLogger />
       
       <NotificationListeners />
+      <AlfredSnapshotPublisher />
       <div className="container mx-auto px-4 py-4">
         <TestnetBanner />
       </div>
