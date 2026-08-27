@@ -60,7 +60,13 @@ interface NewsItem {
   title: string;
   url: string;
   date?: string;
+  content?: string;
+  summary?: string;
 }
+
+// Moedas sempre presentes na cotação, independentemente das preferências.
+const CORE_TOKENS = ["BTC", "ETH", "SOL", "USDT"];
+
 
 /**
  * Notícias recentes via Tavily, sem repetição de manchete.
