@@ -60,7 +60,13 @@ interface NewsItem {
   title: string;
   url: string;
   date?: string;
+  content?: string;
+  summary?: string;
 }
+
+// Moedas sempre presentes na cotação, independentemente das preferências.
+const CORE_TOKENS = ["BTC", "ETH", "SOL", "USDT"];
+
 
 /**
  * Notícias recentes via Tavily, sem repetição de manchete.
@@ -101,7 +107,12 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
       if (perHost >= 2) continue;
       seenTitle.add(norm);
       seenHost.set(host, perHost + 1);
-      out.push({ title, url: String(r.url || ""), date: r.published_date as string | undefined });
+      out.push({
+        title,
+        url: String(r.url || ""),
+        date: r.published_date as string | undefined,
+        content: String(r.content || "").slice(0, 1200),
+      });
       if (out.length >= max) break;
     }
     return out;
@@ -110,6 +121,64 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
     return [];
   }
 }
+
+/**
+ * Resume cada matéria em 1-2 frases em português, tom de concierge.
+ * Se a IA falhar, mantém o trecho original como resumo.
+ */
+async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
+  if (!news.length) return news;
+  const apiKey = Deno.env.get("LOVABLE_API_KEY");
+  const fallback = () =>
+    news.map((n) => ({
+      ...n,
+      summary: n.content ? n.content.replace(/\s+/g, " ").trim().slice(0, 220) : "",
+    }));
+  if (!apiKey) return fallback();
+
+  try {
+    const payload = news.map((n, i) => ({ i, title: n.title, content: n.content || "" }));
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: "google/gemini-3.7-flash",
+        messages: [
+          {
+            role: "system",
+            content:
+              "Você resume notícias de mercado para brasileiros investidores iniciantes. " +
+              "Para cada item, escreva um resumo de 1 a 2 frases, claro, direto, sem emoji, sem travessão, " +
+              "explicando o que aconteceu e por que importa. Responda APENAS um JSON no formato " +
+              '{"items":[{"i":0,"summary":"..."}]}',
+          },
+          { role: "user", content: JSON.stringify(payload) },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      console.error("[morning-call] AI summarize failed:", res.status);
+      return fallback();
+    }
+    const json = await res.json();
+    const raw = String(json?.choices?.[0]?.message?.content || "");
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) return fallback();
+    const parsed = JSON.parse(match[0]);
+    const byIndex = new Map<number, string>();
+    for (const it of parsed?.items || []) {
+      byIndex.set(Number(it.i), String(it.summary || "").trim());
+    }
+    return news.map((n, i) => ({ ...n, summary: byIndex.get(i) || n.content?.slice(0, 200) || "" }));
+  } catch (e) {
+    console.error("[morning-call] AI summarize error:", e);
+    return fallback();
+  }
+}
+
 
 async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
   const mints = tokens
@@ -195,7 +264,8 @@ async function sendTelegram(
 function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: string[]): string {
   const seen = new Set<string>();
   const lines: string[] = [];
-  for (const raw of tokens) {
+  // Principais moedas primeiro, depois as de interesse do usuário.
+  for (const raw of [...CORE_TOKENS, ...tokens]) {
     const token = raw.toUpperCase();
     if (seen.has(token)) continue;
     seen.add(token);
@@ -209,10 +279,16 @@ function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: st
 function buildNewsBlock(news: NewsItem[]): string {
   if (!news.length) return "";
   return (
-    "\n\nO que aconteceu:\n" +
-    news.map((n) => `• ${n.title}\n${n.url}`).join("\n")
+    "\n\nO que aconteceu:\n\n" +
+    news
+      .map((n) => {
+        const resumo = (n.summary || "").trim();
+        return `*${n.title}*\n${resumo ? `${resumo}\n` : ""}${n.url}`;
+      })
+      .join("\n\n")
   );
 }
+
 
 function buildMorningCallMessage(
   prices: Record<string, number>,
@@ -301,7 +377,7 @@ serve(async (req: Request) => {
     }
 
     // Collect all unique tokens needed
-    const allTokens = new Set<string>();
+    const allTokens = new Set<string>(CORE_TOKENS);
     for (const pref of prefs) {
       const tokens = pref.tokens_of_interest || ["BTC", "ETH", "SOL"];
       tokens.forEach((t: string) => allTokens.add(t.toUpperCase()));
@@ -310,10 +386,15 @@ serve(async (req: Request) => {
     // Fetch prices and BRL rate once
     const prices = await fetchPrices([...allTokens]);
     const brlRate = await fetchBrlRate();
-    const [dailyNews, weeklyNews] = await Promise.all([
+    const [rawDailyNews, rawWeeklyNews] = await Promise.all([
       fetchNews(2, 4),
       fetchNews(7, 5),
     ]);
+    const [dailyNews, weeklyNews] = await Promise.all([
+      summarizeNews(rawDailyNews),
+      summarizeNews(rawWeeklyNews),
+    ]);
+
 
     let morningCallsSent = 0;
     let weeklyReportsSent = 0;
