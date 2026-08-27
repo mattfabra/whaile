@@ -264,7 +264,8 @@ async function sendTelegram(
 function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: string[]): string {
   const seen = new Set<string>();
   const lines: string[] = [];
-  for (const raw of tokens) {
+  // Principais moedas primeiro, depois as de interesse do usuário.
+  for (const raw of [...CORE_TOKENS, ...tokens]) {
     const token = raw.toUpperCase();
     if (seen.has(token)) continue;
     seen.add(token);
@@ -278,10 +279,16 @@ function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: st
 function buildNewsBlock(news: NewsItem[]): string {
   if (!news.length) return "";
   return (
-    "\n\nO que aconteceu:\n" +
-    news.map((n) => `• ${n.title}\n${n.url}`).join("\n")
+    "\n\nO que aconteceu:\n\n" +
+    news
+      .map((n) => {
+        const resumo = (n.summary || "").trim();
+        return `*${n.title}*\n${resumo ? `${resumo}\n` : ""}${n.url}`;
+      })
+      .join("\n\n")
   );
 }
+
 
 function buildMorningCallMessage(
   prices: Record<string, number>,
