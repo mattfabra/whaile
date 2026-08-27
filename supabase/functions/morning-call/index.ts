@@ -377,7 +377,7 @@ serve(async (req: Request) => {
     }
 
     // Collect all unique tokens needed
-    const allTokens = new Set<string>();
+    const allTokens = new Set<string>(CORE_TOKENS);
     for (const pref of prefs) {
       const tokens = pref.tokens_of_interest || ["BTC", "ETH", "SOL"];
       tokens.forEach((t: string) => allTokens.add(t.toUpperCase()));
@@ -386,10 +386,15 @@ serve(async (req: Request) => {
     // Fetch prices and BRL rate once
     const prices = await fetchPrices([...allTokens]);
     const brlRate = await fetchBrlRate();
-    const [dailyNews, weeklyNews] = await Promise.all([
+    const [rawDailyNews, rawWeeklyNews] = await Promise.all([
       fetchNews(2, 4),
       fetchNews(7, 5),
     ]);
+    const [dailyNews, weeklyNews] = await Promise.all([
+      summarizeNews(rawDailyNews),
+      summarizeNews(rawWeeklyNews),
+    ]);
+
 
     let morningCallsSent = 0;
     let weeklyReportsSent = 0;
