@@ -208,6 +208,7 @@ export {
   LIQUIDITY_FIXED_COST_SOL_ESTIMATE,
   validateZapInBalance,
 } from './liquidityRules';
+import type { LiquidityRangeWidth } from './liquidityRules';
 
 
 
@@ -228,10 +229,13 @@ export async function executeZapIn(opts: {
   signLegacyTx: (tx: any) => Promise<any>;
   onSignatureSent?: (txSignature: string) => void;
   onProgress?: (step: 'swap-a' | 'swap-b' | 'add-liquidity', state: 'start' | 'done') => void;
+  /** Largura da faixa de preço da posição ('padrao' | 'larga'). */
+  rangeWidth?: LiquidityRangeWidth;
 }): Promise<ZapInExecutionResult> {
   const {
     walletAddress, poolKey, source, swapAQuote, swapBQuote,
     signVersionedTx, signLegacyTx, onSignatureSent, onProgress,
+    rangeWidth = 'padrao',
   } = opts;
 
   const conn = getConnection();
@@ -439,7 +443,7 @@ export async function executeZapIn(opts: {
   let addRes: Awaited<ReturnType<typeof addLiquidityToPool>> | null = null;
   const MAX_ATTEMPTS = 3;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    addRes = await addLiquidityToPool(signLegacyTx, walletAddress, poolKey, finalA, finalB);
+    addRes = await addLiquidityToPool(signLegacyTx, walletAddress, poolKey, finalA, finalB, undefined, rangeWidth);
     if (addRes.success) break;
     const errMsg = (addRes.error || '').toLowerCase();
     const isInitErr = errMsg.includes('inicializando') || errMsg.includes('initializing') || errMsg.includes('not ready');

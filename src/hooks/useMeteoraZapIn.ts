@@ -25,6 +25,7 @@ import {
   getSourceUsdPrice,
 } from '@/services/solana/meteoraZapIn';
 import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import type { LiquidityRangeWidth } from '@/services/solana/liquidityRules';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 const TOKEN_MINTS = {
@@ -83,6 +84,8 @@ export const useMeteoraZapIn = () => {
     amountBrl?: number;
     /** Persistence overrides — used by the Farming "Cofres" flow */
     persistAs?: { poolName: string; autoCompound: boolean };
+    /** Largura da faixa de preço escolhida pelo usuário. */
+    rangeWidth?: LiquidityRangeWidth;
     onSignatureSent?: (txSignature: string) => void;
   }): Promise<boolean> => {
     if (!address) {
@@ -124,6 +127,7 @@ export const useMeteoraZapIn = () => {
         signVersionedTx: (tx) => signVersionedTx(tx, address),
         signLegacyTx: (tx: any) => signLegacyTx(tx, address),
         onSignatureSent: opts.onSignatureSent,
+        rangeWidth: opts.rangeWidth ?? 'padrao',
         onProgress: (step, state) => {
           setProgress(prev => prev.map(s => (
             s.step === step
