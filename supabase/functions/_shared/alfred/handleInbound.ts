@@ -292,6 +292,13 @@ export function qrCodeUrl(address: string): string {
   return `https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=16&data=${data}`;
 }
 
+export function withdrawUrl(token?: string): string {
+  const params = new URLSearchParams({ action: "withdraw" });
+  const t = String(token ?? "SOL").toUpperCase();
+  params.set("token", t === "USDC" ? "USDC" : t === "USDT" ? "USDT" : "SOL");
+  return `${APP_URL}/?${params.toString()}`;
+}
+
 export function addFundsUrl(amountBRL?: number, token?: string): string {
   const params = new URLSearchParams({ action: "add-funds" });
   if (amountBRL && Number.isFinite(amountBRL) && amountBRL > 0) params.set("amount", String(Math.round(amountBRL)));
@@ -599,6 +606,21 @@ export async function handleInbound(params: {
         "*Adicionar fundos*",
         json.amountBRL ? `Valor sugerido: ${brl(Number(json.amountBRL))}` : "",
         "Você conclui o pagamento na Whaile, com Pix ou cartão:",
+        url,
+      ].filter((l) => l !== "").join("\n");
+    }
+  }
+
+  // Sacar em reais (offramp)
+  {
+    const { json, clean: rest } = extractTypedJson(outbound, "withdraw_funds");
+    if (json) {
+      const url = withdrawUrl(json.token);
+      outbound = [
+        rest,
+        "",
+        "*Sacar em reais*",
+        "Você conclui a venda e informa a conta de recebimento na Whaile:",
         url,
       ].filter((l) => l !== "").join("\n");
     }
