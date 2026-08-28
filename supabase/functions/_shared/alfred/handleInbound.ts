@@ -566,6 +566,66 @@ export async function handleInbound(params: {
     outbound = confirmText ? `${outbound}\n\n${confirmText}`.trim() : outbound;
   }
 
+  // Receber cripto: endereço + QR code
+  let qrImage: string | null = null;
+  {
+    const { json, clean: rest } = extractTypedJson(outbound, "receive_address");
+    if (json) {
+      outbound = rest;
+      if (profile.wallet_address) {
+        qrImage = qrCodeUrl(profile.wallet_address);
+        outbound = [
+          outbound,
+          "",
+          "*Seu endereço na rede Solana*",
+          profile.wallet_address,
+          "",
+          "Envie só tokens da rede Solana para este endereço. Segue o QR code abaixo.",
+        ].filter((l) => l !== "").join("\n");
+      } else {
+        outbound = `${outbound}\n\nVocê ainda não tem carteira Whaile ativa. Me diga "quero criar minha conta" que eu te ajudo.`.trim();
+      }
+    }
+  }
+
+  // Adicionar fundos (onramp)
+  {
+    const { json, clean: rest } = extractTypedJson(outbound, "add_funds");
+    if (json) {
+      const url = addFundsUrl(Number(json.amountBRL ?? json.amount_brl), json.token);
+      outbound = [
+        rest,
+        "",
+        "*Adicionar fundos*",
+        json.amountBRL ? `Valor sugerido: ${brl(Number(json.amountBRL))}` : "",
+        "Você conclui o pagamento na Whaile, com Pix ou cartão:",
+        url,
+      ].filter((l) => l !== "").join("\n");
+    }
+  }
+
+  // Cancelar aportes recorrentes
+  {
+    const { json, clean: rest } = extractTypedJson(outbound, "cancel_scheduled_investment");
+    if (json) {
+      const count = await cancelScheduledInvestments(admin, profile.user_id);
+      outbound = `${rest}\n\n${count > 0 ? `Pronto, cancelei ${count === 1 ? "seu aporte recorrente" : `seus ${count} aportes recorrentes`}.` : "Você não tem nenhum aporte recorrente ativo no momento."}`.trim();
+    }
+  }
+
+  // Aportes recorrentes
+  {
+    const { json, clean: rest } = extractTypedJson(outbound, "schedule_investment");
+    if (json) {
+      const confirmText = await createScheduledInvestment(admin, profile, json, channel);
+      outbound = confirmText
+        ? `${rest}\n\n${confirmText}`.trim()
+        : `${rest}\n\nNão consegui agendar esse aporte agora. Pode repetir o valor e o dia?`.trim();
+    }
+  }
+
+
+
 
   if (confirmation) {
     const link = await createConfirmationLink(admin, profile, confirmation);
