@@ -4,6 +4,7 @@ import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { HomeActionGrid } from "@/components/home/HomeActionGrid";
+import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,11 +15,14 @@ import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showAddFunds, setShowAddFunds] = useState(false);
+  const [addFundsToken, setAddFundsToken] = useState<'SOL' | 'USDC'>('SOL');
   const location = useLocation();
 
   const wallet = useWallet();
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
+
 
   useEffect(() => {
     if (authLoading) return;
