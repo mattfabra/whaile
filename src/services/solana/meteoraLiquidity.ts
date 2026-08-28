@@ -2,6 +2,7 @@ import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL, Keypair } from '@
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddress } from '@solana/spl-token';
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
+import { LIQUIDITY_RANGE_BINS, type LiquidityRangeWidth } from './liquidityRules';
 
 /**
  * Meteora DLMM Liquidity Service
