@@ -913,6 +913,7 @@ export interface OnchainLiquidityDiscovery {
   totalTokenB: number;
   feeA: number;
   feeB: number;
+  outOfRange?: boolean;
 }
 
 // Reverse lookup: lbPair address (lowercased) poolKey
@@ -948,6 +949,10 @@ export async function getAllUserLiquidityPositionsOnchain(
       let totalTokenB = 0;
       let feeA = 0;
       let feeB = 0;
+      let outOfRange = false;
+      const activeId: number | null = (() => {
+        try { return Number((info as any).lbPair?.activeId); } catch { return null; }
+      })();
       for (const lbPos of info.lbPairPositionsData) {
         const pd: any = lbPos.positionData ?? {};
         // Prefer the aggregated totals (always present); fall back to per-bin if missing.
@@ -966,9 +971,10 @@ export async function getAllUserLiquidityPositionsOnchain(
         const fY = pd.feeY;
         if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
         if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
+        if (isPositionOutOfRange(pd, activeId)) outOfRange = true;
       }
 
-      console.log('[MeteoraLiquidity] aggregated', poolKey, { totalTokenA, totalTokenB, feeA, feeB });
+      console.log('[MeteoraLiquidity] aggregated', poolKey, { totalTokenA, totalTokenB, feeA, feeB, outOfRange });
 
       if (totalTokenA > 1e-9 || totalTokenB > 1e-9 || feeA > 1e-9 || feeB > 1e-9) {
         out.push({
@@ -978,6 +984,7 @@ export async function getAllUserLiquidityPositionsOnchain(
           totalTokenB,
           feeA,
           feeB,
+          outOfRange,
         });
       }
     }
