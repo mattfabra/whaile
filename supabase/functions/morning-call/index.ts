@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
+import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -595,8 +596,8 @@ serve(async (req: Request) => {
     const prices = await fetchPrices([...allTokens]);
     const brlRate = await fetchBrlRate();
     const [rawDailyNews, rawWeeklyNews] = await Promise.all([
-      fetchNews(2, 4),
-      fetchNews(7, 5),
+      fetchNews(2, 3),
+      fetchNews(7, 4),
     ]);
     const [dailyNews, weeklyNews] = await Promise.all([
       summarizeNews(rawDailyNews),
@@ -614,7 +615,7 @@ serve(async (req: Request) => {
       const [{ data: profile }, { data: tgConn }] = await Promise.all([
         supabaseAdmin
           .from("profiles")
-          .select("whatsapp_number")
+          .select("whatsapp_number, wallet_address")
           .eq("user_id", pref.user_id)
           .single(),
         supabaseAdmin
@@ -625,6 +626,16 @@ serve(async (req: Request) => {
           .maybeSingle(),
       ]);
 
+      // Foto financeira do usuário (mesmo motor do Alfred do site).
+      let snapshot: unknown = null;
+      if (profile?.wallet_address) {
+        try {
+          snapshot = await buildServerSnapshot(supabaseAdmin, profile.wallet_address);
+        } catch (e) {
+          console.error("[morning-call] snapshot falhou:", e);
+        }
+      }
+
       const tgEnabled = pref.telegram_enabled !== false;
       const tgChatId = tgConn?.telegram_chat_id;
 
@@ -634,7 +645,7 @@ serve(async (req: Request) => {
         brtHour === pref.morning_call_hour &&
         Math.abs(brtMinute - (pref.morning_call_minute || 0)) < 30
       ) {
-        const message = buildMorningCallMessage(prices, brlRate, tokens, dailyNews);
+        const message = buildMorningCallMessage(prices, brlRate, tokens, dailyNews, snapshot);
         if (profile?.whatsapp_number) {
           await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
         }
@@ -652,7 +663,7 @@ serve(async (req: Request) => {
         brtHour === 10 &&
         brtMinute < 30
       ) {
-        const message = buildWeeklyReportMessage(prices, brlRate, tokens, weeklyNews);
+        const message = buildWeeklyReportMessage(prices, brlRate, tokens, weeklyNews, snapshot);
         if (profile?.whatsapp_number) {
           await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
         }
