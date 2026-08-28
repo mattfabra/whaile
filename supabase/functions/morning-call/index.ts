@@ -186,20 +186,33 @@ async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
     .filter(Boolean);
   if (!mints.length) return {};
 
-  const res = await fetch(`https://api.jup.ag/price/v2?ids=${mints.join(",")}`);
-  if (!res.ok) return {};
-  const json = await res.json();
-
   const mintToSymbol = Object.fromEntries(
     Object.entries(MINT_MAP).map(([s, m]) => [m, s])
   );
   const prices: Record<string, number> = {};
-  for (const [mint, data] of Object.entries(json.data || {}) as any) {
-    const symbol = mintToSymbol[mint];
-    if (symbol && data?.price) prices[symbol] = Number(data.price);
+
+  // Jupiter Price API v3 aceita no máximo 50 ids por chamada.
+  for (let i = 0; i < mints.length; i += 50) {
+    const chunk = mints.slice(i, i + 50);
+    try {
+      const res = await fetch(`https://lite-api.jup.ag/price/v3?ids=${chunk.join(",")}`);
+      if (!res.ok) {
+        console.error("[morning-call] Jupiter price error:", res.status);
+        continue;
+      }
+      const json = await res.json();
+      for (const [mint, data] of Object.entries(json || {}) as any) {
+        const symbol = mintToSymbol[mint];
+        const price = Number(data?.usdPrice ?? data?.price);
+        if (symbol && price > 0) prices[symbol] = price;
+      }
+    } catch (e) {
+      console.error("[morning-call] Jupiter price fetch failed:", e);
+    }
   }
   return prices;
 }
+
 
 async function fetchBrlRate(): Promise<number> {
   try {
