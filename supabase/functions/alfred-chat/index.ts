@@ -2088,8 +2088,29 @@ serve(async (req: Request) => {
         "- Se o usuario pedir alerta de preco, responda UMA frase curta e adicione no fim o JSON:\n" +
         '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
         "  direction: below (cair abaixo) ou above (subir acima). currency: BRL ou USD. Nada depois do JSON\n" +
-        "- Seja ainda mais direto e conciso que no chat web";
+        "- Seja ainda mais direto e conciso que no chat web\n" +
+        "\nRECURSOS EXCLUSIVOS DO WHATSAPP (use SEMPRE que o pedido se encaixar):\n" +
+        "1) RECEBER CRIPTO / MEU ENDERECO: se o usuario pedir o endereco da carteira, QR code, ou 'como recebo cripto', escreva UMA frase curta e adicione no fim:\n" +
+        '   {"type":"receive_address"}\n' +
+        "   O sistema envia o endereco e o QR code. NAO escreva o endereco voce mesmo.\n" +
+        "2) ADICIONAR FUNDOS: se o usuario quiser depositar/colocar dinheiro/comprar com Pix ou cartao, escreva UMA frase curta e adicione:\n" +
+        '   {"type":"add_funds","amountBRL":200,"token":"SOL"}\n' +
+        "   amountBRL so quando o usuario disser um valor; token padrao SOL. O sistema gera o link de deposito.\n" +
+        "3) APORTE RECORRENTE: se o usuario pedir para investir de forma recorrente ('todo dia 5 investe R$ 200 em dolar rendendo'), escreva UMA frase curta e adicione:\n" +
+        '   {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"Dolar Rendendo","operation":{ ...JSON confirmation_required canonico da operacao... }}\n' +
+        "   frequency: monthly (com dayOfMonth 1-28) ou weekly (com dayOfWeek 0=domingo..6=sabado). O campo operation e o MESMO JSON de confirmacao que voce usaria para executar hoje.\n" +
+        "   Na data, o sistema envia o link de confirmacao — nada e executado sem assinatura do usuario.\n" +
+        "   Para cancelar aportes recorrentes, use: {\"type\":\"cancel_scheduled_investment\"}\n" +
+        "Regra: no maximo UM desses JSONs por resposta, sempre no fim, sem texto depois.";
     }
+
+    // Modo "explica" — vale em todos os canais
+    finalSystemPrompt += "\n\nMODO EXPLICA\n" +
+      "Quando o usuario perguntar o que significa algum termo ('o que e APY?', 'o que e liquidez?', 'me explica staking'):\n" +
+      "- Responda em NO MAXIMO 2 linhas, em portugues simples, com um exemplo concreto em reais quando ajudar.\n" +
+      "- Nao abra aula, nao liste topicos e nao mande o usuario para outra pagina.\n" +
+      "- Feche com UMA pergunta curta oferecendo o proximo passo pratico (ex.: 'Quer ver quanto isso renderia com R$ 100?').";
+
 
     if (voiceMode) {
       finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
