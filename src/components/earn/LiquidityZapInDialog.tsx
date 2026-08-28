@@ -25,6 +25,8 @@ import {
   LIQUIDITY_SWAP_SPREAD_PCT,
   validateZapInBalance,
   getAllowedSources,
+  LIQUIDITY_RANGE_EXTRA_RENT_SOL,
+  type LiquidityRangeWidth,
 } from '@/services/solana/liquidityRules';
 
 
@@ -89,6 +91,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   const [brlAmount, setBrlAmount] = useState('');
   const [source, setSource] = useState<ZapSourceToken>('SOL');
+  const [rangeWidth, setRangeWidth] = useState<LiquidityRangeWidth>('padrao');
   const [solUsd, setSolUsd] = useState<number>(0);
   const [preview, setPreview] = useState<ZapInPreview | null>(null);
   const [autoPickedSource, setAutoPickedSource] = useState(false);
@@ -109,6 +112,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (open) {
       setBrlAmount('');
       setPreview(null);
+      setRangeWidth('padrao');
       setAutoPickedSource(false);
       resetProgress();
       const normalizedInitialBrl = normalizeInitialBrl(initialBrlAmount);
@@ -296,6 +300,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       // "Investido" = valor total comprometido pelo usuário (inclui a reserva
       // de rede/aluguel quando paga com SOL). Vale para todos os pares.
       amountBrl: parseBrlInput(brlAmount) || effectiveBrl,
+      rangeWidth,
       onSignatureSent: (signature) => { latestSignatureRef.current = signature; },
       // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
       // (é o default do useMeteoraZapIn quando persistAs é omitido)
@@ -396,6 +401,39 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           </p>
 
 
+
+          {/* Faixa de preço da posição */}
+          <div>
+            <Label className="mb-1 block">Faixa de preço</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { key: 'padrao' as const, title: 'Padrão', sub: 'Rende mais por real' },
+                { key: 'larga' as const, title: 'Larga', sub: 'Sai menos da faixa' },
+              ]).map(opt => {
+                const isActive = rangeWidth === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    disabled={isExecuting}
+                    onClick={() => setRangeWidth(opt.key)}
+                    className={cn(
+                      'rounded-md border px-2 py-2 text-left transition-colors disabled:cursor-not-allowed',
+                      isActive ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground',
+                    )}
+                  >
+                    <span className="block text-sm font-medium">{opt.title}</span>
+                    <span className="block text-[11px]">{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {rangeWidth === 'padrao'
+                ? 'A posição fica concentrada perto do preço atual: ganha mais taxa por real investido, mas sai da faixa (e para de render) com mais facilidade.'
+                : `Espalha o dinheiro por uma faixa de preço bem maior: reduz muito a chance de sair da faixa, em troca de ganhar menos taxa por real investido. Bloqueia cerca de ${LIQUIDITY_RANGE_EXTRA_RENT_SOL.larga.toFixed(2)} SOL a mais de caução, devolvida no resgate.`}
+            </p>
+          </div>
 
           {/* Source selector, inline buttons (no portal) */}
           <div>
