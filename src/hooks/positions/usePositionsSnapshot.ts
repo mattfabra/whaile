@@ -24,6 +24,7 @@ import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl } from "@/utils/investedBasis";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
+import { useLiquidityRangeAlerts } from "@/hooks/positions/useLiquidityRangeAlerts";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -258,6 +259,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     return items;
 
   }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools, address, rate, solPrice]);
+
+  // Avisa no WhatsApp quando alguma posição sai da faixa (dedupe de 24h).
+  useLiquidityRangeAlerts(address ?? null, liquidityPositions);
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
