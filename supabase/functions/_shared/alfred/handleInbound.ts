@@ -273,6 +273,109 @@ async function createPriceAlert(admin: Admin, profile: InboundProfile, alert: an
   return `Alerta criado: te aviso aqui assim que ${symbol} ficar ${direction === "below" ? "abaixo" : "acima"} de ${price}.`;
 }
 
+// ---------- Novos blocos JSON do Alfred (QR, fundos, aportes recorrentes) ----------
+
+export function extractTypedJson(text: string, type: string): { json: any; clean: string } {
+  if (!text.includes(`"${type}"`)) return { json: null, clean: text };
+  const match = text.match(new RegExp(`\\{[\\s\\S]*"type"\\s*:\\s*"${type}"[\\s\\S]*?\\}`));
+  if (!match) return { json: null, clean: text };
+  try {
+    const parsed = JSON.parse(match[0]);
+    return { json: parsed, clean: text.replace(match[0], "").replace(/```json|```/g, "").trim() };
+  } catch {
+    return { json: null, clean: text.replace(match[0], "").trim() };
+  }
+}
+
+export function qrCodeUrl(address: string): string {
+  const data = encodeURIComponent(`solana:${address}`);
+  return `https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=16&data=${data}`;
+}
+
+export function addFundsUrl(amountBRL?: number, token?: string): string {
+  const params = new URLSearchParams({ action: "add-funds" });
+  if (amountBRL && Number.isFinite(amountBRL) && amountBRL > 0) params.set("amount", String(Math.round(amountBRL)));
+  if (token) params.set("token", String(token).toUpperCase() === "USDC" ? "USDC" : "SOL");
+  return `${APP_URL}/?${params.toString()}`;
+}
+
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function computeNextRun(frequency: string, dayOfMonth?: number, dayOfWeek?: number): Date {
+  // Horário de referência: 12:00 UTC (09:00 em São Paulo)
+  const now = new Date();
+  if (frequency === "weekly") {
+    const target = Math.min(Math.max(Number(dayOfWeek ?? 1), 0), 6);
+    const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12, 0, 0));
+    let delta = (target - next.getUTCDay() + 7) % 7;
+    if (delta === 0 && next.getTime() <= now.getTime()) delta = 7;
+    next.setUTCDate(next.getUTCDate() + delta);
+    return next;
+  }
+  const day = Math.min(Math.max(Number(dayOfMonth ?? 5), 1), 28);
+  let next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), day, 12, 0, 0));
+  if (next.getTime() <= now.getTime()) {
+    next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, day, 12, 0, 0));
+  }
+  return next;
+}
+
+async function createScheduledInvestment(
+  admin: Admin,
+  profile: InboundProfile,
+  payload: any,
+  channel: string
+): Promise<string> {
+  const amount = Number(payload.amountBRL ?? payload.amount_brl);
+  const frequency = String(payload.frequency || "monthly") === "weekly" ? "weekly" : "monthly";
+  const operation = payload.operation || {};
+
+  if (!Number.isFinite(amount) || amount <= 0) return "";
+  if (!operation?.type || operation.type !== "confirmation_required") return "";
+
+  const nextRun = computeNextRun(frequency, payload.dayOfMonth, payload.dayOfWeek);
+
+  const { error } = await admin.from("scheduled_investments").insert({
+    user_id: profile.user_id,
+    wallet_address: profile.wallet_address || null,
+    channel,
+    product: String(operation.operation || "swap"),
+    label: String(payload.label || operation.summary || "Aporte recorrente"),
+    amount_brl: amount,
+    frequency,
+    day_of_month: frequency === "monthly" ? Math.min(Math.max(Number(payload.dayOfMonth ?? 5), 1), 28) : null,
+    day_of_week: frequency === "weekly" ? Math.min(Math.max(Number(payload.dayOfWeek ?? 1), 0), 6) : null,
+    operation_data: operation,
+    next_run_at: nextRun.toISOString(),
+    status: "active",
+  });
+
+  if (error) {
+    console.error("[handleInbound] scheduled_investment erro:", error);
+    return "";
+  }
+
+  const quando = frequency === "weekly"
+    ? `toda semana`
+    : `todo dia ${Math.min(Math.max(Number(payload.dayOfMonth ?? 5), 1), 28)}`;
+
+  return [
+    `Combinado: ${quando} eu te mando o link de ${brl(amount)} em ${payload.label || operation.summary || "seu investimento"}.`,
+    `Primeiro em ${nextRun.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Você confirma e assina na hora — nada sai da carteira sem a sua assinatura.`,
+    `Para parar, é só me dizer "cancela o aporte recorrente".`,
+  ].join("\n");
+}
+
+async function cancelScheduledInvestments(admin: Admin, userId: string): Promise<number> {
+  const { data } = await admin
+    .from("scheduled_investments")
+    .update({ status: "cancelled" })
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .select("id");
+  return (data || []).length;
+}
+
 export function cleanForWhatsApp(text: string): string {
   return text
     .replace(/```[\s\S]*?```/g, "")
@@ -284,7 +387,7 @@ export function cleanForWhatsApp(text: string): string {
     .trim();
 }
 
-async function createConfirmationLink(
+export async function createConfirmationLink(
   admin: Admin,
   profile: InboundProfile,
   confirmation: any
