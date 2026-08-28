@@ -836,7 +836,22 @@ export async function removeLiquidityFromPool(
   }
 }
 
+/**
+ * Uma posição DLMM só cobra taxa quando o bin ativo (preço atual) está dentro
+ * da faixa de bins da posição. Fora dela o dinheiro continua na pool, seguro,
+ * mas para de render.
+ */
+// deno-lint-ignore no-explicit-any
+function isPositionOutOfRange(positionData: any, activeId: number | null): boolean {
+  if (activeId == null || !Number.isFinite(activeId)) return false;
+  const lower = Number(positionData?.lowerBinId);
+  const upper = Number(positionData?.upperBinId);
+  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return false;
+  return activeId < lower || activeId > upper;
+}
+
 export async function getUserLiquidityPosition(
+
   walletAddress: string,
   poolKey: LiquidityPoolKey
 ): Promise<LiquidityPositionValue | null> {
