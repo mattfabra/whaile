@@ -655,4 +655,7 @@ export async function handleInbound(params: {
 
   await saveMessage(admin, sessionId, "assistant", outbound, undefined, { channel });
   await provider.sendText(inbound.phone, outbound);
+  if (qrImage) {
+    await provider.sendImage(inbound.phone, qrImage, "Escaneie para enviar cripto para a sua carteira Whaile.");
+  }
 }
