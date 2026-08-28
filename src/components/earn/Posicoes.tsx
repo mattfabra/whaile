@@ -20,6 +20,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
+import { OutOfRangeNotice } from "@/components/liquidity/OutOfRangeNotice";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
@@ -211,7 +212,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       poolKey: string; tokenASymbol: string; tokenBSymbol: string;
       currentA: number; currentB: number; earningsA: number; earningsB: number;
       depositedA: number; depositedB: number; firstDepositAt: string | null;
-      investedBrl: number;
+      investedBrl: number; outOfRange?: boolean;
     }> = [];
 
     // FONTE PRIMÁRIA: onChainPositions (com fallback de ref)
@@ -246,6 +247,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         // Rendimento = somente fees reais do SDK (não confundir com variação de preço)
         earningsA: pos.feeA ?? 0,
         earningsB: pos.feeB ?? 0,
+        outOfRange: !!(pos as any).outOfRange,
       });
     }
 
@@ -523,6 +525,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       )}
                     </div>
                   </div>
+
+                  {item.outOfRange && <OutOfRangeNotice pair={item.poolKey} />}
 
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
