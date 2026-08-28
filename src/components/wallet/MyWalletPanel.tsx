@@ -13,6 +13,8 @@ import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
+import { WithdrawFundsButton } from '@/components/offramp/WithdrawFundsButton';
+
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { useRwaTokenPrices } from '@/hooks/rwa/useRwaTokenPrices';
