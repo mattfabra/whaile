@@ -102,6 +102,8 @@ const Index = () => {
           <HomeActionGrid />
         </div>
       </main>
+
+      <AddFundsModal open={showAddFunds} onOpenChange={setShowAddFunds} defaultToken={addFundsToken} />
     </div>
   );
 };
