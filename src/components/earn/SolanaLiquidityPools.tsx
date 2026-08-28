@@ -12,6 +12,7 @@ import { LiquidityZapInDialog } from './LiquidityZapInDialog';
 import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
+import { OutOfRangeNotice } from '@/components/liquidity/OutOfRangeNotice';
 
 export const SolanaLiquidityPools = () => {
   const { isConnected, solBalance } = useUnifiedWallet();
@@ -128,6 +129,10 @@ export const SolanaLiquidityPools = () => {
                   </p>
                 </div>
               )}
+              {hasPosition && onChainPosition?.outOfRange && (
+                <OutOfRangeNotice pair={pool.key} />
+              )}
+
               {/* Active position info */}
               {hasPosition && (
                 <div className="rounded-lg bg-muted/50 p-3 space-y-2">
