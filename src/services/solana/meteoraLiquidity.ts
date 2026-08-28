@@ -536,6 +536,7 @@ export async function addLiquidityToPool(
   amountA: number,
   amountB: number,
   onSignatureSent?: (txHash: string) => void,
+  rangeWidth: LiquidityRangeWidth = 'padrao',
 ): Promise<{ success: boolean; txHash?: string; error?: string }> {
   try {
     const pool = LIQUIDITY_POOLS[poolKey];
