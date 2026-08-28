@@ -142,3 +142,6 @@ verify_jwt = false
 
 [functions.pending-operation]
 verify_jwt = false
+
+[functions.scheduled-investments]
+verify_jwt = false
