@@ -259,6 +259,9 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
 }
 
 
+// Variação de 24h por símbolo (percentual), preenchida junto com os preços.
+const changes24h: Record<string, number> = {};
+
 async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
   const mints = tokens
     .map((t) => MINT_MAP[t.toUpperCase()])
@@ -283,7 +286,11 @@ async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
       for (const [mint, data] of Object.entries(json || {}) as any) {
         const symbol = mintToSymbol[mint];
         const price = Number(data?.usdPrice ?? data?.price);
-        if (symbol && price > 0) prices[symbol] = price;
+        if (symbol && price > 0) {
+          prices[symbol] = price;
+          const change = Number(data?.priceChange24h);
+          if (Number.isFinite(change)) changes24h[symbol] = change;
+        }
       }
     } catch (e) {
       console.error("[morning-call] Jupiter price fetch failed:", e);
@@ -291,6 +298,13 @@ async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
   }
   return prices;
 }
+
+function pct(value: number | undefined): string {
+  if (value === undefined || !Number.isFinite(value)) return "";
+  const sign = value >= 0 ? "+" : "";
+  return ` (${sign}${value.toFixed(2)}% em 24h)`;
+}
+
 
 
 async function fetchBrlRate(): Promise<number> {
