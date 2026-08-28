@@ -371,7 +371,7 @@ function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: st
 function buildNewsBlock(news: NewsItem[]): string {
   if (!news.length) return "";
   return (
-    "\n\nO que aconteceu:\n\n" +
+    "\n\nO que importa hoje:\n\n" +
     news
       .map((n) => {
         const resumo = (n.summary || "").trim();
