@@ -85,7 +85,10 @@ export interface LiquidityPositionValue {
   totalTokenB: number;
   feeA?: number;
   feeB?: number;
+  /** true quando o preço saiu da faixa da posição (deixa de render taxas). */
+  outOfRange?: boolean;
 }
+
 
 // Centralized Solana RPC (no public fallback — see src/services/solana/rpc.ts)
 import { getSolanaConnection } from './rpc';
@@ -833,7 +836,22 @@ export async function removeLiquidityFromPool(
   }
 }
 
+/**
+ * Uma posição DLMM só cobra taxa quando o bin ativo (preço atual) está dentro
+ * da faixa de bins da posição. Fora dela o dinheiro continua na pool, seguro,
+ * mas para de render.
+ */
+// deno-lint-ignore no-explicit-any
+function isPositionOutOfRange(positionData: any, activeId: number | null): boolean {
+  if (activeId == null || !Number.isFinite(activeId)) return false;
+  const lower = Number(positionData?.lowerBinId);
+  const upper = Number(positionData?.upperBinId);
+  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return false;
+  return activeId < lower || activeId > upper;
+}
+
 export async function getUserLiquidityPosition(
+
   walletAddress: string,
   poolKey: LiquidityPoolKey
 ): Promise<LiquidityPositionValue | null> {
@@ -849,6 +867,11 @@ export async function getUserLiquidityPosition(
     let totalTokenB = 0;
     let feeA = 0;
     let feeB = 0;
+    let outOfRange = false;
+
+    const activeId: number | null = (() => {
+      try { return Number((dlmmPool as any).lbPair?.activeId); } catch { return null; }
+    })();
 
     for (const position of userPositions) {
       const pd: any = position.positionData ?? {};
@@ -867,10 +890,12 @@ export async function getUserLiquidityPosition(
       const fY = pd.feeY;
       if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
       if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
+      if (isPositionOutOfRange(pd, activeId)) outOfRange = true;
     }
 
-    console.log(`[MeteoraLiquidity] getUserLiquidityPosition ${poolKey}`, { totalTokenA, totalTokenB, feeA, feeB });
-    return { totalTokenA, totalTokenB, feeA, feeB };
+    console.log(`[MeteoraLiquidity] getUserLiquidityPosition ${poolKey}`, { totalTokenA, totalTokenB, feeA, feeB, outOfRange });
+    return { totalTokenA, totalTokenB, feeA, feeB, outOfRange };
+
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Failed to get position for ${poolKey}:`, err);
     return null;
@@ -888,6 +913,7 @@ export interface OnchainLiquidityDiscovery {
   totalTokenB: number;
   feeA: number;
   feeB: number;
+  outOfRange?: boolean;
 }
 
 // Reverse lookup: lbPair address (lowercased) poolKey
@@ -923,6 +949,10 @@ export async function getAllUserLiquidityPositionsOnchain(
       let totalTokenB = 0;
       let feeA = 0;
       let feeB = 0;
+      let outOfRange = false;
+      const activeId: number | null = (() => {
+        try { return Number((info as any).lbPair?.activeId); } catch { return null; }
+      })();
       for (const lbPos of info.lbPairPositionsData) {
         const pd: any = lbPos.positionData ?? {};
         // Prefer the aggregated totals (always present); fall back to per-bin if missing.
@@ -941,9 +971,10 @@ export async function getAllUserLiquidityPositionsOnchain(
         const fY = pd.feeY;
         if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
         if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
+        if (isPositionOutOfRange(pd, activeId)) outOfRange = true;
       }
 
-      console.log('[MeteoraLiquidity] aggregated', poolKey, { totalTokenA, totalTokenB, feeA, feeB });
+      console.log('[MeteoraLiquidity] aggregated', poolKey, { totalTokenA, totalTokenB, feeA, feeB, outOfRange });
 
       if (totalTokenA > 1e-9 || totalTokenB > 1e-9 || feeA > 1e-9 || feeB > 1e-9) {
         out.push({
@@ -953,6 +984,7 @@ export async function getAllUserLiquidityPositionsOnchain(
           totalTokenB,
           feeA,
           feeB,
+          outOfRange,
         });
       }
     }

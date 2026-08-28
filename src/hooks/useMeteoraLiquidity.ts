@@ -155,6 +155,7 @@ export const useMeteoraLiquidity = () => {
             totalTokenB: position.totalTokenB,
             feeA: position.feeA ?? 0,
             feeB: position.feeB ?? 0,
+            outOfRange: position.outOfRange ?? false,
           };
         })
       );
@@ -166,6 +167,7 @@ export const useMeteoraLiquidity = () => {
         totalTokenB: number;
         feeA: number;
         feeB: number;
+        outOfRange?: boolean;
       }>;
       console.log(`[useMeteoraLiquidity] per-pool fallback: ${filtered.length} positions in ${Math.round(performance.now() - fallbackStart)}ms`);
       return filtered;
@@ -358,6 +360,7 @@ export const useMeteoraLiquidity = () => {
           totalTokenB: pos.totalTokenB,
           feeA: pos.feeA,
           feeB: pos.feeB,
+          outOfRange: pos.outOfRange ?? false,
         };
       }
 

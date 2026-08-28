@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Droplets, ChevronRight } from "lucide-react";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { OutOfRangeNotice } from "@/components/liquidity/OutOfRangeNotice";
 
 const fmt = (n: number, d = 4) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
@@ -76,10 +77,8 @@ export const LiquidityPositionsBlock: React.FC = () => {
 
 
           return (
-            <div
-              key={p.id}
-              className="flex items-center justify-between rounded-lg border p-3"
-            >
+            <div key={p.id} className="rounded-lg border p-3 space-y-2">
+              <div className="flex items-center justify-between">
               <div className="min-w-0">
                 <p className="font-medium text-sm">
                   Liquidez {p.tokenASymbol}/{p.tokenBSymbol}
@@ -99,6 +98,8 @@ export const LiquidityPositionsBlock: React.FC = () => {
                   {hasEarnings ? `+${fmtMoney(earningsUsd)}` : "Rendimento: R$ 0,00"}
                 </p>
               </div>
+              </div>
+              {p.outOfRange && <OutOfRangeNotice compact />}
             </div>
           );
         })}

@@ -24,6 +24,7 @@ import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl } from "@/utils/investedBasis";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
+import { useLiquidityRangeAlerts } from "@/hooks/positions/useLiquidityRangeAlerts";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -38,6 +39,8 @@ export interface LiquidityPositionLite {
   depositedB: number;
   /** Caução (rent) de SOL travada pela conta da posição — volta ao resgatar. */
   lockedRentSol: number;
+  /** Preço saiu da faixa da posição: dinheiro seguro, mas parado (sem render). */
+  outOfRange: boolean;
   /** Data do primeiro aporte (banco, com fallback local travado) — igual ao card */
   firstDepositAt: string | null;
   /** "Investido" em reais CONGELADO — exatamente o número do card de Posições */
@@ -218,6 +221,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
             // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
             // volta ao encerrar. Precisa continuar contando no Portfolio Value.
             lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
+            outOfRange: !!(pos as any).outOfRange,
           },
           (dep as any)?.createdAt ?? null,
           (dep as any)?.investedBrl ?? null,
@@ -244,6 +248,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
             depositedA: dep.totalA,
             depositedB: dep.totalB,
             lockedRentSol: 0,
+            outOfRange: false,
           },
           (dep as any)?.createdAt ?? null,
           (dep as any)?.investedBrl ?? null,
@@ -254,6 +259,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     return items;
 
   }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools, address, rate, solPrice]);
+
+  // Avisa no WhatsApp quando alguma posição sai da faixa (dedupe de 24h).
+  useLiquidityRangeAlerts(address ?? null, liquidityPositions);
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
