@@ -5,6 +5,7 @@ import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { HomeActionGrid } from "@/components/home/HomeActionGrid";
 import { AddFundsModal } from "@/components/onramp/AddFundsModal";
+import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -115,6 +116,7 @@ const Index = () => {
       </main>
 
       <AddFundsModal open={showAddFunds} onOpenChange={setShowAddFunds} defaultToken={addFundsToken} />
+      <WithdrawFundsModal open={showWithdraw} onOpenChange={setShowWithdraw} defaultToken={withdrawToken} />
     </div>
   );
 };
