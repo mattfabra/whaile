@@ -48,6 +48,8 @@ interface Props {
   initialBrlAmount?: string;
   /** When true: BRL amount + source selector are locked (Alfred flow). */
   readOnly?: boolean;
+  /** Faixa inicial sugerida (ex.: 'larga' ao recentralizar uma posição fora da faixa). */
+  initialRangeWidth?: LiquidityRangeWidth;
 }
 
 
@@ -81,6 +83,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   onExecute,
   initialSource, initialSourceAmount, initialBrlAmount,
   readOnly = false,
+  initialRangeWidth,
 }) => {
   const {
     isPreviewing, isExecuting, progress,
@@ -112,7 +115,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (open) {
       setBrlAmount('');
       setPreview(null);
-      setRangeWidth('padrao');
+      setRangeWidth(initialRangeWidth ?? 'padrao');
       setAutoPickedSource(false);
       resetProgress();
       const normalizedInitialBrl = normalizeInitialBrl(initialBrlAmount);

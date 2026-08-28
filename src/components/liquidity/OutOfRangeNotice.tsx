@@ -1,5 +1,6 @@
 import React from "react";
 import { Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface Props {
   /** Par da posição, usado só no texto. */
@@ -13,7 +14,9 @@ interface Props {
  * Aviso tranquilizador quando o preço sai da faixa da posição de liquidez.
  * O dinheiro continua na pool e seguro — apenas para de gerar taxas.
  */
-export const OutOfRangeNotice: React.FC<Props> = ({ pair, compact = false, className = "" }) => {
+export const OutOfRangeNotice: React.FC<Props> = ({
+  pair, compact = false, className = "", onRecenter, isRecentering = false,
+}) => {
   if (compact) {
     return (
       <p className={`text-[11px] text-muted-foreground flex items-start gap-1.5 ${className}`}>
@@ -40,6 +43,17 @@ export const OutOfRangeNotice: React.FC<Props> = ({ pair, compact = false, class
           à faixa, ela volta a render sozinha. Se preferir, você pode resgatar e depositar de novo
           para recentralizar a faixa no preço de hoje.
         </p>
+        {onRecenter && (
+          <div className="pt-1">
+            <Button size="sm" variant="outline" onClick={onRecenter} disabled={isRecentering}>
+              {isRecentering ? "Recentralizando..." : "Recentralizar faixa"}
+            </Button>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Resgata a posição atual e abre uma nova centrada no preço de hoje. Você paga só a taxa de rede
+              das transações; a caução do aluguel volta e é usada de novo.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
