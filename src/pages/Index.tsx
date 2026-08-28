@@ -62,16 +62,24 @@ const Index = () => {
   // Link "adicionar fundos" vindo do WhatsApp: abre o onramp direto na Home
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('action') !== 'add-funds') return;
+    const action = params.get('action');
+    if (action !== 'add-funds' && action !== 'withdraw') return;
     if (showOnboarding) return;
-    setAddFundsToken(params.get('token') === 'USDC' ? 'USDC' : 'SOL');
-    setShowAddFunds(true);
+    if (action === 'add-funds') {
+      setAddFundsToken(params.get('token') === 'USDC' ? 'USDC' : 'SOL');
+      setShowAddFunds(true);
+    } else {
+      const t = (params.get('token') || 'SOL').toUpperCase();
+      setWithdrawToken(t === 'USDC' ? 'USDC' : t === 'USDT' ? 'USDT' : 'SOL');
+      setShowWithdraw(true);
+    }
     params.delete('action');
     params.delete('token');
     params.delete('amount');
     const rest = params.toString();
     window.history.replaceState({}, '', rest ? `/?${rest}` : '/');
   }, [showOnboarding]);
+
 
 
   const handleOnboardingComplete = () => {
