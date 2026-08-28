@@ -64,6 +64,32 @@ const zapiProvider: WhatsAppProvider = {
     return await zapiProvider.sendText(phone, `${message}\n${url}`);
   },
 
+  async sendImage(phone, imageUrl, caption) {
+    const base = zapiBase();
+    if (!base) return false;
+    try {
+      const clientToken = Deno.env.get("ZAPI_CLIENT_TOKEN") || "";
+      const res = await fetch(`${base}/send-image`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(clientToken ? { "Client-Token": clientToken } : {}),
+        },
+        body: JSON.stringify({
+          phone: normalizePhone(phone),
+          image: imageUrl,
+          caption: caption || "",
+        }),
+      });
+      if (!res.ok) console.error("[whatsapp] zapi send-image falhou:", res.status, await res.text());
+      return res.ok;
+    } catch (e) {
+      console.error("[whatsapp] zapi send-image erro:", e);
+      return false;
+    }
+  },
+
+
   async downloadMedia(ref) {
     try {
       const res = await fetch(ref);
