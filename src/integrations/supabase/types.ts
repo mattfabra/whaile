@@ -48,6 +48,8 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          market_alerts_enabled: boolean
+          market_alerts_threshold: number
           morning_call_enabled: boolean
           morning_call_hour: number
           morning_call_minute: number
@@ -65,6 +67,8 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          market_alerts_enabled?: boolean
+          market_alerts_threshold?: number
           morning_call_enabled?: boolean
           morning_call_hour?: number
           morning_call_minute?: number
@@ -82,6 +86,8 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          market_alerts_enabled?: boolean
+          market_alerts_threshold?: number
           morning_call_enabled?: boolean
           morning_call_hour?: number
           morning_call_minute?: number
@@ -672,6 +678,36 @@ export type Database = {
           id?: string
           ip_address?: unknown
           success?: boolean | null
+        }
+        Relationships: []
+      }
+      market_alert_state: {
+        Row: {
+          id: string
+          last_alert_at: string | null
+          last_alert_direction: string | null
+          reference_at: string
+          reference_price: number
+          token_symbol: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          last_alert_at?: string | null
+          last_alert_direction?: string | null
+          reference_at?: string
+          reference_price: number
+          token_symbol: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          last_alert_at?: string | null
+          last_alert_direction?: string | null
+          reference_at?: string
+          reference_price?: number
+          token_symbol?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1314,6 +1350,63 @@ export type Database = {
           id?: string
           tx_hash?: string | null
           wallet_address?: string
+        }
+        Relationships: []
+      }
+      scheduled_investments: {
+        Row: {
+          amount_brl: number
+          channel: string
+          created_at: string
+          day_of_month: number | null
+          day_of_week: number | null
+          frequency: string
+          id: string
+          label: string | null
+          last_run_at: string | null
+          next_run_at: string
+          operation_data: Json
+          product: string
+          status: string
+          updated_at: string
+          user_id: string
+          wallet_address: string | null
+        }
+        Insert: {
+          amount_brl: number
+          channel?: string
+          created_at?: string
+          day_of_month?: number | null
+          day_of_week?: number | null
+          frequency?: string
+          id?: string
+          label?: string | null
+          last_run_at?: string | null
+          next_run_at: string
+          operation_data?: Json
+          product: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          wallet_address?: string | null
+        }
+        Update: {
+          amount_brl?: number
+          channel?: string
+          created_at?: string
+          day_of_month?: number | null
+          day_of_week?: number | null
+          frequency?: string
+          id?: string
+          label?: string | null
+          last_run_at?: string | null
+          next_run_at?: string
+          operation_data?: Json
+          product?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          wallet_address?: string | null
         }
         Relationships: []
       }

@@ -15,6 +15,7 @@ export interface WhatsAppProvider {
   name: string;
   sendText(phone: string, message: string): Promise<boolean>;
   sendLink(phone: string, message: string, url: string): Promise<boolean>;
+  sendImage(phone: string, imageUrl: string, caption?: string): Promise<boolean>;
   downloadMedia(ref: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   parseInbound(body: any): InboundMessage | null;
 }
@@ -62,6 +63,32 @@ const zapiProvider: WhatsAppProvider = {
   async sendLink(phone, message, url) {
     return await zapiProvider.sendText(phone, `${message}\n${url}`);
   },
+
+  async sendImage(phone, imageUrl, caption) {
+    const base = zapiBase();
+    if (!base) return false;
+    try {
+      const clientToken = Deno.env.get("ZAPI_CLIENT_TOKEN") || "";
+      const res = await fetch(`${base}/send-image`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(clientToken ? { "Client-Token": clientToken } : {}),
+        },
+        body: JSON.stringify({
+          phone: normalizePhone(phone),
+          image: imageUrl,
+          caption: caption || "",
+        }),
+      });
+      if (!res.ok) console.error("[whatsapp] zapi send-image falhou:", res.status, await res.text());
+      return res.ok;
+    } catch (e) {
+      console.error("[whatsapp] zapi send-image erro:", e);
+      return false;
+    }
+  },
+
 
   async downloadMedia(ref) {
     try {
@@ -135,6 +162,30 @@ const metaProvider: WhatsAppProvider = {
   async sendLink(phone, message, url) {
     return await metaProvider.sendText(phone, `${message}\n${url}`);
   },
+
+  async sendImage(phone, imageUrl, caption) {
+    const token = Deno.env.get("META_WHATSAPP_TOKEN");
+    const phoneId = Deno.env.get("META_WHATSAPP_PHONE_ID");
+    if (!token || !phoneId) return false;
+    try {
+      const res = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: normalizePhone(phone),
+          type: "image",
+          image: { link: imageUrl, caption: caption || "" },
+        }),
+      });
+      if (!res.ok) console.error("[whatsapp] meta send-image falhou:", res.status, await res.text());
+      return res.ok;
+    } catch (e) {
+      console.error("[whatsapp] meta send-image erro:", e);
+      return false;
+    }
+  },
+
 
   async downloadMedia(ref) {
     const token = Deno.env.get("META_WHATSAPP_TOKEN");

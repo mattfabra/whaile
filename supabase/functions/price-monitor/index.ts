@@ -135,6 +135,102 @@ async function processPriceAlerts(admin: any, prices: Record<string, number>, br
   return count;
 }
 
+// --- Alertas de movimento forte do mercado (BTC, ETH, SOL) ---
+const MARKET_TOKENS = ["BTC", "ETH", "SOL"];
+const MARKET_MIN_MOVE = 5; // % minimo global
+const MARKET_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 1 aviso por ativo a cada 6h
+const MARKET_REFERENCE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const MARKET_MAX_USERS = 200;
+
+// deno-lint-ignore no-explicit-any
+async function processMarketMoves(admin: any, prices: Record<string, number>, brlRate: number): Promise<number> {
+  const now = Date.now();
+  let sent = 0;
+
+  const { data: states } = await admin
+    .from("market_alert_state")
+    .select("token_symbol, reference_price, reference_at, last_alert_at")
+    .in("token_symbol", MARKET_TOKENS);
+
+  const byToken = new Map<string, any>((states || []).map((s: any) => [s.token_symbol, s]));
+
+  for (const symbol of MARKET_TOKENS) {
+    const price = prices[symbol];
+    if (!price || !Number.isFinite(price)) continue;
+
+    const state = byToken.get(symbol);
+    if (!state) {
+      await admin.from("market_alert_state").upsert(
+        { token_symbol: symbol, reference_price: price, reference_at: new Date().toISOString() },
+        { onConflict: "token_symbol" }
+      );
+      continue;
+    }
+
+    const reference = Number(state.reference_price);
+    const referenceAge = now - new Date(state.reference_at).getTime();
+    if (!reference || reference <= 0) continue;
+
+    const movePct = ((price - reference) / reference) * 100;
+    const cooling = state.last_alert_at && now - new Date(state.last_alert_at).getTime() < MARKET_COOLDOWN_MS;
+
+    if (Math.abs(movePct) < MARKET_MIN_MOVE || cooling) {
+      // Referencia envelhecida sem movimento relevante: renova a base de comparacao.
+      if (referenceAge > MARKET_REFERENCE_MAX_AGE_MS) {
+        await admin
+          .from("market_alert_state")
+          .update({ reference_price: price, reference_at: new Date().toISOString() })
+          .eq("token_symbol", symbol);
+      }
+      continue;
+    }
+
+    const direction = movePct > 0 ? "subiu" : "caiu";
+    const priceBRL = (price * brlRate).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    const { data: prefs } = await admin
+      .from("alfred_preferences")
+      .select("user_id, market_alerts_threshold")
+      .eq("market_alerts_enabled", true)
+      .limit(MARKET_MAX_USERS);
+
+    const targets = (prefs || []).filter(
+      (p: any) => Math.abs(movePct) >= Number(p.market_alerts_threshold ?? MARKET_MIN_MOVE)
+    );
+
+    if (targets.length) {
+      const { data: profiles } = await admin
+        .from("profiles")
+        .select("user_id, whatsapp_number")
+        .in("user_id", targets.map((t: any) => t.user_id));
+
+      const message =
+        `*Movimento forte no mercado*\n\n` +
+        `${symbol} ${direction} ${Math.abs(movePct).toFixed(1)}% nas ultimas horas e esta em ${priceBRL}.\n\n` +
+        `Se quiser, eu te mostro como isso afeta a sua carteira — e so perguntar.`;
+
+      for (const p of profiles || []) {
+        if (!p.whatsapp_number) continue;
+        await sendWhatsApp(p.whatsapp_number, message, p.user_id, "");
+        sent++;
+      }
+    }
+
+    await admin
+      .from("market_alert_state")
+      .update({
+        reference_price: price,
+        reference_at: new Date().toISOString(),
+        last_alert_at: new Date().toISOString(),
+        last_alert_direction: movePct > 0 ? "up" : "down",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("token_symbol", symbol);
+  }
+
+  return sent;
+}
+
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -259,9 +355,10 @@ serve(async (req: Request) => {
     }
 
     const alertsTriggered = await processPriceAlerts(supabaseAdmin, prices, brlRate);
+    const marketAlerts = await processMarketMoves(supabaseAdmin, prices, brlRate);
 
     return new Response(
-      JSON.stringify({ message: `Processed ${orders?.length || 0} orders, ${triggered} triggered, ${alertsTriggered} price alerts` }),
+      JSON.stringify({ message: `Processed ${orders?.length || 0} orders, ${triggered} triggered, ${alertsTriggered} price alerts, ${marketAlerts} market alerts` }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {

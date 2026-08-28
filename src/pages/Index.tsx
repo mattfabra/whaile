@@ -4,6 +4,7 @@ import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { HomeActionGrid } from "@/components/home/HomeActionGrid";
+import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,11 +15,14 @@ import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showAddFunds, setShowAddFunds] = useState(false);
+  const [addFundsToken, setAddFundsToken] = useState<'SOL' | 'USDC'>('SOL');
   const location = useLocation();
 
   const wallet = useWallet();
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
+
 
   useEffect(() => {
     if (authLoading) return;
@@ -55,6 +59,21 @@ const Index = () => {
     setIsLoaded(true);
   }, [location, resetOnboardingFromURL]);
 
+  // Link "adicionar fundos" vindo do WhatsApp: abre o onramp direto na Home
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') !== 'add-funds') return;
+    if (showOnboarding) return;
+    setAddFundsToken(params.get('token') === 'USDC' ? 'USDC' : 'SOL');
+    setShowAddFunds(true);
+    params.delete('action');
+    params.delete('token');
+    params.delete('amount');
+    const rest = params.toString();
+    window.history.replaceState({}, '', rest ? `/?${rest}` : '/');
+  }, [showOnboarding]);
+
+
   const handleOnboardingComplete = () => {
     setShowOnboarding(false);
     sessionStorage.setItem('onboardingChecked', 'true');
@@ -83,6 +102,8 @@ const Index = () => {
           <HomeActionGrid />
         </div>
       </main>
+
+      <AddFundsModal open={showAddFunds} onOpenChange={setShowAddFunds} defaultToken={addFundsToken} />
     </div>
   );
 };
