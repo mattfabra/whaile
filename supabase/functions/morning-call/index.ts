@@ -67,6 +67,76 @@ interface NewsItem {
 // Moedas sempre presentes na cotação, independentemente das preferências.
 const CORE_TOKENS = ["BTC", "ETH", "SOL", "USDT"];
 
+// Somente portais reconhecidos, editorialmente responsáveis e seguros.
+// Nada de redes sociais, blogs pessoais, fóruns ou agregadores.
+const TRUSTED_DOMAINS = [
+  // Brasil
+  "infomoney.com.br",
+  "valor.globo.com",
+  "g1.globo.com",
+  "exame.com",
+  "estadao.com.br",
+  "folha.uol.com.br",
+  "cnnbrasil.com.br",
+  "poder360.com.br",
+  "seudinheiro.com",
+  "investnews.com.br",
+  "moneytimes.com.br",
+  "portaldobitcoin.uol.com.br",
+  "livecoins.com.br",
+  "bemaisbrasil.com.br",
+  // Internacional
+  "reuters.com",
+  "bloomberg.com",
+  "wsj.com",
+  "ft.com",
+  "cnbc.com",
+  "forbes.com",
+  "coindesk.com",
+  "cointelegraph.com",
+  "theblock.co",
+  "decrypt.co",
+  "barrons.com",
+  "marketwatch.com",
+  "apnews.com",
+  "axios.com",
+  "businessinsider.com",
+  "yahoo.com",
+];
+
+const BLOCKED_DOMAINS = [
+  "instagram.com",
+  "facebook.com",
+  "tiktok.com",
+  "x.com",
+  "twitter.com",
+  "threads.net",
+  "reddit.com",
+  "medium.com",
+  "youtube.com",
+  "telegram.org",
+  "t.me",
+  "linkedin.com",
+  "quora.com",
+  "blogspot.com",
+  "wordpress.com",
+  "substack.com",
+];
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function isTrustedSource(url: string): boolean {
+  const host = hostOf(url);
+  if (!host) return false;
+  if (BLOCKED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) return false;
+  return TRUSTED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+}
 
 /**
  * Notícias recentes via Tavily, sem repetição de manchete.
@@ -87,8 +157,10 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
             : "principais notícias de ontem sobre bitcoin, solana, cripto e bolsa americana",
         topic: "news",
         days,
-        max_results: 12,
+        max_results: 25,
         search_depth: "basic",
+        include_domains: TRUSTED_DOMAINS,
+        exclude_domains: BLOCKED_DOMAINS,
       }),
     });
     if (!res.ok) return [];
@@ -98,18 +170,20 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
     const out: NewsItem[] = [];
     for (const r of (json?.results || []) as Array<Record<string, unknown>>) {
       const title = String(r.title || "").trim();
-      if (!title) continue;
+      const url = String(r.url || "");
+      if (!title || !url) continue;
+      // Trava dupla: mesmo com include_domains, revalidamos a origem.
+      if (!isTrustedSource(url)) continue;
       const norm = title.toLowerCase().replace(/[^a-z0-9à-ú ]/gi, "").slice(0, 60);
       if (seenTitle.has(norm)) continue;
-      let host = "";
-      try { host = new URL(String(r.url || "")).hostname; } catch { /* ignore */ }
+      const host = hostOf(url);
       const perHost = seenHost.get(host) || 0;
       if (perHost >= 2) continue;
       seenTitle.add(norm);
       seenHost.set(host, perHost + 1);
       out.push({
         title,
-        url: String(r.url || ""),
+        url,
         date: r.published_date as string | undefined,
         content: String(r.content || "").slice(0, 1200),
       });
@@ -121,6 +195,7 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
     return [];
   }
 }
+
 
 /**
  * Resume cada matéria em 1-2 frases em português, tom de concierge.
