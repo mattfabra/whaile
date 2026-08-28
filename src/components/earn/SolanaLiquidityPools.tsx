@@ -24,6 +24,23 @@ export const SolanaLiquidityPools = () => {
   const [showZapDialog, setShowZapDialog] = useState(false);
   const [selectedPool, setSelectedPool] = useState<LiquidityPoolInfo | null>(null);
   const [withdrawPool, setWithdrawPool] = useState<LiquidityPoolInfo | null>(null);
+  const [recenteringKey, setRecenteringKey] = useState<LiquidityPoolKey | null>(null);
+  const [recenterMode, setRecenterMode] = useState(false);
+
+  // Recentralizar: resgata a posição atual e reabre o depósito já sugerindo
+  // faixa larga. O usuário paga apenas a taxa de rede das transações.
+  const handleRecenter = async (pool: LiquidityPoolInfo) => {
+    setRecenteringKey(pool.key as LiquidityPoolKey);
+    try {
+      const ok = await withdraw(pool.key as LiquidityPoolKey);
+      if (!ok) return;
+      setSelectedPool(pool);
+      setRecenterMode(true);
+      setShowZapDialog(true);
+    } finally {
+      setRecenteringKey(null);
+    }
+  };
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
 
@@ -130,7 +147,11 @@ export const SolanaLiquidityPools = () => {
                 </div>
               )}
               {hasPosition && onChainPosition?.outOfRange && (
-                <OutOfRangeNotice pair={pool.key} />
+                <OutOfRangeNotice
+                  pair={pool.key}
+                  onRecenter={() => handleRecenter(pool)}
+                  isRecentering={recenteringKey === pool.key || isWithdrawing}
+                />
               )}
 
               {/* Active position info */}
@@ -175,6 +196,7 @@ export const SolanaLiquidityPools = () => {
                   disabled={solInsufficientForFees}
                   onClick={() => {
                     setSelectedPool(pool);
+                    setRecenterMode(false);
                     setShowZapDialog(true);
                   }}
                 >
@@ -208,7 +230,8 @@ export const SolanaLiquidityPools = () => {
       {/* Zap-In Dialog */}
       <LiquidityZapInDialog
         open={showZapDialog}
-        onClose={() => setShowZapDialog(false)}
+        onClose={() => { setShowZapDialog(false); setRecenterMode(false); }}
+        initialRangeWidth={recenterMode ? 'larga' : undefined}
         pool={selectedPool}
         onSuccess={() => {
           refreshData();
