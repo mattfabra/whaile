@@ -8,6 +8,9 @@ interface Props {
   /** Versão compacta (uma linha) para grids densos. */
   compact?: boolean;
   className?: string;
+  /** Quando informado, mostra o botão que resgata e reabre a posição centrada no preço de hoje. */
+  onRecenter?: () => void;
+  isRecentering?: boolean;
 }
 
 /**
