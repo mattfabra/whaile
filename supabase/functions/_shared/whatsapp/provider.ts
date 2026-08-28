@@ -163,6 +163,30 @@ const metaProvider: WhatsAppProvider = {
     return await metaProvider.sendText(phone, `${message}\n${url}`);
   },
 
+  async sendImage(phone, imageUrl, caption) {
+    const token = Deno.env.get("META_WHATSAPP_TOKEN");
+    const phoneId = Deno.env.get("META_WHATSAPP_PHONE_ID");
+    if (!token || !phoneId) return false;
+    try {
+      const res = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: normalizePhone(phone),
+          type: "image",
+          image: { link: imageUrl, caption: caption || "" },
+        }),
+      });
+      if (!res.ok) console.error("[whatsapp] meta send-image falhou:", res.status, await res.text());
+      return res.ok;
+    } catch (e) {
+      console.error("[whatsapp] meta send-image erro:", e);
+      return false;
+    }
+  },
+
+
   async downloadMedia(ref) {
     const token = Deno.env.get("META_WHATSAPP_TOKEN");
     if (!token) return null;
