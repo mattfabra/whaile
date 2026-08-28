@@ -852,6 +852,11 @@ export async function getUserLiquidityPosition(
     let totalTokenB = 0;
     let feeA = 0;
     let feeB = 0;
+    let outOfRange = false;
+
+    const activeId: number | null = (() => {
+      try { return Number((dlmmPool as any).lbPair?.activeId); } catch { return null; }
+    })();
 
     for (const position of userPositions) {
       const pd: any = position.positionData ?? {};
@@ -870,10 +875,12 @@ export async function getUserLiquidityPosition(
       const fY = pd.feeY;
       if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
       if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
+      if (isPositionOutOfRange(pd, activeId)) outOfRange = true;
     }
 
-    console.log(`[MeteoraLiquidity] getUserLiquidityPosition ${poolKey}`, { totalTokenA, totalTokenB, feeA, feeB });
-    return { totalTokenA, totalTokenB, feeA, feeB };
+    console.log(`[MeteoraLiquidity] getUserLiquidityPosition ${poolKey}`, { totalTokenA, totalTokenB, feeA, feeB, outOfRange });
+    return { totalTokenA, totalTokenB, feeA, feeB, outOfRange };
+
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Failed to get position for ${poolKey}:`, err);
     return null;
