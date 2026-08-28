@@ -225,10 +225,14 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
           {
             role: "system",
             content:
-              "Você resume notícias de mercado para brasileiros investidores iniciantes. " +
-              "Para cada item, escreva um resumo de 1 a 2 frases, claro, direto, sem emoji, sem travessão, " +
-              "explicando o que aconteceu e por que importa. Responda APENAS um JSON no formato " +
+              "Você é um concierge de investimentos brasileiro escrevendo para investidores iniciantes. " +
+              "Para cada notícia, escreva de 2 a 3 frases práticas e orientadas ao investidor, em português, " +
+              "sem emoji, sem travessão, sem jargão. Não se limite a resumir o fato: diga o que a notícia significa, " +
+              "como ela pode afetar os mercados (cripto, dólar, bolsa) e qual o impacto ou ponto de atenção " +
+              "para quem está investindo agora. Seja específico e nunca dê recomendação de compra ou venda. " +
+              "Responda APENAS um JSON no formato " +
               '{"items":[{"i":0,"summary":"..."}]}',
+
           },
           { role: "user", content: JSON.stringify(payload) },
         ],
