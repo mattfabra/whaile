@@ -15,6 +15,7 @@ export interface WhatsAppProvider {
   name: string;
   sendText(phone: string, message: string): Promise<boolean>;
   sendLink(phone: string, message: string, url: string): Promise<boolean>;
+  sendImage(phone: string, imageUrl: string, caption?: string): Promise<boolean>;
   downloadMedia(ref: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   parseInbound(body: any): InboundMessage | null;
 }
