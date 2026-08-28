@@ -437,19 +437,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   }, [kaminoLending.positions, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
 
   const summary = useMemo(() => {
-    const liquidityCurrentUsd = liquidityPositions.reduce(
-      (sum, p) =>
-        sum +
-        tokenUsd(p.tokenASymbol, p.currentA, solPrice) +
-        tokenUsd(p.tokenBSymbol, p.currentB, solPrice) +
-        // Taxas ainda não coletadas + caução travada continuam sendo patrimônio.
-        tokenUsd(p.tokenASymbol, p.earningsA, solPrice) +
-        tokenUsd(p.tokenBSymbol, p.earningsB, solPrice) +
-        (p.lockedRentSol || 0) * (solPrice ?? 0),
-      0,
-    );
     // Valor "de mercado" das posições de liquidez = tokens na pool + taxas
-    // acumuladas (sem a caução) — é o número exibido na aba Posições.
+    // acumuladas. É o mesmo número exibido na aba Posições E o mesmo que
+    // exploradores (Solscan) mostram. A caução (rent) da conta DLMM NÃO entra:
+    // é um valor travado pela rede, estimado, e contá-lo inflava o saldo total.
     const liquidityMarketUsd = liquidityPositions.reduce(
       (sum, p) =>
         sum +
@@ -459,6 +450,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenUsd(p.tokenBSymbol, p.earningsB, solPrice),
       0,
     );
+    const liquidityCurrentUsd = liquidityMarketUsd;
+
 
     const stakingCurrentUsd = stakingPositions.reduce(
 

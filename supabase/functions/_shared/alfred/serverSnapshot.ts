@@ -281,7 +281,10 @@ async function fetchPositions(
       return {
         ...row, tokenASymbol, tokenBSymbol, valueUsd, valueBrl,
         lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
-        portfolioValueUsd: valueUsd + LIQUIDITY_RENT_DEPOSIT_SOL * (prices.SOL || 0),
+        // Caução (rent) NÃO entra no patrimônio: fica travada pela rede e não
+        // aparece em exploradores como o Solscan. Contá-la inflava o total.
+        portfolioValueUsd: valueUsd,
+
         earningsUsd: row.investedBrl > 0 && usdBrl > 0 ? valueUsd - row.investedBrl / usdBrl : 0,
         earningsBrl: row.investedBrl > 0 ? valueBrl - row.investedBrl : 0,
         feesA: 0, feesB: 0,
