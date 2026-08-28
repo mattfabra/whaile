@@ -117,3 +117,24 @@ export function getAllowedSources(poolKey?: string | null): ZapSourceToken[] {
 export function isSourceAllowed(poolKey: string | null | undefined, source: ZapSourceToken): boolean {
   return getAllowedSources(poolKey).includes(source);
 }
+
+/**
+ * Largura da faixa de preço da posição (bins ao redor do preço atual).
+ *
+ * - 'padrao': ±10 bins (21 bins). Concentra o capital perto do preço, rende
+ *   mais taxa por real investido, mas sai da faixa mais rápido.
+ * - 'larga': ±30 bins (61 bins). Espalha o capital, reduz muito a chance de
+ *   sair da faixa, em troca de menos taxa por real investido.
+ */
+export type LiquidityRangeWidth = 'padrao' | 'larga';
+
+export const LIQUIDITY_RANGE_BINS: Record<LiquidityRangeWidth, number> = {
+  padrao: 10,
+  larga: 30,
+};
+
+/** Aluguel (rent) extra bloqueado por faixa larga — mais bin arrays por posição. */
+export const LIQUIDITY_RANGE_EXTRA_RENT_SOL: Record<LiquidityRangeWidth, number> = {
+  padrao: 0,
+  larga: 0.01,
+};

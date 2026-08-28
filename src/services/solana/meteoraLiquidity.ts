@@ -2,6 +2,7 @@ import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL, Keypair } from '@
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddress } from '@solana/spl-token';
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
+import { LIQUIDITY_RANGE_BINS, type LiquidityRangeWidth } from './liquidityRules';
 
 /**
  * Meteora DLMM Liquidity Service
@@ -536,6 +537,7 @@ export async function addLiquidityToPool(
   amountA: number,
   amountB: number,
   onSignatureSent?: (txHash: string) => void,
+  rangeWidth: LiquidityRangeWidth = 'padrao',
 ): Promise<{ success: boolean; txHash?: string; error?: string }> {
   try {
     const pool = LIQUIDITY_POOLS[poolKey];
@@ -618,9 +620,10 @@ export async function addLiquidityToPool(
     const amountALamports = new BN(Math.floor(amountA * 10 ** pool.tokenA.decimals));
     const amountBLamports = new BN(Math.floor(amountB * 10 ** pool.tokenB.decimals));
 
-    const TOTAL_RANGE_INTERVAL = 10;
+    const TOTAL_RANGE_INTERVAL = LIQUIDITY_RANGE_BINS[rangeWidth] ?? LIQUIDITY_RANGE_BINS.padrao;
     const minBinId = activeBin.binId - TOTAL_RANGE_INTERVAL;
     const maxBinId = activeBin.binId + TOTAL_RANGE_INTERVAL;
+    console.log(`[MeteoraLiquidity] Faixa ${rangeWidth}: ±${TOTAL_RANGE_INTERVAL} bins (${minBinId}..${maxBinId})`);
 
     // Generate a real Keypair for the position. The position account must be a co-signer
     // (System Program creates it). Using PublicKey.unique() leaves the slot zeroed
