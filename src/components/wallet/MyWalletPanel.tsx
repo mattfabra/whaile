@@ -405,10 +405,12 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               label="Adicionar fundos"
               className="w-full gap-2 bg-primary text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
             />
+            <WithdrawFundsButton size="default" label="Sacar em reais" className="w-full gap-2" />
             <p className="text-[11px] text-muted-foreground text-center">
               Compre SOL, USDC ou USDT com cartão (em breve PIX em produção)
             </p>
           </div>
+
 
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
