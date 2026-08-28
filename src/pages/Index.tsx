@@ -17,6 +17,9 @@ const Index = () => {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showAddFunds, setShowAddFunds] = useState(false);
   const [addFundsToken, setAddFundsToken] = useState<'SOL' | 'USDC'>('SOL');
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawToken, setWithdrawToken] = useState<'SOL' | 'USDC' | 'USDT'>('SOL');
+
   const location = useLocation();
 
   const wallet = useWallet();
