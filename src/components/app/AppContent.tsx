@@ -12,6 +12,7 @@ import { TestnetBanner } from "@/components/layout/TestnetBanner";
 import { NotificationListeners } from "@/components/app/NotificationListeners";
 import { AlfredVoiceMode } from "@/components/alfred/AlfredVoiceMode";
 import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
+import { WithdrawFundsListener } from "@/components/offramp/WithdrawFundsListener";
 import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPublisher";
 
 export const AppContent = () => {
@@ -45,6 +46,7 @@ export const AppContent = () => {
       <LazyRoutes />
       <AlfredVoiceMode />
       <AlfredFloatingWidget />
+      <WithdrawFundsListener />
       <Toaster />
       <Sonner />
     </ErrorBoundary>

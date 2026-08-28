@@ -546,6 +546,7 @@ export function useAlfredChat() {
     'conditional_order',
     'cancel_order',
     'whatsapp_action',
+    'withdraw_funds',
   ];
 
   // Strip JSON blocks from displayed text (including code fences).
@@ -797,6 +798,21 @@ export function useAlfredChat() {
             const whatsappAction = tryParseWhatsAppAction(fullText);
             if (whatsappAction) {
               handleWhatsAppAction(whatsappAction);
+            }
+
+            // Saque em reais (MoonPay): abre a tela de saque de qualquer página
+            try {
+              const withdrawHit = findJsonBlock(fullText, ['withdraw_funds']);
+              if (withdrawHit) {
+                const parsedWithdraw = JSON.parse(withdrawHit.jsonText);
+                if (parsedWithdraw?.type === 'withdraw_funds') {
+                  window.dispatchEvent(
+                    new CustomEvent('whaile:withdraw', { detail: { token: parsedWithdraw.token } })
+                  );
+                }
+              }
+            } catch (e) {
+              console.warn('[Alfred] withdraw_funds parse failed:', e);
             }
 
             const confirmation = tryParseConfirmation(fullText);

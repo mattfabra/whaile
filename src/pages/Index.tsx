@@ -5,6 +5,7 @@ import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { HomeActionGrid } from "@/components/home/HomeActionGrid";
 import { AddFundsModal } from "@/components/onramp/AddFundsModal";
+import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +18,9 @@ const Index = () => {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showAddFunds, setShowAddFunds] = useState(false);
   const [addFundsToken, setAddFundsToken] = useState<'SOL' | 'USDC'>('SOL');
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [withdrawToken, setWithdrawToken] = useState<'SOL' | 'USDC' | 'USDT'>('SOL');
+
   const location = useLocation();
 
   const wallet = useWallet();
@@ -62,16 +66,24 @@ const Index = () => {
   // Link "adicionar fundos" vindo do WhatsApp: abre o onramp direto na Home
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('action') !== 'add-funds') return;
+    const action = params.get('action');
+    if (action !== 'add-funds' && action !== 'withdraw') return;
     if (showOnboarding) return;
-    setAddFundsToken(params.get('token') === 'USDC' ? 'USDC' : 'SOL');
-    setShowAddFunds(true);
+    if (action === 'add-funds') {
+      setAddFundsToken(params.get('token') === 'USDC' ? 'USDC' : 'SOL');
+      setShowAddFunds(true);
+    } else {
+      const t = (params.get('token') || 'SOL').toUpperCase();
+      setWithdrawToken(t === 'USDC' ? 'USDC' : t === 'USDT' ? 'USDT' : 'SOL');
+      setShowWithdraw(true);
+    }
     params.delete('action');
     params.delete('token');
     params.delete('amount');
     const rest = params.toString();
     window.history.replaceState({}, '', rest ? `/?${rest}` : '/');
   }, [showOnboarding]);
+
 
 
   const handleOnboardingComplete = () => {
@@ -104,6 +116,7 @@ const Index = () => {
       </main>
 
       <AddFundsModal open={showAddFunds} onOpenChange={setShowAddFunds} defaultToken={addFundsToken} />
+      <WithdrawFundsModal open={showWithdraw} onOpenChange={setShowWithdraw} defaultToken={withdrawToken} />
     </div>
   );
 };
