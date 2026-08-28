@@ -355,9 +355,10 @@ serve(async (req: Request) => {
     }
 
     const alertsTriggered = await processPriceAlerts(supabaseAdmin, prices, brlRate);
+    const marketAlerts = await processMarketMoves(supabaseAdmin, prices, brlRate);
 
     return new Response(
-      JSON.stringify({ message: `Processed ${orders?.length || 0} orders, ${triggered} triggered, ${alertsTriggered} price alerts` }),
+      JSON.stringify({ message: `Processed ${orders?.length || 0} orders, ${triggered} triggered, ${alertsTriggered} price alerts, ${marketAlerts} market alerts` }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e) {
