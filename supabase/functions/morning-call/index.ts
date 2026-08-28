@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
+import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -259,6 +260,9 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
 }
 
 
+// Variação de 24h por símbolo (percentual), preenchida junto com os preços.
+const changes24h: Record<string, number> = {};
+
 async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
   const mints = tokens
     .map((t) => MINT_MAP[t.toUpperCase()])
@@ -283,7 +287,11 @@ async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
       for (const [mint, data] of Object.entries(json || {}) as any) {
         const symbol = mintToSymbol[mint];
         const price = Number(data?.usdPrice ?? data?.price);
-        if (symbol && price > 0) prices[symbol] = price;
+        if (symbol && price > 0) {
+          prices[symbol] = price;
+          const change = Number(data?.priceChange24h);
+          if (Number.isFinite(change)) changes24h[symbol] = change;
+        }
       }
     } catch (e) {
       console.error("[morning-call] Jupiter price fetch failed:", e);
@@ -291,6 +299,13 @@ async function fetchPrices(tokens: string[]): Promise<Record<string, number>> {
   }
   return prices;
 }
+
+function pct(value: number | undefined): string {
+  if (value === undefined || !Number.isFinite(value)) return "";
+  const sign = value >= 0 ? "+" : "";
+  return ` (${sign}${value.toFixed(2)}% em 24h)`;
+}
+
 
 
 async function fetchBrlRate(): Promise<number> {
@@ -357,15 +372,110 @@ function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: st
   const seen = new Set<string>();
   const lines: string[] = [];
   // Principais moedas primeiro, depois as de interesse do usuário.
+  // Limite de 6 linhas para a mensagem continuar legível no WhatsApp.
   for (const raw of [...CORE_TOKENS, ...tokens]) {
     const token = raw.toUpperCase();
     if (seen.has(token)) continue;
     seen.add(token);
     const price = prices[token];
     if (!price) continue;
-    lines.push(`• ${label(token)}: US$ ${brl(price)} (R$ ${brl(price * brlRate)})`);
+    lines.push(`• ${label(token)}: R$ ${brl(price * brlRate)}${pct(changes24h[token])}`);
+    if (lines.length >= 6) break;
   }
   return lines.join("\n");
+}
+
+// deno-lint-ignore no-explicit-any
+function positionRows(positions: any): Array<{ name: string; valueBrl: number; yieldBrl: number }> {
+  const rows: Array<{ name: string; valueBrl: number; yieldBrl: number }> = [];
+  if (!positions) return rows;
+
+  for (const p of positions.staking || []) {
+    rows.push({
+      name: p.type === "premium" ? "Jito Staked SOL" : "BlazeStake SOL",
+      valueBrl: Number(p.valueBrl || 0),
+      yieldBrl: Number(p.earningsBrl || 0),
+    });
+  }
+  for (const p of positions.liquidity || []) {
+    rows.push({
+      name: `Liquidez ${p.pool}`,
+      valueBrl: Number(p.valueBrl || 0),
+      yieldBrl: Number(p.earningsBrl || 0),
+    });
+  }
+  for (const p of positions.farming || []) {
+    rows.push({ name: `Farming ${p.pool}`, valueBrl: Number(p.valueBrl || 0), yieldBrl: 0 });
+  }
+  for (const p of positions.rwa || []) {
+    const name = p.productKey === "gold" ? "Ouro digital (PAXG)"
+      : p.productKey === "ondo-dr" ? "Dólar rendendo (Ondo USDY)"
+      : "Renda real";
+    rows.push({ name, valueBrl: Number(p.currentValueBrl || 0), yieldBrl: Number(p.yieldBrl || 0) });
+  }
+  for (const p of positions.lending || []) {
+    rows.push({ name: `Empréstimo ${p.token}`, valueBrl: Number(p.valueBrl || 0), yieldBrl: 0 });
+  }
+  return rows.filter((r) => r.valueBrl > 0.01);
+}
+
+/**
+ * Bloco pessoal: saldo total, tokens na carteira com variação de 24h
+ * e as posições abertas com o rendimento acumulado.
+ */
+// deno-lint-ignore no-explicit-any
+function buildPortfolioBlock(
+  snapshot: any,
+  prices: Record<string, number>,
+  brlRate: number,
+): string {
+  if (!snapshot || snapshot.walletStatus !== "connected") return "";
+
+  const parts: string[] = [];
+  const totalBrl = Number(snapshot?.portfolioTotals?.totalBrl || 0);
+  if (totalBrl > 0) parts.push(`\n\nSeu saldo total: *R$ ${brl(totalBrl)}*`);
+
+  const holdings: Array<{ symbol: string; valueBrl: number }> = [];
+  const solBalance = Number(snapshot.solBalance || 0);
+  if (solBalance > 0 && prices.SOL) {
+    holdings.push({ symbol: "SOL", valueBrl: solBalance * prices.SOL * brlRate });
+  }
+  for (const t of snapshot.tokens || []) {
+    const symbol = String(t.symbol || "").toUpperCase();
+    const price = prices[symbol];
+    const valueBrl = Number(t.amount || 0) * (price || 0) * brlRate;
+    if (!price || valueBrl < 1) continue;
+    holdings.push({ symbol, valueBrl });
+  }
+  holdings.sort((a, b) => b.valueBrl - a.valueBrl);
+  if (holdings.length) {
+    parts.push(
+      "\n\nSeus tokens hoje:\n" +
+        holdings
+          .slice(0, 6)
+          .map((h) => `• ${label(h.symbol)}: R$ ${brl(h.valueBrl)}${pct(changes24h[h.symbol])}`)
+          .join("\n")
+    );
+  }
+
+  const rows = positionRows(snapshot.positions);
+  if (rows.length) {
+    parts.push(
+      "\n\nSeus investimentos:\n" +
+        rows
+          .slice(0, 6)
+          .map((r) => {
+            const sign = r.yieldBrl >= 0 ? "+" : "-";
+            const yieldTxt = Math.abs(r.yieldBrl) >= 0.01
+              ? ` (${sign}R$ ${brl(Math.abs(r.yieldBrl))} de rendimento)`
+              : "";
+            return `• ${r.name}: R$ ${brl(r.valueBrl)}${yieldTxt}`;
+          })
+          .join("\n")
+    );
+  }
+
+  return parts.join("");
 }
 
 function buildNewsBlock(news: NewsItem[]): string {
@@ -387,6 +497,8 @@ function buildMorningCallMessage(
   brlRate: number,
   tokens: string[],
   news: NewsItem[],
+  // deno-lint-ignore no-explicit-any
+  snapshot?: any,
 ): string {
   const dateStr = new Date().toLocaleDateString("pt-BR", {
     weekday: "long",
@@ -394,9 +506,10 @@ function buildMorningCallMessage(
     month: "long",
   });
 
-  let msg = `*Morning Call Whaile*\n${dateStr}\n\nComo estão os preços agora:\n`;
+  let msg = `*Morning Call Whaile*\n${dateStr}\n\nMercado agora:\n`;
   msg += buildQuotes(prices, brlRate, tokens);
   msg += `\n• Dólar: R$ ${brl(brlRate)}`;
+  msg += buildPortfolioBlock(snapshot, prices, brlRate);
   msg += buildNewsBlock(news);
   msg += `\n\nQualquer coisa, é só me chamar por aqui.`;
   return msg;
@@ -407,6 +520,8 @@ function buildWeeklyReportMessage(
   brlRate: number,
   tokens: string[],
   news: NewsItem[],
+  // deno-lint-ignore no-explicit-any
+  snapshot?: any,
 ): string {
   const dateStr = new Date().toLocaleDateString("pt-BR", {
     day: "numeric",
@@ -417,10 +532,12 @@ function buildWeeklyReportMessage(
   let msg = `*Resumo Semanal Whaile*\n${dateStr}\n\nOnde os preços fecharam a semana:\n`;
   msg += buildQuotes(prices, brlRate, tokens);
   msg += `\n• Dólar: R$ ${brl(brlRate)}`;
+  msg += buildPortfolioBlock(snapshot, prices, brlRate);
   msg += buildNewsBlock(news);
   msg += `\n\nSe quiser revisar sua carteira, me chama por aqui.`;
   return msg;
 }
+
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -479,8 +596,8 @@ serve(async (req: Request) => {
     const prices = await fetchPrices([...allTokens]);
     const brlRate = await fetchBrlRate();
     const [rawDailyNews, rawWeeklyNews] = await Promise.all([
-      fetchNews(2, 4),
-      fetchNews(7, 5),
+      fetchNews(2, 3),
+      fetchNews(7, 4),
     ]);
     const [dailyNews, weeklyNews] = await Promise.all([
       summarizeNews(rawDailyNews),
@@ -498,7 +615,7 @@ serve(async (req: Request) => {
       const [{ data: profile }, { data: tgConn }] = await Promise.all([
         supabaseAdmin
           .from("profiles")
-          .select("whatsapp_number")
+          .select("whatsapp_number, wallet_address")
           .eq("user_id", pref.user_id)
           .single(),
         supabaseAdmin
@@ -509,6 +626,16 @@ serve(async (req: Request) => {
           .maybeSingle(),
       ]);
 
+      // Foto financeira do usuário (mesmo motor do Alfred do site).
+      let snapshot: unknown = null;
+      if (profile?.wallet_address) {
+        try {
+          snapshot = await buildServerSnapshot(supabaseAdmin, profile.wallet_address);
+        } catch (e) {
+          console.error("[morning-call] snapshot falhou:", e);
+        }
+      }
+
       const tgEnabled = pref.telegram_enabled !== false;
       const tgChatId = tgConn?.telegram_chat_id;
 
@@ -518,7 +645,7 @@ serve(async (req: Request) => {
         brtHour === pref.morning_call_hour &&
         Math.abs(brtMinute - (pref.morning_call_minute || 0)) < 30
       ) {
-        const message = buildMorningCallMessage(prices, brlRate, tokens, dailyNews);
+        const message = buildMorningCallMessage(prices, brlRate, tokens, dailyNews, snapshot);
         if (profile?.whatsapp_number) {
           await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
         }
@@ -536,7 +663,7 @@ serve(async (req: Request) => {
         brtHour === 10 &&
         brtMinute < 30
       ) {
-        const message = buildWeeklyReportMessage(prices, brlRate, tokens, weeklyNews);
+        const message = buildWeeklyReportMessage(prices, brlRate, tokens, weeklyNews, snapshot);
         if (profile?.whatsapp_number) {
           await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
         }
