@@ -85,7 +85,10 @@ export interface LiquidityPositionValue {
   totalTokenB: number;
   feeA?: number;
   feeB?: number;
+  /** true quando o preço saiu da faixa da posição (deixa de render taxas). */
+  outOfRange?: boolean;
 }
+
 
 // Centralized Solana RPC (no public fallback — see src/services/solana/rpc.ts)
 import { getSolanaConnection } from './rpc';
