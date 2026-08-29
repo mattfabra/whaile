@@ -175,23 +175,24 @@ export const useMeteoraLiquidity = () => {
 
     // Run bulk and per-pool discovery concurrently. Return as soon as either source
     // finds a position; if the first source returns empty, wait for the other one.
+    // `reliable` = a varredura completa da carteira respondeu de verdade (sem
+    // timeout/erro). Só nesse caso um resultado vazio significa "não há posição".
     const bulkStart = performance.now();
     const bulkPromise = withTimeoutFallback(
-      getAllUserLiquidityPositionsOnchain(walletAddress),
+      getAllUserLiquidityPositionsOnchain(walletAddress).then((positions) => ({ positions, ok: true })),
       BULK_DISCOVERY_TIMEOUT_MS,
-      [],
+      { positions: [] as Awaited<ReturnType<typeof getAllUserLiquidityPositionsOnchain>>, ok: false },
       'all liquidity positions discovery'
-    ).then((positions) => {
-      console.log(`[useMeteoraLiquidity] bulk discovery: ${positions.length} positions in ${Math.round(performance.now() - bulkStart)}ms`);
-      return positions;
+    ).then((res) => {
+      console.log(`[useMeteoraLiquidity] bulk discovery: ${res.positions.length} positions in ${Math.round(performance.now() - bulkStart)}ms (ok=${res.ok})`);
+      return res;
     });
     const fallbackPromise = runPerPoolFallback();
 
-    const first = await Promise.race([bulkPromise, fallbackPromise]);
-    if (first.length > 0) return first;
-
-    const second = first === (await bulkPromise.catch(() => [])) ? await fallbackPromise : await bulkPromise;
-    return second.length > 0 ? second : first;
+    const [bulk, fallback] = await Promise.all([bulkPromise, fallbackPromise]);
+    if (bulk.positions.length > 0) return { positions: bulk.positions, reliable: bulk.ok };
+    if (fallback.length > 0) return { positions: fallback, reliable: bulk.ok };
+    return { positions: [], reliable: bulk.ok };
   }, [BULK_DISCOVERY_TIMEOUT_MS, REQUEST_TIMEOUT_MS]);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
