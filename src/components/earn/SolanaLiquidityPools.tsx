@@ -18,7 +18,7 @@ export const SolanaLiquidityPools = () => {
   const { isConnected, solBalance } = useUnifiedWallet();
   const {
     pools, isLoading, isWithdrawing,
-    onChainPositions, withdraw, getPoolDeposit, refreshData,
+    onChainPositions, withdraw, getPoolDeposit, refreshData, clearRecentlyWithdrawn,
   } = useMeteoraLiquidity();
 
   const [showZapDialog, setShowZapDialog] = useState(false);
@@ -39,6 +39,23 @@ export const SolanaLiquidityPools = () => {
       setShowZapDialog(true);
     } finally {
       setRecenteringKey(null);
+    }
+  };
+
+  // Depois de depositar de novo (inclusive ao recentralizar), a supressão
+  // pós-resgate precisa sair do caminho para a posição nova aparecer.
+  const handleZapSuccess = () => {
+    if (selectedPool) clearRecentlyWithdrawn(selectedPool.key);
+    refreshData();
+  };
+
+  // Se o usuário desistir do depósito após recentralizar, força uma releitura
+  // da blockchain para o card refletir o resgate imediatamente.
+  const handleZapClose = () => {
+    setShowZapDialog(false);
+    if (recenterMode) {
+      setRecenterMode(false);
+      void refreshData();
     }
   };
   const { rate: brlRate } = useUsdBrlRate();
@@ -230,12 +247,10 @@ export const SolanaLiquidityPools = () => {
       {/* Zap-In Dialog */}
       <LiquidityZapInDialog
         open={showZapDialog}
-        onClose={() => { setShowZapDialog(false); setRecenterMode(false); }}
+        onClose={handleZapClose}
         initialRangeWidth={recenterMode ? 'larga' : undefined}
         pool={selectedPool}
-        onSuccess={() => {
-          refreshData();
-        }}
+        onSuccess={handleZapSuccess}
       />
 
       {/* Withdraw Dialog */}

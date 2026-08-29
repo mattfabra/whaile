@@ -993,8 +993,11 @@ export async function getAllUserLiquidityPositionsOnchain(
     }
     return out;
   } catch (err) {
+    // Propaga o erro: o chamador precisa distinguir "não tem posição" de
+    // "não consegui ler a blockchain". Engolir o erro fazia posições resgatadas
+    // continuarem aparecendo (estado antigo preservado como se fosse válido).
     console.warn('[MeteoraLiquidity] getAllUserLiquidityPositionsOnchain failed:', err);
-    return [];
+    throw err;
   }
 }
 

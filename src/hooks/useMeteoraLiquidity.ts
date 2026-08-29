@@ -6,6 +6,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { withTimeoutFallback } from '@/utils/asyncTimeout';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
+import { clearInvestedBrl } from '@/utils/investedBasis';
+import { clearFirstSeen } from '@/utils/positionFirstSeen';
 import {
   getLiquidityPoolsSkeleton,
   fetchLiquidityPoolsIncremental,
@@ -175,23 +177,24 @@ export const useMeteoraLiquidity = () => {
 
     // Run bulk and per-pool discovery concurrently. Return as soon as either source
     // finds a position; if the first source returns empty, wait for the other one.
+    // `reliable` = a varredura completa da carteira respondeu de verdade (sem
+    // timeout/erro). Só nesse caso um resultado vazio significa "não há posição".
     const bulkStart = performance.now();
     const bulkPromise = withTimeoutFallback(
-      getAllUserLiquidityPositionsOnchain(walletAddress),
+      getAllUserLiquidityPositionsOnchain(walletAddress).then((positions) => ({ positions, ok: true })),
       BULK_DISCOVERY_TIMEOUT_MS,
-      [],
+      { positions: [] as Awaited<ReturnType<typeof getAllUserLiquidityPositionsOnchain>>, ok: false },
       'all liquidity positions discovery'
-    ).then((positions) => {
-      console.log(`[useMeteoraLiquidity] bulk discovery: ${positions.length} positions in ${Math.round(performance.now() - bulkStart)}ms`);
-      return positions;
+    ).then((res) => {
+      console.log(`[useMeteoraLiquidity] bulk discovery: ${res.positions.length} positions in ${Math.round(performance.now() - bulkStart)}ms (ok=${res.ok})`);
+      return res;
     });
     const fallbackPromise = runPerPoolFallback();
 
-    const first = await Promise.race([bulkPromise, fallbackPromise]);
-    if (first.length > 0) return first;
-
-    const second = first === (await bulkPromise.catch(() => [])) ? await fallbackPromise : await bulkPromise;
-    return second.length > 0 ? second : first;
+    const [bulk, fallback] = await Promise.all([bulkPromise, fallbackPromise]);
+    if (bulk.positions.length > 0) return { positions: bulk.positions, reliable: bulk.ok };
+    if (fallback.length > 0) return { positions: fallback, reliable: bulk.ok };
+    return { positions: [], reliable: bulk.ok };
   }, [BULK_DISCOVERY_TIMEOUT_MS, REQUEST_TIMEOUT_MS]);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
@@ -294,7 +297,10 @@ export const useMeteoraLiquidity = () => {
       );
 
       const onchainDiscovered =
-        onchainSettled.status === 'fulfilled' ? onchainSettled.value : [];
+        onchainSettled.status === 'fulfilled' ? onchainSettled.value.positions : [];
+      // Leitura confiável da blockchain: vazio aqui significa mesmo "sem posição".
+      const onchainReliable =
+        onchainSettled.status === 'fulfilled' && onchainSettled.value.reliable;
       if (onchainSettled.status === 'rejected') {
         console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
@@ -324,7 +330,7 @@ export const useMeteoraLiquidity = () => {
       // REVERSE RECONCILIATION: if on-chain discovery succeeded and a pool exists in
       // Supabase but NOT on-chain, the row is orphaned (e.g. previous withdraw never
       // got to delete it). Purge it now so the position truly disappears after reload.
-      if (onchainSettled.status === 'fulfilled') {
+      if (onchainReliable) {
         const onchainPoolKeys = new Set<string>(onchainDiscovered.map((p) => p.poolKey as string));
         const orphanKeys = Object.keys(aggregated).filter((k) => !onchainPoolKeys.has(k));
         for (const orphanKey of orphanKeys) {
@@ -364,6 +370,19 @@ export const useMeteoraLiquidity = () => {
         };
       }
 
+      // Leitura confiável: pares sem posição na blockchain precisam ir a zero.
+      // Sem isso, uma posição resgatada continuava aparecendo (valor antigo em cache).
+      if (onchainReliable) {
+        const discoveredKeys = new Set(onchainDiscovered.map((p) => p.poolKey as string));
+        for (const poolKey of LIQUIDITY_POOL_KEYS) {
+          if (!discoveredKeys.has(poolKey)) {
+            discoveredMap[poolKey] = null;
+            delete lastValidOnChainPositionsRef.current[poolKey];
+            clearInvestedBrl(address, `liq:${poolKey}`);
+          }
+        }
+      }
+
       setOnChainPositions((prev) => {
         const merged: Record<string, LiquidityPositionValue | null> = { ...prev, ...discoveredMap };
         // Force-clear recently withdrawn pools regardless of what came back.
@@ -379,18 +398,24 @@ export const useMeteoraLiquidity = () => {
       });
 
       const finalDeposits = Object.values(aggregated);
-      console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap);
+      console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap, 'reliable:', onchainReliable);
 
-      if (finalDeposits.length === 0 && lastValidUserDepositsRef.current.length > 0) {
-        // Preserve last-valid; do NOT auto-retry (avoids loading-loops). Background refresh handles updates.
-        console.warn('[useMeteoraLiquidity] discovery returned empty, preserving last-valid deposits');
+      if (finalDeposits.length === 0 && !onchainReliable && lastValidUserDepositsRef.current.length > 0) {
+        // Leitura não confiável (timeout/erro de RPC): preserva o último estado válido.
+        console.warn('[useMeteoraLiquidity] discovery unreliable and empty, preserving last-valid deposits');
       } else {
         setUserDeposits(finalDeposits);
+        lastValidUserDepositsRef.current = finalDeposits;
         if (finalDeposits.length > 0) {
-          lastValidUserDepositsRef.current = finalDeposits;
           discoveryRetryRef.current = 0;
           // Persist to session cache so the next mount hydrates instantly.
           writeLiquidityCache(address, finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
+        } else if (typeof window !== 'undefined') {
+          // Nada na blockchain: limpa o cache para o resgate não "voltar" num reload.
+          delete liquidityMemoryCache[address];
+          const key = `meteora-liq-cache:${address}`;
+          try { window.localStorage.removeItem(key); } catch { /* noop */ }
+          try { window.sessionStorage.removeItem(key); } catch { /* noop */ }
         }
       }
     } catch (err) {
@@ -580,6 +605,10 @@ export const useMeteoraLiquidity = () => {
       // 2. Clear last-valid caches for this pool so the position truly disappears.
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
       delete lastValidOnChainPositionsRef.current[poolKey];
+      // A base de custo congelada e a data de início pertencem à posição encerrada.
+      // Sem limpar, a próxima posição no mesmo par herda o "investido" antigo.
+      clearInvestedBrl(address, `liq:${poolKey}`);
+      clearFirstSeen(address, `liq:${poolKey}`);
       if (address && typeof window !== 'undefined') {
         const nextDeposits = lastValidUserDepositsRef.current;
         const nextOnchain = { ...lastValidOnChainPositionsRef.current };
@@ -641,6 +670,15 @@ export const useMeteoraLiquidity = () => {
     return userDeposits.find(d => d.pool === poolKey) || null;
   }, [userDeposits]);
 
+  /**
+   * Libera a supressão pós-resgate. Necessário ao recentralizar a faixa: o
+   * usuário resgata e deposita de novo em menos de 60s, e sem isso a posição
+   * nova ficaria invisível (ou o card mostraria o estado antigo).
+   */
+  const clearRecentlyWithdrawn = useCallback((poolKey: string) => {
+    recentlyWithdrawnRef.current.delete(poolKey);
+  }, []);
+
   return {
     pools,
     userDeposits,
@@ -654,5 +692,6 @@ export const useMeteoraLiquidity = () => {
     getPoolDeposit,
     refreshData,
     isRecentlyWithdrawn,
+    clearRecentlyWithdrawn,
   };
 };
