@@ -121,6 +121,9 @@ export const useMeteoraLiquidity = () => {
   const discoveryWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Pools just withdrawn — suppress re-hydration for 60s while on-chain close propagates.
   const recentlyWithdrawnRef = useRef<Map<string, number>>(new Map());
+  // Assinatura do último resgate concluído — usada pelo fluxo do WhatsApp para
+  // fechar a operação pendente e disparar o recibo.
+  const lastWithdrawSignatureRef = useRef<string | null>(null);
   const RECENTLY_WITHDRAWN_TTL_MS = 60_000;
   const isRecentlyWithdrawn = useCallback((poolKey: string) => {
     const ts = recentlyWithdrawnRef.current.get(poolKey);
@@ -589,6 +592,7 @@ export const useMeteoraLiquidity = () => {
     // Mark this pool as recently withdrawn IMMEDIATELY so any concurrent discovery
     // (in flight or queued) won't re-hydrate it from on-chain stale state.
     recentlyWithdrawnRef.current.set(poolKey, Date.now());
+    lastWithdrawSignatureRef.current = null;
     try {
       const result = await removeLiquidityFromPool(signForMeteora, address, poolKey);
       if (!result.success) {
@@ -597,6 +601,7 @@ export const useMeteoraLiquidity = () => {
         toast.error(result.error || 'Falha ao resgatar');
         return false;
       }
+      lastWithdrawSignatureRef.current = result.txHash || null;
 
       // 1. UI update IMMEDIATELY — no awaits before this so the modal/cards refresh fast.
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
@@ -693,5 +698,6 @@ export const useMeteoraLiquidity = () => {
     refreshData,
     isRecentlyWithdrawn,
     clearRecentlyWithdrawn,
+    getLastWithdrawSignature: () => lastWithdrawSignatureRef.current,
   };
 };

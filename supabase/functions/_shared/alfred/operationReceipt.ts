@@ -28,7 +28,7 @@ function value(details: Record<string, unknown>, keys: string[]): string {
 export function buildOperationReceipt(
   operation: string,
   details: Record<string, unknown>,
-  txSignature: string,
+  txSignature?: string,
   completedAt = new Date(),
 ): string {
   const label = OPERATION_LABELS[operation] || operation || "Operação";
@@ -63,6 +63,7 @@ export function buildOperationReceipt(
   const fee = value(details, ["whaileFeeBRL", "whaileFee"]);
   lines.push(`- Taxa Whaile: ${fee === "Não informado" ? "R$ 0,00" : fee}`);
   lines.push(`- Horário: ${completedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })} - ${completedAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`);
-  lines.push("", `Ver no Solscan: https://solscan.io/tx/${txSignature}`, "", "Seu saldo foi atualizado.");
+  if (txSignature) lines.push("", `Ver no Solscan: https://solscan.io/tx/${txSignature}`);
+  lines.push("", "Seu saldo foi atualizado.");
   return lines.join("\n");
 }

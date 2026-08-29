@@ -66,9 +66,9 @@ Deno.serve(async (req) => {
     if (!walletAddress || walletAddress !== op.wallet_address) {
       return new Response(JSON.stringify({ error: "wallet_mismatch" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    if (action === "complete" && !txSignature) {
-      return new Response(JSON.stringify({ error: "missing_signature" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
+    // A assinatura é opcional: algumas operações (ex.: resgate de liquidez)
+    // confirmam internamente e não devolvem hash para a página.
+
 
     const nextStatus = action === "cancel" ? "cancelled" : "confirmed";
     const completedAt = new Date();
@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
       .eq("id", id).eq("status", "pending").select("id").maybeSingle();
     if (!updated) return new Response(JSON.stringify({ error: "already_consumed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    if (action === "complete" && txSignature && op.whatsapp_number) {
+    if (action === "complete" && op.whatsapp_number) {
       const sendReceipt = async () => {
         const details = op.operation_data?.details && typeof op.operation_data.details === "object"
           ? op.operation_data.details as Record<string, unknown>
@@ -91,13 +91,27 @@ Deno.serve(async (req) => {
           user_id: op.user_id, wallet_address: op.wallet_address, phone: op.whatsapp_number,
           message: receipt, type: "operation_receipt", status: sent ? "sent" : "failed",
         });
-        const { data: session } = await admin.from("conversation_sessions")
-          .select("id").eq("user_id", op.user_id).eq("channel", "whatsapp")
-          .order("updated_at", { ascending: false }).limit(1).maybeSingle();
-        if (session?.id) await admin.from("conversation_messages").insert({
-          session_id: session.id, role: "assistant", content: receipt,
-          metadata: { channel: "whatsapp", type: "operation_receipt", pending_operation_id: op.id },
-        });
+        // O recibo é o único conteúdo do WhatsApp que também aparece no chat do
+        // site: gravamos na sessão web (criando se ainda não existir) além da
+        // sessão do WhatsApp.
+        const channels = ["whatsapp", "web"] as const;
+        for (const channel of channels) {
+          let { data: session } = await admin.from("conversation_sessions")
+            .select("id").eq("user_id", op.user_id).eq("channel", channel)
+            .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+          if (!session?.id && channel === "web") {
+            const { data: created } = await admin.from("conversation_sessions")
+              .insert({ user_id: op.user_id, channel: "web", wallet_address: op.wallet_address })
+              .select("id").maybeSingle();
+            session = created;
+          }
+          if (!session?.id) continue;
+          await admin.from("conversation_messages").insert({
+            session_id: session.id, role: "assistant", content: receipt,
+            metadata: { channel, type: "operation_receipt", pending_operation_id: op.id },
+          });
+          await admin.from("conversation_sessions").update({ updated_at: new Date().toISOString() }).eq("id", session.id);
+        }
       };
       // O check da página não deve esperar a latência do provedor de WhatsApp.
       // deno-lint-ignore no-explicit-any

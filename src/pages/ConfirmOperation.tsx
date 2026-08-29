@@ -98,9 +98,9 @@ export default function ConfirmOperation() {
     return true;
   };
 
-  const complete = async (txSignature: string) => {
+  const complete = async (txSignature?: string) => {
     if (!address) return;
-    await callPendingOperation("complete", { walletAddress: address, txSignature });
+    await callPendingOperation("complete", { walletAddress: address, ...(txSignature ? { txSignature } : {}) });
     setStatus("confirmed");
   };
 
@@ -115,7 +115,7 @@ export default function ConfirmOperation() {
     let settled = false;
     let stopWatch: (() => void) | null = null;
 
-    const finish = async (sig: string) => {
+    const finish = async (sig?: string) => {
       if (settled) return;
       settled = true;
       stopWatch?.();
@@ -130,7 +130,10 @@ export default function ConfirmOperation() {
       },
     });
 
-    if (result.success && result.txSignature) {
+    // Sucesso é sucesso mesmo quando o executor não devolve a assinatura
+    // (alguns resgates confirmam internamente). Sem isso a tela mostrava
+    // "a rede não confirmou" e o recibo do WhatsApp nunca era disparado.
+    if (result.success) {
       await finish(result.txSignature);
       return;
     }
