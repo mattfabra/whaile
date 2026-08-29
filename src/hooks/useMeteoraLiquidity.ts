@@ -121,6 +121,9 @@ export const useMeteoraLiquidity = () => {
   const discoveryWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Pools just withdrawn — suppress re-hydration for 60s while on-chain close propagates.
   const recentlyWithdrawnRef = useRef<Map<string, number>>(new Map());
+  // Assinatura do último resgate concluído — usada pelo fluxo do WhatsApp para
+  // fechar a operação pendente e disparar o recibo.
+  const lastWithdrawSignatureRef = useRef<string | null>(null);
   const RECENTLY_WITHDRAWN_TTL_MS = 60_000;
   const isRecentlyWithdrawn = useCallback((poolKey: string) => {
     const ts = recentlyWithdrawnRef.current.get(poolKey);
