@@ -698,5 +698,6 @@ export const useMeteoraLiquidity = () => {
     refreshData,
     isRecentlyWithdrawn,
     clearRecentlyWithdrawn,
+    getLastWithdrawSignature: () => lastWithdrawSignatureRef.current,
   };
 };
