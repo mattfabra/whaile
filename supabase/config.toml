@@ -145,3 +145,6 @@ verify_jwt = false
 
 [functions.scheduled-investments]
 verify_jwt = false
+
+[functions.whatsapp-diagnose]
+verify_jwt = false
