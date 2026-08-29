@@ -365,11 +365,14 @@ export function useAlfredChat() {
 
     (async () => {
       try {
-        // Get most recent session for this user (or create one)
+        // Sessão do site é sempre a do canal "web". A conversa do WhatsApp vive
+        // em outra sessão e não deve aparecer aqui — só os recibos de operação,
+        // que o backend grava também na sessão web.
         const { data: existingSessions } = await supabase
           .from('conversation_sessions')
           .select('id')
           .eq('user_id', userId)
+          .eq('channel', 'web')
           .order('updated_at', { ascending: false })
           .limit(1);
 
@@ -378,7 +381,7 @@ export function useAlfredChat() {
         if (!sessionId) {
           const { data: created, error: createErr } = await supabase
             .from('conversation_sessions')
-            .insert({ user_id: userId, wallet_address: addressRef.current || null } as any)
+            .insert({ user_id: userId, channel: 'web', wallet_address: addressRef.current || null } as any)
             .select('id')
             .single();
           if (createErr) throw createErr;
