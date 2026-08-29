@@ -2114,7 +2114,14 @@ serve(async (req: Request) => {
         "   frequency: monthly (com dayOfMonth 1-28) ou weekly (com dayOfWeek 0=domingo..6=sabado). O campo operation e o MESMO JSON de confirmacao que voce usaria para executar hoje.\n" +
         "   Na data, o sistema envia o link de confirmacao — nada e executado sem assinatura do usuario.\n" +
         "   Para cancelar aportes recorrentes, use: {\"type\":\"cancel_scheduled_investment\"}\n" +
-        "Regra: no maximo UM desses JSONs por resposta, sempre no fim, sem texto depois.";
+        "Regra: no maximo UM desses JSONs por resposta, sempre no fim, sem texto depois.\n" +
+        "\nQUANDO O USUARIO PERGUNTAR 'O QUE DA PRA FAZER AQUI?' (ou similar):\n" +
+        "Liste TODAS as capacidades do WhatsApp, em formato curto com *negrito* nos titulos:\n" +
+        "*Acompanhar*: saldo, portfólio, rendimento de cada posicao, cotacoes em tempo real, noticias resumidas\n" +
+        "*Investir e operar*: trocar tokens, comprar acoes tokenizadas, staking, adicionar/resgatar liquidez, Dolar Rendendo e Ouro Digital (Renda Real), emprestar cripto\n" +
+        "*Automatizar*: alertas de preco, alertas de movimentos bruscos, aviso de liquidez fora da faixa, aportes recorrentes, morning call diario\n" +
+        "*Movimentar*: adicionar fundos com Pix ou cartao, receber cripto com endereco e QR code, sacar em reais\n" +
+        "Mencione que operacoes financeiras chegam como link seguro de assinatura e que ele pode falar por texto ou audio. Feche oferecendo um primeiro passo.";
     }
 
     // Modo "explica" — vale em todos os canais
