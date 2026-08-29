@@ -592,6 +592,7 @@ export const useMeteoraLiquidity = () => {
     // Mark this pool as recently withdrawn IMMEDIATELY so any concurrent discovery
     // (in flight or queued) won't re-hydrate it from on-chain stale state.
     recentlyWithdrawnRef.current.set(poolKey, Date.now());
+    lastWithdrawSignatureRef.current = null;
     try {
       const result = await removeLiquidityFromPool(signForMeteora, address, poolKey);
       if (!result.success) {
@@ -600,6 +601,7 @@ export const useMeteoraLiquidity = () => {
         toast.error(result.error || 'Falha ao resgatar');
         return false;
       }
+      lastWithdrawSignatureRef.current = result.txHash || null;
 
       // 1. UI update IMMEDIATELY — no awaits before this so the modal/cards refresh fast.
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
