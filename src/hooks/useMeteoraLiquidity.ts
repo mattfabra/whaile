@@ -328,7 +328,7 @@ export const useMeteoraLiquidity = () => {
       // REVERSE RECONCILIATION: if on-chain discovery succeeded and a pool exists in
       // Supabase but NOT on-chain, the row is orphaned (e.g. previous withdraw never
       // got to delete it). Purge it now so the position truly disappears after reload.
-      if (onchainSettled.status === 'fulfilled') {
+      if (onchainReliable) {
         const onchainPoolKeys = new Set<string>(onchainDiscovered.map((p) => p.poolKey as string));
         const orphanKeys = Object.keys(aggregated).filter((k) => !onchainPoolKeys.has(k));
         for (const orphanKey of orphanKeys) {
@@ -368,6 +368,19 @@ export const useMeteoraLiquidity = () => {
         };
       }
 
+      // Leitura confiável: pares sem posição na blockchain precisam ir a zero.
+      // Sem isso, uma posição resgatada continuava aparecendo (valor antigo em cache).
+      if (onchainReliable) {
+        const discoveredKeys = new Set(onchainDiscovered.map((p) => p.poolKey as string));
+        for (const poolKey of LIQUIDITY_POOL_KEYS) {
+          if (!discoveredKeys.has(poolKey)) {
+            discoveredMap[poolKey] = null;
+            delete lastValidOnChainPositionsRef.current[poolKey];
+            clearInvestedBrl(address, `liq:${poolKey}`);
+          }
+        }
+      }
+
       setOnChainPositions((prev) => {
         const merged: Record<string, LiquidityPositionValue | null> = { ...prev, ...discoveredMap };
         // Force-clear recently withdrawn pools regardless of what came back.
@@ -383,18 +396,24 @@ export const useMeteoraLiquidity = () => {
       });
 
       const finalDeposits = Object.values(aggregated);
-      console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap);
+      console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap, 'reliable:', onchainReliable);
 
-      if (finalDeposits.length === 0 && lastValidUserDepositsRef.current.length > 0) {
-        // Preserve last-valid; do NOT auto-retry (avoids loading-loops). Background refresh handles updates.
-        console.warn('[useMeteoraLiquidity] discovery returned empty, preserving last-valid deposits');
+      if (finalDeposits.length === 0 && !onchainReliable && lastValidUserDepositsRef.current.length > 0) {
+        // Leitura não confiável (timeout/erro de RPC): preserva o último estado válido.
+        console.warn('[useMeteoraLiquidity] discovery unreliable and empty, preserving last-valid deposits');
       } else {
         setUserDeposits(finalDeposits);
+        lastValidUserDepositsRef.current = finalDeposits;
         if (finalDeposits.length > 0) {
-          lastValidUserDepositsRef.current = finalDeposits;
           discoveryRetryRef.current = 0;
           // Persist to session cache so the next mount hydrates instantly.
           writeLiquidityCache(address, finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
+        } else if (typeof window !== 'undefined') {
+          // Nada na blockchain: limpa o cache para o resgate não "voltar" num reload.
+          delete liquidityMemoryCache[address];
+          const key = `meteora-liq-cache:${address}`;
+          try { window.localStorage.removeItem(key); } catch { /* noop */ }
+          try { window.sessionStorage.removeItem(key); } catch { /* noop */ }
         }
       }
     } catch (err) {
