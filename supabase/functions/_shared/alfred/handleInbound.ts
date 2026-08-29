@@ -12,6 +12,23 @@ import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
 const CONFIRMATION_LINK_PATTERN = /https?:\/\/[^\s]+\/confirmar\/[0-9a-f-]{36}(?:\?token=[^\s]+)?/gi;
+// O modelo às vezes imita o formato da mensagem de confirmação (título, "confirme
+// e assine", "o link vale por 15 minutos") sem emitir o JSON canônico. Nesse caso
+// o texto sai sem link nenhum. Detectamos esse molde órfão para recriar a operação
+// e, se ainda assim faltar, removemos o texto enganoso antes de enviar.
+const LINK_BOILERPLATE_PATTERN =
+  /(confirme e assine|o link vale por|link de confirma|assine com seguran|\/confirmar\/|\[link[^\]]*\])/i;
+const LINK_BOILERPLATE_LINE =
+  /^\s*(?:\*+)?\s*(?:confirme e assine.*|.*o link vale por.*|.*link de confirma.*|.*assine com seguran.*|\[link[^\]]*\]|https?:\/\/\S*\/confirmar\/\S*)\s*(?:\*+)?\s*$/i;
+
+function stripOrphanLinkBoilerplate(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !LINK_BOILERPLATE_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
@@ -539,13 +556,13 @@ export async function handleInbound(params: {
   // Recuperação defensiva: versões anteriores deixavam links de uso único no
   // histórico. Se o modelo tentar repetir um deles sem gerar o JSON canônico,
   // refazemos somente a interpretação do pedido atual e criamos uma operação nova.
-  if (!confirmation && reply.match(CONFIRMATION_LINK_PATTERN)) {
-    console.warn("[handleInbound] link histórico bloqueado; recriando operação", { userId: profile.user_id, channel });
+  if (!confirmation && LINK_BOILERPLATE_PATTERN.test(reply)) {
+    console.warn("[handleInbound] molde de link sem operação; recriando", { userId: profile.user_id, channel });
     const retryReply = await callAlfred({
       message: [
         `Pedido atual do usuário: ${userText}`,
-        "A resposta anterior reutilizou um link antigo e foi descartada.",
-        "Interprete novamente apenas este pedido e, se for uma operação, retorne somente o JSON confirmation_required canônico, sem URL.",
+        "A resposta anterior imitou o formato do link de confirmação sem criar a operação e foi descartada.",
+        "Interprete novamente apenas este pedido e, se for uma operação, retorne somente o JSON confirmation_required canônico, sem URL e sem repetir o texto do link.",
       ].join("\n"),
       walletAddress: profile.wallet_address || undefined,
       userId: profile.user_id,
@@ -650,6 +667,9 @@ export async function handleInbound(params: {
 
 
   if (confirmation) {
+    // O corpo vindo do modelo nunca deve conter o molde do link: só o bloco
+    // abaixo, com a URL recém-criada e verificada, pode falar de confirmação.
+    outbound = stripOrphanLinkBoilerplate(outbound);
     const link = await createConfirmationLink(admin, profile, confirmation);
     if (link) {
       const summary = link.summary || confirmation.summary || "";
@@ -669,6 +689,13 @@ export async function handleInbound(params: {
     } else {
       outbound += "\n\nNão consegui gerar o link de confirmação agora. Pode tentar de novo?";
     }
+  } else if (LINK_BOILERPLATE_PATTERN.test(outbound)) {
+    // Rede de segurança: se mesmo após a nova tentativa o texto ainda prometer um
+    // link que não existe, removemos a promessa em vez de enviar uma mensagem
+    // truncada e pedimos a confirmação do pedido.
+    console.warn("[handleInbound] molde de link órfão removido", { userId: profile.user_id, channel });
+    outbound = stripOrphanLinkBoilerplate(outbound);
+    outbound = `${outbound}\n\nPara eu gerar o link de assinatura, me confirma a operação: o que você quer fazer e o valor.`.trim();
   }
 
   if (viaAudio) {
