@@ -234,15 +234,25 @@ async function fetchPositions(
       const valueUsd = solEquivalent * (prices.SOL || 0);
       const valueBrl = valueUsd * usdBrl;
       const investedBrl = basis.brl > 0 ? basis.brl : undefined;
+      // Mesmo motor dos cards: quando não há valor histórico em reais, o
+      // rendimento vem da valorização on-chain do LST (saldo em SOL hoje menos
+      // o principal depositado). Sem isso o WhatsApp mostrava sempre +R$ 0,00.
+      const principalSol = Math.max(0, basis.sol);
+      const onChainEarnSol = Math.max(0, solEquivalent - principalSol);
+      const earningsUsd = investedBrl && usdBrl > 0
+        ? valueUsd - investedBrl / usdBrl
+        : onChainEarnSol * (prices.SOL || 0);
       return {
         type, tokenBalance,
         solEquivalent,
         valueUsd, valueBrl,
-        principalSol: Math.max(0, basis.sol), investedBrl,
-        earningsUsd: investedBrl && usdBrl > 0 ? valueUsd - investedBrl / usdBrl : 0,
-        earningsBrl: investedBrl ? valueBrl - investedBrl : 0,
+        principalSol, investedBrl,
+        earningsSol: onChainEarnSol,
+        earningsUsd,
+        earningsBrl: earningsUsd * usdBrl,
         firstDepositAt: basis.firstAt,
       };
+
     }).filter((row) => row.tokenBalance > 0 || row.solEquivalent > 0);
   }
 
@@ -306,18 +316,25 @@ async function fetchPositions(
         const currentValueUsd = tokenAmount > 0 ? tokenAmount * tokenPrice : Number(r.amount_usdc || 0);
         const currentValueBrl = currentValueUsd * usdBrl;
         const amountBrl = r.amount_brl ? Number(r.amount_brl) : undefined;
+        // Sem base histórica em reais, o rendimento vem da valorização do
+        // token em dólar (valor hoje menos o principal aportado em USDC).
+        const principalUsd = Number(r.amount_usdc || 0);
+        const yieldUsd = amountBrl && usdBrl > 0
+          ? currentValueUsd - amountBrl / usdBrl
+          : principalUsd > 0 ? currentValueUsd - principalUsd : 0;
         return {
         asset: r.asset,
         productKey,
-        amountUsdc: Number(r.amount_usdc || 0),
+        amountUsdc: principalUsd,
         tokenAmount,
         tokenMint: chain?.mint,
         amountBrl,
         currentValueUsd, currentValueBrl,
-        yieldUsd: amountBrl && usdBrl > 0 ? currentValueUsd - amountBrl / usdBrl : 0,
-        yieldBrl: amountBrl ? currentValueBrl - amountBrl : 0,
+        yieldUsd,
+        yieldBrl: yieldUsd * usdBrl,
         firstDepositAt: r.created_at,
         };
+
       });
     const lending = rwaRows.filter((r: any) => String(r.asset || "").startsWith("KAMINO-LENDING"));
     if (lending.length) {
