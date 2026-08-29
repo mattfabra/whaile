@@ -31,9 +31,14 @@ Deno.serve(async (req) => {
     const action = String(body?.action ?? 'config');
 
     if (action === 'config') {
+      const environment = ENV_OVERRIDE
+        ? ENV_OVERRIDE
+        : PUBLIC_KEY.startsWith('pk_live')
+          ? 'production'
+          : 'sandbox';
       return json({
         apiKey: PUBLIC_KEY,
-        environment: PUBLIC_KEY.startsWith('pk_live') ? 'production' : 'sandbox',
+        environment,
         configured: Boolean(PUBLIC_KEY && SECRET_KEY),
       });
     }
