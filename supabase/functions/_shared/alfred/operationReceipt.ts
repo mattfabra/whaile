@@ -28,7 +28,7 @@ function value(details: Record<string, unknown>, keys: string[]): string {
 export function buildOperationReceipt(
   operation: string,
   details: Record<string, unknown>,
-  txSignature: string,
+  txSignature?: string,
   completedAt = new Date(),
 ): string {
   const label = OPERATION_LABELS[operation] || operation || "Operação";
