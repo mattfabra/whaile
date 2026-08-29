@@ -1,7 +1,8 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
-const PUBLIC_KEY = Deno.env.get('MOONPAY_PUBLIC_KEY') ?? '';
+const PUBLIC_KEY = Deno.env.get('MOONPAY_PUBLISHABLE_KEY') ?? Deno.env.get('MOONPAY_PUBLIC_KEY') ?? '';
 const SECRET_KEY = Deno.env.get('MOONPAY_SECRET_KEY') ?? '';
+const ENV_OVERRIDE = Deno.env.get('MOONPAY_ENV') ?? '';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -30,9 +31,14 @@ Deno.serve(async (req) => {
     const action = String(body?.action ?? 'config');
 
     if (action === 'config') {
+      const environment = ENV_OVERRIDE
+        ? ENV_OVERRIDE
+        : PUBLIC_KEY.startsWith('pk_live')
+          ? 'production'
+          : 'sandbox';
       return json({
         apiKey: PUBLIC_KEY,
-        environment: PUBLIC_KEY.startsWith('pk_live') ? 'production' : 'sandbox',
+        environment,
         configured: Boolean(PUBLIC_KEY && SECRET_KEY),
       });
     }
