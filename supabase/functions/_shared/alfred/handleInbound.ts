@@ -667,6 +667,9 @@ export async function handleInbound(params: {
 
 
   if (confirmation) {
+    // O corpo vindo do modelo nunca deve conter o molde do link: só o bloco
+    // abaixo, com a URL recém-criada e verificada, pode falar de confirmação.
+    outbound = stripOrphanLinkBoilerplate(outbound);
     const link = await createConfirmationLink(admin, profile, confirmation);
     if (link) {
       const summary = link.summary || confirmation.summary || "";
@@ -686,6 +689,13 @@ export async function handleInbound(params: {
     } else {
       outbound += "\n\nNão consegui gerar o link de confirmação agora. Pode tentar de novo?";
     }
+  } else if (LINK_BOILERPLATE_PATTERN.test(outbound)) {
+    // Rede de segurança: se mesmo após a nova tentativa o texto ainda prometer um
+    // link que não existe, removemos a promessa em vez de enviar uma mensagem
+    // truncada e pedimos a confirmação do pedido.
+    console.warn("[handleInbound] molde de link órfão removido", { userId: profile.user_id, channel });
+    outbound = stripOrphanLinkBoilerplate(outbound);
+    outbound = `${outbound}\n\nPara eu gerar o link de assinatura, me confirma a operação: o que você quer fazer e o valor.`.trim();
   }
 
   if (viaAudio) {
