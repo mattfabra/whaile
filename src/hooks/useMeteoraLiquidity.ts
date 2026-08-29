@@ -670,6 +670,15 @@ export const useMeteoraLiquidity = () => {
     return userDeposits.find(d => d.pool === poolKey) || null;
   }, [userDeposits]);
 
+  /**
+   * Libera a supressão pós-resgate. Necessário ao recentralizar a faixa: o
+   * usuário resgata e deposita de novo em menos de 60s, e sem isso a posição
+   * nova ficaria invisível (ou o card mostraria o estado antigo).
+   */
+  const clearRecentlyWithdrawn = useCallback((poolKey: string) => {
+    recentlyWithdrawnRef.current.delete(poolKey);
+  }, []);
+
   return {
     pools,
     userDeposits,
@@ -683,5 +692,6 @@ export const useMeteoraLiquidity = () => {
     getPoolDeposit,
     refreshData,
     isRecentlyWithdrawn,
+    clearRecentlyWithdrawn,
   };
 };
