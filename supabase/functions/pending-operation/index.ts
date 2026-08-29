@@ -66,9 +66,9 @@ Deno.serve(async (req) => {
     if (!walletAddress || walletAddress !== op.wallet_address) {
       return new Response(JSON.stringify({ error: "wallet_mismatch" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    if (action === "complete" && !txSignature) {
-      return new Response(JSON.stringify({ error: "missing_signature" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
+    // A assinatura é opcional: algumas operações (ex.: resgate de liquidez)
+    // confirmam internamente e não devolvem hash para a página.
+
 
     const nextStatus = action === "cancel" ? "cancelled" : "confirmed";
     const completedAt = new Date();
