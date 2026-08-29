@@ -275,7 +275,7 @@ export async function createSession(): Promise<string | null> {
     if (!userData?.user) return null;
     const { data, error } = await supabase
       .from("conversation_sessions")
-      .insert({ user_id: userData.user.id })
+      .insert({ user_id: userData.user.id, channel: "web" })
       .select("id")
       .single();
     if (error) return null;
