@@ -295,7 +295,10 @@ export const useMeteoraLiquidity = () => {
       );
 
       const onchainDiscovered =
-        onchainSettled.status === 'fulfilled' ? onchainSettled.value : [];
+        onchainSettled.status === 'fulfilled' ? onchainSettled.value.positions : [];
+      // Leitura confiável da blockchain: vazio aqui significa mesmo "sem posição".
+      const onchainReliable =
+        onchainSettled.status === 'fulfilled' && onchainSettled.value.reliable;
       if (onchainSettled.status === 'rejected') {
         console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
