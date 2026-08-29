@@ -711,10 +711,13 @@ export function useAlfredOperationExecutor() {
     const ok = await liquidityHook.withdraw(poolKey);
     if (!ok) return { success: false, error: 'Resgate de liquidez falhou' };
 
+    const signature = liquidityHook.getLastWithdrawSignature?.() || undefined;
+    if (signature) cb?.onSignatureSent?.(signature);
+
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
       detail: { timestamp: Date.now(), source: 'alfred-liquidez-resgate', poolKey },
     }));
-    return { success: true, outputSymbol: poolKey };
+    return { success: true, txSignature: signature, outputSymbol: poolKey };
   }, [liquidityHook]);
 
   // RENDA REAL — invest
