@@ -556,13 +556,13 @@ export async function handleInbound(params: {
   // Recuperação defensiva: versões anteriores deixavam links de uso único no
   // histórico. Se o modelo tentar repetir um deles sem gerar o JSON canônico,
   // refazemos somente a interpretação do pedido atual e criamos uma operação nova.
-  if (!confirmation && reply.match(CONFIRMATION_LINK_PATTERN)) {
-    console.warn("[handleInbound] link histórico bloqueado; recriando operação", { userId: profile.user_id, channel });
+  if (!confirmation && LINK_BOILERPLATE_PATTERN.test(reply)) {
+    console.warn("[handleInbound] molde de link sem operação; recriando", { userId: profile.user_id, channel });
     const retryReply = await callAlfred({
       message: [
         `Pedido atual do usuário: ${userText}`,
-        "A resposta anterior reutilizou um link antigo e foi descartada.",
-        "Interprete novamente apenas este pedido e, se for uma operação, retorne somente o JSON confirmation_required canônico, sem URL.",
+        "A resposta anterior imitou o formato do link de confirmação sem criar a operação e foi descartada.",
+        "Interprete novamente apenas este pedido e, se for uma operação, retorne somente o JSON confirmation_required canônico, sem URL e sem repetir o texto do link.",
       ].join("\n"),
       walletAddress: profile.wallet_address || undefined,
       userId: profile.user_id,
