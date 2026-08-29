@@ -12,6 +12,23 @@ import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
 const CONFIRMATION_LINK_PATTERN = /https?:\/\/[^\s]+\/confirmar\/[0-9a-f-]{36}(?:\?token=[^\s]+)?/gi;
+// O modelo às vezes imita o formato da mensagem de confirmação (título, "confirme
+// e assine", "o link vale por 15 minutos") sem emitir o JSON canônico. Nesse caso
+// o texto sai sem link nenhum. Detectamos esse molde órfão para recriar a operação
+// e, se ainda assim faltar, removemos o texto enganoso antes de enviar.
+const LINK_BOILERPLATE_PATTERN =
+  /(confirme e assine|o link vale por|link de confirma|assine com seguran|\/confirmar\/|\[link[^\]]*\])/i;
+const LINK_BOILERPLATE_LINE =
+  /^\s*(?:\*+)?\s*(?:confirme e assine.*|.*o link vale por.*|.*link de confirma.*|.*assine com seguran.*|\[link[^\]]*\]|https?:\/\/\S*\/confirmar\/\S*)\s*(?:\*+)?\s*$/i;
+
+function stripOrphanLinkBoilerplate(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !LINK_BOILERPLATE_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
