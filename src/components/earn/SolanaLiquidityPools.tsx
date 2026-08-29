@@ -247,12 +247,10 @@ export const SolanaLiquidityPools = () => {
       {/* Zap-In Dialog */}
       <LiquidityZapInDialog
         open={showZapDialog}
-        onClose={() => { setShowZapDialog(false); setRecenterMode(false); }}
+        onClose={handleZapClose}
         initialRangeWidth={recenterMode ? 'larga' : undefined}
         pool={selectedPool}
-        onSuccess={() => {
-          refreshData();
-        }}
+        onSuccess={handleZapSuccess}
       />
 
       {/* Withdraw Dialog */}
