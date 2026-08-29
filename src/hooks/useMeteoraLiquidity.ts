@@ -605,6 +605,10 @@ export const useMeteoraLiquidity = () => {
       // 2. Clear last-valid caches for this pool so the position truly disappears.
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
       delete lastValidOnChainPositionsRef.current[poolKey];
+      // A base de custo congelada e a data de início pertencem à posição encerrada.
+      // Sem limpar, a próxima posição no mesmo par herda o "investido" antigo.
+      clearInvestedBrl(address, `liq:${poolKey}`);
+      clearFirstSeen(address, `liq:${poolKey}`);
       if (address && typeof window !== 'undefined') {
         const nextDeposits = lastValidUserDepositsRef.current;
         const nextOnchain = { ...lastValidOnChainPositionsRef.current };
