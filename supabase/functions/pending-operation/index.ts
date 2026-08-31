@@ -76,9 +76,19 @@ Deno.serve(async (req) => {
       ? { ...op.operation_data, execution: { txSignature, completedAt: completedAt.toISOString() } }
       : op.operation_data;
     const { data: updated } = await admin.from("pending_operations")
-      .update({ status: nextStatus, operation_data: operationData, confirmation_token_hash: null })
+      .update({ status: nextStatus, operation_data: operationData, confirmation_token_hash: null, updated_at: completedAt.toISOString() })
       .eq("id", id).eq("status", "pending").select("id").maybeSingle();
     if (!updated) return new Response(JSON.stringify({ error: "already_consumed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    // A foto financeira publicada pelo site ficou velha no instante em que a
+    // operação foi concluída. Apagando a linha, o próximo pedido no WhatsApp
+    // recalcula tudo on-chain e já enxerga a posição recém-criada/resgatada.
+    if (action === "complete" && op.wallet_address) {
+      const { error: snapErr } = await admin.from("alfred_snapshots").delete().eq("wallet_address", op.wallet_address);
+      if (snapErr) console.warn("[pending-operation] falha ao invalidar snapshot:", snapErr.message);
+    }
+
+
 
     if (action === "complete" && op.whatsapp_number) {
       const sendReceipt = async () => {
