@@ -424,7 +424,8 @@ const Settings: React.FC = () => {
             {isExternalConnected && externalAccount && (
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
                 <div className="flex items-center gap-3">
-                                    <div>
+                  <ExternalWalletBadge clientType={externalWalletClientType} />
+                  <div>
                     <p className="text-sm font-medium text-foreground">Carteira externa</p>
                     <p className="text-xs text-muted-foreground">{truncateAddress(externalAccount)}</p>
                   </div>
