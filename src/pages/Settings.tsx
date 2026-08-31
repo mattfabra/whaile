@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
-import { AlfredWhatsAppSettings } from "@/components/settings/AlfredWhatsAppSettings";
+import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
