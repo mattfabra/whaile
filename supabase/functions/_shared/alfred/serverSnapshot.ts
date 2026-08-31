@@ -363,6 +363,38 @@ async function fetchPositions(
 // garante que o Alfred do WhatsApp responda exatamente os números do site.
 const CANONICAL_MAX_AGE_MS = 20 * 60 * 1000;
 
+// Última atividade financeira registrada para a carteira. Se ela for mais
+// nova que o snapshot publicado pelo site, o snapshot está desatualizado:
+// era isso que fazia o Alfred dizer "você não tem essa posição" logo depois
+// de uma operação feita pelo WhatsApp.
+// deno-lint-ignore no-explicit-any
+async function lastActivityAt(admin: any, wallet: string): Promise<number> {
+  const latest = async (table: string, column: string) => {
+    try {
+      const { data } = await admin.from(table)
+        .select(column)
+        .eq("wallet_address", wallet)
+        .order(column, { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      // deno-lint-ignore no-explicit-any
+      const value = (data as any)?.[column];
+      return value ? new Date(value).getTime() : 0;
+    } catch {
+      return 0;
+    }
+  };
+
+  const stamps = await Promise.all([
+    latest("pending_operations", "updated_at"),
+    latest("rwa_investments", "created_at"),
+    latest("staking_deposits", "created_at"),
+    latest("farming_deposits", "created_at"),
+    latest("borrow_positions", "created_at"),
+  ]);
+  return Math.max(0, ...stamps.filter((n) => Number.isFinite(n)));
+}
+
 // deno-lint-ignore no-explicit-any
 async function readCanonicalSnapshot(admin: any, walletAddress: string): Promise<ServerSnapshot | null> {
   try {
@@ -373,9 +405,15 @@ async function readCanonicalSnapshot(admin: any, walletAddress: string): Promise
       .maybeSingle();
 
     if (!data?.snapshot) return null;
-    const age = Date.now() - new Date(data.updated_at || 0).getTime();
+    const publishedAt = new Date(data.updated_at || 0).getTime();
+    const age = Date.now() - publishedAt;
     if (age > CANONICAL_MAX_AGE_MS) {
       console.log("[serverSnapshot] snapshot canônico velho:", Math.round(age / 60000), "min");
+      return null;
+    }
+    const activityAt = await lastActivityAt(admin, walletAddress);
+    if (activityAt > publishedAt) {
+      console.log("[serverSnapshot] snapshot canônico anterior à última operação — recalculando");
       return null;
     }
     const snap = data.snapshot as ServerSnapshot;
@@ -387,6 +425,7 @@ async function readCanonicalSnapshot(admin: any, walletAddress: string): Promise
     return null;
   }
 }
+
 
 export async function buildServerSnapshot(
   // deno-lint-ignore no-explicit-any
