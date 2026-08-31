@@ -174,7 +174,10 @@ export function AnimateNumber({
     setPrev(value);
   }
 
-  const chars = formatted.split("");
+  // Espaços (inclusive o NBSP que o Intl coloca em "R$ 1.234,56") virariam
+  // slots inline-block com largura de espaço comum — visivelmente largo em
+  // fontes grandes. Trocamos por thin space para um respiro tipográfico fino.
+  const chars = formatted.replace(/[\s\u00A0\u202F]/g, "\u2009").split("");
   const len = chars.length;
 
   const label = [
