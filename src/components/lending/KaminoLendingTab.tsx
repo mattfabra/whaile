@@ -32,6 +32,30 @@ const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: stri
   SOL:  { profile: 'Moderado',    freq: 'Diária', currency: 'Solana (SOL)' },
 };
 
+const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
+  const [failed, setFailed] = useState(false);
+  const logo = getLogoForSymbol(symbol);
+  if (logo && !failed) {
+    return (
+      <img
+        src={logo}
+        alt={symbol}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-8 h-8 rounded-full object-contain bg-background shrink-0"
+      />
+    );
+  }
+  return (
+    <div
+      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-primary/10"
+      style={getBrandColor(symbol) ? { backgroundColor: `${getBrandColor(symbol)}20` } : undefined}
+    >
+      <span className="text-[10px] font-bold text-foreground">{(symbol || '?').slice(0, 3)}</span>
+    </div>
+  );
+};
+
 export function KaminoLendingTab() {
   const { address, isConnected } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
