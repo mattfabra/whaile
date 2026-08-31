@@ -26,6 +26,10 @@ import {
   clearCachedRwaBalance,
   emitRwaBalanceChanged,
   subscribeRwaBalanceChanged,
+  markRwaRedeemed,
+  clearRwaRedeemGuard,
+  guardOnchainAfterRedeem,
+  isRwaRedeemGuardActive,
 } from './rwaBalanceCache';
 
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
@@ -78,7 +82,8 @@ async function fetchKaminoDepositedSafe(wallet: string): Promise<number | null> 
     const ob = await fetchKaminoObligation(wallet);
     // fetchKaminoObligation already catches and returns 0 on error, so the
     // distinction we can make here is limited; still, propagate the value.
-    return ob.depositedUsdc || 0;
+    // Ignora saldo fantasma logo após um resgate (RPC ainda não indexou).
+    return guardOnchainAfterRedeem(wallet, KAMINO_ASSET, ob.depositedUsdc || 0);
   } catch {
     return null;
   }
@@ -137,6 +142,8 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     } else {
       finalBal = cached;
     }
+
+    if (isRwaRedeemGuardActive(address, KAMINO_ASSET)) { finalBal = 0; }
 
     console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
     setBalance(finalBal);
@@ -203,6 +210,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         }));
         setBalance((prev) => {
           const next = prev + amountUsdc;
+          clearRwaRedeemGuard(address, KAMINO_ASSET);
           setCachedRwaBalance(address, KAMINO_ASSET, next);
           emitRwaBalanceChanged(address, KAMINO_ASSET, next);
           return next;
@@ -316,6 +324,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: totalAmount },
       }));
+      markRwaRedeemed(address, KAMINO_ASSET);
       clearCachedRwaBalance(address, KAMINO_ASSET);
       invalidateTokenAccountCache(address, SYRUP_MINT);
       setStatus('success');
