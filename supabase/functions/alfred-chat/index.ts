@@ -459,22 +459,19 @@ A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. 
    • Como funciona na Whaile: USDC entra → swap via Jupiter para PAXG → PAXG fica na carteira do usuário → resgate faz o caminho inverso (PAXG → USDC).
    • Sem prazo mínimo, resgate a qualquer momento.
    • IMPORTANTE: Ouro NÃO paga juros. Não invente APY para ouro. Diga "rende conforme o preço do ouro em dólar".
-4. 🛡️ "Investimento Protegido" — 70% Ondo USDY + 30% Maple syrupUSDC, ~{apyProtected} a.a. (média ponderada ao vivo), perfil Misto. (productKey: protected)
 
 PRODUTOS PROIBIDOS — NUNCA, JAMAIS mencione (não existem na Whaile):
-Kamino como Renda Real (Kamino é APENAS Emprestar/Pegar Emprestado), Marginfi, Meteora Vaults USDC, Parcl, "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado", "Em breve".
+"Investimento Protegido" (foi removido da Whaile — NÃO existe mais), Kamino como Renda Real (Kamino é APENAS Emprestar/Pegar Emprestado), Marginfi, Meteora Vaults USDC, Parcl, "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado", "Em breve".
 
 TEMPLATE OBRIGATÓRIO quando o usuário perguntar sobre Renda Real, "quero investir em dólar", "opções de RWA", "renda em dólar" etc. — responda EXATAMENTE neste formato (apenas adapte a frase final):
 
-A Whaile tem 4 opções de Renda Real:
+A Whaile tem 3 opções de Renda Real:
 
 • 💵 Dólar Rendendo — ~{apyOndo} a.a. (Ondo, USDY / Treasuries dos EUA)
 
 • 🇺🇸 Crédito Privado Americano — ~{apyMaple} a.a. (Maple, syrupUSDC)
 
 • 🥇 Ouro Digital — variação do ouro em dólar (Paxos, PAXG)
-
-• 🛡️ Investimento Protegido — ~{apyProtected} a.a. (70% Ondo + 30% Maple)
 
 
 Qual deles te interessa?
@@ -1746,7 +1743,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 
 - Home (/) — tela inicial. Mostra saudação com Portfolio Value no topo, grid de ações rápidas (Minha Carteira, Comprar, Trocar, Ganhar, Emprestar), carrossel de recursos e a barra do Alfred fixa no rodapé.
 - Minha Carteira (/wallet) — abre pelo card "Minha Carteira" na Home. Mostra o endereço completo com botão de copiar e QR Code, lista de tokens, botão Enviar (transfere pra qualquer endereço Solana) e Receber.
-- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Crédito Privado Americano via Maple syrupUSDC, Ouro Digital via Paxos PAXG, Investimento Protegido 70/30) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
+- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Crédito Privado Americano via Maple syrupUSDC e Ouro Digital via Paxos PAXG) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Depositar USDT ou SOL pra render juros (Kamino), tomar emprestado usando SOL como garantia, ver posições ativas e resgatar.
 - Adicionar Fundos (botão "Adicionar fundos" no header) — comprar SOL ou USDC com cartão/Pix/Apple Pay/Google Pay via onramp do Privy, direto para a carteira do usuário.
 - Sacar em reais (botão "Sacar em reais" dentro de Minha Carteira) — vender SOL, USDC ou USDT e receber em reais na conta bancária via MoonPay. O usuário faz a verificação e informa a conta na tela da MoonPay e depois confirma o envio na própria carteira Whaile (a Whaile nunca custodia o valor). Quando o usuário pedir para sacar/retirar dinheiro, responda em no máximo 3 linhas e devolva o JSON {"type":"withdraw_funds","token":"SOL|USDC|USDT"} para a Whaile abrir a tela de saque.
@@ -1789,7 +1786,7 @@ COMO O ALFRED EXECUTA (operation = swap):
 - Taxa Whaile: 0,1% sobre o valor trocado (mesma taxa de swap normal).
 - Se o usuário disser "Apple", "Tesla", "Nvidia" etc., converta para o símbolo do token (AAPLx, TSLAx, NVDAx). Se disser um ticker que NÃO está na lista acima (ex: "compra Netflix"), avise que essa ação ainda não está disponível na Whaile e mostre as 10 disponíveis.
 
-Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template continua tendo apenas 4 opções: Dólar Rendendo, Crédito Privado Americano, Ouro Digital, Investimento Protegido). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
+Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template tem apenas 3 opções: Dólar Rendendo, Crédito Privado Americano, Ouro Digital). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 COMO RESPONDER PERGUNTAS SOBRE AÇÕES TOKENIZADAS (TSLAx, AAPLx, NVDAx, etc.)
