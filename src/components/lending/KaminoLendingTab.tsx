@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Loader2, TrendingUp, Info } from 'lucide-react';
+import { Loader2, TrendingUp, Info, HandCoins } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
@@ -13,6 +13,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 
 import {
   KAMINO_TOKENS, LENDING_TOKENS, fetchKaminoReserves, fetchTokenPrices,
@@ -29,6 +30,30 @@ const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: stri
   USDC: { profile: 'Conservador', freq: 'Diária', currency: 'Dólar (USDC)' },
   USDT: { profile: 'Conservador', freq: 'Diária', currency: 'Dólar (USDT)' },
   SOL:  { profile: 'Moderado',    freq: 'Diária', currency: 'Solana (SOL)' },
+};
+
+const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
+  const [failed, setFailed] = useState(false);
+  const logo = getLogoForSymbol(symbol);
+  if (logo && !failed) {
+    return (
+      <img
+        src={logo}
+        alt={symbol}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-8 h-8 rounded-full object-contain bg-background shrink-0"
+      />
+    );
+  }
+  return (
+    <div
+      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-primary/10"
+      style={getBrandColor(symbol) ? { backgroundColor: `${getBrandColor(symbol)}20` } : undefined}
+    >
+      <span className="text-[10px] font-bold text-foreground">{(symbol || '?').slice(0, 3)}</span>
+    </div>
+  );
 };
 
 export function KaminoLendingTab() {
@@ -276,70 +301,17 @@ export function KaminoLendingTab() {
     <div className="space-y-8">
       <div>
         <h2 className="text-2xl font-bold mb-1">Emprestar</h2>
-        <p className="text-muted-foreground">
-          Deposite suas moedas e receba rendimento todos os dias. Resgate quando quiser.
-        </p>
       </div>
 
-      {/* Meus Empréstimos, grid no padrão Renda Real / Liquidez */}
-      {positions.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Meus Empréstimos Ativos</h3>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {positions.map((p) => {
-              const tokenInfo = KAMINO_TOKENS[p.token];
-              const priceUsd = prices[p.token] || 1;
-              const brl = usdBrlRate || 5.5;
-              const reserve = reserves.find(r => r.token === p.token);
-              const apy = reserve?.supplyApy || 0;
-              return (
-                <Card key={`pos-${p.token}`} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{tokenInfo?.icon}</span>
-                        <p className="font-medium">{tokenInfo?.label || p.token}</p>
-                        <Badge variant="secondary" className="text-[10px]">Kamino</Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {p.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
-                        {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
-                      </p>
-                      {p.earningsAmount > 0 && (
-                        <p className="text-xs text-success">
-                          Rendimento acumulado: +{p.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
-                          {' '}({formatBrl(p.earningsAmount * priceUsd * brl)})
-                        </p>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold">{formatBrl(p.totalDeposited * priceUsd * brl)}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm" variant="outline" className="flex-1"
-                      onClick={() => { setDepositModal(p.token); setDepositAmount(''); }}
-                    >
-                      Emprestar mais
-                    </Button>
-                    <Button
-                      size="sm" variant="destructive" className="flex-1"
-                      onClick={() => { setWithdrawModal(p.token); setWithdrawAmount(String(p.totalDeposited)); setWithdrawIsAll(true); }}
-                    >
-                      Resgatar
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
+      <Card className="border-primary/20 bg-primary/5">
+        <div className="p-5 flex items-start gap-3">
+          <HandCoins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Deposite suas moedas e receba rendimento todos os dias. Você acompanha o rendimento em tempo real
+            e pode resgatar o valor emprestado quando quiser.
+          </p>
+        </div>
+      </Card>
 
       {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
@@ -349,48 +321,54 @@ export function KaminoLendingTab() {
         const position = positions.find(p => p.token === token);
         const priceUsd = prices[token] || 1;
         const brl = usdBrlRate || 5.5;
+        const isActive = !!position && position.totalDeposited > 0;
 
         return (
           <div key={token} className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">{tokenInfo.icon}</span>
-              <h3 className="text-lg font-semibold">{tokenInfo.label}</h3>
-            </div>
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="font-semibold">Emprestar {tokenInfo.label}</h4>
-                <Badge className="bg-success/15 text-success border-success/30 hover:bg-success/20">
-                  <TrendingUp className="h-3 w-3 mr-1" />Ativo
-                </Badge>
+                <div className="flex items-center gap-3">
+                  <TokenLogo symbol={token} />
+                  <h4 className="font-semibold">{tokenInfo.label}</h4>
+                </div>
+                {isActive && (
+                  <Badge variant="secondary" className="font-normal">Ativo</Badge>
+                )}
               </div>
               <p className="text-sm text-muted-foreground">
                 Seu {tokenInfo.label} é emprestado via Kamino Lend, gerando rendimento diário. Resgate quando quiser.
               </p>
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{copy.profile}</span></div>
-                <div>
-                  <span className="text-muted-foreground">Rendimento:</span>{' '}
-                  <span className="font-medium text-primary">
-                    {apy > 0 ? `~${apy.toFixed(1)}% a.a.` : '—'}
-                  </span>
+              <dl className="text-sm divide-y divide-border/60">
+                <div className="flex items-center justify-between py-1.5">
+                  <dt className="text-muted-foreground">Perfil</dt>
+                  <dd className="font-medium">{copy.profile}</dd>
                 </div>
-                <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">{copy.freq}</span></div>
-                <div><span className="text-muted-foreground">Moeda:</span> <span className="font-medium">{copy.currency}</span></div>
-              </div>
-
-              {position && position.totalDeposited > 0 && (
-                <div className="rounded-lg border bg-muted/50 p-3 text-sm">
-                  <span className="text-muted-foreground">Seu depósito: </span>
-                  <span className="font-semibold">
-                    {position.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
-                  </span>
-                  {usdBrlRate && (
-                    <span className="text-muted-foreground">
-                      {' '}(≈ {formatBrl(position.totalDeposited * priceUsd * brl)})
-                    </span>
-                  )}
+                <div className="flex items-center justify-between py-1.5">
+                  <dt className="text-muted-foreground">Rendimento</dt>
+                  <dd className="font-medium">{apy > 0 ? `~${apy.toFixed(1)}% a.a.` : '—'}</dd>
                 </div>
-              )}
+                <div className="flex items-center justify-between py-1.5">
+                  <dt className="text-muted-foreground">Frequência</dt>
+                  <dd className="font-medium">{copy.freq}</dd>
+                </div>
+                <div className="flex items-center justify-between py-1.5">
+                  <dt className="text-muted-foreground">Moeda</dt>
+                  <dd className="font-medium">{copy.currency}</dd>
+                </div>
+                {isActive && (
+                  <div className="flex items-center justify-between py-1.5">
+                    <dt className="text-muted-foreground">Seu depósito</dt>
+                    <dd className="font-semibold">
+                      {position.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
+                      {usdBrlRate && (
+                        <span className="text-muted-foreground font-normal">
+                          {' '}(≈ {formatBrl(position.totalDeposited * priceUsd * brl)})
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                )}
+              </dl>
 
               <div className="flex gap-2">
                 <Button
@@ -399,7 +377,7 @@ export function KaminoLendingTab() {
                 >
                   Emprestar agora
                 </Button>
-                {position && position.totalDeposited > 0 && (
+                {isActive && (
                   <Button
                     variant="outline"
                     className="flex-1"
