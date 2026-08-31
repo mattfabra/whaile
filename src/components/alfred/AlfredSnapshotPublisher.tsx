@@ -4,7 +4,7 @@
  * Sem isso, o Alfred do WhatsApp precisaria recalcular tudo por conta própria
  * (motor paralelo) e os números divergiriam dos cards do site.
  */
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
@@ -13,6 +13,7 @@ import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositio
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
+import { subscribeToPortfolioUpdate } from "@/utils/portfolioEvents";
 
 export const AlfredSnapshotPublisher = () => {
   const { user } = useAuth();
@@ -21,6 +22,13 @@ export const AlfredSnapshotPublisher = () => {
   const earn = usePositionsSnapshot();
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot: borrowSnap } = useKaminoBorrowPositions(address);
+
+  // Toda operação concluída (site ou WhatsApp) dispara `portfolio-updated`.
+  // Nesse caso publicamos imediatamente, sem o intervalo mínimo, para o Alfred
+  // dos dois canais já enxergar a posição recém-criada ou resgatada.
+  const [opTick, setOpTick] = useState(0);
+  const publishedTick = useRef(0);
+  useEffect(() => subscribeToPortfolioUpdate(() => setOpTick((t) => t + 1)), []);
 
   useEffect(() => {
     if (!user?.id || !address || isLoadingBalance || !earn.isReady) return;
@@ -35,7 +43,10 @@ export const AlfredSnapshotPublisher = () => {
       borrowSnap,
     });
 
-    void publishAlfredSnapshot({ userId: user.id, walletAddress: address, snapshot });
+    const force = publishedTick.current !== opTick;
+    publishedTick.current = opTick;
+
+    void publishAlfredSnapshot({ userId: user.id, walletAddress: address, snapshot, force });
   }, [
     user?.id,
     address,
@@ -46,6 +57,7 @@ export const AlfredSnapshotPublisher = () => {
     cryptoPrices,
     lendingPositions,
     borrowSnap,
+    opTick,
   ]);
 
   return null;
