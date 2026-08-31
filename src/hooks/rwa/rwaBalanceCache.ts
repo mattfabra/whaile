@@ -135,3 +135,65 @@ export function subscribeRwaBalanceChanged(
   return () => window.removeEventListener(EVENT_NAME, listener);
 }
 
+
+//
+// Guarda pós-resgate.
+//
+// Logo após um resgate, a leitura on-chain (Helius) ainda pode devolver o
+// saldo antigo por alguns segundos. Como o refresh roda imediatamente depois
+// da operação, esse saldo fantasma recriava o card da posição, que só sumia
+// ao recarregar a página. Enquanto a guarda estiver ativa, tratamos qualquer
+// saldo positivo como 0; a guarda cai sozinha quando a rede confirma o zero
+// ou depois de GUARD_TTL_MS.
+//
+
+const GUARD_TTL_MS = 3 * 60 * 1000;
+const DUST = 1e-9;
+const redeemGuard = new Map<string, number>();
+
+/** Marca a posição como resgatada agora. */
+export function markRwaRedeemed(wallet: string | null | undefined, asset: string): void {
+  if (!wallet) return;
+  redeemGuard.set(key(wallet, asset), Date.now());
+}
+
+/** Limpa a guarda (ex.: novo aporte no mesmo produto). */
+export function clearRwaRedeemGuard(wallet: string | null | undefined, asset: string): void {
+  if (!wallet) return;
+  redeemGuard.delete(key(wallet, asset));
+}
+
+/**
+ * Aplica a guarda a uma leitura on-chain. `null` (falha de RPC) passa direto.
+ */
+export function guardOnchainAfterRedeem(
+  wallet: string | null | undefined,
+  asset: string,
+  onchain: number | null,
+): number | null {
+  if (!wallet || onchain === null) return onchain;
+  const at = redeemGuard.get(key(wallet, asset));
+  if (!at) return onchain;
+  if (Date.now() - at > GUARD_TTL_MS) {
+    redeemGuard.delete(key(wallet, asset));
+    return onchain;
+  }
+  if (onchain <= DUST) {
+    redeemGuard.delete(key(wallet, asset));
+    return 0;
+  }
+  console.log('[rwaBalanceCache] saldo on-chain ignorado (resgate recente):', asset, onchain);
+  return 0;
+}
+
+/** true enquanto a posição estiver dentro da janela de resgate recente. */
+export function isRwaRedeemGuardActive(wallet: string | null | undefined, asset: string): boolean {
+  if (!wallet) return false;
+  const at = redeemGuard.get(key(wallet, asset));
+  if (!at) return false;
+  if (Date.now() - at > GUARD_TTL_MS) {
+    redeemGuard.delete(key(wallet, asset));
+    return false;
+  }
+  return true;
+}
