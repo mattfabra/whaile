@@ -105,29 +105,30 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
           }}
         />
         
-        <Line
+        <Area
           type="monotoneX"
           dataKey="value"
           stroke={`hsl(${hslColor})`}
-          strokeWidth={2.5}
+          strokeWidth={2}
+          fill="url(#portfolioAreaGradient)"
           connectNulls={true}
-          dot={data.length <= 5 ? { 
-            r: 3, 
+          dot={data.length <= 5 ? {
+            r: 3,
             strokeWidth: 2,
             stroke: `hsl(${hslColor})`,
             fill: `hsl(${hslColor})`
           } : false}
-          activeDot={{ 
-            r: 5, 
+          activeDot={{
+            r: 5,
             strokeWidth: 2,
             stroke: "hsl(var(--background))",
             fill: `hsl(${hslColor})`,
             className: "drop-shadow-lg"
           }}
-          animationDuration={1200}
+          animationDuration={1100}
           animationBegin={100}
         />
-      </LineChart>
+      </AreaChart>
     </ResponsiveContainer>
   );
 };
