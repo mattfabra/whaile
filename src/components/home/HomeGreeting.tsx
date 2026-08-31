@@ -6,6 +6,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
+import { AnimateNumber } from "@/components/ui/animated-blur-number";
 
 const greetingByHour = () => {
   const h = new Date().getHours();
@@ -57,9 +58,12 @@ export const HomeGreeting: React.FC = () => {
       </div>
       {showValue ? (
         <>
-          <div className="text-4xl font-semibold text-foreground tracking-tight">
-            {formatBRL(valueBrl)}
-          </div>
+          <AnimateNumber
+            value={valueBrl}
+            locale="pt-BR"
+            format={{ style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+            className="text-4xl font-semibold text-foreground tracking-tight justify-center"
+          />
           <div className={`text-sm font-bold mt-1 ${isPositive ? "text-success" : "text-destructive"}`}>
             {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
           </div>

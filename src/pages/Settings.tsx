@@ -396,8 +396,8 @@ const Settings: React.FC = () => {
         </Card>
 
 
-        {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
-        <AlfredWhatsAppSettings />
+
+
 
 
 

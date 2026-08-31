@@ -6,6 +6,8 @@ import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 import { RwaCard } from './RwaCard';
+import { Card } from '@/components/ui/card';
+import { Landmark } from 'lucide-react';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
 type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
@@ -59,17 +61,19 @@ export const RwaSection = () => {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold mb-1">Renda Real</h2>
-        <p className="text-muted-foreground">Invista em ativos reais e receba rendimento estável.</p>
+        <h2 className="text-2xl font-bold">Renda Real</h2>
       </div>
 
-      <div>
-        <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
-          Aqui seu dinheiro fica aplicado em ativos do mundo real, títulos do Tesouro americano,
-          crédito privado em dólar e ouro físico, tudo em versão digital. Você investe em dólar (USDC),
-          acompanha o rendimento todos os dias e resgata quando quiser.
-        </p>
-      </div>
+      <Card className="border-primary/20 bg-primary/5">
+        <div className="p-5 flex items-start gap-3">
+          <Landmark className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Aqui seu dinheiro fica aplicado em ativos do mundo real, títulos do Tesouro americano,
+            crédito privado em dólar e ouro físico, tudo em versão digital. Você investe em dólar (USDC),
+            acompanha o rendimento todos os dias e resgata quando quiser.
+          </p>
+        </div>
+      </Card>
 
 
       <RwaCard

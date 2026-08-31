@@ -34,11 +34,18 @@ const LendingPage = () => {
         </Button>
 
         <div className="mb-6">
-          <h1 className="text-3xl font-bold mb-2">Empréstimos</h1>
-          <p className="text-muted-foreground">
-            Ganhe juros emprestando ou pegue dinheiro emprestado usando suas moedas como garantia
-          </p>
+          <h1 className="text-3xl font-bold">Empréstimos</h1>
         </div>
+
+        <Card className="border-primary/20 bg-primary/5 mb-6">
+          <div className="p-5 flex items-start gap-3">
+            <HandCoins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Empreste seus tokens e receba juros todos os dias. Você acompanha o rendimento em tempo real
+              e pode resgatar o valor emprestado quando quiser.
+            </p>
+          </div>
+        </Card>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-6">

@@ -145,6 +145,11 @@ export const useKaminoUsdc = (): UseRwaProduct => {
 
     if (isRwaRedeemGuardActive(address, KAMINO_ASSET)) { finalBal = 0; }
 
+    if (!onchainErrored && onchainNum <= 1e-6 && finalBal > 0) {
+      finalBal = 0;
+      clearCachedRwaBalance(address, KAMINO_ASSET);
+    }
+
     console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, KAMINO_ASSET, finalBal);
