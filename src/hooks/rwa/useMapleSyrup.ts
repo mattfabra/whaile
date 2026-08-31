@@ -40,7 +40,9 @@ const ASSET = 'MAPLE-SYRUPUSDC';
  *  can distinguish a real empty wallet from a transient failure). */
 async function fetchSyrupBalance(wallet: string): Promise<number | null> {
   try {
-    return await getTokenAccountsByOwnerCached(wallet, SYRUP_MINT);
+    const raw = await getTokenAccountsByOwnerCached(wallet, SYRUP_MINT);
+    // Ignora saldo fantasma logo após um resgate (RPC ainda não indexou).
+    return guardOnchainAfterRedeem(wallet, ASSET, raw);
   } catch (e) {
     console.warn('[useMapleSyrup] on-chain balance error:', e);
     return null;
@@ -109,8 +111,11 @@ export const useMapleSyrup = (): UseRwaProduct => {
       market: resolved.marketUsd, variation: resolved.variationUsd, firstAt: resolved.firstAt,
     });
 
+    if (isRwaRedeemGuardActive(address, ASSET)) finalBal = 0;
+
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
+    if (finalBal <= 0) { setCurrentValueUsd(0); setVariationUsd(0); setEarningsUsd(0); setInvestedBrl(null); }
     setInvestedBrl(resolved.investedBrl);
     setFirstDepositAt(resolved.firstAt);
     setApproximate(resolved.approximate);
@@ -168,6 +173,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
 
 
 
+        clearRwaRedeemGuard(address, ASSET);
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'maple-syrup-deposit' },
         }));
@@ -256,6 +262,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'maple-syrup-withdraw' },
       }));
+      markRwaRedeemed(address, ASSET);
       clearCachedRwaBalance(address, ASSET);
       clearLocalRwaDeposits(address, ASSET);
       invalidateTokenAccountCache(address, SYRUP_MINT);
