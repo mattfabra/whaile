@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Loader2, TrendingUp, Info } from 'lucide-react';
+import { Loader2, TrendingUp, Info, HandCoins } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
@@ -13,6 +13,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 
 import {
   KAMINO_TOKENS, LENDING_TOKENS, fetchKaminoReserves, fetchTokenPrices,
