@@ -342,9 +342,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               ) : (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                    <span className="text-xs font-bold text-primary-foreground">S</span>
-                  </div>
+                  <TokenLogo symbol="SOL" />
                   <div>
                     <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
                     <p className="text-xs text-muted-foreground">Solana</p>
