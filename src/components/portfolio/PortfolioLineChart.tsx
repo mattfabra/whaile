@@ -1,7 +1,7 @@
 
 import {
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   CartesianGrid,
   Tooltip,
@@ -66,12 +66,18 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
   
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart 
-        data={data} 
+      <AreaChart
+        data={data}
         margin={{ top: 10, right: 5, bottom: 20, left: 0 }}
       >
-        <CartesianGrid 
-          strokeDasharray="3 3" 
+        <defs>
+          <linearGradient id="portfolioAreaGradient" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={`hsl(${hslColor})`} stopOpacity={0.25} />
+            <stop offset="100%" stopColor={`hsl(${hslColor})`} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid
+          strokeDasharray="3 3"
           stroke="hsl(var(--border))"
           opacity={0.2}
           vertical={false}
