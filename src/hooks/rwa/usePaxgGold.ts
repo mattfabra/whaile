@@ -30,6 +30,10 @@ import {
   clearCachedRwaBalance,
   emitRwaBalanceChanged,
   subscribeRwaBalanceChanged,
+  markRwaRedeemed,
+  clearRwaRedeemGuard,
+  guardOnchainAfterRedeem,
+  isRwaRedeemGuardActive,
 } from './rwaBalanceCache';
 
 const PAXG_MINT = '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW';

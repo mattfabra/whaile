@@ -26,6 +26,10 @@ import {
   clearCachedRwaBalance,
   emitRwaBalanceChanged,
   subscribeRwaBalanceChanged,
+  markRwaRedeemed,
+  clearRwaRedeemGuard,
+  guardOnchainAfterRedeem,
+  isRwaRedeemGuardActive,
 } from './rwaBalanceCache';
 
 

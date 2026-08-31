@@ -29,6 +29,10 @@ import {
   clearCachedRwaBalance,
   emitRwaBalanceChanged,
   subscribeRwaBalanceChanged,
+  markRwaRedeemed,
+  clearRwaRedeemGuard,
+  guardOnchainAfterRedeem,
+  isRwaRedeemGuardActive,
 } from './rwaBalanceCache';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
