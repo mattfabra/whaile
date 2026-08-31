@@ -31,7 +31,7 @@ const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs
 const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile, isLoading: isAuthLoading } = useAuth();
-  const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet } = useUnifiedWallet();
+  const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet, externalWalletClientType } = useUnifiedWallet();
 
   // Account
   const [displayName, setDisplayName] = useState("");
