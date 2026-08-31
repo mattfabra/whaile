@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info } from "lucide-react";
+import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info, Coins } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
@@ -208,14 +208,16 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     <div className="space-y-6">
       {/* Explicação */}
       <div>
-        <h2 className="text-2xl font-bold mb-1">Staking</h2>
-        <p className="text-muted-foreground">Deposite Solana e receba rendimento automático todos os dias.</p>
+        <h2 className="text-2xl font-bold">Staking</h2>
       </div>
-      <Card className="p-5 bg-primary/5 border-primary/20">
-        <p className="text-sm text-foreground leading-relaxed">
-          Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia. 
-          Quando quiser resgatar, é só solicitar e receber tudo de volta com os ganhos incluídos.
-        </p>
+      <Card className="border-primary/20 bg-primary/5">
+        <div className="p-5 flex items-start gap-3">
+          <Coins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia.
+            Quando quiser resgatar, é só solicitar e receber tudo de volta com os ganhos incluídos.
+          </p>
+        </div>
       </Card>
 
       {/* Resumo */}

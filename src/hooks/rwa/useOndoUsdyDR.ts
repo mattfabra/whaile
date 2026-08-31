@@ -110,6 +110,15 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
 
     if (isRwaRedeemGuardActive(address, ASSET)) finalBal = 0;
 
+    // Verdade on-chain: se a leitura funcionou e o token não existe mais na
+    // carteira, a posição foi resgatada (inclusive por WhatsApp/link). Zera
+    // aqui para o Saldo Total não somar posição + tokens devolvidos.
+    if (!onchainErrored && (onchain ?? 0) <= 1e-6 && finalBal > 0) {
+      finalBal = 0;
+      clearCachedRwaBalance(address, ASSET);
+      clearLocalRwaDeposits(address, ASSET);
+    }
+
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     if (finalBal <= 0) { setCurrentValueUsd(0); setVariationUsd(0); setEarningsUsd(0); setInvestedBrl(null); }

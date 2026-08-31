@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
-import { AlfredWhatsAppSettings } from "@/components/settings/AlfredWhatsAppSettings";
+import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs
 const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile, isLoading: isAuthLoading } = useAuth();
-  const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet } = useUnifiedWallet();
+  const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet, externalWalletClientType } = useUnifiedWallet();
 
   // Account
   const [displayName, setDisplayName] = useState("");
@@ -396,8 +396,8 @@ const Settings: React.FC = () => {
         </Card>
 
 
-        {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
-        <AlfredWhatsAppSettings />
+
+
 
 
 
@@ -424,7 +424,8 @@ const Settings: React.FC = () => {
             {isExternalConnected && externalAccount && (
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
                 <div className="flex items-center gap-3">
-                                    <div>
+                  <ExternalWalletBadge clientType={externalWalletClientType} />
+                  <div>
                     <p className="text-sm font-medium text-foreground">Carteira externa</p>
                     <p className="text-xs text-muted-foreground">{truncateAddress(externalAccount)}</p>
                   </div>

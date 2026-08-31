@@ -19,6 +19,33 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { useRwaTokenPrices } from '@/hooks/rwa/useRwaTokenPrices';
 import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
+import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
+
+const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
+  const [failed, setFailed] = useState(false);
+  const logo = getLogoForSymbol(symbol);
+  if (logo && !failed) {
+    return (
+      <img
+        src={logo}
+        alt={symbol}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-8 h-8 rounded-full object-contain bg-background shrink-0"
+      />
+    );
+  }
+  return (
+    <div
+      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-primary/10"
+      style={getBrandColor(symbol) ? { backgroundColor: `${getBrandColor(symbol)}20` } : undefined}
+    >
+      <span className="text-[10px] font-bold text-foreground">{(symbol || '?').slice(0, 3)}</span>
+    </div>
+  );
+};
+
+
 
 
 interface MyWalletPanelProps {
@@ -290,7 +317,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           <div className="space-y-2">
             <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
-              <code className="text-xs flex-1 break-all text-foreground">
+              <code className="text-xs flex-1 min-w-0 truncate text-foreground" title={walletAddress || undefined}>
                 {walletAddress || <span className="text-muted-foreground italic">Carregando endereço...</span>}
               </code>
               {walletAddress && (
@@ -368,14 +395,18 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
                   const usdValue = usdPrice ? token.amount * usdPrice : null;
                   return (
-                    <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
-                        <p className="text-xs text-muted-foreground">{displayName}</p>
-                        {getWhaileTokenRole(displaySymbol) && (
-                          <p className="text-[11px] text-primary mt-0.5">{getWhaileTokenRole(displaySymbol)}</p>
-                        )}
+                    <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <TokenLogo symbol={displaySymbol} />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
+                          <p className="text-xs text-muted-foreground truncate">{displayName}</p>
+                          {getWhaileTokenRole(displaySymbol) && (
+                            <p className="text-[11px] text-primary mt-0.5">{getWhaileTokenRole(displaySymbol)}</p>
+                          )}
+                        </div>
                       </div>
+
 
                       <div className="text-right">
                         <p className="text-sm font-medium text-foreground">
@@ -408,9 +439,6 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               className="w-full gap-2 bg-primary text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
             />
             <WithdrawFundsButton size="default" label="Sacar em reais" className="w-full gap-2" />
-            <p className="text-[11px] text-muted-foreground text-center">
-              Compre SOL, USDC ou USDT com cartão (em breve PIX em produção)
-            </p>
           </div>
 
 
