@@ -30,19 +30,20 @@ export const PortfolioChartTooltipModern = ({
     isPositive = percentageChange >= 0;
   }
 
-  // Format the date in Portuguese
-  const formatDate = (dateStr: string) => {
-    try {
-      const date = new Date(dateStr);
-      return date.toLocaleDateString('pt-BR', {
+  // A data vem do timestamp do ponto (o label é só um rótulo curto tipo "12/09",
+  // que o Date() interpretava errado e virava "Invalid Date" ou um ano de 2001).
+  const point = currentIndex >= 0 ? data[currentIndex] : undefined;
+  const formattedDate = (() => {
+    const ts = point?.timestamp;
+    if (typeof ts === 'number' && Number.isFinite(ts)) {
+      return new Date(ts).toLocaleDateString('pt-BR', {
         day: '2-digit',
         month: 'short',
-        year: 'numeric'
+        year: 'numeric',
       });
-    } catch {
-      return dateStr;
     }
-  };
+    return String(label ?? '');
+  })();
 
   return (
     <div className="bg-background/95 backdrop-blur-md border border-border/50 rounded-xl p-4 shadow-2xl min-w-[200px] animate-in fade-in-0 zoom-in-95">
@@ -50,7 +51,7 @@ export const PortfolioChartTooltipModern = ({
       <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border/30">
         <Calendar className="w-4 h-4 text-muted-foreground" />
         <span className="text-sm font-medium text-foreground">
-          {formatDate(label || '')}
+          {formattedDate}
         </span>
       </div>
 

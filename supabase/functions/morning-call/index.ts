@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
+import { fetchUsdBrlRate } from "../_shared/fx.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -309,14 +310,8 @@ function pct(value: number | undefined): string {
 
 
 async function fetchBrlRate(): Promise<number> {
-  try {
-    const res = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
-    if (res.ok) {
-      const json = await res.json();
-      return Number(json?.USDBRL?.bid) || 5.70;
-    }
-  } catch {}
-  return 5.70;
+  // Cascata real de fontes (sem valor fixo, que deixava a cotação errada).
+  return await fetchUsdBrlRate();
 }
 
 async function sendWhatsApp(
@@ -379,7 +374,9 @@ function buildQuotes(prices: Record<string, number>, brlRate: number, tokens: st
     seen.add(token);
     const price = prices[token];
     if (!price) continue;
-    lines.push(`• ${label(token)}: R$ ${brl(price * brlRate)}${pct(changes24h[token])}`);
+    // Sem câmbio confiável, mostramos em dólar em vez de um valor em reais errado.
+    const value = brlRate > 0 ? `R$ ${brl(price * brlRate)}` : `US$ ${brl(price)}`;
+    lines.push(`• ${label(token)}: ${value}${pct(changes24h[token])}`);
     if (lines.length >= 6) break;
   }
   return lines.join("\n");

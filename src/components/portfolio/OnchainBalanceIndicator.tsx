@@ -1,6 +1,6 @@
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Badge } from "@/components/ui/badge";
-import { Link2, Link2Off, RefreshCw } from "lucide-react";
+import { Link2Off, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface OnchainBalanceIndicatorProps {
@@ -29,17 +29,6 @@ export const OnchainBalanceIndicator = ({
 
   return (
     <div className="flex items-center gap-2 flex-nowrap">
-      <Badge variant="default" className="gap-1 bg-success/10 text-success border-success/20 shrink-0">
-        <Link2 className="w-3 h-3" />
-        Conectado
-      </Badge>
-      
-      {address && (
-        <Badge variant="outline" className="font-mono text-xs gap-1 shrink-0">
-          {address.slice(0, 6)}...{address.slice(-4)}
-        </Badge>
-      )}
-      
       {onRefresh && (
         <Button
           variant="ghost"
