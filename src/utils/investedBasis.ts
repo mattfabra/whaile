@@ -9,6 +9,8 @@
  * reais e reutilizamos sempre o mesmo daí em diante. Mesma ideia do
  * `positionFirstSeen`, só que para dinheiro.
  */
+import { pushPositionBasis, clearPositionBasisRemote } from "@/lib/sync/positionBasisSync";
+
 const STORAGE_KEY = "whaile:invested-basis";
 
 type Store = Record<string, number>;
@@ -49,6 +51,8 @@ export function getOrSetInvestedBrl(
   if (!brlValue || brlValue <= 0 || !Number.isFinite(brlValue)) return null;
   store[key] = brlValue;
   writeStore(store);
+  // Espelha na carteira para o valor ser o mesmo em qualquer dispositivo.
+  pushPositionBasis(wallet, assetKey, { investedBrl: brlValue });
   return brlValue;
 }
 
@@ -60,6 +64,7 @@ export function clearInvestedBrl(wallet: string | null | undefined, assetKey: st
     delete store[key];
     writeStore(store);
   }
+  clearPositionBasisRemote(wallet, assetKey);
 }
 
 /**

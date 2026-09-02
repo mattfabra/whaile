@@ -7,6 +7,8 @@
  * RPC on-chain). Assim conseguimos estimar rendimento acumulado linear
  * (principal * apy/365 * dias) desde que a posição existe para nós.
  */
+import { pushPositionBasis, clearPositionBasisRemote } from "@/lib/sync/positionBasisSync";
+
 const STORAGE_KEY = "whaile:position-first-seen";
 
 type Store = Record<string, string>;
@@ -47,6 +49,7 @@ export function getOrSetFirstSeen(
   if (!store[key]) {
     store[key] = new Date().toISOString();
     writeStore(store);
+    pushPositionBasis(wallet, assetKey, { firstSeenAt: store[key] });
   }
   return store[key];
 }
@@ -74,6 +77,7 @@ export function getStickyDate(
   if (Number.isNaN(parsed.getTime())) return null;
   store[key] = parsed.toISOString();
   writeStore(store);
+  pushPositionBasis(wallet, assetKey, { startedAt: store[key] });
   return store[key];
 }
 
@@ -92,4 +96,5 @@ export function clearFirstSeen(wallet: string | null | undefined, assetKey: stri
     dirty = true;
   }
   if (dirty) writeStore(store);
+  clearPositionBasisRemote(wallet, assetKey);
 }
