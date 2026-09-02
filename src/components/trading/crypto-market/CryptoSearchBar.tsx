@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
-import { formatDecimal } from "@/lib/utils";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import type { CryptoPrice } from "@/services/crypto/types";
 
 interface CryptoSearchBarProps {
@@ -14,8 +14,9 @@ interface CryptoSearchBarProps {
 export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   prices,
   onSelect,
-  placeholder = "Pesquise a criptomoeda que deseja operar..."
+  placeholder = "Pesquise qualquer moeda"
 }) => {
+  const { rate } = useUsdBrlRate();
   const [search, setSearch] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -47,7 +48,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
         if (!aNameMatch && bNameMatch) return 1;
         
         // Finally sort by market cap (highest first)
-        return b.marketCap - a.marketCap;
+        return (Number(b.marketCap) || 0) - (Number(a.marketCap) || 0);
       })
       .slice(0, 8); // Limit to 8 results
   }, [prices, search]);
@@ -73,6 +74,16 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
     setSearch("");
     setIsFocused(false);
     inputRef.current?.blur();
+  };
+
+  const formatPrice = (usd: number) => {
+    const value = rate ? usd * rate : usd;
+    return value.toLocaleString("pt-BR", {
+      style: "currency",
+      currency: rate ? "BRL" : "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: value > 0 && value < 1 ? 6 : 2,
+    });
   };
 
   const handleFocus = () => {
@@ -127,7 +138,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                     />
                     <div>
                       <div className="font-medium text-sm">
-                        {crypto.name}
+                        {crypto.name} <span className="text-muted-foreground">({crypto.symbol})</span>
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {crypto.symbol}
@@ -136,13 +147,13 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                   </div>
                   
                   <div className="text-right">
-                    <div className="text-sm font-medium">
-                      ${formatDecimal(crypto.price, 2)}
+                    <div className="text-sm font-medium tabular-nums">
+                      {formatPrice(Number(crypto.price) || 0)}
                     </div>
                     <div className={`text-xs font-medium ${
-                      crypto.change24h >= 0 ? 'text-success' : 'text-destructive'
+                      (Number(crypto.change24h) || 0) >= 0 ? 'text-success' : 'text-destructive'
                     }`}>
-                      {crypto.change24h >= 0 ? '+' : ''}{formatDecimal(crypto.change24h, 2)}%
+                      {(Number(crypto.change24h) || 0) >= 0 ? '+' : ''}{(Number(crypto.change24h) || 0).toFixed(2)}%
                     </div>
                   </div>
                 </div>

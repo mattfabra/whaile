@@ -18,7 +18,7 @@ export const TokenSearchPanel = () => {
       <CryptoSearchBar
         prices={prices}
         onSelect={(crypto) => setSymbol(crypto.symbol)}
-        placeholder="Pesquise a moeda ou ação disponível na Whaile..."
+        placeholder="Pesquise qualquer moeda"
       />
 
       <div className="flex justify-center">
