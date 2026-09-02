@@ -76,7 +76,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
       style: "currency",
       currency: brl ? "BRL" : "USD",
       minimumFractionDigits: 2,
-      maximumFractionDigits: value < 1 ? 6 : 2,
+      maximumFractionDigits: Math.abs(value * (brl || 1)) < 1 ? 6 : 2,
     });
   };
 
