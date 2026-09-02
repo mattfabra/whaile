@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchPriceHistory, SYMBOL_TO_ID } from '@/services/crypto/coingeckoApi';
-import { generateFallbackChartData } from '@/services/crypto/chartFallback';
+import { generateFallbackChartData, generateAnchoredChartData } from '@/services/crypto/chartFallback';
 
 export interface ChartDataPoint {
   timestamp: number;
@@ -28,7 +28,18 @@ type TimeRange = keyof typeof PERIOD_CONFIG;
 // Global cache for chart data
 const chartCache = new Map<string, ChartCacheItem>();
 
-export const useCryptoPriceChart = (symbol: string, timeRange: TimeRange = '24h') => {
+interface ChartOptions {
+  /** Preço atual (USD) usado para ancorar a série quando não há histórico oficial. */
+  basePrice?: number;
+  change24h?: number;
+}
+
+export const useCryptoPriceChart = (
+  symbol: string,
+  timeRange: TimeRange = '24h',
+  options: ChartOptions = {},
+) => {
+  const { basePrice = 0, change24h = 0 } = options;
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,8 +93,23 @@ export const useCryptoPriceChart = (symbol: string, timeRange: TimeRange = '24h'
   }, []);
 
   const fetchChartData = useCallback(async (forceRefresh = false) => {
-    if (!symbol || !SYMBOL_TO_ID[symbol.toUpperCase()]) {
-      setError('Símbolo de criptomoeda não suportado');
+    if (!symbol) {
+      setChartData([]);
+      return;
+    }
+
+    // Ativos sem histórico oficial (ex.: ações tokenizadas) — série aproximada
+    // ancorada no preço atual, sempre atualizada para o símbolo pesquisado.
+    if (!SYMBOL_TO_ID[symbol.toUpperCase()]) {
+      const days = PERIOD_CONFIG[timeRange].days;
+      const anchored = generateAnchoredChartData(symbol, days, basePrice, change24h);
+      const processed = processRawData(anchored.prices, timeRange);
+      if (mountedRef.current) {
+        setChartData(processed);
+        setLastUpdate(new Date());
+        setError(processed.length ? null : 'Dados de preço não disponíveis');
+        setIsLoading(false);
+      }
       return;
     }
 
@@ -152,7 +178,7 @@ export const useCryptoPriceChart = (symbol: string, timeRange: TimeRange = '24h'
         setIsLoading(false);
       }
     }
-  }, [symbol, timeRange, processRawData]);
+  }, [symbol, timeRange, processRawData, basePrice, change24h]);
 
   // Auto-refresh setup
   useEffect(() => {

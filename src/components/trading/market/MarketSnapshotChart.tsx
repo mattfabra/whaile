@@ -35,17 +35,22 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
   const [hover, setHover] = useState<number | null>(null);
 
   const period = PERIODS[periodIndex];
-  const { chartData, isLoading } = useCryptoPriceChart(symbol, period.range);
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
 
   const current = getPriceBySymbol(symbol);
+  const { chartData, isLoading } = useCryptoPriceChart(symbol, period.range, {
+    basePrice: Number(current?.price) || 0,
+    change24h: Number(current?.change24h) || 0,
+  });
   const brl = rate || 0;
 
   const data = useMemo(() => {
-    const series = chartData.map((point) => point.price).filter((value) => Number.isFinite(value));
+    const series = chartData
+      .map((point) => Number(point.price))
+      .filter((value) => Number.isFinite(value));
     if (series.length > 1) return series;
-    const fallback = current?.price || 0;
+    const fallback = Number(current?.price) || 0;
     return Array.from({ length: 12 }, () => fallback);
   }, [chartData, current?.price]);
 
@@ -58,19 +63,22 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
   const path = data.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
 
   const active = hover == null ? data.length - 1 : hover;
-  const price = data[active] ?? 0;
-  const delta = price - (data[0] ?? 0);
-  const pct = data[0] ? (delta / data[0]) * 100 : 0;
+  const price = Number(data[active] ?? 0) || 0;
+  const first = Number(data[0] ?? 0) || 0;
+  const delta = price - first;
+  const pct = first ? (delta / first) * 100 : 0;
   const positive = delta >= 0;
   const color = positive ? CHART_UP : CHART_DOWN;
 
-  const fmt = (value: number) =>
-    (value * (brl || 1)).toLocaleString("pt-BR", {
+  const fmt = (input: number) => {
+    const value = Number.isFinite(Number(input)) ? Number(input) : 0;
+    return (value * (brl || 1)).toLocaleString("pt-BR", {
       style: "currency",
       currency: brl ? "BRL" : "USD",
       minimumFractionDigits: 2,
-      maximumFractionDigits: value < 1 ? 6 : 2,
+      maximumFractionDigits: Math.abs(value * (brl || 1)) < 1 ? 6 : 2,
     });
+  };
 
   const onMove = (event: React.PointerEvent<SVGSVGElement>) => {
     const bounds = svgRef.current?.getBoundingClientRect();
@@ -96,7 +104,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
       <div className="flex items-start justify-between px-5 pb-2 pt-5">
         <div>
           <p className="text-[11px] font-medium" style={{ color: TEXT_MUTED }}>
-            {name || current?.name || symbol}
+            {name || current?.name || symbol} ({symbol})
           </p>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
             <AnimatePresence mode="popLayout" initial={false}>
