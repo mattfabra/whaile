@@ -112,16 +112,17 @@ export const QuickTrade = () => {
       <CardContent className="pt-6">
         <Tabs defaultValue="cripto" className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="cripto">Cripto</TabsTrigger>
-            <TabsTrigger value="acoes">Ações</TabsTrigger>
+            <TabsTrigger value="cripto">Cripto/Ações</TabsTrigger>
+            <TabsTrigger value="pesquisar">Pesquisar Tokens</TabsTrigger>
           </TabsList>
           <TabsContent value="cripto" className="mt-0">
             <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
           </TabsContent>
-          <TabsContent value="acoes" className="mt-0">
-            <StocksPanel key={`stocks-${refreshKey}`} onConfirm={handleConfirmTrade} />
+          <TabsContent value="pesquisar" className="mt-0">
+            <TokenSearchPanel />
           </TabsContent>
         </Tabs>
+
       </CardContent>
 
 
