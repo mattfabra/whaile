@@ -1,6 +1,6 @@
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Badge } from "@/components/ui/badge";
-import { Link2, Link2Off, RefreshCw } from "lucide-react";
+import { Link2Off, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface OnchainBalanceIndicatorProps {
