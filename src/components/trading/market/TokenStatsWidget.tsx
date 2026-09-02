@@ -36,18 +36,22 @@ interface TokenStatsWidgetProps {
 }
 
 export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) => {
-  const { chartData } = useCryptoPriceChart(symbol, "7d");
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
+  const priceInfo = getPriceBySymbol(symbol);
+  const { chartData } = useCryptoPriceChart(symbol, "7d", {
+    basePrice: Number(priceInfo?.price) || 0,
+    change24h: Number(priceInfo?.change24h) || 0,
+  });
   const linePathRef = useRef<SVGPathElement>(null);
   const areaPathRef = useRef<SVGPathElement>(null);
 
-  const info = getPriceBySymbol(symbol);
-  const priceUsd = info?.price || 0;
+  const info = priceInfo;
+  const priceUsd = Number(info?.price) || 0;
   const priceBrl = priceUsd * (rate || 0);
 
   const series = useMemo(() => {
-    const points = chartData.map((p) => p.price).filter((v) => Number.isFinite(v));
+    const points = chartData.map((p) => Number(p.price)).filter((v) => Number.isFinite(v));
     if (points.length > 1) {
       const step = Math.max(1, Math.floor(points.length / 24));
       return points.filter((_, i) => i % step === 0);
@@ -60,7 +64,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
       const first = series[0];
       return first ? ((series[series.length - 1] - first) / first) * 100 : 0;
     }
-    return info?.change24h || 0;
+    return Number(info?.change24h) || 0;
   }, [series, info?.change24h]);
 
   const linePath = useMemo(
@@ -105,7 +109,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
           <div className="flex items-center text-sm text-muted-foreground">
             <span>{symbol} · 7 dias</span>
             <span className={`ml-2 flex items-center font-semibold ${changeColorClass}`}>
-              {Math.abs(change).toFixed(2)}%
+              {Math.abs(Number(change) || 0).toFixed(2)}%
               {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}
             </span>
           </div>
