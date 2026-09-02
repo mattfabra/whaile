@@ -213,6 +213,23 @@ async function fetchPositions(
     fetchLstRates(),
   ]);
 
+  // Base de custo travada pelo app (mesma fonte dos cards do site).
+  // Sem isso o WhatsApp recalculava o "investido" ao vivo e o rendimento
+  // saía diferente do que o usuário vê na tela.
+  const basisMap = new Map<string, number>();
+  try {
+    const { data: basisRows } = await admin
+      .from("wallet_position_basis")
+      .select("asset_key, invested_brl")
+      .eq("wallet_address", wallet);
+    for (const row of basisRows || []) {
+      const value = Number((row as any).invested_brl || 0);
+      if (value > 0) basisMap.set(String((row as any).asset_key), value);
+    }
+  } catch {
+    /* sem base sincronizada: segue com o histórico do banco */
+  }
+
 
   const positions: Record<string, unknown> = {};
 
@@ -233,7 +250,7 @@ async function fetchPositions(
       const solEquivalent = tokenBalance > 0 ? tokenBalance * lstRate : Math.max(0, basis.sol);
       const valueUsd = solEquivalent * (prices.SOL || 0);
       const valueBrl = valueUsd * usdBrl;
-      const investedBrl = basis.brl > 0 ? basis.brl : undefined;
+      const investedBrl = basisMap.get(`staking:${type}`) ?? (basis.brl > 0 ? basis.brl : undefined);
       // Mesmo motor dos cards: quando não há valor histórico em reais, o
       // rendimento vem da valorização on-chain do LST (saldo em SOL hoje menos
       // o principal depositado). Sem isso o WhatsApp mostrava sempre +R$ 0,00.
@@ -295,8 +312,8 @@ async function fetchPositions(
         // aparece em exploradores como o Solscan. Contá-la inflava o total.
         portfolioValueUsd: valueUsd,
 
-        earningsUsd: row.investedBrl > 0 && usdBrl > 0 ? valueUsd - row.investedBrl / usdBrl : 0,
-        earningsBrl: row.investedBrl > 0 ? valueBrl - row.investedBrl : 0,
+        earningsUsd: investedBrlRow > 0 && usdBrl > 0 ? valueUsd - investedBrlRow / usdBrl : 0,
+        earningsBrl: investedBrlRow > 0 ? valueBrl - investedBrlRow : 0,
         feesA: 0, feesB: 0,
       };
     });
@@ -315,7 +332,8 @@ async function fetchPositions(
         const tokenPrice = productKey === "gold" ? prices.PAXG || 0 : 1;
         const currentValueUsd = tokenAmount > 0 ? tokenAmount * tokenPrice : Number(r.amount_usdc || 0);
         const currentValueBrl = currentValueUsd * usdBrl;
-        const amountBrl = r.amount_brl ? Number(r.amount_brl) : undefined;
+        const amountBrl = basisMap.get(`rwa:${productKey}`)
+          ?? (r.amount_brl ? Number(r.amount_brl) : undefined);
         // Sem base histórica em reais, o rendimento vem da valorização do
         // token em dólar (valor hoje menos o principal aportado em USDC).
         const principalUsd = Number(r.amount_usdc || 0);
