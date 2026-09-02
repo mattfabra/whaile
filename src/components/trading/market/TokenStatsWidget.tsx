@@ -1,0 +1,151 @@
+import React, { useEffect, useMemo, useRef } from "react";
+import { ArrowUp, ArrowDown } from "lucide-react";
+import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+
+const svgWidth = 150;
+const svgHeight = 60;
+
+const generateSmoothPath = (points: number[], width: number, height: number) => {
+  if (!points || points.length < 2) return `M 0 ${height}`;
+
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const norm = (v: number) => (max === min ? 50 : ((v - min) / (max - min)) * 100);
+
+  const xStep = width / (points.length - 1);
+  const pathData = points.map((point, i) => {
+    const x = i * xStep;
+    const y = height - (norm(point) / 100) * (height * 0.8) - height * 0.1;
+    return [x, y] as const;
+  });
+
+  let path = `M ${pathData[0][0]} ${pathData[0][1]}`;
+  for (let i = 0; i < pathData.length - 1; i++) {
+    const [x1, y1] = pathData[i];
+    const [x2, y2] = pathData[i + 1];
+    const midX = (x1 + x2) / 2;
+    path += ` C ${midX},${y1} ${midX},${y2} ${x2},${y2}`;
+  }
+  return path;
+};
+
+interface TokenStatsWidgetProps {
+  symbol: string;
+}
+
+export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) => {
+  const { chartData } = useCryptoPriceChart(symbol, "7d");
+  const { getPriceBySymbol } = useCryptoPrices();
+  const { rate } = useUsdBrlRate();
+  const linePathRef = useRef<SVGPathElement>(null);
+  const areaPathRef = useRef<SVGPathElement>(null);
+
+  const info = getPriceBySymbol(symbol);
+  const priceUsd = info?.price || 0;
+  const priceBrl = priceUsd * (rate || 0);
+
+  const series = useMemo(() => {
+    const points = chartData.map((p) => p.price).filter((v) => Number.isFinite(v));
+    if (points.length > 1) {
+      const step = Math.max(1, Math.floor(points.length / 24));
+      return points.filter((_, i) => i % step === 0);
+    }
+    return [];
+  }, [chartData]);
+
+  const change = useMemo(() => {
+    if (series.length > 1) {
+      const first = series[0];
+      return first ? ((series[series.length - 1] - first) / first) * 100 : 0;
+    }
+    return info?.change24h || 0;
+  }, [series, info?.change24h]);
+
+  const linePath = useMemo(
+    () => generateSmoothPath(series.length > 1 ? series : [50, 50], svgWidth, svgHeight),
+    [series],
+  );
+
+  const areaPath = useMemo(() => {
+    if (!linePath.startsWith("M")) return "";
+    return `${linePath} L ${svgWidth} ${svgHeight} L 0 ${svgHeight} Z`;
+  }, [linePath]);
+
+  useEffect(() => {
+    const path = linePathRef.current;
+    const area = areaPathRef.current;
+    if (!path || !area) return;
+
+    const length = path.getTotalLength();
+    path.style.transition = "none";
+    path.style.strokeDasharray = `${length} ${length}`;
+    path.style.strokeDashoffset = String(length);
+    area.style.transition = "none";
+    area.style.opacity = "0";
+    path.getBoundingClientRect();
+    path.style.transition = "stroke-dashoffset 0.8s ease-in-out, stroke 0.5s ease";
+    path.style.strokeDashoffset = "0";
+    area.style.transition = "opacity 0.8s ease-in-out 0.2s, fill 0.5s ease";
+    area.style.opacity = "1";
+  }, [linePath]);
+
+  const isPositive = change >= 0;
+  const changeColorClass = isPositive ? "text-success" : "text-destructive";
+  const strokeColor = isPositive ? "hsl(var(--success))" : "hsl(var(--destructive))";
+  const gradientId = isPositive ? "tokenStatsUp" : "tokenStatsDown";
+
+  if (!symbol) return null;
+
+  return (
+    <div className="w-full rounded-3xl border border-border bg-card p-4 text-card-foreground sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex w-1/2 flex-col">
+          <div className="flex items-center text-sm text-muted-foreground">
+            <span>{symbol} · 7 dias</span>
+            <span className={`ml-2 flex items-center font-semibold ${changeColorClass}`}>
+              {Math.abs(change).toFixed(2)}%
+              {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+            {(rate ? priceBrl : priceUsd).toLocaleString("pt-BR", {
+              style: "currency",
+              currency: rate ? "BRL" : "USD",
+              minimumFractionDigits: 2,
+              maximumFractionDigits: priceUsd < 1 ? 4 : 2,
+            })}
+          </p>
+        </div>
+
+        <div className="h-16 w-1/2">
+          <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="h-full w-full" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="tokenStatsUp" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="hsl(var(--success))" stopOpacity={0.4} />
+                <stop offset="100%" stopColor="hsl(var(--success))" stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id="tokenStatsDown" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.4} />
+                <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <path ref={areaPathRef} d={areaPath} fill={`url(#${gradientId})`} />
+            <path
+              ref={linePathRef}
+              d={linePath}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default TokenStatsWidget;

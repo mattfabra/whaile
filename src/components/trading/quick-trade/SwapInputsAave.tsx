@@ -4,6 +4,8 @@ import { ChevronDown, ArrowUpDown } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { TokenPickerDrawer } from "./TokenPickerDrawer";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { TokenStatsWidget } from "@/components/trading/market/TokenStatsWidget";
 
 interface SwapInputsAaveProps {
   fromCrypto: string;
@@ -39,6 +41,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
 }) => {
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
   const { getTokenBySymbol } = useJupiterTokenList("", []);
+  const { rate: usdBrlRate } = useUsdBrlRate();
 
   const fromToken = getTokenBySymbol(fromCrypto);
   const toToken = getTokenBySymbol(toCrypto);
@@ -77,7 +80,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               <CryptoLogo symbol={fromCrypto || "?"} image={fromToken?.logoURI} size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1 truncate text-base font-medium text-foreground sm:text-lg">
-                  {fromToken?.name || fromCrypto || "Selecionar moeda"}
+                  {fromToken?.name || fromCrypto || "Selecionar moeda/ação"}
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div className="truncate text-xs text-muted-foreground sm:text-sm">
@@ -110,7 +113,6 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
                 inputMode="decimal"
                 value={amount}
                 onChange={handleInputChange}
-                placeholder="0"
                 aria-label="Valor a trocar"
                 className="absolute inset-0 z-20 w-full bg-transparent text-center text-4xl font-medium text-transparent caret-foreground outline-none sm:text-6xl"
               />
@@ -168,7 +170,10 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
                   >
                     <span>≈</span>
                     <span className="tabular-nums">
-                      {usdValue.toLocaleString("pt-BR", { style: "currency", currency: "USD" })}
+                      {(usdValue * (usdBrlRate || 0)).toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      })}
                     </span>
                     <ArrowUpDown size={14} />
                   </motion.div>
@@ -198,7 +203,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             <CryptoLogo symbol={toCrypto || "?"} image={toToken?.logoURI} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1 truncate text-base font-medium text-foreground sm:text-lg">
-                {toToken?.name || toCrypto || "Selecionar moeda"}
+                {toToken?.name || toCrypto || "Selecionar moeda/ação"}
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               </div>
               <div className="truncate text-xs text-muted-foreground sm:text-sm">
@@ -211,6 +216,8 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             {outputAmount.toLocaleString("pt-BR", { maximumFractionDigits: 6 })}
           </div>
         </div>
+
+        {toCrypto && <TokenStatsWidget symbol={toCrypto} />}
 
         <TokenPickerDrawer
           open={picking !== null}
