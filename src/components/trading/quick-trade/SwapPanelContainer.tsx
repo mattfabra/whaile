@@ -49,7 +49,7 @@ export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfir
           jupiterQuote={swapState.jupiterQuote}
           quoteError={swapState.quoteError}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 };
