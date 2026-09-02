@@ -1,0 +1,190 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Check, X, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
+import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
+import { XSTOCKS } from "@/config/xstocks";
+import {
+  getTradableXStockSymbols,
+  getXStockUsdPrice,
+} from "@/services/solana/xstockPriceCache";
+
+const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
+
+interface TokenOption {
+  symbol: string;
+  name: string;
+  address: string;
+  decimals: number;
+  logoURI?: string;
+}
+
+interface TokenPickerDrawerProps {
+  open: boolean;
+  side: "from" | "to";
+  selectedSymbol: string;
+  excludeSymbols?: string[];
+  onSelect: (symbol: string) => void;
+  onClose: () => void;
+}
+
+const formatAmount = (value: number) => {
+  if (!Number.isFinite(value) || value === 0) return "0";
+  if (value < 0.0001) return "<0,0001";
+  if (value < 1) return value.toFixed(4).replace(".", ",");
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+};
+
+export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
+  open,
+  side,
+  selectedSymbol,
+  excludeSymbols = [],
+  onSelect,
+  onClose,
+}) => {
+  const reduce = useReducedMotion();
+  const [search, setSearch] = useState("");
+  const [tradable, setTradable] = useState<Set<string>>(() => getTradableXStockSymbols());
+
+  const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(search, excludeSymbols);
+  const { getAssetBalance } = useOnchainAssets();
+
+  useEffect(() => {
+    if (!open) return;
+    ensureLoaded();
+    let cancelled = false;
+    (async () => {
+      await Promise.all(XSTOCKS.map((s) => getXStockUsdPrice(s.symbol).catch(() => 0)));
+      if (!cancelled) setTradable(getTradableXStockSymbols());
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, ensureLoaded]);
+
+  useEffect(() => {
+    if (!open) setSearch("");
+  }, [open]);
+
+  const options = useMemo<TokenOption[]>(() => {
+    const excludeSet = new Set(excludeSymbols.map((s) => s.toUpperCase()));
+    const bySymbol = new Map<string, TokenOption>();
+    for (const t of tokens) bySymbol.set(t.symbol.toUpperCase(), t);
+
+    for (const s of XSTOCKS) {
+      const key = s.symbol.toUpperCase();
+      if (!tradable.has(key) || excludeSet.has(key)) continue;
+      const existing = bySymbol.get(key);
+      bySymbol.set(key, {
+        symbol: s.symbol,
+        name: `${s.name} (Ação tokenizada)`,
+        address: s.mint,
+        decimals: s.decimals,
+        logoURI: existing?.logoURI || s.logoURI,
+      });
+    }
+
+    const q = search.trim().toLowerCase();
+    return Array.from(bySymbol.values()).filter(
+      (t) =>
+        !excludeSet.has(t.symbol.toUpperCase()) &&
+        (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)),
+    );
+  }, [tokens, tradable, excludeSymbols, search]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.button
+            type="button"
+            aria-label="Fechar seleção de moeda"
+            onClick={onClose}
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
+          />
+
+          <motion.div
+            initial={reduce ? false : { y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ duration: reduce ? 0.15 : 0.45, ease: EASE_DRAWER }}
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border border-border bg-card p-4 shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Selecionar moeda</p>
+                <p className="text-xs text-muted-foreground">
+                  {side === "from" ? "Moeda para pagar" : "Moeda para receber"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative mb-3">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar moeda ou ação"
+                className="pl-9"
+              />
+            </div>
+
+            <div className="max-h-[45vh] space-y-1 overflow-auto pr-1">
+              {isLoading && options.length === 0 ? (
+                <div className="space-y-2 p-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-12 animate-pulse rounded-2xl bg-muted" />
+                  ))}
+                </div>
+              ) : options.length === 0 ? (
+                <p className="p-6 text-center text-sm text-muted-foreground">
+                  Nenhuma moeda encontrada
+                </p>
+              ) : (
+                options.map((token) => {
+                  const selected = token.symbol.toUpperCase() === selectedSymbol.toUpperCase();
+                  const balance = getAssetBalance(token.symbol);
+                  return (
+                    <button
+                      key={token.address}
+                      type="button"
+                      onClick={() => {
+                        onSelect(token.symbol);
+                        onClose();
+                      }}
+                      className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3 text-left transition-colors hover:border-border hover:bg-muted/50"
+                    >
+                      <CryptoLogo symbol={token.symbol} image={token.logoURI} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <span className="font-semibold text-foreground">{token.symbol}</span>
+                        <p className="truncate text-xs text-muted-foreground">{token.name}</p>
+                      </div>
+                      {balance > 0 && (
+                        <span className="text-sm text-muted-foreground">{formatAmount(balance)}</span>
+                      )}
+                      {selected && <Check className="h-4 w-4 text-foreground" />}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+};
