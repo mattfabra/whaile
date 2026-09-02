@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SwapPanel } from "./quick-trade/SwapPanel";
-import { StocksPanel } from "./quick-trade/StocksPanel";
+import { TokenSearchPanel } from "./market/TokenSearchPanel";
 import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "./types";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
