@@ -1,8 +1,7 @@
 
-import React from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import React, { useMemo } from "react";
 import { useSwapPanelState } from "./useSwapPanelState";
-import { SwapInputs } from "./SwapInputs";
+import { SwapInputsAave } from "./SwapInputsAave";
 import { SwapActionSection } from "./SwapActionSection";
 import { TradeFormProps } from "../types";
 
@@ -13,19 +12,28 @@ interface SwapPanelContainerProps extends TradeFormProps {
 export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfirm, initialFromCrypto }) => {
   const swapState = useSwapPanelState(onConfirm, initialFromCrypto);
 
+  const usdValue = useMemo(() => {
+    const p = swapState.prices.find(
+      (x) => x.symbol.toUpperCase() === swapState.fromCrypto.toUpperCase(),
+    );
+    return (p?.price || 0) * swapState.parsedAmount;
+  }, [swapState.prices, swapState.fromCrypto, swapState.parsedAmount]);
+
   return (
-    <Card>
-      <CardContent className="p-4 space-y-4">
-        <SwapInputs
+    <div className="w-full">
+      <div className="space-y-4">
+        <SwapInputsAave
           fromCrypto={swapState.fromCrypto}
           toCrypto={swapState.toCrypto}
           amount={swapState.amount}
-          onFromCryptoChange={swapState.setFromCrypto}
-          onToCryptoChange={swapState.setToCrypto}
+          fromCryptoBalance={swapState.fromCryptoBalance}
+          usdValue={usdValue}
+          outputAmount={swapState.jupiterQuote?.outputAmount || 0}
           onAmountChange={swapState.handleAmountChange}
           onMaxClick={swapState.handleMaxClick}
           onSwitch={swapState.handleSwapCryptos}
-          fromCryptoBalance={swapState.fromCryptoBalance}
+          onFromCryptoChange={swapState.setFromCrypto}
+          onToCryptoChange={swapState.setToCrypto}
         />
         <SwapActionSection
           parsedAmount={swapState.parsedAmount}
