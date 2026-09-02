@@ -305,8 +305,10 @@ async function fetchPositions(
       const valueUsd = row.amountA * (prices[tokenASymbol] || prices[rawA] || 0)
         + row.amountB * (prices[tokenBSymbol] || prices[rawB] || 0);
       const valueBrl = valueUsd * usdBrl;
+      const investedBrlRow = basisMap.get(`liq:${row.pool}`) ?? Number(row.investedBrl || 0);
       return {
-        ...row, tokenASymbol, tokenBSymbol, valueUsd, valueBrl,
+        ...row, investedBrl: investedBrlRow, tokenASymbol, tokenBSymbol, valueUsd, valueBrl,
+
         lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
         // Caução (rent) NÃO entra no patrimônio: fica travada pela rede e não
         // aparece em exploradores como o Solscan. Contá-la inflava o total.
