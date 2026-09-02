@@ -12,7 +12,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hydratePositionBasis } from "@/lib/sync/positionBasisSync";
-import { emitPortfolioUpdate } from "@/utils/portfolioEvents";
 
 export const AccountSync = () => {
   const { user, profile, refreshProfile } = useAuth() as any;
@@ -55,7 +54,7 @@ export const AccountSync = () => {
     void (async () => {
       await hydratePositionBasis(address);
       // Recalcula os cards já com a base vinda do servidor.
-      emitPortfolioUpdate();
+      window.dispatchEvent(new CustomEvent("portfolio-updated"));
     })();
   }, [user?.id, address]);
 

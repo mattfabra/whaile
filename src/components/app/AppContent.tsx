@@ -14,6 +14,7 @@ import { AlfredVoiceMode } from "@/components/alfred/AlfredVoiceMode";
 import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
 import { WithdrawFundsListener } from "@/components/offramp/WithdrawFundsListener";
 import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPublisher";
+import { AccountSync } from "@/components/app/AccountSync";
 
 export const AppContent = () => {
   const navigate = useNavigate();
@@ -40,6 +41,7 @@ export const AppContent = () => {
       
       <NotificationListeners />
       <AlfredSnapshotPublisher />
+      <AccountSync />
       <div className="container mx-auto px-4 py-4">
         <TestnetBanner />
       </div>
