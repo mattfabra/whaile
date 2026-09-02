@@ -1752,6 +1752,39 @@ export type Database = {
         }
         Relationships: []
       }
+      wallet_position_basis: {
+        Row: {
+          asset_key: string
+          created_at: string
+          first_seen_at: string | null
+          id: string
+          invested_brl: number | null
+          started_at: string | null
+          updated_at: string
+          wallet_address: string
+        }
+        Insert: {
+          asset_key: string
+          created_at?: string
+          first_seen_at?: string | null
+          id?: string
+          invested_brl?: number | null
+          started_at?: string | null
+          updated_at?: string
+          wallet_address: string
+        }
+        Update: {
+          asset_key?: string
+          created_at?: string
+          first_seen_at?: string | null
+          id?: string
+          invested_brl?: number | null
+          started_at?: string | null
+          updated_at?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       whaile_fees: {
         Row: {
           created_at: string
@@ -1906,6 +1939,16 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: number
       }
+      claim_identity: {
+        Args: { _email: string; _wallet: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          preferences: Json
+          username: string
+          whatsapp_number: string
+        }[]
+      }
       claim_mining_rewards: {
         Args: { p_reward_ids: string[] }
         Returns: number
@@ -1970,6 +2013,7 @@ export type Database = {
       }
       get_user_voting_power: { Args: { p_user_id: string }; Returns: number }
       is_owner_wallet: { Args: { p_wallet: string }; Returns: boolean }
+      owns_wallet: { Args: { _wallet: string }; Returns: boolean }
       verify_wallet_ownership: {
         Args: {
           p_message: string
