@@ -1,3 +1,5 @@
+import { fetchUsdBrlRate } from "../fx.ts";
+
 // Monta o snapshot de ativos do usuário no SERVIDOR, para canais que não são
 // o site (WhatsApp, Telegram). Assim o Alfred enxerga saldo e posições em
 // qualquer canal, sem depender do front enviar o contexto.
@@ -63,32 +65,8 @@ async function fetchLstRates(): Promise<{ premium: number; classic: number }> {
   };
 }
 
-// USD/BRL com cascata de fontes. A AwesomeAPI responde 429 com frequência e,
-// quando isso acontecia, todo valor em reais virava R$ 0,00 no WhatsApp.
-async function fetchUsdBrl(): Promise<number> {
-  try {
-    const res = await fetch("https://economia.awesomeapi.com.br/last/USD-BRL", { signal: AbortSignal.timeout(4000) });
-    if (res.ok) {
-      const json = await res.json();
-      const rate = Number(json?.USDBRL?.bid || 0);
-      if (rate > 0) return rate;
-    } else {
-      console.warn("[serverSnapshot] AwesomeAPI USD/BRL não-OK:", res.status);
-    }
-  } catch (e) { console.warn("[serverSnapshot] AwesomeAPI falhou:", e); }
-
-  try {
-    const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(4000) });
-    if (res.ok) {
-      const json = await res.json();
-      const rate = Number(json?.rates?.BRL || 0);
-      if (rate > 0) return rate;
-    }
-  } catch (e) { console.warn("[serverSnapshot] open-er-api falhou:", e); }
-
-  console.error("[serverSnapshot] nenhuma fonte de USD/BRL respondeu");
-  return 0;
-}
+// Câmbio: fonte única compartilhada com morning-call e alfred-chat.
+const fetchUsdBrl = fetchUsdBrlRate;
 
 async function fetchMarketPrices(): Promise<{ prices: Prices; usdBrl: number }> {
   const key = Deno.env.get("CRYPTOCOMPARE_API_KEY");
