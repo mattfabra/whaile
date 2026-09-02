@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
+import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
@@ -118,6 +119,13 @@ QUEBRAS DE LINHA EM LISTAS (REGRA CRÍTICA — NUNCA VIOLE):
 - Entre o bloco de bullets e o parágrafo seguinte (ex.: total, pergunta final), também deixe UMA LINHA EM BRANCO (\n\n).
 - O separador " • " DENTRO de um item (ex.: "R$ 5,07 • rendimento +R$ 0,00") é permitido como divisor interno — mas o bullet que INICIA o item é sempre "•" no começo de uma linha nova.
 - Essa regra vale para QUALQUER lista: posições, tokens, preços, notícias, produtos, comparações.
+
+TEXTO DE MERCADO, NOTÍCIAS E ENSINO (REGRA CRÍTICA):
+- NUNCA responda em um único parágrafo corrido. Quebre em parágrafos curtos (2 a 3 linhas cada), separados por linha em branco.
+- Cotações: sempre em lista, um ativo por bullet, com o valor em **negrito** e a variação em 24h.
+- Notícias: um bullet por notícia, cada uma com a data entre colchetes e uma frase de por que importa. Nunca junte duas notícias no mesmo bullet.
+- Ensino/explicação: abertura de uma frase, depois bullets com os pontos, depois uma frase de fechamento aplicada ao caso do usuário.
+- Destaque em **negrito** apenas números-chave e nomes de produtos/ativos.
 
 EXEMPLO CORRETO (lista de posições — note a linha em branco entre cada bullet):
 Seus investimentos rendendo estão assim:
@@ -839,7 +847,7 @@ Para LISTAR posições de liquidez (usuário pede "minhas posições de liquidez
 Liste a partir do bloco POSIÇÕES ATIVAS (linhas começando com "- Liquidez"). Se não houver, diga: "Você não tem nenhuma posição de liquidez ativa no momento."
 
 CÁLCULO DE VALORES EM REAIS (OBRIGATÓRIO):
-- Cotação USD/BRL: usar o valor mais recente disponível (~5.70 como referência, mas usar valor real se possível)
+- Cotação USD/BRL: usar SEMPRE a cotação real informada no contexto desta conversa. NUNCA invente nem use um valor de referência de memória.
 - Preços dos tokens: SOL ~$170, ETH ~$1900, BTC ~$85000, USDC/USDT ~$1 (usar como referência)
 - Para liquidez quando o usuário informou reais: totalBRL = o valor EXATO pedido pelo usuário; amountBRL = número puro exato; NÃO recalcule.
 - Para swap: whaileFeeBRL = quantidade × preço_token_USD × 0.001 × cotação_BRL
@@ -1261,17 +1269,8 @@ async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
 }
 
 async function fetchUsdBrl(): Promise<string> {
-  try {
-    const res = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
-    if (!res.ok) return "";
-    const json = await res.json();
-    const rate = json?.USDBRL?.bid;
-    if (rate) return `\nCOTAÇÃO USD/BRL: R$ ${Number(rate).toFixed(2)}`;
-    return "";
-  } catch (e) {
-    console.error("USD/BRL fetch error:", e);
-    return "";
-  }
+  const rate = await fetchUsdBrlRate();
+  return rate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${rate.toFixed(2)}` : "";
 }
 
 // --- User Assets (real-time on-chain snapshot) ---
@@ -1995,34 +1994,8 @@ serve(async (req: Request) => {
 
     // Fetch USD/BRL rate as numeric (reused for assets context)
     // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
-    let usdBrlRate = 5.5;
-    let rateSource = "fallback-hardcoded";
-    try {
-      const rRes = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
-      if (rRes.ok) {
-        const rJson = await rRes.json();
-        if (rJson?.USDBRL?.bid) {
-          usdBrlRate = parseFloat(rJson.USDBRL.bid);
-          rateSource = "awesomeapi";
-        }
-      } else {
-        console.warn("AwesomeAPI USD/BRL não-OK:", rRes.status);
-      }
-    } catch (e) { console.error("usdBrl awesomeapi:", e); }
-
-    if (rateSource !== "awesomeapi") {
-      try {
-        const fb = await fetch("https://open.er-api.com/v6/latest/USD");
-        if (fb.ok) {
-          const fbJson = await fb.json();
-          const brl = fbJson?.rates?.BRL;
-          if (brl) {
-            usdBrlRate = Number(brl);
-            rateSource = "open-er-api";
-          }
-        }
-      } catch (e) { console.error("usdBrl open-er-api:", e); }
-    }
+    let usdBrlRate = await fetchUsdBrlRate();
+    let rateSource = usdBrlRate > 0 ? "fx-shared" : "indisponivel";
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
     // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
@@ -2089,16 +2062,18 @@ serve(async (req: Request) => {
     }
     if (isWhatsApp) {
       finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
-        "Voce esta respondendo via WhatsApp. Regras especiais:\n" +
-        "- Respostas CURTAS — maximo 5 linhas\n" +
-        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown). Use apenas *negrito*\n" +
+        "Voce esta respondendo via WhatsApp. O WhatsApp muda apenas a SINTAXE do texto, NUNCA a qualidade, a profundidade nem o conteudo da resposta.\n" +
+        "- PARIDADE TOTAL COM O SITE: a mesma pergunta feita no site e no WhatsApp deve receber a MESMA resposta em conteudo, analise, numeros, contexto e riqueza. Nada de versao resumida ou empobrecida\n" +
+        "- Para mercado, noticias, explicacoes e analises: escreva o texto completo, em paragrafos curtos separados por linha em branco, com bullets '•' quando houver 2+ itens e *negrito* nos termos-chave. Sem paredao de texto\n" +
+        "- Nao ha limite artificial de linhas. Seja objetivo, mas nunca corte informacao util. Respostas operacionais continuam curtas por natureza\n" +
+        "- Sintaxe do canal: sem headings (#), sem code blocks, sem links markdown, sem tabelas. Negrito e *assim* (um asterisco). Links vao em texto puro\n" +
         "- Voce tem as MESMAS capacidades do Alfred no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
+        "- Numeros de saldo, investido e rendimento vem do snapshot desta conversa e devem bater EXATAMENTE com os cards do site. Nunca recalcule nem arredonde por conta propria\n" +
         "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
         "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
         "- Se o usuario pedir alerta de preco, responda UMA frase curta e adicione no fim o JSON:\n" +
         '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
         "  direction: below (cair abaixo) ou above (subir acima). currency: BRL ou USD. Nada depois do JSON\n" +
-        "- Seja ainda mais direto e conciso que no chat web\n" +
         "\nRECURSOS EXCLUSIVOS DO WHATSAPP (use SEMPRE que o pedido se encaixar):\n" +
         "1) RECEBER CRIPTO / MEU ENDERECO: se o usuario pedir o endereco da carteira, QR code, ou 'como recebo cripto', escreva UMA frase curta e adicione no fim:\n" +
         '   {"type":"receive_address"}\n' +
