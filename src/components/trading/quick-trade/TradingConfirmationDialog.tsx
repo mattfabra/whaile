@@ -129,16 +129,14 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         // Confirmação rápida por polling, independente do confirmTransaction lento
         // do executeSwap. O primeiro que confirmar resolve o toast.
         const watchedToastId = progressToastId;
-        watchSignature(txSig)
-          .then((ok) => {
-            if (!ok || toastResolved) return;
-            toastResolved = true;
-            txToast.confirm(watchedToastId, txSig, 'Troca concluída');
-            window.dispatchEvent(new CustomEvent('portfolio-updated', {
-              detail: { timestamp: Date.now(), source: 'quick-trade-swap' },
-            }));
-          })
-          .catch(() => {});
+        watchSignature(txSig, ({ confirmed }) => {
+          if (!confirmed || toastResolved) return;
+          toastResolved = true;
+          txToast.confirm(watchedToastId, txSig, 'Troca concluída');
+          window.dispatchEvent(new CustomEvent('portfolio-updated', {
+            detail: { timestamp: Date.now(), source: 'quick-trade-swap' },
+          }));
+        });
         // Reset modal state and close immediately
         setIsExecuting(false);
         setExecutionStep('');
