@@ -151,6 +151,17 @@ export const Header = () => {
                   <Wallet className="h-3.5 w-3.5" />
                   Minha carteira
                 </Button>
+
+                <Button
+                  onClick={() => setWhatsappModalOpen(true)}
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1 text-xs"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                </Button>
+
               </>
             )}
 
