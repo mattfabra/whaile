@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Button } from "@/components/ui/button";
+import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info, Coins } from "lucide-react";
@@ -328,6 +329,11 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               disabled={isBusy}
               min="0"
               step="0.01"
+            />
+            <WalletBalanceHint
+              symbol="SOL"
+              className="mt-2"
+              onUseMax={(b) => setDepositAmount(String(Math.max(0, b - 0.01)))}
             />
           </div>
           {stakingSimulation && (
