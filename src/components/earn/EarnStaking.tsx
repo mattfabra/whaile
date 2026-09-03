@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info, Coins } from "lucide-react";
@@ -333,7 +334,17 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
             <WalletBalanceHint
               symbol="SOL"
               className="mt-2"
-              onUseMax={(b) => setDepositAmount(String(Math.max(0, b - 0.01)))}
+              onUseMax={(b) => {
+                const usable = b - 0.01;
+                if (usable <= 0) {
+                  toast.error("Saldo de SOL insuficiente", {
+                    description:
+                      "É preciso deixar cerca de 0,01 SOL na carteira para pagar a taxa de rede. Adicione mais SOL para fazer staking.",
+                  });
+                  return;
+                }
+                setDepositAmount(String(Number(usable.toFixed(6))));
+              }}
             />
           </div>
           {stakingSimulation && (

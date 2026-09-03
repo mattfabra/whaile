@@ -30,7 +30,7 @@ export const WalletBalanceHint: React.FC<WalletBalanceHintProps> = ({
       <span>
         Disponível na carteira: <span className="font-medium text-foreground">{formatted} {symbol}</span>
       </span>
-      {onUseMax && balance > 0 && (
+      {onUseMax && (
         <button
           type="button"
           onClick={() => onUseMax(balance)}

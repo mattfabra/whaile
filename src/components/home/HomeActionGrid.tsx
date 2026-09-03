@@ -76,7 +76,7 @@ export const HomeActionGrid: React.FC = () => {
       title: "Investir",
       value: "Rendimentos",
       description: "Staking, Liquidez e Renda Real para render com seus ativos",
-      path: "/earn",
+      path: "/earn?tab=staking",
       icon: PiggyBank,
     },
     {

@@ -28,10 +28,10 @@ function normalizeWalletError(error: any): Error {
     lower.includes('denied') ||
     lower.includes('user closed')
   ) {
-    return new Error('Operação cancelada. Toque em "Confirmar" no modal da carteira para concluir o resgate.');
+    return new Error('Operação cancelada pelo usuário.');
   }
   if (lower.includes('failed to connect to wallet') || lower.includes('not connected')) {
-    return new Error('Falha ao conectar com a carteira. Saia da conta e entre novamente, depois tente o resgate de novo.');
+    return new Error('Operação cancelada pelo usuário.');
   }
   if (lower.includes('insufficient')) {
     return new Error('Saldo insuficiente para cobrir a taxa da rede (~0.01 SOL).');
