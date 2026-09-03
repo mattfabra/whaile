@@ -365,11 +365,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             size="sm"
             colorVariant="ocean"
             theme="dark"
-            strength={0.3}
-            brightness={0.9}
-            saturation={0.9}
-            hueRange={15}
-            duration={5}
+            strength={0.6}
+            brightness={1.15}
+            saturation={1.1}
+            hueRange={25}
+            duration={3}
             borderRadius={9999}
           >
             <motion.div
@@ -409,11 +409,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             size="sm"
             colorVariant="ocean"
             theme="dark"
-            strength={0.3}
-            brightness={0.9}
-            saturation={0.9}
-            hueRange={15}
-            duration={5}
+            strength={0.6}
+            brightness={1.15}
+            saturation={1.1}
+            hueRange={25}
+            duration={3}
             borderRadius={12}
           >
             <motion.div
