@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { LogOut, Settings, Lock, Wallet, ExternalLink } from "lucide-react";
+import { LogOut, Settings, Lock, Wallet, ExternalLink, MessageCircle } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
@@ -9,6 +9,9 @@ import { UnlockModal } from "@/components/wallet/UnlockModal";
 import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { AddFundsButton } from "@/components/onramp/AddFundsButton";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useAuth } from "@/contexts/AuthContext";
+import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 import {
   DropdownMenu,
@@ -28,6 +31,9 @@ export const Header = () => {
 
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+  const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
+  const { profile } = useAuth();
+  const hasWhatsApp = !!profile?.whatsapp_number;
 
 
   // Ensure theme is applied whenever Header is rendered or route changes
@@ -151,6 +157,17 @@ export const Header = () => {
                   <Wallet className="h-3.5 w-3.5" />
                   Minha carteira
                 </Button>
+
+                <Button
+                  onClick={() => setWhatsappModalOpen(true)}
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1 text-xs"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                </Button>
+
               </>
             )}
 
@@ -170,6 +187,17 @@ export const Header = () => {
       {/* Panels */}
       <MyWalletPanel open={walletPanelOpen} onOpenChange={setWalletPanelOpen} />
       <UnlockModal open={unlockModalOpen} onOpenChange={setUnlockModalOpen} />
+      <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Conecte seu WhatsApp</DialogTitle>
+            <DialogDescription>
+              Fale com o Alfred e opere pela Whaile direto no WhatsApp.
+            </DialogDescription>
+          </DialogHeader>
+          <WhatsAppConnectCard withCard={false} />
+        </DialogContent>
+      </Dialog>
     </header>
   );
 };

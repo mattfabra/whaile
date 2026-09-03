@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 
 const TIMEOUT_MS = 90_000;
 
@@ -79,6 +80,7 @@ export const RwaInvestModal = ({
               onChange={(e) => setAmount(e.target.value)}
               disabled={busy}
             />
+            <WalletBalanceHint symbol="USDC" onUseMax={(b) => setAmount(String(b))} />
             {n > 0 && rate && (
               <p className="text-xs text-muted-foreground">
                 ≈ R$ {(n * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

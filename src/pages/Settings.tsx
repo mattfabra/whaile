@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
 import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
+import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
+
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -345,55 +347,8 @@ const Settings: React.FC = () => {
         </Card>
 
         {/* ── SEÇÃO 2: WHATSAPP ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <MessageCircle className="h-4 w-4" />
-              Conecte seu WhatsApp
-            </CardTitle>
-            <CardDescription>
-              Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {whatsappSaved ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-medium">+{whatsappSaved}</span>
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={handleDisconnectWhatsApp}
-                  disabled={savingWhatsApp}
-                  className="w-full"
-                >
-                  {savingWhatsApp ? "Desconectando..." : "Desconectar WhatsApp"}
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label htmlFor="whatsapp">Número com DDD</Label>
-                  <Input
-                    id="whatsapp"
-                    inputMode="tel"
-                    placeholder="(11) 99999-9999"
-                    value={whatsappInput}
-                    onChange={(e) => setWhatsappInput(e.target.value)}
-                  />
-                </div>
-                <Button
-                  onClick={handleConnectWhatsApp}
-                  disabled={!canConnect || savingWhatsApp}
-                  className="w-full"
-                >
-                  {savingWhatsApp ? "Conectando..." : "Conectar WhatsApp"}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <WhatsAppConnectCard />
+
 
 
 

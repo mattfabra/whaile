@@ -1,0 +1,189 @@
+import React, { useEffect, useState } from "react";
+import { MessageCircle, Phone } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { supabase } from "@/integrations/supabase/client";
+import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
+import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
+import { toast } from "sonner";
+
+interface WhatsAppConnectCardProps {
+  /** When false, renders the content without the Card chrome (for dialogs). */
+  withCard?: boolean;
+  onConnected?: () => void;
+}
+
+export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
+  withCard = true,
+  onConnected,
+}) => {
+  const { user, profile, refreshProfile } = useAuth();
+  const { externalAccount, privyAddress } = useUnifiedWallet();
+
+  const [whatsappInput, setWhatsappInput] = useState("");
+  const [whatsappSaved, setWhatsappSaved] = useState<string | null>(null);
+  const [savingWhatsApp, setSavingWhatsApp] = useState(false);
+
+  useEffect(() => {
+    const savedWa = profile?.whatsapp_number || null;
+    setWhatsappSaved(savedWa);
+    if (!savedWa) setWhatsappInput("");
+  }, [profile]);
+
+  const whatsappDigits = whatsappInput.replace(/\D/g, "");
+  const canConnect = whatsappDigits.length >= 10;
+
+  const handleConnectWhatsApp = async () => {
+    let userId = user?.id;
+    try {
+      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+      userId = ensuredProfile?.user_id ?? userId;
+    } catch (error) {
+      console.error("[WhatsAppConnectCard] Erro ao preparar sessão do Supabase:", error);
+    }
+
+    if (!userId) {
+      toast.error("Usuário não autenticado. Faça login novamente.");
+      return;
+    }
+
+    let formatted = whatsappDigits;
+    if (formatted.length < 10) {
+      toast.error("Digite um número de WhatsApp válido com DDD");
+      return;
+    }
+    if (!formatted.startsWith("55")) formatted = "55" + formatted;
+
+    setSavingWhatsApp(true);
+    try {
+      const activeWallet = privyAddress || externalAccount || null;
+      const { error: dbError } = await supabase
+        .from("profiles")
+        .update({
+          whatsapp_number: formatted,
+          ...(activeWallet ? { wallet_address: activeWallet } : {}),
+        } as any)
+        .eq("user_id", userId);
+
+      if (dbError) throw dbError;
+
+      try {
+        await supabase.functions.invoke("send-whatsapp", {
+          body: {
+            phone: formatted,
+            message: buildAlfredWelcomeMessage(profile?.display_name || profile?.username),
+            type: "verification",
+            userId,
+          },
+        });
+      } catch (sendErr) {
+        console.error("[WhatsAppConnectCard] Envio da mensagem falhou (não bloqueante):", sendErr);
+      }
+
+      setWhatsappSaved(formatted);
+      setWhatsappInput("");
+      await refreshProfile(userId);
+      toast.success("WhatsApp conectado com sucesso!");
+      onConnected?.();
+    } catch {
+      toast.error("Erro ao conectar WhatsApp");
+    } finally {
+      setSavingWhatsApp(false);
+    }
+  };
+
+  const handleDisconnectWhatsApp = async () => {
+    setSavingWhatsApp(true);
+    try {
+      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+      const userId = ensuredProfile?.user_id ?? user?.id;
+      if (!userId) {
+        toast.error("Não foi possível identificar seu usuário.");
+        return;
+      }
+
+      const { error: dbError } = await supabase
+        .from("profiles")
+        .update({ whatsapp_number: null } as any)
+        .eq("user_id", userId);
+
+      if (dbError) throw dbError;
+
+      setWhatsappSaved(null);
+      setWhatsappInput("");
+      await refreshProfile(userId);
+      toast.success("WhatsApp desconectado.");
+    } catch {
+      toast.error("Erro ao desconectar");
+    } finally {
+      setSavingWhatsApp(false);
+    }
+  };
+
+  const body = whatsappSaved ? (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 text-sm">
+        <Phone className="h-4 w-4 text-muted-foreground" />
+        <span className="font-medium">+{whatsappSaved}</span>
+      </div>
+      <Button
+        variant="outline"
+        onClick={handleDisconnectWhatsApp}
+        disabled={savingWhatsApp}
+        className="w-full"
+      >
+        {savingWhatsApp ? "Desconectando..." : "Desconectar WhatsApp"}
+      </Button>
+    </div>
+  ) : (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <Label htmlFor="whatsapp">Número com DDD</Label>
+        <Input
+          id="whatsapp"
+          inputMode="tel"
+          placeholder="(11) 99999-9999"
+          value={whatsappInput}
+          onChange={(e) => setWhatsappInput(e.target.value)}
+        />
+      </div>
+      <Button
+        onClick={handleConnectWhatsApp}
+        disabled={!canConnect || savingWhatsApp}
+        className="w-full"
+      >
+        {savingWhatsApp ? "Conectando..." : "Conectar WhatsApp"}
+      </Button>
+    </div>
+  );
+
+  if (!withCard) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
+        </p>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <MessageCircle className="h-4 w-4" />
+          Conecte seu WhatsApp
+        </CardTitle>
+        <CardDescription>
+          Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">{body}</CardContent>
+    </Card>
+  );
+};

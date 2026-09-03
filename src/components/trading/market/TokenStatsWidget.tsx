@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { getXStockUsdPrice, peekXStockUsdPrice } from "@/services/solana/xstockPriceCache";
 
 const svgWidth = 150;
 const svgHeight = 60;
@@ -39,16 +40,39 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
   const priceInfo = getPriceBySymbol(symbol);
-  const { chartData } = useCryptoPriceChart(symbol, "7d", {
-    basePrice: Number(priceInfo?.price) || 0,
-    change24h: Number(priceInfo?.change24h) || 0,
-  });
   const linePathRef = useRef<SVGPathElement>(null);
   const areaPathRef = useRef<SVGPathElement>(null);
 
   const info = priceInfo;
-  const priceUsd = Number(info?.price) || 0;
+  const feedPriceUsd = Number(info?.price) || 0;
+
+  // Fallback: tokens fora do feed principal (BONK, JUP, RAY, PYTH, HUMAN...)
+  // têm a cotação derivada de uma rota Jupiter token -> USDC.
+  const [fallbackUsd, setFallbackUsd] = useState<number>(() =>
+    symbol ? peekXStockUsdPrice(symbol) || 0 : 0,
+  );
+
+  useEffect(() => {
+    let alive = true;
+    if (!symbol || feedPriceUsd > 0) {
+      setFallbackUsd(0);
+      return;
+    }
+    setFallbackUsd(peekXStockUsdPrice(symbol) || 0);
+    getXStockUsdPrice(symbol)
+      .then((p) => { if (alive && Number.isFinite(p) && p > 0) setFallbackUsd(p); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [symbol, feedPriceUsd]);
+
+  const priceUsd = feedPriceUsd > 0 ? feedPriceUsd : fallbackUsd;
   const priceBrl = priceUsd * (rate || 0);
+
+  const { chartData } = useCryptoPriceChart(symbol, "7d", {
+    basePrice: priceUsd,
+    change24h: Number(priceInfo?.change24h) || 0,
+  });
+
 
   const series = useMemo(() => {
     const points = chartData.map((p) => Number(p.price)).filter((v) => Number.isFinite(v));

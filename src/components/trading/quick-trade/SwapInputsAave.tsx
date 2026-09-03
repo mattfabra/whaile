@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { ChevronDown, ArrowUpDown } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
@@ -40,7 +40,13 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
   onToCryptoChange,
 }) => {
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
-  const { getTokenBySymbol } = useJupiterTokenList("", []);
+  const { getTokenBySymbol, ensureLoaded } = useJupiterTokenList("", []);
+
+  // Garante que a lista da Jupiter esteja carregada para exibir os logos
+  // dos tokens selecionados, mesmo sem abrir o seletor.
+  useEffect(() => {
+    ensureLoaded();
+  }, [ensureLoaded]);
   const { rate: usdBrlRate } = useUsdBrlRate();
 
   const fromToken = getTokenBySymbol(fromCrypto);

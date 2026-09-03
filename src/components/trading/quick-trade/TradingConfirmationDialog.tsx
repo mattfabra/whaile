@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTransactionToast } from "@/hooks/useTransactionToast";
+import { watchSignature } from "@/utils/solanaConfirm";
 
 const EXECUTION_TIMEOUT_MS = 30000;
 const ALLOW_CLOSE_AFTER_MS = 15000;
@@ -122,6 +123,20 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         modalClosed = true;
         console.log(`✍️ [TradingDialog] Signature received (${txSig.slice(0, 8)}…), closing modal & switching to toast.`);
         progressToastId = txToast.start('Enviando à rede Solana');
+        // Feedback imediato: já mostra o link do Solscan enquanto a rede confirma.
+        txToast.sent(progressToastId, txSig);
+
+        // Confirmação rápida por polling, independente do confirmTransaction lento
+        // do executeSwap. O primeiro que confirmar resolve o toast.
+        const watchedToastId = progressToastId;
+        watchSignature(txSig, ({ confirmed }) => {
+          if (!confirmed || toastResolved) return;
+          toastResolved = true;
+          txToast.confirm(watchedToastId, txSig, 'Troca concluída');
+          window.dispatchEvent(new CustomEvent('portfolio-updated', {
+            detail: { timestamp: Date.now(), source: 'quick-trade-swap' },
+          }));
+        });
         // Reset modal state and close immediately
         setIsExecuting(false);
         setExecutionStep('');
@@ -157,8 +172,10 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         }));
 
         if (progressToastId !== null) {
-          txToast.confirm(progressToastId, result.txSignature, 'Troca concluída');
-          toastResolved = true;
+          if (!toastResolved) {
+            txToast.confirm(progressToastId, result.txSignature, 'Troca concluída');
+            toastResolved = true;
+          }
         } else {
           // Modal never closed via signature (edge case) — show success directly
           const txLink = result.txSignature ? `https://solscan.io/tx/${result.txSignature}` : '';
@@ -170,7 +187,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         onTradeComplete();
         if (!modalClosed) onClose();
       } else {
-        if (progressToastId !== null) {
+        if (progressToastId !== null && !toastResolved) {
           txToast.fail(progressToastId, result.error || 'Algo deu errado, tente novamente');
           toastResolved = true;
         } else {
@@ -182,7 +199,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       const msg = error.message?.includes('cancelada') || error.message?.includes('rejected')
         ? "Transação cancelada pelo usuário"
         : (error.message || "Algo deu errado, tente novamente");
-      if (progressToastId !== null) {
+      if (progressToastId !== null && !toastResolved) {
         txToast.fail(progressToastId, msg);
         toastResolved = true;
       } else {

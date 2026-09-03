@@ -24,6 +24,7 @@ import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/sol
 import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -412,6 +413,14 @@ export function KaminoLendingTab() {
                 step="any"
                 disabled={isDepositing}
               />
+              {depositModal && (
+                <WalletBalanceHint
+                  symbol={depositModal}
+                  onUseMax={(b) =>
+                    setDepositAmount(String(depositModal === 'SOL' ? Math.max(0, b - 0.01) : b))
+                  }
+                />
+              )}
               {depositAmount && parseFloat(depositAmount) > 0 && usdBrlRate && (
                 <p className="text-xs text-muted-foreground">
                   ≈ {formatBrl(parseFloat(depositAmount) * (prices[depositModal!] || 1) * (usdBrlRate || 5.5))}
