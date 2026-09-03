@@ -40,10 +40,6 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
   const priceInfo = getPriceBySymbol(symbol);
-  const { chartData } = useCryptoPriceChart(symbol, "7d", {
-    basePrice: Number(priceInfo?.price) || 0,
-    change24h: Number(priceInfo?.change24h) || 0,
-  });
   const linePathRef = useRef<SVGPathElement>(null);
   const areaPathRef = useRef<SVGPathElement>(null);
 
@@ -71,6 +67,12 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
 
   const priceUsd = feedPriceUsd > 0 ? feedPriceUsd : fallbackUsd;
   const priceBrl = priceUsd * (rate || 0);
+
+  const { chartData } = useCryptoPriceChart(symbol, "7d", {
+    basePrice: priceUsd,
+    change24h: Number(priceInfo?.change24h) || 0,
+  });
+
 
   const series = useMemo(() => {
     const points = chartData.map((p) => Number(p.price)).filter((v) => Number.isFinite(v));
