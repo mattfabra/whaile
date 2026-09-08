@@ -16,6 +16,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useNavigate } from 'react-router-dom';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
+import { recordPendingLending } from '@/lib/lending/pendingLendingLedger';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
 import { isValidSolanaAddress, sendSolTransfer, sendSplTransfer } from '@/services/solana/solanaTransferService';
@@ -840,6 +841,7 @@ export function useAlfredOperationExecutor() {
 
     if (!result.success) return { success: false, error: result.error || 'Depósito Kamino (Lending) falhou' };
 
+    try { recordPendingLending(address, token, amount); } catch (_) {}
     try {
       await supabase.from('rwa_investments').insert({
         wallet_address: address, asset: `KAMINO-LENDING-${token}`,
