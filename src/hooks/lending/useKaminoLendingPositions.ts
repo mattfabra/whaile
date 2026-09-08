@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchKaminoObligation, type KaminoObRow } from '@/services/solana/kaminoKtx';
 import { supabase } from '@/integrations/supabase/client';
+import { getPendingLendingByToken, clearPendingLending } from '@/lib/lending/pendingLendingLedger';
 
 /** Posição de lending com dados de rendimento real. */
 export interface KaminoLendingPosition extends KaminoObRow {
@@ -46,6 +47,21 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
           principalByToken.set(token, (principalByToken.get(token) || 0) + amount);
         }
       }
+
+      // Empréstimos recém enviados que o Kamino/banco ainda não refletem:
+      // servem de piso para o valor exibido, evitando queda temporária do
+      // Portfolio Value. Descartados assim que a posição real já cobre o valor.
+      const pending = getPendingLendingByToken(wallet);
+      for (const [token, amount] of pending) {
+        const onchain = obligation.deposits.find((d) => d.token === token)?.amount || 0;
+        const known = Math.max(principalByToken.get(token) || 0, onchain);
+        if (known >= amount - 1e-9) {
+          clearPendingLending(wallet, token);
+          continue;
+        }
+        principalByToken.set(token, amount);
+      }
+
 
       // On-chain positions com principal do DB como piso do valor exibido.
       const merged: KaminoLendingPosition[] = obligation.deposits
