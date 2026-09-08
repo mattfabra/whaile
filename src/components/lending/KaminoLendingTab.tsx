@@ -248,6 +248,7 @@ export function KaminoLendingTab() {
         // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
         // manter o somatório coerente com o valor efetivamente resgatado.
         clearPendingLending(address, withdrawModal);
+        reduceLendingBasis(address, withdrawModal, isAll ? 'all' : amount);
         try {
           if (isAll) {
             await supabase
