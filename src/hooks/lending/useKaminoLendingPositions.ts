@@ -104,7 +104,7 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         if (merged.some((m) => m.token === token)) continue;
         merged.push({
           token, mint: '', amount: principal, valueUsd: principal,
-          principal, earningsAmount: 0,
+          principal, earningsAmount: 0, principalKnown: true,
         });
       }
 
