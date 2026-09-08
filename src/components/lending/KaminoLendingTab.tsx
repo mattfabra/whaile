@@ -13,6 +13,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
 import { recordPendingLending, clearPendingLending } from '@/lib/lending/pendingLendingLedger';
+import { addLendingBasis, reduceLendingBasis } from '@/lib/lending/lendingBasisLedger';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 
@@ -100,6 +101,7 @@ export function KaminoLendingTab() {
       totalDeposited: p.amount,
       earningsAmount: p.earningsAmount,
       principal: p.principal,
+      principalKnown: p.principalKnown,
     }));
   const loadPositions = refreshPositions;
 
@@ -186,6 +188,7 @@ export function KaminoLendingTab() {
 
       if (result.success) {
         recordPendingLending(address, depositModal, amount);
+        addLendingBasis(address, depositModal, amount);
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,
           asset: `KAMINO-LENDING-${depositModal}`,
@@ -245,6 +248,7 @@ export function KaminoLendingTab() {
         // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
         // manter o somatório coerente com o valor efetivamente resgatado.
         clearPendingLending(address, withdrawModal);
+        reduceLendingBasis(address, withdrawModal, isAll ? 'all' : amount);
         try {
           if (isAll) {
             await supabase
@@ -372,7 +376,27 @@ export function KaminoLendingTab() {
                     </dd>
                   </div>
                 )}
+                {isActive && (
+                  <div className="flex items-center justify-between py-1.5">
+                    <dt className="text-muted-foreground">Já rendeu</dt>
+                    <dd className="font-semibold text-success">
+                      {position.principalKnown ? (
+                        <>
+                          +{position.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
+                          {usdBrlRate && (
+                            <span className="text-muted-foreground font-normal">
+                              {' '}(≈ {formatBrl(position.earningsAmount * priceUsd * brl)})
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground font-normal">Calculando</span>
+                      )}
+                    </dd>
+                  </div>
+                )}
               </dl>
+
 
               <div className="flex gap-2">
                 <Button

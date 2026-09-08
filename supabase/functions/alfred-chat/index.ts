@@ -1558,7 +1558,7 @@ async function buildUserAssetsContext(
         ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
         : "";
       posLines.push(
-        `- Empréstimo ativo (Kamino, supply ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
+        `- INVESTIMENTO — Emprestar (Kamino, ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
       );
     }
   }
@@ -1647,6 +1647,7 @@ DEFINIÇÕES DE SALDO (VALEM IGUAL NO SITE, WHATSAPP E QUALQUER CANAL):
 - Nunca recalcule esses três totais a partir das linhas individuais e nunca troque um pelo outro.
 
 Quando perguntar "meus investimentos", "como estão meus investimentos", "como está meu rendimento", "quanto rendi", "quanto ganhei até agora", "quanto de dinheiro rendi":
+0. As linhas que começam com "INVESTIMENTO — Emprestar (Kamino" SÃO investimentos ativos e DEVEM aparecer na lista, junto com staking, liquidez e Renda Real. Nunca omita um empréstimo ao Kamino ao responder "como estão meus investimentos" — chame o produto de "Emprestar (USDT)" ou "Emprestar (SOL)". Se o contexto não trouxer rendimento para essa linha, diga "rendimento sendo apurado" em vez de inventar ou zerar valores.
 1. Use SEMPRE os valores da seção "POSIÇÕES ATIVAS" e da linha "RENDIMENTO ACUMULADO TOTAL". Esses números vêm da MESMA fonte dos cards da aba Posições (Earn) — copie-os literalmente. Nunca invente números nem projete ganhos futuros como se fossem reais.
 1b. REGRA DURA: reproduza "investido", "vale hoje", "dias ativo" e "rendimento acumulado" exatamente como vieram no contexto, inclusive quando o rendimento for NEGATIVO (mostre com "-R$"). É proibido arredondar para R$ 0,00, zerar, omitir sinal ou recalcular por conta própria. Se o contexto diz "+R$ 7,1700", responda "+R$ 7,17" — nunca "+R$ 0,00".
 1c. Para staking, o rendimento correto é a variação entre o investido e o valor de hoje (o número do contexto), não o delta de SOL.

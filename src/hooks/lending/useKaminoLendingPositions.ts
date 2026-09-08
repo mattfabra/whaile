@@ -9,13 +9,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchKaminoObligation, type KaminoObRow } from '@/services/solana/kaminoKtx';
 import { supabase } from '@/integrations/supabase/client';
 import { getPendingLendingByToken, clearPendingLending } from '@/lib/lending/pendingLendingLedger';
+import { getLendingBasisByToken } from '@/lib/lending/lendingBasisLedger';
 
 /** Posição de lending com dados de rendimento real. */
 export interface KaminoLendingPosition extends KaminoObRow {
-  /** Principal registrado no DB (valor original depositado pelo usuário). */
+  /** Principal registrado (banco ou base local do aparelho). */
   principal: number;
   /** Rendimento REAL acumulado no token (on-chain - principal, floor 0). */
   earningsAmount: number;
+  /** true quando existe principal conhecido — sem isso, rendimento é desconhecido. */
+  principalKnown: boolean;
 }
 
 export function useKaminoLendingPositions(wallet: string | null | undefined) {
@@ -51,6 +54,15 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
       // Empréstimos recém enviados que o Kamino/banco ainda não refletem:
       // servem de piso para o valor exibido, evitando queda temporária do
       // Portfolio Value. Descartados assim que a posição real já cobre o valor.
+      // Base local do aparelho: principal registrado a cada depósito/resgate.
+      // Usada quando o banco não tem o registro, para o rendimento não ser
+      // calculado contra principal zero (o que mostraria o depósito inteiro
+      // como se fosse lucro).
+      for (const [token, basis] of getLendingBasisByToken(wallet)) {
+        if (!(basis > 0)) continue;
+        principalByToken.set(token, Math.max(principalByToken.get(token) || 0, basis));
+      }
+
       const pending = getPendingLendingByToken(wallet);
       for (const [token, amount] of pending) {
         const onchain = obligation.deposits.find((d) => d.token === token)?.amount || 0;
@@ -72,13 +84,16 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
           const scale = d.amount > 0 ? displayAmount / d.amount : 1;
           // Rendimento real: só quando on-chain já supera o principal.
           // Antes disso (slippage recovery) mostra 0 em vez de negativo.
-          const earningsAmount = Math.max(0, d.amount - principal);
+          // Sem principal conhecido não dá para afirmar rendimento: fica 0.
+          const principalKnown = principal > 0;
+          const earningsAmount = principalKnown ? Math.max(0, d.amount - principal) : 0;
           return {
             ...d,
             amount: displayAmount,
             valueUsd: d.valueUsd * scale,
             principal,
             earningsAmount,
+            principalKnown,
           };
         });
 
@@ -89,7 +104,7 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         if (merged.some((m) => m.token === token)) continue;
         merged.push({
           token, mint: '', amount: principal, valueUsd: principal,
-          principal, earningsAmount: 0,
+          principal, earningsAmount: 0, principalKnown: true,
         });
       }
 

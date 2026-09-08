@@ -72,7 +72,12 @@ export const MyLoansBlock: React.FC = () => {
                 <p className="text-xs text-muted-foreground truncate">
                   {fmt(d.amount, 6)} {d.token} • {apy.toFixed(1)}% a.a.
                 </p>
-                <p className="text-[11px] text-success mt-0.5">Resgatável a qualquer momento</p>
+                {d.principalKnown && d.earningsAmount > 0 && (
+                  <p className="text-[11px] text-success mt-0.5">
+                    Já rendeu +{fmt(d.earningsAmount, 6)} {d.token} ({fmtMoney(usdValue(d.token, d.earningsAmount))})
+                  </p>
+                )}
+                <p className="text-[11px] text-muted-foreground mt-0.5">Resgatável a qualquer momento</p>
               </div>
               <div className="text-right shrink-0 ml-3 flex items-center gap-2">
                 <div>
