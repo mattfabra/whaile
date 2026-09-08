@@ -13,6 +13,7 @@ import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPosit
 import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
+import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
@@ -26,6 +27,7 @@ export const MyLoansBlock: React.FC = () => {
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot } = useKaminoBorrowPositions(address);
   const [prices, setPrices] = useState<Record<string, number>>({});
+  const { rates: liveApy } = useLiveApyRates();
 
   useEffect(() => {
     fetchTokenPrices().then(setPrices).catch(() => {});
@@ -56,7 +58,7 @@ export const MyLoansBlock: React.FC = () => {
       </CardHeader>
       <CardContent className="space-y-2">
         {deposits.map((d) => {
-          const apy = SUPPLY_APY[d.token] ?? 0;
+          const apy = ({ USDC: liveApy.lending.usdc, USDT: liveApy.lending.usdt, SOL: liveApy.lending.sol } as Record<string, number>)[d.token] ?? 0;
           return (
             <div
               key={`lend-${d.token}`}

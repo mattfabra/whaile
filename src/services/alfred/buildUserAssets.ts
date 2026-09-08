@@ -6,6 +6,7 @@
  * dois canais consumirem ESTE builder, os números não podem divergir.
  */
 import type { UserAssetsSnapshot } from "@/services/alfred/alfredService";
+import { getLiveApyRates } from "@/hooks/useLiveApyRates";
 
 export interface BuildUserAssetsInput {
   walletStatus: UserAssetsSnapshot["walletStatus"];
