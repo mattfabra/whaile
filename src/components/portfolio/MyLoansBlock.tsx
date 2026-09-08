@@ -13,11 +13,12 @@ import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPosit
 import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
+import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
-const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+// APY exibido vem da mesma fonte ao vivo usada na tela "Emprestar".
 
 export const MyLoansBlock: React.FC = () => {
   const { address } = useUnifiedWallet();
@@ -26,6 +27,7 @@ export const MyLoansBlock: React.FC = () => {
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot } = useKaminoBorrowPositions(address);
   const [prices, setPrices] = useState<Record<string, number>>({});
+  const liveApy = useLiveApyRates();
 
   useEffect(() => {
     fetchTokenPrices().then(setPrices).catch(() => {});
@@ -56,7 +58,7 @@ export const MyLoansBlock: React.FC = () => {
       </CardHeader>
       <CardContent className="space-y-2">
         {deposits.map((d) => {
-          const apy = SUPPLY_APY[d.token] ?? 0;
+          const apy = ({ USDC: liveApy.lending.usdc, USDT: liveApy.lending.usdt, SOL: liveApy.lending.sol } as Record<string, number>)[d.token] ?? 0;
           return (
             <div
               key={`lend-${d.token}`}
@@ -68,7 +70,7 @@ export const MyLoansBlock: React.FC = () => {
               <div className="min-w-0">
                 <p className="font-medium text-sm">Emprestando {d.token}</p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {fmt(d.amount, 6)} {d.token} • {apy}% a.a.
+                  {fmt(d.amount, 6)} {d.token} • {apy.toFixed(1)}% a.a.
                 </p>
                 <p className="text-[11px] text-success mt-0.5">Resgatável a qualquer momento</p>
               </div>
