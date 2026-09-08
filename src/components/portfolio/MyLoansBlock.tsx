@@ -27,7 +27,7 @@ export const MyLoansBlock: React.FC = () => {
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot } = useKaminoBorrowPositions(address);
   const [prices, setPrices] = useState<Record<string, number>>({});
-  const { rates: liveApy } = useLiveApyRates();
+  const liveApy = useLiveApyRates();
 
   useEffect(() => {
     fetchTokenPrices().then(setPrices).catch(() => {});
@@ -70,7 +70,7 @@ export const MyLoansBlock: React.FC = () => {
               <div className="min-w-0">
                 <p className="font-medium text-sm">Emprestando {d.token}</p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {fmt(d.amount, 6)} {d.token} • {apy}% a.a.
+                  {fmt(d.amount, 6)} {d.token} • {apy.toFixed(1)}% a.a.
                 </p>
                 <p className="text-[11px] text-success mt-0.5">Resgatável a qualquer momento</p>
               </div>
