@@ -188,6 +188,7 @@ export function KaminoLendingTab() {
 
       if (result.success) {
         recordPendingLending(address, depositModal, amount);
+        addLendingBasis(address, depositModal, amount);
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,
           asset: `KAMINO-LENDING-${depositModal}`,
