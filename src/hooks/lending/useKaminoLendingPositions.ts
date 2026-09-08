@@ -54,6 +54,15 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
       // Empréstimos recém enviados que o Kamino/banco ainda não refletem:
       // servem de piso para o valor exibido, evitando queda temporária do
       // Portfolio Value. Descartados assim que a posição real já cobre o valor.
+      // Base local do aparelho: principal registrado a cada depósito/resgate.
+      // Usada quando o banco não tem o registro, para o rendimento não ser
+      // calculado contra principal zero (o que mostraria o depósito inteiro
+      // como se fosse lucro).
+      for (const [token, basis] of getLendingBasisByToken(wallet)) {
+        if (!(basis > 0)) continue;
+        principalByToken.set(token, Math.max(principalByToken.get(token) || 0, basis));
+      }
+
       const pending = getPendingLendingByToken(wallet);
       for (const [token, amount] of pending) {
         const onchain = obligation.deposits.find((d) => d.token === token)?.amount || 0;
