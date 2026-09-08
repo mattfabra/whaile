@@ -12,6 +12,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
+import { recordPendingLending, clearPendingLending } from '@/lib/lending/pendingLendingLedger';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 
@@ -184,6 +185,7 @@ export function KaminoLendingTab() {
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {
+        recordPendingLending(address, depositModal, amount);
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,
           asset: `KAMINO-LENDING-${depositModal}`,
@@ -242,6 +244,7 @@ export function KaminoLendingTab() {
         // Ajuste do principal no DB: se resgate total, apaga todas as linhas
         // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
         // manter o somatório coerente com o valor efetivamente resgatado.
+        clearPendingLending(address, withdrawModal);
         try {
           if (isAll) {
             await supabase
