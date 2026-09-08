@@ -101,6 +101,7 @@ export function KaminoLendingTab() {
       totalDeposited: p.amount,
       earningsAmount: p.earningsAmount,
       principal: p.principal,
+      principalKnown: p.principalKnown,
     }));
   const loadPositions = refreshPositions;
 
