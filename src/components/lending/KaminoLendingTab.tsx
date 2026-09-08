@@ -13,6 +13,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
 import { recordPendingLending, clearPendingLending } from '@/lib/lending/pendingLendingLedger';
+import { addLendingBasis, reduceLendingBasis } from '@/lib/lending/lendingBasisLedger';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 
