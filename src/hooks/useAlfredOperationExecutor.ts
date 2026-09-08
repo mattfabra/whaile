@@ -878,6 +878,9 @@ export function useAlfredOperationExecutor() {
     const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!result.success) return { success: false, error: result.error || 'Resgate Kamino falhou' };
 
+    try { reduceLendingBasis(address, token, amt === 'all' ? 'all' : Number(amt)); } catch (_) {}
+
+
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending-resgate' } }));
     return { success: true, txSignature: result.txSignature, outputSymbol: `${token} (Kamino)` };
   }, [address, signVersionedTx]);
