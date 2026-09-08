@@ -17,7 +17,7 @@ import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
-const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+// APY exibido vem da mesma fonte ao vivo usada na tela "Emprestar".
 
 export const MyLoansBlock: React.FC = () => {
   const { address } = useUnifiedWallet();

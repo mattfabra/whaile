@@ -24,7 +24,14 @@ export interface BuildUserAssetsInput {
 const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.5 };
 const FARMING_APY = 0; // Whaile não tem Farming — mantido por compatibilidade do tipo
 const LIQUIDITY_APY = 9;
-const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+// APY de lending: mesma fonte ao vivo da tela "Emprestar" (edge `apy-rates`),
+// com fallback igual ao do cliente para não divergir dos cards.
+let SUPPLY_APY: Record<string, number> = { USDC: 6.5, USDT: 6.5, SOL: 3.5 };
+void getLiveApyRates()
+  .then((r) => {
+    SUPPLY_APY = { USDC: r.lending.usdc, USDT: r.lending.usdt, SOL: r.lending.sol };
+  })
+  .catch(() => {});
 const BORROW_APY: Record<string, number> = { USDC: 11.3, USDT: 11.3, SOL: 6.1 };
 
 export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSnapshot {
