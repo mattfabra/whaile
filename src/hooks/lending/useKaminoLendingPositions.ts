@@ -9,13 +9,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchKaminoObligation, type KaminoObRow } from '@/services/solana/kaminoKtx';
 import { supabase } from '@/integrations/supabase/client';
 import { getPendingLendingByToken, clearPendingLending } from '@/lib/lending/pendingLendingLedger';
+import { getLendingBasisByToken } from '@/lib/lending/lendingBasisLedger';
 
 /** Posição de lending com dados de rendimento real. */
 export interface KaminoLendingPosition extends KaminoObRow {
-  /** Principal registrado no DB (valor original depositado pelo usuário). */
+  /** Principal registrado (banco ou base local do aparelho). */
   principal: number;
   /** Rendimento REAL acumulado no token (on-chain - principal, floor 0). */
   earningsAmount: number;
+  /** true quando existe principal conhecido — sem isso, rendimento é desconhecido. */
+  principalKnown: boolean;
 }
 
 export function useKaminoLendingPositions(wallet: string | null | undefined) {
