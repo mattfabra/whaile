@@ -84,13 +84,16 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
           const scale = d.amount > 0 ? displayAmount / d.amount : 1;
           // Rendimento real: só quando on-chain já supera o principal.
           // Antes disso (slippage recovery) mostra 0 em vez de negativo.
-          const earningsAmount = Math.max(0, d.amount - principal);
+          // Sem principal conhecido não dá para afirmar rendimento: fica 0.
+          const principalKnown = principal > 0;
+          const earningsAmount = principalKnown ? Math.max(0, d.amount - principal) : 0;
           return {
             ...d,
             amount: displayAmount,
             valueUsd: d.valueUsd * scale,
             principal,
             earningsAmount,
+            principalKnown,
           };
         });
 
