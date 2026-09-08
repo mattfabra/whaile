@@ -130,7 +130,9 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     .filter((d: any) => d.amount > 0)
     .map((d: any) => {
       const valueUsd = tokenUsd(d.token, d.amount);
-      const earningsAmount = d.earningsAmount || 0;
+      // Sem principal conhecido não existe rendimento apurável: 0 em vez de
+      // tratar o depósito inteiro como lucro.
+      const earningsAmount = d.principalKnown === false ? 0 : d.earningsAmount || 0;
       const earningsUsd = tokenUsd(d.token, earningsAmount);
       return {
         token: d.token,
