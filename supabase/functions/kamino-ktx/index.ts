@@ -448,7 +448,13 @@ async function handleMutating(
     // execução — evita sobrar poeira na posição após "Máximo".
     const value = match.amount * 1.001;
     const rounded = Math.ceil(value * factor) / factor;
-    numericFallback = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
+    // Só removemos zeros DEPOIS do ponto. O replace antigo (/0+$/) comia os
+    // zeros do inteiro também: "10.000000" virava "1" e o resgate saía 10x
+    // menor do que o pedido.
+    numericFallback = rounded
+      .toFixed(info.decimals)
+      .replace(/(\.\d*?)0+$/, '$1')
+      .replace(/\.$/, '');
     // Mantém "all" como valor primário: o Kamino KTX resolve o saldo exato
     // no momento da montagem da transação.
     amount = 'all';
