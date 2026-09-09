@@ -140,6 +140,36 @@ async function rpc(method: string, params: unknown[]): Promise<any> {
   }
 }
 
+// Posição de empréstimo no Kamino lida on-chain (mesma rota que o site usa).
+// Retorna null quando a leitura falha, para não apagar posição por engano.
+async function fetchKaminoDeposits(
+  wallet: string,
+): Promise<Array<{ token: string; amount: number; valueUsd: number }> | null> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(`${url}/functions/v1/kamino-ktx`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ action: "obligation", wallet }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json?.warning) return null;
+    if (!Array.isArray(json?.deposits)) return null;
+    return json.deposits.map((d: any) => ({
+      token: String(d?.token || "").toUpperCase(),
+      amount: Number(d?.amount || 0),
+      valueUsd: Number(d?.valueUsd || 0),
+    }));
+  } catch (e) {
+    console.warn("[serverSnapshot] leitura Kamino falhou:", e);
+    return null;
+  }
+}
+
 async function fetchOnchain(wallet: string) {
   const [balance, spl, spl2022] = await Promise.all([
     rpc("getBalance", [wallet]),
@@ -334,14 +364,57 @@ async function fetchPositions(
         };
 
       });
-    const lending = rwaRows.filter((r: any) => String(r.asset || "").startsWith("KAMINO-LENDING"));
-    if (lending.length) {
-      positions.lending = lending.map((r: any) => ({
-        token: String(r.asset).replace("KAMINO-LENDING-", "") || "USDC",
-        amount: Number(r.amount_usdc || 0),
-        valueUsd: Number(r.amount_usdc || 0),
-        valueBrl: Number(r.amount_usdc || 0) * usdBrl,
-      }));
+  }
+
+  // Empréstimos Kamino: a verdade é a posição on-chain (mesma leitura do site).
+  // O banco entra só como base de custo, para calcular o rendimento. Assim,
+  // depois de um resgate a posição some no WhatsApp na mesma hora.
+  {
+    const principalByToken = new Map<string, number>();
+    for (const r of rwaRows) {
+      const asset = String(r.asset || "");
+      if (!asset.startsWith("KAMINO-LENDING")) continue;
+      const token = asset.replace("KAMINO-LENDING-", "") || "USDC";
+      principalByToken.set(token, (principalByToken.get(token) || 0) + Number(r.amount_usdc || 0));
+    }
+
+    const onchain = await fetchKaminoDeposits(wallet);
+    if (onchain) {
+      const rows = onchain
+        .filter((d) => d.amount > 0)
+        .map((d) => {
+          const principal = Math.max(0, principalByToken.get(d.token) || 0);
+          const valueUsd = d.valueUsd > 0 ? d.valueUsd : d.amount * (prices[d.token] || 0);
+          const earningsAmount = principal > 0 ? Math.max(0, d.amount - principal) : 0;
+          const earningsUsd = principal > 0 ? Math.max(0, valueUsd - principal * (prices[d.token] || 1)) : 0;
+          return {
+            token: d.token,
+            amount: d.amount,
+            valueUsd,
+            valueBrl: valueUsd * usdBrl,
+            principal,
+            principalKnown: principal > 0,
+            earningsAmount,
+            earningsUsd,
+            earningsBrl: earningsUsd * usdBrl,
+          };
+        });
+      if (rows.length) positions.lending = rows;
+    } else if (principalByToken.size) {
+      // Sem leitura on-chain: cai para o principal do banco (nunca inventa rendimento).
+      positions.lending = [...principalByToken.entries()]
+        .filter(([, principal]) => principal > 0)
+        .map(([token, principal]) => ({
+          token,
+          amount: principal,
+          valueUsd: principal * (prices[token] || 1),
+          valueBrl: principal * (prices[token] || 1) * usdBrl,
+          principal,
+          principalKnown: true,
+          earningsAmount: 0,
+          earningsUsd: 0,
+          earningsBrl: 0,
+        }));
     }
   }
 
@@ -439,15 +512,9 @@ export async function buildServerSnapshot(
 
   try {
     const [onchain, market] = await Promise.all([fetchOnchain(walletAddress), fetchMarketPrices()]);
-    const [positions, latestPortfolioSnapshot] = await Promise.all([
-      fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl),
-      admin.from("portfolio_value_snapshots")
-        .select("total_value_usd, updated_at")
-        .eq("wallet_address", walletAddress)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
+    const positions = await fetchPositions(
+      admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl,
+    );
     const walletUsd = onchain.solBalance * (market.prices.SOL || 0)
       + onchain.tokens.reduce((sum, token) => sum + token.amount * (market.prices[token.symbol || ""] || 0), 0);
     const positionGroups = positions || {};
@@ -456,14 +523,11 @@ export async function buildServerSnapshot(
     const walletBrl = walletUsd * market.usdBrl;
     const positionsBrl = positionsUsd * market.usdBrl;
 
-    const calculatedTotalUsd = walletUsd + positionsUsd;
-    const savedTotalUsd = Number(latestPortfolioSnapshot?.data?.total_value_usd || 0);
-    const savedAt = new Date(latestPortfolioSnapshot?.data?.updated_at || 0).getTime();
-    // O snapshot escrito pela Home só é confiável enquanto está fresco (30 min).
-    // Antes usávamos 24h, o que fazia o WhatsApp responder um saldo antigo.
-    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 30 * 60 * 1000
-      ? savedTotalUsd
-      : calculatedTotalUsd;
+    // O total é SEMPRE carteira + posições calculadas agora. Antes ele podia vir
+    // de um total salvo pela Home (até 30 min atrás): depois de um resgate, a
+    // carteira e as posições eram recalculadas mas o total continuava o antigo,
+    // e a soma nem batia com as partes mostradas ao usuário.
+    const canonicalTotalUsd = walletUsd + positionsUsd;
 
     const hasFx = market.usdBrl > 0;
 
