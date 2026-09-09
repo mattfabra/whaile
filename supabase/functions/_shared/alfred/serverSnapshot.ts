@@ -334,14 +334,57 @@ async function fetchPositions(
         };
 
       });
-    const lending = rwaRows.filter((r: any) => String(r.asset || "").startsWith("KAMINO-LENDING"));
-    if (lending.length) {
-      positions.lending = lending.map((r: any) => ({
-        token: String(r.asset).replace("KAMINO-LENDING-", "") || "USDC",
-        amount: Number(r.amount_usdc || 0),
-        valueUsd: Number(r.amount_usdc || 0),
-        valueBrl: Number(r.amount_usdc || 0) * usdBrl,
-      }));
+  }
+
+  // Empréstimos Kamino: a verdade é a posição on-chain (mesma leitura do site).
+  // O banco entra só como base de custo, para calcular o rendimento. Assim,
+  // depois de um resgate a posição some no WhatsApp na mesma hora.
+  {
+    const principalByToken = new Map<string, number>();
+    for (const r of rwaRows) {
+      const asset = String(r.asset || "");
+      if (!asset.startsWith("KAMINO-LENDING")) continue;
+      const token = asset.replace("KAMINO-LENDING-", "") || "USDC";
+      principalByToken.set(token, (principalByToken.get(token) || 0) + Number(r.amount_usdc || 0));
+    }
+
+    const onchain = await fetchKaminoDeposits(wallet);
+    if (onchain) {
+      const rows = onchain
+        .filter((d) => d.amount > 0)
+        .map((d) => {
+          const principal = Math.max(0, principalByToken.get(d.token) || 0);
+          const valueUsd = d.valueUsd > 0 ? d.valueUsd : d.amount * (prices[d.token] || 0);
+          const earningsAmount = principal > 0 ? Math.max(0, d.amount - principal) : 0;
+          const earningsUsd = principal > 0 ? Math.max(0, valueUsd - principal * (prices[d.token] || 1)) : 0;
+          return {
+            token: d.token,
+            amount: d.amount,
+            valueUsd,
+            valueBrl: valueUsd * usdBrl,
+            principal,
+            principalKnown: principal > 0,
+            earningsAmount,
+            earningsUsd,
+            earningsBrl: earningsUsd * usdBrl,
+          };
+        });
+      if (rows.length) positions.lending = rows;
+    } else if (principalByToken.size) {
+      // Sem leitura on-chain: cai para o principal do banco (nunca inventa rendimento).
+      positions.lending = [...principalByToken.entries()]
+        .filter(([, principal]) => principal > 0)
+        .map(([token, principal]) => ({
+          token,
+          amount: principal,
+          valueUsd: principal * (prices[token] || 1),
+          valueBrl: principal * (prices[token] || 1) * usdBrl,
+          principal,
+          principalKnown: true,
+          earningsAmount: 0,
+          earningsUsd: 0,
+          earningsBrl: 0,
+        }));
     }
   }
 
