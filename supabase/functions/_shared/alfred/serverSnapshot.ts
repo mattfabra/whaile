@@ -140,6 +140,36 @@ async function rpc(method: string, params: unknown[]): Promise<any> {
   }
 }
 
+// Posição de empréstimo no Kamino lida on-chain (mesma rota que o site usa).
+// Retorna null quando a leitura falha, para não apagar posição por engano.
+async function fetchKaminoDeposits(
+  wallet: string,
+): Promise<Array<{ token: string; amount: number; valueUsd: number }> | null> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(`${url}/functions/v1/kamino-ktx`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ action: "obligation", wallet }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json?.warning) return null;
+    if (!Array.isArray(json?.deposits)) return null;
+    return json.deposits.map((d: any) => ({
+      token: String(d?.token || "").toUpperCase(),
+      amount: Number(d?.amount || 0),
+      valueUsd: Number(d?.valueUsd || 0),
+    }));
+  } catch (e) {
+    console.warn("[serverSnapshot] leitura Kamino falhou:", e);
+    return null;
+  }
+}
+
 async function fetchOnchain(wallet: string) {
   const [balance, spl, spl2022] = await Promise.all([
     rpc("getBalance", [wallet]),
