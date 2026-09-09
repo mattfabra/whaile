@@ -493,14 +493,11 @@ export async function buildServerSnapshot(
     const walletBrl = walletUsd * market.usdBrl;
     const positionsBrl = positionsUsd * market.usdBrl;
 
-    const calculatedTotalUsd = walletUsd + positionsUsd;
-    const savedTotalUsd = Number(latestPortfolioSnapshot?.data?.total_value_usd || 0);
-    const savedAt = new Date(latestPortfolioSnapshot?.data?.updated_at || 0).getTime();
-    // O snapshot escrito pela Home só é confiável enquanto está fresco (30 min).
-    // Antes usávamos 24h, o que fazia o WhatsApp responder um saldo antigo.
-    const canonicalTotalUsd = savedTotalUsd > 0 && Date.now() - savedAt < 30 * 60 * 1000
-      ? savedTotalUsd
-      : calculatedTotalUsd;
+    // O total é SEMPRE carteira + posições calculadas agora. Antes ele podia vir
+    // de um total salvo pela Home (até 30 min atrás): depois de um resgate, a
+    // carteira e as posições eram recalculadas mas o total continuava o antigo,
+    // e a soma nem batia com as partes mostradas ao usuário.
+    const canonicalTotalUsd = walletUsd + positionsUsd;
 
     const hasFx = market.usdBrl > 0;
 
