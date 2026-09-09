@@ -276,6 +276,24 @@ export function KaminoLendingTab() {
         setWithdrawIsAll(false);
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
         loadPositions();
+
+        // Resgate total: conferimos na própria Kamino se sobrou algum resto.
+        // Se sobrar, avisamos em vez de deixar o usuário achar que saiu tudo.
+        if (isAll) {
+          const token = withdrawModal;
+          setTimeout(async () => {
+            try {
+              const { fetchKaminoObligation } = await import('@/services/solana/kaminoKtx');
+              const ob = await fetchKaminoObligation(address!);
+              const left = ob.deposits.find((d) => d.token === token)?.amount || 0;
+              if (left > 0.01) {
+                toast.warning(`Ficou ${left.toFixed(4)} ${token} na posição`, {
+                  description: 'O protocolo não liberou tudo de uma vez. Faça um novo resgate para retirar o restante.',
+                });
+              }
+            } catch { /* silencioso */ }
+          }, 9000);
+        }
       } else {
         toast.error(result.error || 'Erro ao resgatar');
       }

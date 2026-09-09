@@ -711,6 +711,39 @@ export type Database = {
         }
         Relationships: []
       }
+      market_news_alerts: {
+        Row: {
+          created_at: string
+          id: string
+          news_key: string
+          sent_count: number
+          source: string | null
+          title: string
+          token_symbol: string
+          url: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          news_key: string
+          sent_count?: number
+          source?: string | null
+          title: string
+          token_symbol: string
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          news_key?: string
+          sent_count?: number
+          source?: string | null
+          title?: string
+          token_symbol?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
       mining_boosts: {
         Row: {
           boost_type: string
