@@ -207,6 +207,7 @@ async function processMarketMoves(admin: any, prices: Record<string, number>, br
       const message =
         `*Movimento forte no mercado*\n\n` +
         `${symbol} ${direction} ${Math.abs(movePct).toFixed(1)}% nas ultimas horas e esta em ${priceBRL}.\n\n` +
+        `Isto NAO e indicacao nem sugestao de investimento. Faca sua propria pesquisa.\n\n` +
         `Se quiser, eu te mostro como isso afeta a sua carteira — e so perguntar.`;
 
       for (const p of profiles || []) {
