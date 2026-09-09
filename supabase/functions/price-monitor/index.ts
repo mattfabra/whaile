@@ -232,6 +232,113 @@ async function processMarketMoves(admin: any, prices: Record<string, number>, br
 }
 
 
+// --- Avisos de noticias que mexem com o preco (BTC, ETH, SOL) ---
+// Fonte: busca de noticias (Tavily), incluindo posts do X/Twitter. Cada
+// noticia so e enviada uma vez (tabela market_news_alerts).
+const NEWS_MAX_USERS = 200;
+const NEWS_QUERY =
+  "breaking bitcoin news price impact ETF regulation golden cross all-time high crash rally";
+
+function newsKey(url: string, title: string): string {
+  const base = (url || title).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 120);
+  return base || title.slice(0, 60);
+}
+
+// deno-lint-ignore no-explicit-any
+async function processMarketNews(admin: any): Promise<number> {
+  const key = Deno.env.get("TAVILY_API_KEY");
+  if (!key) return 0;
+
+  let results: any[] = [];
+  try {
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        query: NEWS_QUERY,
+        topic: "news",
+        days: 1,
+        max_results: 5,
+        search_depth: "basic",
+        include_domains: ["x.com", "twitter.com", "coindesk.com", "cointelegraph.com", "theblock.co", "reuters.com"],
+      }),
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!res.ok) {
+      console.error("[price-monitor] Tavily falhou:", res.status, await res.text());
+      return 0;
+    }
+    const json = await res.json();
+    results = Array.isArray(json?.results) ? json.results : [];
+  } catch (e) {
+    console.error("[price-monitor] Tavily erro:", e);
+    return 0;
+  }
+
+  // Só noticias com peso real de mercado.
+  const RELEVANT = /(etf|sec\b|regula|fed\b|halving|golden cross|death cross|all-time high|record|crash|plunge|surge|rally|liquidat|hack|approv)/i;
+  const candidates = results
+    .filter((r) => RELEVANT.test(`${r?.title || ""} ${r?.content || ""}`))
+    .slice(0, 2);
+  if (!candidates.length) return 0;
+
+  let sent = 0;
+  for (const item of candidates) {
+    const title = String(item?.title || "").trim();
+    const url = String(item?.url || "").trim();
+    if (!title) continue;
+
+    const keyId = newsKey(url, title);
+    const { data: already } = await admin
+      .from("market_news_alerts")
+      .select("id")
+      .eq("news_key", keyId)
+      .maybeSingle();
+    if (already) continue;
+
+    const { data: prefs } = await admin
+      .from("alfred_preferences")
+      .select("user_id")
+      .eq("market_alerts_enabled", true)
+      .limit(NEWS_MAX_USERS);
+    const userIds = (prefs || []).map((p: any) => p.user_id);
+    if (!userIds.length) continue;
+
+    const { data: profiles } = await admin
+      .from("profiles")
+      .select("user_id, whatsapp_number")
+      .in("user_id", userIds);
+
+    const resumo = String(item?.content || "").replace(/\s+/g, " ").slice(0, 260);
+    const message =
+      `*Noticia que pode mexer no preco*\n\n${title}\n\n` +
+      (resumo ? `${resumo}\n\n` : "") +
+      (url ? `${url}\n\n` : "") +
+      `Isto NAO e indicacao nem sugestao de investimento. Faca sua propria pesquisa antes de decidir.\n\n` +
+      `Se quiser, eu explico o que isso significa para a sua carteira.`;
+
+    let delivered = 0;
+    for (const p of profiles || []) {
+      if (!p.whatsapp_number) continue;
+      await sendWhatsApp(p.whatsapp_number, message, p.user_id, "");
+      delivered++;
+    }
+
+    await admin.from("market_news_alerts").insert({
+      news_key: keyId,
+      token_symbol: /eth/i.test(title) ? "ETH" : /\bsol\b|solana/i.test(title) ? "SOL" : "BTC",
+      title,
+      url: url || null,
+      source: String(item?.url || "").includes("x.com") ? "X" : "news",
+      sent_count: delivered,
+    });
+
+    sent += delivered;
+  }
+
+  return sent;
+}
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
