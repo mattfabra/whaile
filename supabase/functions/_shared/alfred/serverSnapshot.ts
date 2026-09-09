@@ -482,15 +482,9 @@ export async function buildServerSnapshot(
 
   try {
     const [onchain, market] = await Promise.all([fetchOnchain(walletAddress), fetchMarketPrices()]);
-    const [positions, latestPortfolioSnapshot] = await Promise.all([
-      fetchPositions(admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl),
-      admin.from("portfolio_value_snapshots")
-        .select("total_value_usd, updated_at")
-        .eq("wallet_address", walletAddress)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
+    const positions = await fetchPositions(
+      admin, walletAddress, onchain.investmentBalances, market.prices, market.usdBrl,
+    );
     const walletUsd = onchain.solBalance * (market.prices.SOL || 0)
       + onchain.tokens.reduce((sum, token) => sum + token.amount * (market.prices[token.symbol || ""] || 0), 0);
     const positionGroups = positions || {};
