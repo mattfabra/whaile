@@ -127,13 +127,15 @@ export async function fetchKaminoObligation(wallet: string): Promise<KaminoOblig
       weightedLiqLtv: Number(data?.weightedLiqLtv || 0),
       healthFactor: data?.healthFactor == null ? null : Number(data.healthFactor),
       depositedUsdc: Number(data?.depositedUsdc || 0),
+      ok: true,
     };
   } catch (e) {
     console.warn('[KaminoKtx] obligation failed:', (e as Error).message);
     return {
       deposits: [], borrows: [], collateralValueUsd: 0, borrowedValueUsd: 0,
-      weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0,
+      weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0, ok: false,
     };
+
   }
 }
 

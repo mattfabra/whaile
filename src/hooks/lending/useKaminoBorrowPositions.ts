@@ -18,9 +18,10 @@ export interface BorrowSnapshot extends KaminoObligation {
 
 const EMPTY: BorrowSnapshot = {
   deposits: [], borrows: [], collateralValueUsd: 0, borrowedValueUsd: 0,
-  weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0,
+  weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0, ok: false,
   liquidationRisk: 'none',
 };
+
 
 function riskFor(hf: number | null): LiquidationRisk {
   if (hf == null) return 'none';
