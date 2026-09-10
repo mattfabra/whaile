@@ -399,10 +399,18 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         });
       }
 
-      setSolBalance(nextSolBalance);
       const finalTokens = Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount);
-      setTokens(finalTokens);
+      // Só troca o estado quando algo realmente mudou — assim as leituras de
+      // rotina não fazem a tela recalcular/piscar sem motivo.
+      setSolBalance((prev) => (prev === nextSolBalance ? prev : nextSolBalance));
+      setTokens((prev) => {
+        const same =
+          prev.length === finalTokens.length &&
+          prev.every((t, i) => t.mint === finalTokens[i].mint && t.amount === finalTokens[i].amount);
+        return same ? prev : finalTokens;
+      });
       setLastFetchedBalanceAddress(activeAddress);
+
       console.log('[UnifiedWallet] ✅ Balances loaded:', {
         sol: nextSolBalance,
         tokenCount: finalTokens.length,
