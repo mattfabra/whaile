@@ -84,7 +84,37 @@ export interface KaminoObligation {
   /** null when there are no active borrows */
   healthFactor: number | null;
   depositedUsdc: number; // legacy compat
+  /** false quando a leitura falhou (não confundir com "sem posição"). */
+  ok: boolean;
 }
+
+/**
+ * Aguarda a confirmação real da transação na rede.
+ * 'confirmed' = entrou e deu certo, 'failed' = entrou e falhou,
+ * 'missing' = nunca entrou na rede (expirou/foi descartada).
+ */
+async function waitForOnchainConfirmation(
+  signature: string,
+  timeoutMs: number,
+): Promise<'confirmed' | 'failed' | 'missing'> {
+  const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const { value } = await connection.getSignatureStatuses([signature], {
+        searchTransactionHistory: true,
+      });
+      const status = value?.[0];
+      if (status?.err) return 'failed';
+      if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
+        return 'confirmed';
+      }
+    } catch (_) { /* tenta de novo */ }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return 'missing';
+}
+
 
 export async function fetchKaminoObligation(wallet: string): Promise<KaminoObligation> {
   try {
