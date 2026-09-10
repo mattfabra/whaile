@@ -514,7 +514,11 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     privyAddress: effectivePrivyAddress,
     isPrivyConnected: authenticated && !!effectivePrivyAddress,
     isWalletReady: walletCanSign,
-    isBalanceReady: !!activeAddress && lastFetchedBalanceAddress === activeAddress && !isLoadingBalance,
+    // Pronto assim que os saldos desta carteira já foram carregados uma vez.
+    // Atualizações em segundo plano não voltam ao estado "carregando", para a
+    // tela não piscar a cada leitura.
+    isBalanceReady: !!activeAddress && lastFetchedBalanceAddress === activeAddress,
+
   };
 
   return (
