@@ -99,7 +99,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     }
 
     return result;
-  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, refreshKey]);
+  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices]);
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {
