@@ -1,0 +1,2 @@
+DELETE FROM public.rwa_investments
+WHERE tx_hash = 'T9t73dMPnw3HPu7tETPug1uv4CVrHf8hCePHohTUAMVK1bcs63uKUUp9k9Rzd7uyGQyrv4ekTAHRCxQ9ie6DHKe';
