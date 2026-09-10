@@ -298,7 +298,14 @@ export function KaminoLendingTab() {
         toast.error(result.error || 'Erro ao resgatar');
       }
     } catch (error: any) {
-      toast.error(error.message || 'Erro ao resgatar');
+      const raw = String(error?.message || '');
+      const noPosition = /obligation|not found|no deposit|reserve/i.test(raw);
+      toast.error(
+        noPosition
+          ? 'Não encontramos esta posição no protocolo para resgatar. Atualize a tela e tente de novo.'
+          : (raw || 'Erro ao resgatar'),
+      );
+
     } finally {
       setIsWithdrawing(false);
     }
