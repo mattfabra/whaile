@@ -40,6 +40,12 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
           .like('asset', 'KAMINO-LENDING-%'),
       ]);
 
+      // Leitura falhou: mantemos o que já estava na tela em vez de zerar.
+      if (!obligation.ok) return;
+
+      const onchainByToken = new Map<string, KaminoObRow>();
+      for (const d of obligation.deposits) onchainByToken.set(d.token, d);
+
       // Somatório do principal por token a partir do DB.
       const principalByToken = new Map<string, number>();
       if (!dbRes.error && Array.isArray(dbRes.data)) {
@@ -51,62 +57,61 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         }
       }
 
-      // Empréstimos recém enviados que o Kamino/banco ainda não refletem:
-      // servem de piso para o valor exibido, evitando queda temporária do
-      // Portfolio Value. Descartados assim que a posição real já cobre o valor.
       // Base local do aparelho: principal registrado a cada depósito/resgate.
       // Usada quando o banco não tem o registro, para o rendimento não ser
-      // calculado contra principal zero (o que mostraria o depósito inteiro
-      // como se fosse lucro).
+      // calculado contra principal zero.
       for (const [token, basis] of getLendingBasisByToken(wallet)) {
         if (!(basis > 0)) continue;
         principalByToken.set(token, Math.max(principalByToken.get(token) || 0, basis));
       }
 
+      // Empréstimos recém confirmados que o Kamino ainda não indexou: servem de
+      // piso temporário para o valor exibido. Descartados assim que a posição
+      // real já cobre o valor.
       const pending = getPendingLendingByToken(wallet);
       for (const [token, amount] of pending) {
-        const onchain = obligation.deposits.find((d) => d.token === token)?.amount || 0;
+        const onchain = onchainByToken.get(token)?.amount || 0;
         const known = Math.max(principalByToken.get(token) || 0, onchain);
-        if (known >= amount - 1e-9) {
+        if (onchain >= amount - 1e-9) {
           clearPendingLending(wallet, token);
           continue;
         }
-        principalByToken.set(token, amount);
+        principalByToken.set(token, Math.max(known, amount));
       }
 
+      const tokens = new Set<string>([
+        ...onchainByToken.keys(),
+        ...principalByToken.keys(),
+      ]);
 
-      // On-chain positions com principal do DB como piso do valor exibido.
-      const merged: KaminoLendingPosition[] = obligation.deposits
-        .filter((d) => d.amount > 0 || (principalByToken.get(d.token) || 0) > 0)
-        .map((d) => {
-          const principal = principalByToken.get(d.token) || 0;
-          const displayAmount = Math.max(d.amount, principal);
-          const scale = d.amount > 0 ? displayAmount / d.amount : 1;
-          // Rendimento real: só quando on-chain já supera o principal.
-          // Antes disso (slippage recovery) mostra 0 em vez de negativo.
-          // Sem principal conhecido não dá para afirmar rendimento: fica 0.
-          const principalKnown = principal > 0;
-          const earningsAmount = principalKnown ? Math.max(0, d.amount - principal) : 0;
-          return {
-            ...d,
-            amount: displayAmount,
-            valueUsd: d.valueUsd * scale,
-            principal,
-            earningsAmount,
-            principalKnown,
-          };
-        });
+      const merged: KaminoLendingPosition[] = [];
+      for (const token of tokens) {
+        const onchain = onchainByToken.get(token);
+        const onchainAmount = onchain?.amount || 0;
+        const principal = principalByToken.get(token) || 0;
 
-      // Se o DB tem principal para um token que a chain retornou 0/ausente,
-      // ainda exibimos como posição ativa (valor será só o principal).
-      for (const [token, principal] of principalByToken) {
-        if (principal <= 0) continue;
-        if (merged.some((m) => m.token === token)) continue;
+        // A verdade é a rede. Registro sem posição on-chain só é exibido
+        // enquanto houver depósito recém confirmado aguardando indexação —
+        // fora disso é resíduo e não pode inflar o patrimônio.
+        if (onchainAmount <= 0 && !pending.has(token)) continue;
+        if (onchainAmount <= 0 && principal <= 0) continue;
+
+        const displayAmount = Math.max(onchainAmount, principal);
+        const scale = onchainAmount > 0 ? displayAmount / onchainAmount : 1;
+        const principalKnown = principal > 0;
+        const earningsAmount = principalKnown ? Math.max(0, onchainAmount - principal) : 0;
+
         merged.push({
-          token, mint: '', amount: principal, valueUsd: principal,
-          principal, earningsAmount: 0, principalKnown: true,
+          token,
+          mint: onchain?.mint || '',
+          amount: displayAmount,
+          valueUsd: onchain ? onchain.valueUsd * scale : displayAmount,
+          principal,
+          earningsAmount,
+          principalKnown,
         });
       }
+
 
       setPositions(merged);
     } finally {
