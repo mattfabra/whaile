@@ -183,16 +183,14 @@ export async function sendSignedTx(
     console.error('[KaminoKtx] send error:', e);
     const msg = String(e?.message || '');
     if (sig && msg.includes('CONFIRM_TIMEOUT')) {
-      try {
-        const { value } = await new Connection(SOLANA_RPC_URL, 'confirmed').getSignatureStatuses([sig]);
-        const status = value?.[0];
-        if (status?.err) return { success: false, error: 'Transação falhou na rede.', txSignature: sig };
-        if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
-          return { success: true, txSignature: sig };
-        }
-      } catch (_) { /* ignore final status check */ }
-      return { success: false, error: `Transação enviada mas não confirmada em 30s. Verifique no Solscan: https://solscan.io/tx/${sig}`, txSignature: sig };
+      const confirmed = await waitForOnchainConfirmation(sig, 30_000);
+      if (confirmed === 'confirmed') return { success: true, txSignature: sig };
+      if (confirmed === 'failed') {
+        return { success: false, error: 'A transação foi rejeitada pela rede. Nada saiu da sua carteira.', txSignature: sig };
+      }
+      return { success: false, error: `A transação não foi confirmada pela rede. Nada saiu da sua carteira. Comprovante: https://solscan.io/tx/${sig}`, txSignature: sig };
     }
+
     if (msg.includes('custom program error: 0x1') && msg.includes('TokenkegQ')) {
       return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.', txSignature: sig };
     }
@@ -203,9 +201,21 @@ export async function sendSignedTx(
         txSignature: sig,
       };
     }
-    // If signature was already broadcast, surface it as success so the user
-    // gets a Solscan link instead of a confusing failure.
-    if (sig) return { success: true, txSignature: sig };
+    // A assinatura existir NÃO significa que a transação entrou na rede.
+    // Só declaramos sucesso após confirmação on-chain.
+    if (sig) {
+      const confirmed = await waitForOnchainConfirmation(sig, 45_000);
+      if (confirmed === 'confirmed') return { success: true, txSignature: sig };
+      if (confirmed === 'failed') {
+        return { success: false, error: 'A transação foi rejeitada pela rede. Nada saiu da sua carteira.', txSignature: sig };
+      }
+      return {
+        success: false,
+        error: `A transação não entrou na rede (expirou antes de ser processada). Nada saiu da sua carteira. Tente novamente. Comprovante: https://solscan.io/tx/${sig}`,
+        txSignature: sig,
+      };
+    }
     return { success: false, error: e?.message || 'Erro ao enviar transação' };
+
   }
 }
