@@ -429,6 +429,18 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       return { solBalance: nextSolBalance, tokens: finalTokens };
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
+      // Se a rede não responde duas vezes seguidas, liberamos a tela com um
+      // aviso. Antes disso o site ficava girando para sempre, sem explicação.
+      balanceFailures.current += 1;
+      if (balanceFailures.current >= 2) {
+        setLastFetchedBalanceAddress(activeAddress);
+        if (!balanceWarned.current) {
+          balanceWarned.current = true;
+          toast.error('Não conseguimos ler seus saldos agora', {
+            description: 'A conexão com a rede está indisponível. Os valores podem aparecer desatualizados até normalizar.',
+          });
+        }
+      }
       return null;
     } finally {
       setIsLoadingBalance(false);
