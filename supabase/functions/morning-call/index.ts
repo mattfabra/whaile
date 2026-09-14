@@ -253,11 +253,21 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) return fallback();
     const parsed = JSON.parse(match[0]);
-    const byIndex = new Map<number, string>();
+    const byIndex = new Map<number, { summary: string; titulo: string }>();
     for (const it of parsed?.items || []) {
-      byIndex.set(Number(it.i), String(it.summary || "").trim());
+      byIndex.set(Number(it.i), {
+        summary: String(it.summary || "").trim(),
+        titulo: String(it.titulo || "").trim(),
+      });
     }
-    return news.map((n, i) => ({ ...n, summary: byIndex.get(i) || n.content?.slice(0, 200) || "" }));
+    return news.map((n, i) => {
+      const got = byIndex.get(i);
+      return {
+        ...n,
+        title: got?.titulo || n.title,
+        summary: got?.summary || "",
+      };
+    });
   } catch (e) {
     console.error("[morning-call] AI summarize error:", e);
     return fallback();
