@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
+import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
 import { toast } from "sonner";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
