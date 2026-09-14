@@ -213,12 +213,17 @@ export function KaminoLendingTab() {
 
   const handleWithdraw = async () => {
     if (!address || !withdrawModal || !withdrawAmount) return;
-    const amount = parseFloat(withdrawAmount);
-    if (isNaN(amount) || amount <= 0) { toast.error('Valor inválido'); return; }
+    const requested = parseFloat(withdrawAmount);
+    if (isNaN(requested) || requested <= 0) { toast.error('Valor inválido'); return; }
 
     setIsWithdrawing(true);
     try {
       const position = positions.find(p => p.token === withdrawModal);
+      // Nunca pedimos à rede mais do que existe na posição: pedir a mais faz o
+      // protocolo recusar e o resgate ficar preso em "processando".
+      const amount = position
+        ? Math.min(requested, position.totalDeposited)
+        : requested;
       // Se o usuário pediu ~todo o saldo (>=99.5%), usamos 'all' on-chain para
       // evitar poeira por juros acumulados entre a leitura do saldo e a tx.
       const isAll = withdrawIsAll || (!!position && amount >= position.totalDeposited * 0.995);
