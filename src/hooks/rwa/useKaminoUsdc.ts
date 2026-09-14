@@ -16,6 +16,7 @@ import {
   buildKaminoDeposit,
   buildKaminoWithdraw,
   fetchKaminoObligation,
+  invalidateKaminoObligation,
   sendSignedTx,
 } from '@/services/solana/kaminoKtx';
 import { jupiterService } from '@/services/solana/jupiterService';
