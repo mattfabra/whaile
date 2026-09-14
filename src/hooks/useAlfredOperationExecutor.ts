@@ -18,6 +18,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { recordPendingLending } from '@/lib/lending/pendingLendingLedger';
 import { addLendingBasis, reduceLendingBasis } from '@/lib/lending/lendingBasisLedger';
+import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
 import { isValidSolanaAddress, sendSolTransfer, sendSplTransfer } from '@/services/solana/solanaTransferService';
@@ -128,6 +129,7 @@ export function useAlfredOperationExecutor() {
   const protectedProduct = useProtectedRwa();
   const goldProduct = usePaxgGold();
   const liquidityHook = useMeteoraLiquidity();
+  const { positions: kaminoLendingPositions } = useKaminoLendingPositions(address);
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
@@ -842,7 +844,8 @@ export function useAlfredOperationExecutor() {
 
     if (!result.success) return { success: false, error: result.error || 'Depósito Kamino (Lending) falhou' };
 
-    try { recordPendingLending(address, token, amount); addLendingBasis(address, token, amount); } catch (_) {}
+    const previousAmount = kaminoLendingPositions.find((position) => position.token === token)?.amount || 0;
+    try { recordPendingLending(address, token, amount, previousAmount); addLendingBasis(address, token, amount); } catch (_) {}
     try {
       await supabase.from('rwa_investments').insert({
         wallet_address: address, asset: `KAMINO-LENDING-${token}`,
@@ -852,7 +855,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending' } }));
     return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: `${token} (Kamino Lending)` };
-  }, [address, signVersionedTx, solBalance]);
+  }, [address, signVersionedTx, solBalance, kaminoLendingPositions]);
 
   // EMPRESTAR — RESGATE (lending withdraw)
   const executeEmprestarResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {

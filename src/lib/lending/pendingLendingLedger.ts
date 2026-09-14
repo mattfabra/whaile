@@ -17,6 +17,9 @@ const TTL_MS = 15 * 60 * 1000;
 interface Entry {
   wallet: string;
   token: string;
+  /** Total mínimo esperado na posição após o último aporte confirmado. */
+  target?: number;
+  /** Compatibilidade com registros antigos, que guardavam só o incremento. */
   amount: number;
   at: number;
 }
@@ -40,21 +43,27 @@ function writeAll(list: Entry[]) {
   }
 }
 
-/** Registra um empréstimo recém enviado (depósito no Kamino). */
-export function recordPendingLending(wallet: string, token: string, amount: number) {
+/** Registra o total esperado após um depósito confirmado no Kamino. */
+export function recordPendingLending(wallet: string, token: string, amount: number, baseline = 0) {
   if (!wallet || !token || !(amount > 0)) return;
+  const normalizedToken = token.toUpperCase();
   const list = readAll();
-  list.push({ wallet, token: token.toUpperCase(), amount, at: Date.now() });
-  writeAll(list);
+  const previous = list.find((entry) => entry.wallet === wallet && entry.token === normalizedToken);
+  const previousTarget = previous?.target ?? previous?.amount ?? 0;
+  const target = Math.max(baseline, previousTarget) + amount;
+  writeAll([
+    ...list.filter((entry) => !(entry.wallet === wallet && entry.token === normalizedToken)),
+    { wallet, token: normalizedToken, amount, target, at: Date.now() },
+  ]);
 }
 
-/** Soma pendente por token para a carteira informada. */
+/** Total mínimo esperado por token enquanto o Kamino termina de indexar. */
 export function getPendingLendingByToken(wallet: string): Map<string, number> {
   const map = new Map<string, number>();
   if (!wallet) return map;
   for (const e of readAll()) {
     if (e.wallet !== wallet) continue;
-    map.set(e.token, (map.get(e.token) || 0) + e.amount);
+    map.set(e.token, Math.max(map.get(e.token) || 0, e.target ?? e.amount));
   }
   return map;
 }
