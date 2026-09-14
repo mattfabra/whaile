@@ -110,7 +110,7 @@ async function waitForOnchainConfirmation(
         return 'confirmed';
       }
     } catch (_) { /* tenta de novo */ }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 1200));
   }
   return 'missing';
 }

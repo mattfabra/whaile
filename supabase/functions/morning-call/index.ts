@@ -215,6 +215,8 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
 
   try {
     const payload = news.map((n, i) => ({ i, title: n.title, content: n.content || "" }));
+    // Títulos chegam em inglês do buscador: a IA devolve também o título
+    // traduzido para o português, para a mensagem sair 100% em português.
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
