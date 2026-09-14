@@ -203,17 +203,8 @@ export async function sendSignedTx(
     sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
     // Notify caller immediately so UI can release "Processando" state.
     try { onSignature?.(sig); } catch (_) { /* ignore */ }
-    // Consulta rápida do status em paralelo à confirmação padrão: assim que a
-    // rede aceita, devolvemos o resultado, sem esperar o caminho lento.
-    const fastPoll = (async () => {
-      const state = await waitForOnchainConfirmation(sig!, 30_000);
-      if (state === 'confirmed') return { value: { err: null } } as any;
-      if (state === 'failed') return { value: { err: true } } as any;
-      throw new Error('CONFIRM_TIMEOUT');
-    })();
     const confirmation = await Promise.race([
       connection.confirmTransaction(sig, 'confirmed'),
-      fastPoll,
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('CONFIRM_TIMEOUT')), 30_000)),
     ]);
     if ((confirmation as any)?.value?.err) {

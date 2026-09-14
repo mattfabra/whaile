@@ -213,17 +213,12 @@ export function KaminoLendingTab() {
 
   const handleWithdraw = async () => {
     if (!address || !withdrawModal || !withdrawAmount) return;
-    const requested = parseFloat(withdrawAmount);
-    if (isNaN(requested) || requested <= 0) { toast.error('Valor inválido'); return; }
+    const amount = parseFloat(withdrawAmount);
+    if (isNaN(amount) || amount <= 0) { toast.error('Valor inválido'); return; }
 
     setIsWithdrawing(true);
     try {
       const position = positions.find(p => p.token === withdrawModal);
-      // Nunca pedimos à rede mais do que existe na posição: pedir a mais faz o
-      // protocolo recusar e o resgate ficar preso em "processando".
-      const amount = position
-        ? Math.min(requested, position.totalDeposited)
-        : requested;
       // Se o usuário pediu ~todo o saldo (>=99.5%), usamos 'all' on-chain para
       // evitar poeira por juros acumulados entre a leitura do saldo e a tx.
       const isAll = withdrawIsAll || (!!position && amount >= position.totalDeposited * 0.995);
@@ -410,21 +405,17 @@ export function KaminoLendingTab() {
                   <div className="flex items-center justify-between py-1.5">
                     <dt className="text-muted-foreground">Já rendeu</dt>
                     <dd className="font-semibold text-success">
-                      {!position.principalKnown ? (
-                        <span className="text-muted-foreground font-normal">Calculando</span>
-                      ) : position.earningsAmount <= 0 ? (
-                        <span className="text-muted-foreground font-normal">
-                          Rende por segundo, ainda sem valor visível
-                        </span>
-                      ) : (
+                      {position.principalKnown ? (
                         <>
-                          +{position.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 8 })} {token}
+                          +{position.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
                           {usdBrlRate && (
                             <span className="text-muted-foreground font-normal">
                               {' '}(≈ {formatBrl(position.earningsAmount * priceUsd * brl)})
                             </span>
                           )}
                         </>
+                      ) : (
+                        <span className="text-muted-foreground font-normal">Calculando</span>
                       )}
                     </dd>
                   </div>

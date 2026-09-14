@@ -267,15 +267,17 @@ const Settings: React.FC = () => {
         return;
       }
 
-      // Desligamento completo: limpa o número em todos os perfis do usuário e
-      // avisa no WhatsApp. Sem isso o Alfred continuava respondendo lá.
-      const { error: fnError } = await supabase.functions.invoke("whatsapp-disconnect");
-      if (fnError) throw fnError;
+      const { error: dbError } = await supabase
+        .from("profiles")
+        .update({ whatsapp_number: null } as any)
+        .eq("user_id", userId);
+
+      if (dbError) throw dbError;
 
       setWhatsappSaved(null);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp desconectado. Enviamos um aviso no seu WhatsApp.");
+      toast.success("WhatsApp desconectado.");
     } catch {
       toast.error("Erro ao desconectar");
     } finally {
