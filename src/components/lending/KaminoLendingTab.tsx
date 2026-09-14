@@ -219,10 +219,30 @@ export function KaminoLendingTab() {
     setIsWithdrawing(true);
     try {
       const position = positions.find(p => p.token === withdrawModal);
+
+      // Conferimos o saldo real no protocolo antes de montar a transação.
+      // Pedir mais do que existe faz o Kamino recusar e a tela ficava girando.
+      let onchainAmount = position?.totalDeposited ?? 0;
+      try {
+        const { fetchKaminoObligation } = await import('@/services/solana/kaminoKtx');
+        const ob = await fetchKaminoObligation(address);
+        if (ob.ok) {
+          onchainAmount = ob.deposits.find((d) => d.token === withdrawModal)?.amount ?? 0;
+        }
+      } catch { /* mantém o valor conhecido */ }
+
+      if (onchainAmount <= 0) {
+        toast.error('Não encontramos esta posição no protocolo para resgatar. Atualize a tela e tente de novo.');
+        setIsWithdrawing(false);
+        loadPositions();
+        return;
+      }
+
       // Se o usuário pediu ~todo o saldo (>=99.5%), usamos 'all' on-chain para
       // evitar poeira por juros acumulados entre a leitura do saldo e a tx.
-      const isAll = withdrawIsAll || (!!position && amount >= position.totalDeposited * 0.995);
-      const amountForTx: number | 'all' = isAll ? 'all' : amount;
+      const requested = Math.min(amount, onchainAmount);
+      const isAll = withdrawIsAll || requested >= onchainAmount * 0.995;
+      const amountForTx: number | 'all' = isAll ? 'all' : requested;
 
       if (position && address) {
         const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
@@ -248,7 +268,7 @@ export function KaminoLendingTab() {
         // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
         // manter o somatório coerente com o valor efetivamente resgatado.
         clearPendingLending(address, withdrawModal);
-        reduceLendingBasis(address, withdrawModal, isAll ? 'all' : amount);
+        reduceLendingBasis(address, withdrawModal, isAll ? 'all' : requested);
         try {
           if (isAll) {
             await supabase
@@ -262,15 +282,15 @@ export function KaminoLendingTab() {
               .insert({
                 wallet_address: address,
                 asset: `KAMINO-LENDING-${withdrawModal}`,
-                amount_usdc: -amount,
-                amount_usdy: -amount,
+                amount_usdc: -requested,
+                amount_usdy: -requested,
                 tx_hash: result.txSignature || null,
               });
           }
         } catch (e) {
           console.warn('[KaminoLending] falha ao ajustar principal no DB:', e);
         }
-        emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${amount} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
+        emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${isAll ? onchainAmount : requested} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setWithdrawModal(null);
         setWithdrawAmount('');
         setWithdrawIsAll(false);

@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
+import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
 import { toast } from "sonner";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
@@ -267,12 +268,7 @@ const Settings: React.FC = () => {
         return;
       }
 
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({ whatsapp_number: null } as any)
-        .eq("user_id", userId);
-
-      if (dbError) throw dbError;
+      await disconnectWhatsAppEverywhere(userId, whatsappSaved);
 
       setWhatsappSaved(null);
       setWhatsappInput("");

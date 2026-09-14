@@ -383,7 +383,9 @@ async function fetchPositions(
       const rows = onchain
         .filter((d) => d.amount > 0)
         .map((d) => {
-          const principal = Math.max(0, principalByToken.get(d.token) || 0);
+          // O principal nunca pode passar do que está na rede (registros
+          // duplicados no banco inflavam a posição e zeravam o rendimento).
+          const principal = Math.min(Math.max(0, principalByToken.get(d.token) || 0), d.amount);
           const valueUsd = d.valueUsd > 0 ? d.valueUsd : d.amount * (prices[d.token] || 0);
           const earningsAmount = principal > 0 ? Math.max(0, d.amount - principal) : 0;
           const earningsUsd = principal > 0 ? Math.max(0, valueUsd - principal * (prices[d.token] || 1)) : 0;
