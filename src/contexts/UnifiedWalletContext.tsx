@@ -414,6 +414,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         return same ? prev : finalTokens;
       });
       setLastFetchedBalanceAddress(activeAddress);
+      balanceFailures.current = 0;
+      balanceWarned.current = false;
+
 
       console.log('[UnifiedWallet] ✅ Balances loaded:', {
         sol: nextSolBalance,
