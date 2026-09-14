@@ -6,6 +6,7 @@ import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { toast } from 'sonner';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -228,6 +229,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [solBalance, setSolBalance] = useState(0);
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
   const [isLoadingBalance, setIsLoadingBalance] = useState(false);
+  // Controle de falhas seguidas na leitura de saldos (evita tela girando).
+  const balanceFailures = useRef(0);
+  const balanceWarned = useRef(false);
   const [lastFetchedBalanceAddress, setLastFetchedBalanceAddress] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
