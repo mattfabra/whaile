@@ -29,8 +29,13 @@ export interface KaminoWithdrawResult {
   error?: string;
 }
 
-/** Abaixo disso o resto vale menos que a taxa de rede — tratamos como zero. */
-const DUST: Record<string, number> = { USDC: 0.0001, USDT: 0.0001, SOL: 0.000005 };
+/**
+ * Só paramos quando a posição está zerada de verdade. O limite abaixo é a menor
+ * unidade representável do token (1 lamport / 1 unidade de 6 casas): abaixo
+ * disso não existe valor a resgatar. Nada é descartado — o que sobrar continua
+ * na posição do usuário e é resgatado na varredura seguinte.
+ */
+const DUST: Record<string, number> = { USDC: 1e-6, USDT: 1e-6, SOL: 1e-9 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -66,7 +71,7 @@ export async function executeKaminoWithdraw(params: {
   /** Tentativas extras de varredura do resto. */
   maxSweeps?: number;
 }): Promise<KaminoWithdrawResult> {
-  const { wallet, token, sign, onSignature, maxSweeps = 2 } = params;
+  const { wallet, token, sign, onSignature, maxSweeps = 3 } = params;
   const signatures: string[] = [];
 
   const before = await readOnchain(wallet, token);

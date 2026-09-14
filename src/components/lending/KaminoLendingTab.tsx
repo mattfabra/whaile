@@ -284,9 +284,9 @@ export function KaminoLendingTab() {
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
         loadPositions();
 
-        if (isAll && result.leftover > 0.01) {
-          toast.warning(`Ficou ${result.leftover.toFixed(4)} ${withdrawModal} na posição`, {
-            description: 'O protocolo não liberou tudo de uma vez. Faça um novo resgate para retirar o restante.',
+        if (isAll && result.leftover > 1e-6) {
+          toast.warning(`Ficou ${result.leftover.toFixed(6)} ${withdrawModal} na posição`, {
+            description: 'Esse valor continua seu, guardado na posição. Faça um novo resgate para retirá-lo.',
           });
         }
       } else {
