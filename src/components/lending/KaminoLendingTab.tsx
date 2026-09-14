@@ -220,31 +220,10 @@ export function KaminoLendingTab() {
     setIsWithdrawing(true);
     try {
       const position = positions.find(p => p.token === withdrawModal);
+      const { executeKaminoWithdraw } = await import('@/services/solana/kaminoWithdrawAll');
 
-      // Conferimos o saldo real no protocolo antes de montar a transação.
-      // Pedir mais do que existe faz o Kamino recusar e a tela ficava girando.
-      let onchainAmount = position?.totalDeposited ?? 0;
-      try {
-        const { fetchKaminoObligation, invalidateKaminoObligation } = await import('@/services/solana/kaminoKtx');
-        invalidateKaminoObligation(address);
-        const ob = await fetchKaminoObligation(address);
-        if (ob.ok) {
-          onchainAmount = ob.deposits.find((d) => d.token === withdrawModal)?.amount ?? 0;
-        }
-      } catch { /* mantém o valor conhecido */ }
-
-      if (onchainAmount <= 0) {
-        toast.error('Não encontramos esta posição no protocolo para resgatar. Atualize a tela e tente de novo.');
-        setIsWithdrawing(false);
-        loadPositions();
-        return;
-      }
-
-      // Se o usuário pediu ~todo o saldo (>=99.5%), usamos 'all' on-chain para
-      // evitar poeira por juros acumulados entre a leitura do saldo e a tx.
-      const requested = Math.min(amount, onchainAmount);
-      const isAll = withdrawIsAll || requested >= onchainAmount * 0.995;
-      const amountForTx: number | 'all' = isAll ? 'all' : requested;
+      const knownAmount = position?.totalDeposited ?? amount;
+      const isAllRequested = withdrawIsAll || amount >= knownAmount * 0.995;
 
       if (position && address) {
         const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
@@ -261,9 +240,15 @@ export function KaminoLendingTab() {
         }
       }
 
-      const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amountForTx as any);
-      const signedTx = await signVersionedTx(tx, address);
-      const result = await sendKaminoLendingTransaction(signedTx);
+      const result = await executeKaminoWithdraw({
+        wallet: address,
+        token: withdrawModal,
+        amount: isAllRequested ? 'all' : amount,
+        sign: (tx) => signVersionedTx(tx, address),
+      });
+
+      const isAll = isAllRequested;
+      const requested = Math.min(amount, result.onchainBefore || amount);
 
       if (result.success) {
         // Ajuste do principal no DB: se resgate total, apaga todas as linhas
@@ -292,30 +277,17 @@ export function KaminoLendingTab() {
         } catch (e) {
           console.warn('[KaminoLending] falha ao ajustar principal no DB:', e);
         }
-        emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${isAll ? onchainAmount : requested} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
+        emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${isAll ? result.onchainBefore : requested} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setWithdrawModal(null);
         setWithdrawAmount('');
         setWithdrawIsAll(false);
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
         loadPositions();
 
-        // Resgate total: conferimos na própria Kamino se sobrou algum resto.
-        // Se sobrar, avisamos em vez de deixar o usuário achar que saiu tudo.
-        if (isAll) {
-          const token = withdrawModal;
-          setTimeout(async () => {
-            try {
-              const { fetchKaminoObligation, invalidateKaminoObligation } = await import('@/services/solana/kaminoKtx');
-              invalidateKaminoObligation(address!);
-              const ob = await fetchKaminoObligation(address!);
-              const left = ob.deposits.find((d) => d.token === token)?.amount || 0;
-              if (left > 0.01) {
-                toast.warning(`Ficou ${left.toFixed(4)} ${token} na posição`, {
-                  description: 'O protocolo não liberou tudo de uma vez. Faça um novo resgate para retirar o restante.',
-                });
-              }
-            } catch { /* silencioso */ }
-          }, 9000);
+        if (isAll && result.leftover > 0.01) {
+          toast.warning(`Ficou ${result.leftover.toFixed(4)} ${withdrawModal} na posição`, {
+            description: 'O protocolo não liberou tudo de uma vez. Faça um novo resgate para retirar o restante.',
+          });
         }
       } else {
         toast.error(result.error || 'Erro ao resgatar');
