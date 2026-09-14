@@ -65,18 +65,19 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         principalByToken.set(token, Math.max(principalByToken.get(token) || 0, basis));
       }
 
-      // Empréstimos recém confirmados que o Kamino ainda não indexou: servem de
-      // piso temporário para o valor exibido. Descartados assim que a posição
-      // real já cobre o valor.
+      // Empréstimos recém confirmados que o Kamino ainda não indexou servem de
+      // piso temporário. O pendente guarda o NOVO aporte, enquanto `principal`
+      // guarda a posição acumulada. Portanto, a confirmação precisa comparar a
+      // rede com o principal total esperado — comparar com apenas o novo aporte
+      // apagava cedo demais o pendente quando já existia uma posição anterior.
       const pending = getPendingLendingByToken(wallet);
-      for (const [token, amount] of pending) {
+      for (const [token] of pending) {
         const onchain = onchainByToken.get(token)?.amount || 0;
-        const known = Math.max(principalByToken.get(token) || 0, onchain);
-        if (onchain >= amount - 1e-9) {
+        const expectedPrincipal = principalByToken.get(token) || 0;
+        if (expectedPrincipal > 0 && onchain >= expectedPrincipal - 1e-9) {
           clearPendingLending(wallet, token);
           continue;
         }
-        principalByToken.set(token, Math.max(known, amount));
       }
 
       const tokens = new Set<string>([
@@ -90,16 +91,20 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         const onchainAmount = onchain?.amount || 0;
         const principal = principalByToken.get(token) || 0;
 
+        const hasPendingDeposit = pending.has(token);
+
         // A verdade é a rede. Registro sem posição on-chain só é exibido
         // enquanto houver depósito recém confirmado aguardando indexação —
         // fora disso é resíduo e não pode inflar o patrimônio.
-        if (onchainAmount <= 0 && !pending.has(token)) continue;
+        if (onchainAmount <= 0 && !hasPendingDeposit) continue;
         if (onchainAmount <= 0 && principal <= 0) continue;
 
-        // O valor exibido é SEMPRE o que está na rede. Registros locais/DB só
-        // servem de piso enquanto o depósito recém confirmado não é indexado.
-        const pendingFloor = onchainAmount <= 0 ? (pending.get(token) || 0) : 0;
-        const displayAmount = onchainAmount > 0 ? onchainAmount : pendingFloor;
+        // Durante a janela de indexação, o principal acumulado é o valor mínimo
+        // esperado da posição. Isso mantém a transferência neutra no patrimônio:
+        // o token sai da carteira e entra na posição Kamino pelo mesmo valor.
+        // Assim que a rede alcançar esse total, ela volta a ser a única fonte.
+        const pendingFloor = hasPendingDeposit ? principal : 0;
+        const displayAmount = Math.max(onchainAmount, pendingFloor);
         const scale = 1;
         // Principal nunca pode ultrapassar o que existe na rede, senão o
         // rendimento fica negativo (zerado) ou o patrimônio infla.
