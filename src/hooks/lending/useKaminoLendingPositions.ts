@@ -111,8 +111,10 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
           token,
           mint: onchain?.mint || '',
           amount: displayAmount,
-          valueUsd: onchain ? onchain.valueUsd * scale : displayAmount,
-          principal,
+          valueUsd: onchain && onchainAmount > 0
+            ? onchain.valueUsd * (displayAmount / onchainAmount) * scale
+            : displayAmount,
+          principal: basis,
           earningsAmount,
           principalKnown,
         });
