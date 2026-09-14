@@ -187,7 +187,8 @@ export function KaminoLendingTab() {
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {
-        recordPendingLending(address, depositModal, amount);
+        const previousPosition = positions.find((position) => position.token === depositModal);
+        recordPendingLending(address, depositModal, amount, previousPosition?.totalDeposited || 0);
         addLendingBasis(address, depositModal, amount);
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,

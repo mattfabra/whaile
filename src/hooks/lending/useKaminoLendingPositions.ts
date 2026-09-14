@@ -66,16 +66,13 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
       }
 
       // Empréstimos recém confirmados que o Kamino ainda não indexou servem de
-      // piso temporário. O pendente guarda o NOVO aporte, enquanto `principal`
-      // guarda a posição acumulada. Portanto, a confirmação precisa comparar a
-      // rede com o principal total esperado — comparar com apenas o novo aporte
-      // apagava cedo demais o pendente quando já existia uma posição anterior.
+      // piso temporário. Cada pendente guarda o total esperado após o aporte.
       const pending = getPendingLendingByToken(wallet);
-      for (const [token] of pending) {
+      for (const [token, expectedTotal] of pending) {
         const onchain = onchainByToken.get(token)?.amount || 0;
-        const expectedPrincipal = principalByToken.get(token) || 0;
-        if (expectedPrincipal > 0 && onchain >= expectedPrincipal - 1e-9) {
+        if (onchain >= expectedTotal - 1e-9) {
           clearPendingLending(wallet, token);
+          pending.delete(token);
           continue;
         }
       }
@@ -103,7 +100,7 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         // esperado da posição. Isso mantém a transferência neutra no patrimônio:
         // o token sai da carteira e entra na posição Kamino pelo mesmo valor.
         // Assim que a rede alcançar esse total, ela volta a ser a única fonte.
-        const pendingFloor = hasPendingDeposit ? principal : 0;
+        const pendingFloor = hasPendingDeposit ? (pending.get(token) || 0) : 0;
         const displayAmount = Math.max(onchainAmount, pendingFloor);
         const scale = 1;
         // Principal nunca pode ultrapassar o que existe na rede, senão o
