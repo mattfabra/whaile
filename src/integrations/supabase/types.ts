@@ -1989,6 +1989,7 @@ export type Database = {
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
       cleanup_old_monitoring_metrics: { Args: never; Returns: undefined }
       consume_auth_nonce: { Args: { p_nonce: string }; Returns: boolean }
+      disconnect_whatsapp: { Args: never; Returns: string }
       execute_governance_proposal: {
         Args: { p_proposal_id: string }
         Returns: boolean
