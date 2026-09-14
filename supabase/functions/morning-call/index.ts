@@ -206,11 +206,9 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
 async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
   if (!news.length) return news;
   const apiKey = Deno.env.get("LOVABLE_API_KEY");
-  const fallback = () =>
-    news.map((n) => ({
-      ...n,
-      summary: n.content ? n.content.replace(/\s+/g, " ").trim().slice(0, 220) : "",
-    }));
+  // Sem tradução disponível não repetimos o trecho original (inglês): a
+  // mensagem do WhatsApp precisa ficar inteira em português.
+  const fallback = () => news.map((n) => ({ ...n, summary: "" }));
   if (!apiKey) return fallback();
 
   try {
