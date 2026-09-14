@@ -106,12 +106,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         return;
       }
 
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({ whatsapp_number: null } as any)
-        .eq("user_id", userId);
-
-      if (dbError) throw dbError;
+      await disconnectWhatsAppEverywhere(userId, whatsappSaved);
 
       setWhatsappSaved(null);
       setWhatsappInput("");
