@@ -410,17 +410,21 @@ export function KaminoLendingTab() {
                   <div className="flex items-center justify-between py-1.5">
                     <dt className="text-muted-foreground">Já rendeu</dt>
                     <dd className="font-semibold text-success">
-                      {position.principalKnown ? (
+                      {!position.principalKnown ? (
+                        <span className="text-muted-foreground font-normal">Calculando</span>
+                      ) : position.earningsAmount <= 0 ? (
+                        <span className="text-muted-foreground font-normal">
+                          Rende por segundo, ainda sem valor visível
+                        </span>
+                      ) : (
                         <>
-                          +{position.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
+                          +{position.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 8 })} {token}
                           {usdBrlRate && (
                             <span className="text-muted-foreground font-normal">
                               {' '}(≈ {formatBrl(position.earningsAmount * priceUsd * brl)})
                             </span>
                           )}
                         </>
-                      ) : (
-                        <span className="text-muted-foreground font-normal">Calculando</span>
                       )}
                     </dd>
                   </div>
