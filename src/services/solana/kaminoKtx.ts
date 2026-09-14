@@ -152,6 +152,10 @@ export function invalidateKaminoObligation(wallet?: string) {
   else obligationCache.clear();
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('portfolio-updated', () => invalidateKaminoObligation());
+}
+
 async function fetchKaminoObligationRaw(wallet: string): Promise<KaminoObligation> {
   try {
     const data = await callKaminoKtx<any>('obligation', { wallet }, 1);
