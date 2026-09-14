@@ -1,0 +1,134 @@
+/**
+ * Resgate Kamino com varredura de resto.
+ *
+ * Ao resgatar "tudo"/"máximo", o Kamino resolve o saldo no momento em que a
+ * transação é montada. Entre a montagem e a execução os juros continuam
+ * pingando, então sempre sobrava uma poeira na posição. Aqui repetimos o
+ * resgate total até a posição ficar realmente zerada (ou até o resto ficar
+ * abaixo do custo de rede), de forma compartilhada por tela, Alfred e WhatsApp.
+ */
+import { PublicKey, VersionedTransaction } from '@solana/web3.js';
+import {
+  buildKaminoWithdraw,
+  sendSignedTx,
+  fetchKaminoObligation,
+  invalidateKaminoObligation,
+} from './kaminoKtx';
+
+export type SignFn = (tx: VersionedTransaction) => Promise<VersionedTransaction>;
+
+export interface KaminoWithdrawResult {
+  success: boolean;
+  txSignature?: string;
+  /** Assinaturas de todas as passadas (a principal + as varreduras). */
+  signatures: string[];
+  /** Quanto ficou na posição após a última leitura on-chain. */
+  leftover: number;
+  /** Quanto havia na posição antes do resgate (leitura on-chain). */
+  onchainBefore: number;
+  error?: string;
+}
+
+/** Abaixo disso o resto vale menos que a taxa de rede — tratamos como zero. */
+const DUST: Record<string, number> = { USDC: 0.0001, USDT: 0.0001, SOL: 0.000005 };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function readOnchain(wallet: string, token: string): Promise<number | null> {
+  invalidateKaminoObligation(wallet);
+  const ob = await fetchKaminoObligation(wallet);
+  if (!ob.ok) return null;
+  return ob.deposits.find((d) => d.token === token)?.amount ?? 0;
+}
+
+async function withdrawOnce(
+  wallet: string,
+  token: string,
+  amount: number | 'all',
+  sign: SignFn,
+  onSignature?: (sig: string) => void,
+): Promise<{ success: boolean; txSignature?: string; error?: string }> {
+  const tx = await buildKaminoWithdraw(new PublicKey(wallet), amount, token);
+  const signed = await sign(tx);
+  return sendSignedTx(signed, onSignature);
+}
+
+/**
+ * Executa o resgate. Com `amount === 'all'` (ou pedido >= 99,5% do saldo),
+ * repete o resgate total até sobrar apenas poeira.
+ */
+export async function executeKaminoWithdraw(params: {
+  wallet: string;
+  token: string;
+  amount: number | 'all';
+  sign: SignFn;
+  onSignature?: (sig: string) => void;
+  /** Tentativas extras de varredura do resto. */
+  maxSweeps?: number;
+}): Promise<KaminoWithdrawResult> {
+  const { wallet, token, sign, onSignature, maxSweeps = 2 } = params;
+  const signatures: string[] = [];
+
+  const before = await readOnchain(wallet, token);
+  const onchainBefore = before ?? 0;
+
+  if (before !== null && before <= 0) {
+    return {
+      success: false,
+      signatures,
+      leftover: 0,
+      onchainBefore: 0,
+      error: 'Não encontramos esta posição no protocolo para resgatar. Atualize a tela e tente de novo.',
+    };
+  }
+
+  const dust = DUST[token] ?? 0.0001;
+  const isAll =
+    params.amount === 'all' ||
+    (before !== null && typeof params.amount === 'number' && params.amount >= before * 0.995);
+
+  const first = await withdrawOnce(
+    wallet,
+    token,
+    isAll ? 'all' : Math.min(params.amount as number, before ?? (params.amount as number)),
+    sign,
+    onSignature,
+  );
+  if (!first.success) {
+    return {
+      success: false,
+      signatures,
+      leftover: onchainBefore,
+      onchainBefore,
+      error: first.error || 'Erro ao resgatar',
+    };
+  }
+  if (first.txSignature) signatures.push(first.txSignature);
+
+  if (!isAll) {
+    return { success: true, txSignature: first.txSignature, signatures, leftover: -1, onchainBefore };
+  }
+
+  // Varredura: confere o resto e resgata de novo enquanto sobrar algo relevante.
+  let leftover = 0;
+  for (let sweep = 0; sweep <= maxSweeps; sweep++) {
+    await sleep(sweep === 0 ? 3500 : 3000);
+    const left = await readOnchain(wallet, token);
+    if (left === null) continue;
+    leftover = left;
+    if (left <= dust) return { success: true, txSignature: first.txSignature, signatures, leftover: left, onchainBefore };
+    if (sweep === maxSweeps) break;
+
+    try {
+      const again = await withdrawOnce(wallet, token, 'all', sign);
+      if (again.success && again.txSignature) signatures.push(again.txSignature);
+    } catch (e) {
+      console.warn('[KaminoWithdraw] varredura do resto falhou:', (e as Error)?.message);
+      break;
+    }
+  }
+
+  const finalLeft = await readOnchain(wallet, token);
+  if (finalLeft !== null) leftover = finalLeft;
+  return { success: true, txSignature: first.txSignature, signatures, leftover, onchainBefore };
+}
