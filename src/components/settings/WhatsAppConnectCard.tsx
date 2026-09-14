@@ -9,6 +9,7 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
+import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
 import { toast } from "sonner";
 
 interface WhatsAppConnectCardProps {
