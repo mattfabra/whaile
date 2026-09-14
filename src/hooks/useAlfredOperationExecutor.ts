@@ -876,9 +876,15 @@ export function useAlfredOperationExecutor() {
       /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|posi[cç][aã]o|resgat[ae]\s+(?:toda|tudo|completo|integral|posi[cç][aã]o))\b/i.test(haystack);
     const amt: number | 'all' = fullWithdraw ? 'all' : amount;
 
-    const tx = await buildKaminoWithdraw(new PublicKey(address), amt, token);
-    const signedTx = await signVersionedTx(tx, address);
-    const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
+    // Resgate compartilhado: quando é "tudo/máximo", varre o resto até zerar.
+    const { executeKaminoWithdraw } = await import('@/services/solana/kaminoWithdrawAll');
+    const result = await executeKaminoWithdraw({
+      wallet: address,
+      token,
+      amount: amt,
+      sign: (tx) => signVersionedTx(tx, address),
+      onSignature: (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} },
+    });
     if (!result.success) return { success: false, error: result.error || 'Resgate Kamino falhou' };
 
     try { reduceLendingBasis(address, token, amt === 'all' ? 'all' : Number(amt)); } catch (_) {}
