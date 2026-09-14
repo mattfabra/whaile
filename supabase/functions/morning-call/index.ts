@@ -228,12 +228,14 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
             role: "system",
             content:
               "Você é um concierge de investimentos brasileiro escrevendo para investidores iniciantes. " +
+              "TUDO deve estar em português do Brasil, inclusive o título: traduza o título original para " +
+              "português de forma natural e curta, nunca deixe nada em inglês. " +
               "Para cada notícia, escreva de 2 a 3 frases práticas e orientadas ao investidor, em português, " +
               "sem emoji, sem travessão, sem jargão. Não se limite a resumir o fato: diga o que a notícia significa, " +
               "como ela pode afetar os mercados (cripto, dólar, bolsa) e qual o impacto ou ponto de atenção " +
               "para quem está investindo agora. Seja específico e nunca dê recomendação de compra ou venda. " +
               "Responda APENAS um JSON no formato " +
-              '{"items":[{"i":0,"summary":"..."}]}',
+              '{"items":[{"i":0,"titulo":"...","summary":"..."}]}',
 
           },
           { role: "user", content: JSON.stringify(payload) },
@@ -249,11 +251,18 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) return fallback();
     const parsed = JSON.parse(match[0]);
-    const byIndex = new Map<number, string>();
+    const byIndex = new Map<number, { titulo: string; summary: string }>();
     for (const it of parsed?.items || []) {
-      byIndex.set(Number(it.i), String(it.summary || "").trim());
+      byIndex.set(Number(it.i), {
+        titulo: String(it.titulo || "").trim(),
+        summary: String(it.summary || "").trim(),
+      });
     }
-    return news.map((n, i) => ({ ...n, summary: byIndex.get(i) || n.content?.slice(0, 200) || "" }));
+    return news.map((n, i) => ({
+      ...n,
+      title: byIndex.get(i)?.titulo || n.title,
+      summary: byIndex.get(i)?.summary || n.content?.slice(0, 200) || "",
+    }));
   } catch (e) {
     console.error("[morning-call] AI summarize error:", e);
     return fallback();

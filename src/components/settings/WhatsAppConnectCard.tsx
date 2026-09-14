@@ -106,17 +106,15 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         return;
       }
 
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({ whatsapp_number: null } as any)
-        .eq("user_id", userId);
-
-      if (dbError) throw dbError;
+      // Desligamento completo: limpa o número em todos os perfis do usuário e
+      // avisa no WhatsApp. Sem isso o Alfred continuava respondendo lá.
+      const { error: fnError } = await supabase.functions.invoke("whatsapp-disconnect");
+      if (fnError) throw fnError;
 
       setWhatsappSaved(null);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp desconectado.");
+      toast.success("WhatsApp desconectado. Enviamos um aviso no seu WhatsApp.");
     } catch {
       toast.error("Erro ao desconectar");
     } finally {
