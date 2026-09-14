@@ -203,25 +203,21 @@ export async function sendSignedTx(
     sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
     // Notify caller immediately so UI can release "Processando" state.
     try { onSignature?.(sig); } catch (_) { /* ignore */ }
-    const confirmation = await Promise.race([
-      connection.confirmTransaction(sig, 'confirmed'),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('CONFIRM_TIMEOUT')), 30_000)),
-    ]);
-    if ((confirmation as any)?.value?.err) {
-      return { success: false, error: 'Transação falhou na rede.', txSignature: sig };
+    // Confirmação por consulta direta ao status: responde assim que a rede
+    // confirma (normalmente poucos segundos), em vez de esperar websocket.
+    const status = await waitForOnchainConfirmation(sig, 40_000);
+    if (status === 'confirmed') return { success: true, txSignature: sig };
+    if (status === 'failed') {
+      return { success: false, error: 'A transação foi rejeitada pela rede. Nada saiu da sua carteira.', txSignature: sig };
     }
-    return { success: true, txSignature: sig };
+    return {
+      success: false,
+      error: `A transação não foi confirmada pela rede. Nada saiu da sua carteira. Comprovante: https://solscan.io/tx/${sig}`,
+      txSignature: sig,
+    };
   } catch (e: any) {
     console.error('[KaminoKtx] send error:', e);
     const msg = String(e?.message || '');
-    if (sig && msg.includes('CONFIRM_TIMEOUT')) {
-      const confirmed = await waitForOnchainConfirmation(sig, 30_000);
-      if (confirmed === 'confirmed') return { success: true, txSignature: sig };
-      if (confirmed === 'failed') {
-        return { success: false, error: 'A transação foi rejeitada pela rede. Nada saiu da sua carteira.', txSignature: sig };
-      }
-      return { success: false, error: `A transação não foi confirmada pela rede. Nada saiu da sua carteira. Comprovante: https://solscan.io/tx/${sig}`, txSignature: sig };
-    }
 
     if (msg.includes('custom program error: 0x1') && msg.includes('TokenkegQ')) {
       return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.', txSignature: sig };
