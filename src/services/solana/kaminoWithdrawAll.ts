@@ -71,7 +71,7 @@ export async function executeKaminoWithdraw(params: {
   /** Tentativas extras de varredura do resto. */
   maxSweeps?: number;
 }): Promise<KaminoWithdrawResult> {
-  const { wallet, token, sign, onSignature, maxSweeps = 2 } = params;
+  const { wallet, token, sign, onSignature, maxSweeps = 3 } = params;
   const signatures: string[] = [];
 
   const before = await readOnchain(wallet, token);
