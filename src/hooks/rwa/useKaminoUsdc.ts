@@ -245,6 +245,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     setError(null);
 
       const withdrawKaminoOnce = async (): Promise<{ success: boolean; error?: string; txSignature?: string; amount?: number }> => {
+      invalidateKaminoObligation(address);
       const obligation = await fetchKaminoObligation(address);
         // Passa um pouco abaixo do saldo on-chain para evitar erro de "amount > deposited"
         // por causa de juros que acumulam entre a leitura e a execução.
@@ -280,6 +281,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
           // Pequena pausa para o RPC refletir o saldo on-chain antes de checar
           // se ainda sobrou poeira.
           await new Promise((res) => setTimeout(res, 1500));
+          invalidateKaminoObligation(address);
           const check = await fetchKaminoObligation(address);
           if ((check.depositedUsdc || 0) < 0.001) break;
           console.log('[KaminoLending] poeira detectada, executando varredura:', check.depositedUsdc);
