@@ -206,15 +206,15 @@ async function fetchNews(days: number, max: number): Promise<NewsItem[]> {
 async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
   if (!news.length) return news;
   const apiKey = Deno.env.get("LOVABLE_API_KEY");
-  const fallback = () =>
-    news.map((n) => ({
-      ...n,
-      summary: n.content ? n.content.replace(/\s+/g, " ").trim().slice(0, 220) : "",
-    }));
+  // Sem tradução disponível não repetimos o trecho original (inglês): a
+  // mensagem do WhatsApp precisa ficar inteira em português.
+  const fallback = () => news.map((n) => ({ ...n, summary: "" }));
   if (!apiKey) return fallback();
 
   try {
     const payload = news.map((n, i) => ({ i, title: n.title, content: n.content || "" }));
+    // Títulos chegam em inglês do buscador: a IA devolve também o título
+    // traduzido para o português, para a mensagem sair 100% em português.
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -232,8 +232,10 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
               "sem emoji, sem travessão, sem jargão. Não se limite a resumir o fato: diga o que a notícia significa, " +
               "como ela pode afetar os mercados (cripto, dólar, bolsa) e qual o impacto ou ponto de atenção " +
               "para quem está investindo agora. Seja específico e nunca dê recomendação de compra ou venda. " +
+              "Traduza também o título para o português do Brasil, de forma natural e curta. " +
+              "Tudo deve estar em português: nunca deixe título ou resumo em inglês. " +
               "Responda APENAS um JSON no formato " +
-              '{"items":[{"i":0,"summary":"..."}]}',
+              '{"items":[{"i":0,"titulo":"...","summary":"..."}]}',
 
           },
           { role: "user", content: JSON.stringify(payload) },
@@ -249,11 +251,21 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) return fallback();
     const parsed = JSON.parse(match[0]);
-    const byIndex = new Map<number, string>();
+    const byIndex = new Map<number, { summary: string; titulo: string }>();
     for (const it of parsed?.items || []) {
-      byIndex.set(Number(it.i), String(it.summary || "").trim());
+      byIndex.set(Number(it.i), {
+        summary: String(it.summary || "").trim(),
+        titulo: String(it.titulo || "").trim(),
+      });
     }
-    return news.map((n, i) => ({ ...n, summary: byIndex.get(i) || n.content?.slice(0, 200) || "" }));
+    return news.map((n, i) => {
+      const got = byIndex.get(i);
+      return {
+        ...n,
+        title: got?.titulo || n.title,
+        summary: got?.summary || "",
+      };
+    });
   } catch (e) {
     console.error("[morning-call] AI summarize error:", e);
     return fallback();

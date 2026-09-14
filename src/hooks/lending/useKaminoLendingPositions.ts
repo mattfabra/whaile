@@ -96,17 +96,25 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         if (onchainAmount <= 0 && !pending.has(token)) continue;
         if (onchainAmount <= 0 && principal <= 0) continue;
 
-        const displayAmount = Math.max(onchainAmount, principal);
-        const scale = onchainAmount > 0 ? displayAmount / onchainAmount : 1;
-        const principalKnown = principal > 0;
-        const earningsAmount = principalKnown ? Math.max(0, onchainAmount - principal) : 0;
+        // O valor exibido é SEMPRE o que está na rede. Registros locais/DB só
+        // servem de piso enquanto o depósito recém confirmado não é indexado.
+        const pendingFloor = onchainAmount <= 0 ? (pending.get(token) || 0) : 0;
+        const displayAmount = onchainAmount > 0 ? onchainAmount : pendingFloor;
+        const scale = 1;
+        // Principal nunca pode ultrapassar o que existe na rede, senão o
+        // rendimento fica negativo (zerado) ou o patrimônio infla.
+        const basis = principal > 0 ? Math.min(principal, displayAmount) : 0;
+        const principalKnown = basis > 0;
+        const earningsAmount = principalKnown ? Math.max(0, displayAmount - basis) : 0;
 
         merged.push({
           token,
           mint: onchain?.mint || '',
           amount: displayAmount,
-          valueUsd: onchain ? onchain.valueUsd * scale : displayAmount,
-          principal,
+          valueUsd: onchain && onchainAmount > 0
+            ? onchain.valueUsd * (displayAmount / onchainAmount) * scale
+            : displayAmount,
+          principal: basis,
           earningsAmount,
           principalKnown,
         });
