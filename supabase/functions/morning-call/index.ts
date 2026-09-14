@@ -234,8 +234,10 @@ async function summarizeNews(news: NewsItem[]): Promise<NewsItem[]> {
               "sem emoji, sem travessão, sem jargão. Não se limite a resumir o fato: diga o que a notícia significa, " +
               "como ela pode afetar os mercados (cripto, dólar, bolsa) e qual o impacto ou ponto de atenção " +
               "para quem está investindo agora. Seja específico e nunca dê recomendação de compra ou venda. " +
+              "Traduza também o título para o português do Brasil, de forma natural e curta. " +
+              "Tudo deve estar em português: nunca deixe título ou resumo em inglês. " +
               "Responda APENAS um JSON no formato " +
-              '{"items":[{"i":0,"summary":"..."}]}',
+              '{"items":[{"i":0,"titulo":"...","summary":"..."}]}',
 
           },
           { role: "user", content: JSON.stringify(payload) },
