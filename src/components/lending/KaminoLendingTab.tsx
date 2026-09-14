@@ -224,7 +224,8 @@ export function KaminoLendingTab() {
       // Pedir mais do que existe faz o Kamino recusar e a tela ficava girando.
       let onchainAmount = position?.totalDeposited ?? 0;
       try {
-        const { fetchKaminoObligation } = await import('@/services/solana/kaminoKtx');
+        const { fetchKaminoObligation, invalidateKaminoObligation } = await import('@/services/solana/kaminoKtx');
+        invalidateKaminoObligation(address);
         const ob = await fetchKaminoObligation(address);
         if (ob.ok) {
           onchainAmount = ob.deposits.find((d) => d.token === withdrawModal)?.amount ?? 0;
@@ -303,7 +304,8 @@ export function KaminoLendingTab() {
           const token = withdrawModal;
           setTimeout(async () => {
             try {
-              const { fetchKaminoObligation } = await import('@/services/solana/kaminoKtx');
+              const { fetchKaminoObligation, invalidateKaminoObligation } = await import('@/services/solana/kaminoKtx');
+              invalidateKaminoObligation(address!);
               const ob = await fetchKaminoObligation(address!);
               const left = ob.deposits.find((d) => d.token === token)?.amount || 0;
               if (left > 0.01) {

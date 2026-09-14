@@ -6,6 +6,7 @@ import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { toast } from 'sonner';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -228,6 +229,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [solBalance, setSolBalance] = useState(0);
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
   const [isLoadingBalance, setIsLoadingBalance] = useState(false);
+  // Controle de falhas seguidas na leitura de saldos (evita tela girando).
+  const balanceFailures = useRef(0);
+  const balanceWarned = useRef(false);
   const [lastFetchedBalanceAddress, setLastFetchedBalanceAddress] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
@@ -410,6 +414,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         return same ? prev : finalTokens;
       });
       setLastFetchedBalanceAddress(activeAddress);
+      balanceFailures.current = 0;
+      balanceWarned.current = false;
+
 
       console.log('[UnifiedWallet] ✅ Balances loaded:', {
         sol: nextSolBalance,
@@ -429,6 +436,18 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       return { solBalance: nextSolBalance, tokens: finalTokens };
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
+      // Se a rede não responde duas vezes seguidas, liberamos a tela com um
+      // aviso. Antes disso o site ficava girando para sempre, sem explicação.
+      balanceFailures.current += 1;
+      if (balanceFailures.current >= 2) {
+        setLastFetchedBalanceAddress(activeAddress);
+        if (!balanceWarned.current) {
+          balanceWarned.current = true;
+          toast.error('Não conseguimos ler seus saldos agora', {
+            description: 'A conexão com a rede está indisponível. Os valores podem aparecer desatualizados até normalizar.',
+          });
+        }
+      }
       return null;
     } finally {
       setIsLoadingBalance(false);

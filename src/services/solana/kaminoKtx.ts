@@ -116,9 +116,49 @@ async function waitForOnchainConfirmation(
 }
 
 
+/**
+ * Cache curto + dedupe da leitura de posição.
+ *
+ * Vários blocos da tela (posições, empréstimos, carteira, Alfred) pediam a
+ * mesma leitura ao mesmo tempo, gerando dezenas de chamadas por segundo. Aqui
+ * existe UMA leitura por carteira a cada 20 segundos, compartilhada por todos.
+ */
+const OBLIGATION_TTL_MS = 20_000;
+const obligationCache = new Map<string, { at: number; value: KaminoObligation }>();
+const obligationInflight = new Map<string, Promise<KaminoObligation>>();
+
 export async function fetchKaminoObligation(wallet: string): Promise<KaminoObligation> {
+  const cached = obligationCache.get(wallet);
+  if (cached && Date.now() - cached.at < OBLIGATION_TTL_MS) return cached.value;
+
+  const running = obligationInflight.get(wallet);
+  if (running) return running;
+
+  const promise = fetchKaminoObligationRaw(wallet)
+    .then((value) => {
+      // Só guardamos leituras boas: uma falha não pode virar "sem posição".
+      if (value.ok) obligationCache.set(wallet, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => { obligationInflight.delete(wallet); });
+
+  obligationInflight.set(wallet, promise);
+  return promise;
+}
+
+/** Descarta o cache após uma operação, para a tela refletir o novo saldo. */
+export function invalidateKaminoObligation(wallet?: string) {
+  if (wallet) obligationCache.delete(wallet);
+  else obligationCache.clear();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('portfolio-updated', () => invalidateKaminoObligation());
+}
+
+async function fetchKaminoObligationRaw(wallet: string): Promise<KaminoObligation> {
   try {
-    const data = await callKaminoKtx<any>('obligation', { wallet });
+    const data = await callKaminoKtx<any>('obligation', { wallet }, 1);
     return {
       deposits: Array.isArray(data?.deposits) ? data.deposits : [],
       borrows: Array.isArray(data?.borrows) ? data.borrows : [],
