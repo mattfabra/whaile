@@ -8,7 +8,7 @@
  * cache Jupiter (`rwaPriceCache`) que alimenta o cálculo de rendimento,
  * garantindo que os dois lugares mostrem exatamente o mesmo número.
  */
-import { useEffect, useState } from 'react';
+import { useSharedPoll } from '@/utils/sharedPoll';
 import { getRwaTokenUsdRate, peekRwaTokenUsdRate, type RwaPricedSymbol } from './rwaPriceCache';
 
 const SYMBOLS: RwaPricedSymbol[] = ['USDY', 'SYRUPUSDC', 'PAXG'];
@@ -34,29 +34,25 @@ const seed = (): RwaTokenPrices => {
   return out;
 };
 
-export const useRwaTokenPrices = () => {
-  const [prices, setPrices] = useState<RwaTokenPrices>(seed);
+/**
+ * Um único fetch e um único timer para todo o app (sharedPoll), em vez de um
+ * par por componente montado.
+ */
+const loadRwaPrices = async (): Promise<RwaTokenPrices | null> => {
+  const entries = await Promise.all(
+    SYMBOLS.map(async (s) => {
+      try { return [s, await getRwaTokenUsdRate(s)] as const; }
+      catch { return [s, null] as const; }
+    }),
+  );
+  const next: RwaTokenPrices = { ...seed() };
+  for (const [s, rate] of entries) if (rate !== null && rate > 0) next[s] = rate;
+  return Object.keys(next).length ? next : null;
+};
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const entries = await Promise.all(
-        SYMBOLS.map(async (s) => {
-          try { return [s, await getRwaTokenUsdRate(s)] as const; }
-          catch { return [s, null] as const; }
-        }),
-      );
-      if (cancelled) return;
-      setPrices((prev) => {
-        const next = { ...prev };
-        for (const [s, rate] of entries) if (rate !== null && rate > 0) next[s] = rate;
-        return next;
-      });
-    };
-    void load();
-    const id = setInterval(load, REFRESH_MS);
-    return () => { cancelled = true; clearInterval(id); };
-  }, []);
+export const useRwaTokenPrices = () => {
+  const shared = useSharedPoll<RwaTokenPrices>('rwa-token-prices', loadRwaPrices, REFRESH_MS);
+  const prices = shared ?? seed();
 
   /** Preço em USD de 1 unidade do token, ou null se ainda não carregado. */
   const getUsdPrice = (symbol?: string): number | null => {
