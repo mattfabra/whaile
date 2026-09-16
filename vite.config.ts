@@ -140,5 +140,27 @@ export default defineConfig(({ mode }) => ({
     target: 'es2020',
     cssCodeSplit: true,
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        // Divide o bundle para o primeiro acesso não baixar tudo de uma vez.
+        // Só afeta empacotamento — nenhuma lógica de operação muda.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return;
+          if (/[\\/]node_modules[\\/](@solana|@solana-program|@coral-xyz|@project-serum|jito-ts|bs58|borsh|bigint-buffer)/.test(id)) {
+            return 'solana';
+          }
+          if (/[\\/]node_modules[\\/](@kamino-finance|@meteora-ag|@jup-ag)/.test(id)) {
+            return 'defi';
+          }
+          if (/[\\/]node_modules[\\/](@privy-io)/.test(id)) return 'privy';
+          if (/[\\/]node_modules[\\/](recharts|d3-|victory)/.test(id)) return 'charts';
+          if (/[\\/]node_modules[\\/](ethers|@ethersproject|viem|wagmi)/.test(id)) return 'evm';
+          if (/[\\/]node_modules[\\/](@radix-ui|cmdk|vaul|lucide-react|motion|framer-motion)/.test(id)) return 'ui';
+          if (/[\\/]node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
+          if (/[\\/]node_modules[\\/](@supabase|@tanstack)/.test(id)) return 'data';
+          return 'vendor';
+        },
+      },
+    },
   },
 }));

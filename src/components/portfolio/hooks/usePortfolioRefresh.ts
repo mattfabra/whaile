@@ -51,7 +51,9 @@ export const usePortfolioRefresh = ({
   // Auto-refresh portfolio every 30 seconds
   useEffect(() => {
     const autoRefreshInterval = setInterval(() => {
-      console.log("🔄 Auto-refreshing portfolio value...");
+      // Não recalcula com a aba em segundo plano: evita fila de trabalho
+      // acumulada e travadas ao voltar para a tela.
+      if (typeof document !== 'undefined' && document.hidden) return;
       refreshPrices();
       setRefreshTrigger(prev => prev + 1);
     }, 30000); // 30 seconds

@@ -259,7 +259,12 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       });
     };
 
-    const interval = setInterval(checkPriceAlerts, 60000); // Check every minute
+    if (!preferences.priceAlerts.some((a) => a.enabled)) return;
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      checkPriceAlerts();
+    }, 60000); // Check every minute
     return () => clearInterval(interval);
   }, [preferences.priceAlerts, sendNotification, removePriceAlert]);
 

@@ -502,8 +502,20 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
   useEffect(() => {
     fetchBalances();
-    const interval = setInterval(fetchBalances, 30000);
-    return () => clearInterval(interval);
+    // Pausa a atualização automática quando a aba está em segundo plano e
+    // revalida ao voltar — evita rajadas de chamadas concorrentes.
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchBalances();
+    }, 30000);
+    const onVisible = () => {
+      if (!document.hidden) fetchBalances();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [fetchBalances]);
 
   // Live ref to wallets — ensures multi-tx flows (e.g., Meteora) always read the
