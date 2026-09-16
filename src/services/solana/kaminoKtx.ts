@@ -5,6 +5,8 @@
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 import { supabase } from '@/integrations/supabase/client';
 import { getSolanaRpcUrl } from './rpc';
+import { ensureSupabaseUser } from '@/lib/auth/ensureSupabaseProfile';
+import { registerActiveWallet } from '@/lib/wallet/registerActiveWallet';
 
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
 const SUPABASE_ANON_KEY =
@@ -28,11 +30,25 @@ async function callKaminoKtx<T = any>(
   payload: any,
   retries = 2,
 ): Promise<T> {
-  const accessToken = await getAccessToken();
-  if (MUTATING_ACTIONS.has(action) && !accessToken) {
-    const err: any = new Error('Sessão expirada. Faça login novamente para continuar.');
-    err.transient = false;
-    throw err;
+  let accessToken = await getAccessToken();
+
+  // Operações que movimentam dinheiro precisam de sessão e da carteira ativa
+  // vinculada à conta. Em aplicativos como a Phantom a carteira é outra, então
+  // garantimos o vínculo aqui antes de enviar a operação.
+  if (MUTATING_ACTIONS.has(action)) {
+    try {
+      const user = await ensureSupabaseUser();
+      if (!accessToken) accessToken = await getAccessToken();
+      if (user?.id && payload?.wallet) {
+        await registerActiveWallet(user.id, String(payload.wallet));
+      }
+    } catch { /* segue com o que já existe */ }
+
+    if (!accessToken) {
+      const err: any = new Error('Sessão expirada. Faça login novamente para continuar.');
+      err.transient = false;
+      throw err;
+    }
   }
   const bearer = accessToken ?? SUPABASE_ANON_KEY;
 

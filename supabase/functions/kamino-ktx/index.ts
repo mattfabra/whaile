@@ -269,6 +269,8 @@ async function isDepositRouteSafe(payload: Record<string, unknown>): Promise<boo
 interface AuthCtx {
   userId: string;
   walletAddress: string | null;
+  /** Todas as carteiras vinculadas à conta (perfil + carteiras externas). */
+  wallets: string[];
 }
 
 async function authenticate(req: Request): Promise<AuthCtx | { error: Response }> {
@@ -286,12 +288,15 @@ async function authenticate(req: Request): Promise<AuthCtx | { error: Response }
   }
   const userId = data.user.id;
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('wallet_address')
-    .eq('user_id', userId)
-    .maybeSingle();
-  return { userId, walletAddress: profile?.wallet_address ?? null };
+  const [{ data: profiles }, { data: linked }] = await Promise.all([
+    admin.from('profiles').select('wallet_address').eq('user_id', userId),
+    admin.from('user_wallets').select('wallet_address').eq('user_id', userId),
+  ]);
+  const wallets = [
+    ...(profiles ?? []).map((p: any) => p?.wallet_address),
+    ...(linked ?? []).map((w: any) => w?.wallet_address),
+  ].filter((w: unknown): w is string => typeof w === 'string' && w.length > 0);
+  return { userId, walletAddress: wallets[0] ?? null, wallets };
 }
 
 async function logAudit(
@@ -410,8 +415,9 @@ async function handleMutating(
   const wallet = String(body?.wallet || '');
   if (!SOLANA_ADDR.test(wallet)) return json(400, { error: 'Invalid wallet address' }, cors);
 
-  // Wallet ownership: must match user's verified profile wallet
-  if (!auth.walletAddress || auth.walletAddress !== wallet) {
+  // Wallet ownership: any wallet linked to the account (profile or external,
+  // e.g. Phantom in-app browser) is accepted.
+  if (!auth.wallets?.includes(wallet)) {
     await logAudit(auth.userId, 'kamino_wallet_mismatch', { action, attempted_wallet: wallet }, ip);
     return json(403, { error: 'Wallet does not match authenticated user' }, cors);
   }

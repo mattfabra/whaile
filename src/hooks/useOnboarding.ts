@@ -114,10 +114,17 @@ export const useOnboarding = () => {
       return false;
     }
 
-    // 2. Fallback to localStorage cache
+    // 2. Perfil já existente conta como cadastro concluído.
+    // Mesmo sem a marcação salva (contas antigas, outro navegador), quem já
+    // tem nome, apelido ou carteira no perfil não deve ver o cadastro de novo.
+    if (profile && (profile.display_name || (profile as any).username || profile.wallet_address)) {
+      localStorage.setItem('onboardingCompleted', 'true');
+      return false;
+    }
+
+    // 3. Fallback to localStorage cache
     const localCompleted = localStorage.getItem('onboardingCompleted');
-    const localProfile = localStorage.getItem('userProfile');
-    if (localCompleted && localProfile) {
+    if (localCompleted === 'true') {
       return false;
     }
 
