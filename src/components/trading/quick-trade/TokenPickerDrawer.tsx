@@ -169,7 +169,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                   Nenhuma moeda encontrada
                 </p>
               ) : (
-                options.map((token) => {
+                visibleOptions.map((token) => {
                   const selected = token.symbol.toUpperCase() === selectedSymbol.toUpperCase();
                   const balance = getAssetBalance(token.symbol);
                   return (
