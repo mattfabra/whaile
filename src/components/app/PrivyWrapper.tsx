@@ -155,6 +155,7 @@ const PrivyOverlayCleanup: React.FC = () => {
 
     return () => {
       observerRef.current?.disconnect();
+      bodyAttrObserver.disconnect();
       document.removeEventListener('keydown', handleEscape);
       clearInterval(safetyInterval);
       if (cleanupTimerRef.current) clearTimeout(cleanupTimerRef.current);
