@@ -288,12 +288,15 @@ async function authenticate(req: Request): Promise<AuthCtx | { error: Response }
   }
   const userId = data.user.id;
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('wallet_address')
-    .eq('user_id', userId)
-    .maybeSingle();
-  return { userId, walletAddress: profile?.wallet_address ?? null };
+  const [{ data: profiles }, { data: linked }] = await Promise.all([
+    admin.from('profiles').select('wallet_address').eq('user_id', userId),
+    admin.from('user_wallets').select('wallet_address').eq('user_id', userId),
+  ]);
+  const wallets = [
+    ...(profiles ?? []).map((p: any) => p?.wallet_address),
+    ...(linked ?? []).map((w: any) => w?.wallet_address),
+  ].filter((w: unknown): w is string => typeof w === 'string' && w.length > 0);
+  return { userId, walletAddress: wallets[0] ?? null, wallets };
 }
 
 async function logAudit(
