@@ -104,10 +104,6 @@ const PrivyOverlayCleanup: React.FC = () => {
           });
         }
 
-        // Check for attribute changes on body (overflow, style changes)
-        if (mutation.type === 'attributes' && mutation.target === document.body) {
-          shouldCleanup = true;
-        }
       }
 
       if (shouldCleanup) {
@@ -125,6 +121,15 @@ const PrivyOverlayCleanup: React.FC = () => {
     observerRef.current.observe(document.body, {
       childList: true,
       subtree: true,
+    });
+
+    // Atributos: observados APENAS no <body>. Antes eram observados em toda a
+    // árvore, disparando a cada troca de classe (hover, animação) do app.
+    const bodyAttrObserver = new MutationObserver(() => {
+      if (cleanupTimerRef.current) clearTimeout(cleanupTimerRef.current);
+      cleanupTimerRef.current = window.setTimeout(forceCleanup, 150);
+    });
+    bodyAttrObserver.observe(document.body, {
       attributes: true,
       attributeFilter: ['style', 'class'],
     });
