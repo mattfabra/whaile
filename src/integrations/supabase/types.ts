@@ -1785,6 +1785,30 @@ export type Database = {
         }
         Relationships: []
       }
+      user_wallets: {
+        Row: {
+          created_at: string
+          id: string
+          source: string
+          user_id: string
+          wallet_address: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          source?: string
+          user_id: string
+          wallet_address: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          source?: string
+          user_id?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       wallet_position_basis: {
         Row: {
           asset_key: string
