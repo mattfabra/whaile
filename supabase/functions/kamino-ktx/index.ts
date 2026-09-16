@@ -269,6 +269,8 @@ async function isDepositRouteSafe(payload: Record<string, unknown>): Promise<boo
 interface AuthCtx {
   userId: string;
   walletAddress: string | null;
+  /** Todas as carteiras vinculadas à conta (perfil + carteiras externas). */
+  wallets: string[];
 }
 
 async function authenticate(req: Request): Promise<AuthCtx | { error: Response }> {

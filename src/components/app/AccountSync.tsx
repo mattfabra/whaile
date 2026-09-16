@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hydratePositionBasis } from "@/lib/sync/positionBasisSync";
+import { registerActiveWallet } from "@/lib/wallet/registerActiveWallet";
 
 export const AccountSync = () => {
   const { user, profile, refreshProfile } = useAuth() as any;
@@ -44,6 +45,13 @@ export const AccountSync = () => {
       }
     })();
   }, [user?.id, user?.email, profile?.email, address, refreshProfile]);
+
+  // Carteira ativa (inclui Phantom e outras externas) vinculada à conta,
+  // para que as operações sejam aceitas pelo servidor em qualquer aplicativo.
+  useEffect(() => {
+    if (!user?.id || !address) return;
+    void registerActiveWallet(user.id, address);
+  }, [user?.id, address]);
 
   // Base de custo e datas das posições
   useEffect(() => {
