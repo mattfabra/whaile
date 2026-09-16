@@ -4,6 +4,7 @@ import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
 import {
@@ -47,9 +48,13 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 }) => {
   const reduce = useReducedMotion();
   const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [tradable, setTradable] = useState<Set<string>>(() => getTradableXStockSymbols());
+  // Só busca depois que o usuário para de digitar: evita recalcular a lista
+  // inteira a cada tecla.
+  const query = useDebounce(search, 250);
 
-  const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(search, excludeSymbols);
+  const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(query, excludeSymbols);
   const { getAssetBalance } = useOnchainAssets();
 
   useEffect(() => {
