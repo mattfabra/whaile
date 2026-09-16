@@ -195,6 +195,16 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                   );
                 })
               )}
+
+              {options.length > visibleOptions.length && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  className="w-full rounded-2xl border border-border p-3 text-sm text-muted-foreground hover:bg-muted/50"
+                >
+                  Mostrar mais moedas
+                </button>
+              )}
             </div>
           </motion.div>
         </>
