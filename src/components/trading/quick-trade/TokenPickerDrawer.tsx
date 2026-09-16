@@ -99,13 +99,15 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       });
     }
 
-    const q = search.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     return Array.from(bySymbol.values()).filter(
       (t) =>
         !excludeSet.has(t.symbol.toUpperCase()) &&
         (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)),
     );
-  }, [tokens, tradable, excludeSymbols, search]);
+  }, [tokens, tradable, excludeSymbols, query]);
+
+  const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 
   return (
     <AnimatePresence>
