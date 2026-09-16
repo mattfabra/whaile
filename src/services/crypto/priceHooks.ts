@@ -64,6 +64,27 @@ const WHAILE_DEX_TOKENS: CryptoPrice[] = [
   }
 ];
 
+let backgroundSubscribers = 0;
+let backgroundTimer: number | null = null;
+
+const runBackgroundPriceCheck = async (
+  hasSignificantChange: (a: CryptoPrice[], b: CryptoPrice[]) => boolean,
+) => {
+  // Aba em segundo plano: não gasta rede nem trava ao voltar
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const timeSinceLastUpdate = Date.now() - priceStore.lastUpdate.getTime();
+  if (timeSinceLastUpdate < PRICE_CONFIG.UPDATE_INTERVAL) return;
+
+  try {
+    const newPrices = await fetchCryptoData();
+    if (newPrices.length > 0 && hasSignificantChange(priceStore.prices, newPrices)) {
+      priceStore.updatePrices(newPrices);
+    }
+  } catch (err) {
+    console.error('Background price update error:', err);
+  }
+};
+
 export const useCryptoPrices = () => {
   // Use local state that will sync with the global store
   const [prices, setPrices] = useState<CryptoPrice[]>(priceStore.prices);
