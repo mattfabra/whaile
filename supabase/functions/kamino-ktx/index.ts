@@ -415,8 +415,9 @@ async function handleMutating(
   const wallet = String(body?.wallet || '');
   if (!SOLANA_ADDR.test(wallet)) return json(400, { error: 'Invalid wallet address' }, cors);
 
-  // Wallet ownership: must match user's verified profile wallet
-  if (!auth.walletAddress || auth.walletAddress !== wallet) {
+  // Wallet ownership: any wallet linked to the account (profile or external,
+  // e.g. Phantom in-app browser) is accepted.
+  if (!auth.wallets?.includes(wallet)) {
     await logAudit(auth.userId, 'kamino_wallet_mismatch', { action, attempted_wallet: wallet }, ip);
     return json(403, { error: 'Wallet does not match authenticated user' }, cors);
   }
