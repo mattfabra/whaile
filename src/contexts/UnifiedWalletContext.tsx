@@ -400,26 +400,28 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     }
 
     console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
-    setIsLoadingBalance(true);
-    try {
-      const results = await Promise.allSettled(
-        BALANCE_RPC_URLS.map((rpcUrl) => fetchBalancesFromRpc(rpcUrl, activeAddress))
-      );
 
-      const successfulResults = results
-        .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchBalancesFromRpc>>> => result.status === 'fulfilled')
-        .map(result => result.value);
-
-      if (successfulResults.length === 0) {
-        throw new Error('Nenhum RPC conseguiu carregar os saldos on-chain.');
+    // Abertura instantânea: mostra o último saldo conhecido desta carteira
+    // enquanto a leitura real acontece.
+    if (lastFetchedBalanceAddress !== activeAddress) {
+      const cached = readBalanceCache(activeAddress);
+      if (cached) {
+        setSolBalance(cached.solBalance);
+        setTokens(cached.tokens);
+        setLastFetchedBalanceAddress(activeAddress);
       }
+    }
 
+    setIsLoadingBalance(true);
+
+    type RpcResult = Awaited<ReturnType<typeof fetchBalancesFromRpc>>;
+
+    const applyResults = (list: RpcResult[]) => {
       const mergedTokens = new Map<string, TokenInfo>();
       let nextSolBalance = 0;
 
-      for (const result of successfulResults) {
+      for (const result of list) {
         nextSolBalance = Math.max(nextSolBalance, result.solBalance);
-
         result.tokenMap.forEach((token, mint) => {
           const existing = mergedTokens.get(mint);
           if (!existing || token.amount > existing.amount) {
@@ -439,26 +441,50 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         return same ? prev : finalTokens;
       });
       setLastFetchedBalanceAddress(activeAddress);
+      writeBalanceCache(activeAddress, nextSolBalance, finalTokens);
       balanceFailures.current = 0;
       balanceWarned.current = false;
+      return { solBalance: nextSolBalance, tokens: finalTokens };
+    };
 
+    try {
+      const pending = BALANCE_RPC_URLS.map((rpcUrl) => fetchBalancesFromRpc(rpcUrl, activeAddress));
+      const collected: RpcResult[] = [];
+
+      // Aplica o primeiro provedor que responder (não espera o mais lento) e
+      // completa com os demais logo em seguida.
+      const first = await new Promise<RpcResult | null>((resolve) => {
+        let remaining = pending.length;
+        let resolved = false;
+        pending.forEach((p) => {
+          p.then((r) => {
+            collected.push(r);
+            if (!resolved) { resolved = true; resolve(r); }
+          }).catch(() => { /* provedor indisponível */ })
+            .finally(() => {
+              remaining -= 1;
+              if (remaining === 0 && !resolved) { resolved = true; resolve(null); }
+            });
+        });
+      });
+
+      if (!first) {
+        throw new Error('Nenhum RPC conseguiu carregar os saldos on-chain.');
+      }
+
+      const applied = applyResults([first]);
+
+      // Consolidação em segundo plano com os provedores restantes.
+      void Promise.allSettled(pending).then(() => {
+        if (collected.length > 1) applyResults(collected);
+      });
 
       console.log('[UnifiedWallet] ✅ Balances loaded:', {
-        sol: nextSolBalance,
-        tokenCount: finalTokens.length,
-        mints: finalTokens.map(t => `${t.symbol ?? '?'}=${t.amount}`),
+        sol: applied.solBalance,
+        tokenCount: applied.tokens.length,
       });
 
-      const rpcDisagreements = successfulResults.filter((result) => {
-        const jitoAmount = result.tokenMap.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
-        const mergedJitoAmount = mergedTokens.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
-        return jitoAmount !== mergedJitoAmount;
-      });
-
-      if (rpcDisagreements.length > 0) {
-        console.warn('[UnifiedWallet] RPC divergence detected for SPL balances:', rpcDisagreements.map((item) => item.rpcUrl));
-      }
-      return { solBalance: nextSolBalance, tokens: finalTokens };
+      return applied;
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
       // Se a rede não responde duas vezes seguidas, liberamos a tela com um
