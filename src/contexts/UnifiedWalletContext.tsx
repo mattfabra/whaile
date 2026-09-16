@@ -119,6 +119,31 @@ const parseTokenBalance = (tokenAmount: any, trustedDecimals?: number): { amount
   return { amount: 0, decimals };
 };
 
+/**
+ * Cache local dos últimos saldos lidos, por carteira. Serve só para a tela
+ * abrir na hora com o último valor conhecido enquanto a leitura real acontece
+ * em segundo plano — o valor exibido é substituído assim que a rede responde.
+ */
+const BALANCE_CACHE_PREFIX = 'whaile.balanceCache.';
+
+const readBalanceCache = (address: string): { solBalance: number; tokens: TokenInfo[] } | null => {
+  try {
+    const raw = localStorage.getItem(BALANCE_CACHE_PREFIX + address);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.solBalance !== 'number' || !Array.isArray(parsed?.tokens)) return null;
+    return { solBalance: parsed.solBalance, tokens: parsed.tokens as TokenInfo[] };
+  } catch {
+    return null;
+  }
+};
+
+const writeBalanceCache = (address: string, solBalance: number, tokens: TokenInfo[]) => {
+  try {
+    localStorage.setItem(BALANCE_CACHE_PREFIX + address, JSON.stringify({ solBalance, tokens }));
+  } catch { /* noop */ }
+};
+
 const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
   const connection = new Connection(rpcUrl, 'confirmed');
   const pubkey = new PublicKey(walletAddress);
