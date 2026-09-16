@@ -153,6 +153,11 @@ export default defineConfig(({ mode }) => ({
             return 'defi';
           }
           if (/[\\/]node_modules[\\/](@privy-io)/.test(id)) return 'privy';
+          if (/[\\/]node_modules[\\/](@walletconnect|@reown|@coinbase|@metamask|porto|x402|@base-org)/.test(id)) {
+            return 'wallet-connectors';
+          }
+          if (/[\\/]node_modules[\\/](libphonenumber-js)/.test(id)) return 'phone';
+          if (/[\\/]node_modules[\\/](date-fns)/.test(id)) return 'date';
           if (/[\\/]node_modules[\\/](recharts|d3-|victory)/.test(id)) return 'charts';
           if (/[\\/]node_modules[\\/](ethers|@ethersproject|viem|wagmi)/.test(id)) return 'evm';
           if (/[\\/]node_modules[\\/](@radix-ui|cmdk|vaul|lucide-react|motion|framer-motion)/.test(id)) return 'ui';
