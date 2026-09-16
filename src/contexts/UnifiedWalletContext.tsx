@@ -397,7 +397,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
     // Abertura instantânea: mostra o último saldo conhecido desta carteira
     // enquanto a leitura real acontece.
-    if (lastFetchedBalanceAddress !== activeAddress) {
+    if (lastFetchedBalanceAddressRef.current !== activeAddress) {
       const cached = readBalanceCache(activeAddress);
       if (cached) {
         setSolBalance(cached.solBalance);
