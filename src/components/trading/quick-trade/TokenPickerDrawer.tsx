@@ -14,6 +14,9 @@ import {
 
 const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
 
+// Lista longa renderizada aos poucos: a rolagem fica leve em celulares.
+const PAGE_SIZE = 40;
+
 interface TokenOption {
   symbol: string;
   name: string;
@@ -73,6 +76,10 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   useEffect(() => {
     if (!open) setSearch("");
   }, [open]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, open]);
 
   const options = useMemo<TokenOption[]>(() => {
     const excludeSet = new Set(excludeSymbols.map((s) => s.toUpperCase()));
