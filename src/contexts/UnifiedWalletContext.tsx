@@ -173,14 +173,6 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
       const mint = parsedInfo.mint;
       const trustedDecimals = mintDecimals.get(mint);
       const { amount, decimals } = parseTokenBalance(parsedInfo?.tokenAmount, trustedDecimals);
-      console.log('[UnifiedWallet] 🪙 raw account', {
-        rpc: rpcUrl,
-        mint,
-        rawTokenAmount: parsedInfo?.tokenAmount,
-        parsedAmount: amount,
-        parsedDecimals: decimals,
-        trustedDecimals,
-      });
       if (!Number.isFinite(amount) || amount <= 0) continue;
 
       const cached = resolveToken(mint);
