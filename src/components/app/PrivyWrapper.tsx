@@ -91,25 +91,19 @@ const PrivyOverlayCleanup: React.FC = () => {
         if (mutation.removedNodes.length > 0) {
           mutation.removedNodes.forEach((node) => {
             if (node instanceof HTMLElement) {
-              if (node.querySelector?.('iframe') || 
+              // Só marcadores do Privy. O check anterior chamava
+              // getComputedStyle a cada nó removido do app inteiro, forçando
+              // recálculo de layout constante (origem de travadas).
+              if (node.querySelector?.('iframe') ||
                   node.id?.includes('privy') ||
                   node.className?.toString().includes('privy') ||
                   node.getAttribute?.('data-privy') !== null) {
-                shouldCleanup = true;
-              }
-              // Also trigger on any fixed overlay removal
-              const style = node instanceof HTMLElement ? window.getComputedStyle(node) : null;
-              if (style?.position === 'fixed') {
                 shouldCleanup = true;
               }
             }
           });
         }
 
-        // Check for attribute changes on body (overflow, style changes)
-        if (mutation.type === 'attributes' && mutation.target === document.body) {
-          shouldCleanup = true;
-        }
       }
 
       if (shouldCleanup) {
@@ -127,6 +121,15 @@ const PrivyOverlayCleanup: React.FC = () => {
     observerRef.current.observe(document.body, {
       childList: true,
       subtree: true,
+    });
+
+    // Atributos: observados APENAS no <body>. Antes eram observados em toda a
+    // árvore, disparando a cada troca de classe (hover, animação) do app.
+    const bodyAttrObserver = new MutationObserver(() => {
+      if (cleanupTimerRef.current) clearTimeout(cleanupTimerRef.current);
+      cleanupTimerRef.current = window.setTimeout(forceCleanup, 150);
+    });
+    bodyAttrObserver.observe(document.body, {
       attributes: true,
       attributeFilter: ['style', 'class'],
     });
@@ -152,6 +155,7 @@ const PrivyOverlayCleanup: React.FC = () => {
 
     return () => {
       observerRef.current?.disconnect();
+      bodyAttrObserver.disconnect();
       document.removeEventListener('keydown', handleEscape);
       clearInterval(safetyInterval);
       if (cleanupTimerRef.current) clearTimeout(cleanupTimerRef.current);

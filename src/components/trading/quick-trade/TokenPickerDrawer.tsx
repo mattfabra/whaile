@@ -4,6 +4,7 @@ import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
 import {
@@ -12,6 +13,9 @@ import {
 } from "@/services/solana/xstockPriceCache";
 
 const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
+
+// Lista longa renderizada aos poucos: a rolagem fica leve em celulares.
+const PAGE_SIZE = 40;
 
 interface TokenOption {
   symbol: string;
@@ -47,9 +51,13 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 }) => {
   const reduce = useReducedMotion();
   const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [tradable, setTradable] = useState<Set<string>>(() => getTradableXStockSymbols());
+  // Só busca depois que o usuário para de digitar: evita recalcular a lista
+  // inteira a cada tecla.
+  const query = useDebounce(search, 250);
 
-  const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(search, excludeSymbols);
+  const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(query, excludeSymbols);
   const { getAssetBalance } = useOnchainAssets();
 
   useEffect(() => {
@@ -69,6 +77,10 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
     if (!open) setSearch("");
   }, [open]);
 
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, open]);
+
   const options = useMemo<TokenOption[]>(() => {
     const excludeSet = new Set(excludeSymbols.map((s) => s.toUpperCase()));
     const bySymbol = new Map<string, TokenOption>();
@@ -87,13 +99,15 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       });
     }
 
-    const q = search.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     return Array.from(bySymbol.values()).filter(
       (t) =>
         !excludeSet.has(t.symbol.toUpperCase()) &&
         (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)),
     );
-  }, [tokens, tradable, excludeSymbols, search]);
+  }, [tokens, tradable, excludeSymbols, query]);
+
+  const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 
   return (
     <AnimatePresence>
@@ -155,7 +169,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                   Nenhuma moeda encontrada
                 </p>
               ) : (
-                options.map((token) => {
+                visibleOptions.map((token) => {
                   const selected = token.symbol.toUpperCase() === selectedSymbol.toUpperCase();
                   const balance = getAssetBalance(token.symbol);
                   return (
@@ -180,6 +194,16 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                     </button>
                   );
                 })
+              )}
+
+              {options.length > visibleOptions.length && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  className="w-full rounded-2xl border border-border p-3 text-sm text-muted-foreground hover:bg-muted/50"
+                >
+                  Mostrar mais moedas
+                </button>
               )}
             </div>
           </motion.div>

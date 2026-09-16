@@ -1,10 +1,11 @@
 # Deixar a Whaile mais rápida (sem tocar nas operações)
 
-Regra fixa: nenhuma operação muda. Swap, emprestar/resgatar Kamino, staking, liquidez, RWA, saque e Alfred continuam exatamente iguais. Só mexo em carregamento, cache, agendamento de atualizações e renderização.
+Regra fixa: nenhuma operação muda. Swap, emprestar/resgatar Kamino, staking, liquidez, RWA, saque e Alfred continuam exatamente iguais. Só mexo em carregamento, cache, agendamento de atualizações e renderização. Alfred deve saber certinhos dos rendimentos onchain e posicoes assim como os cards devem mostrar corretamente as posicoes onchain e rendimentos. 
 
 ## O que faz sentido na lista do dev
 
 **Faz sentido e vou fazer:**
+
 - Dividir o código em pedaços (chunks) — hoje o primeiro acesso baixa tudo de uma vez, incluindo Solana, gráficos e ícones.
 - Carregamento preguiçoso de telas pesadas e adiar scripts não essenciais.
 - Esqueletos de carregamento no lugar de telas em branco/rodinhas.
@@ -18,6 +19,7 @@ Regra fixa: nenhuma operação muda. Swap, emprestar/resgatar Kamino, staking, l
 - Remover dependências não usadas (só as comprovadamente sem uso).
 
 **Não faz sentido aqui:**
+
 - Load balancer e connection pooling do banco: o Supabase já faz isso; não há servidor nosso para balancear.
 - Índices no banco e consultas N+1: nossas tabelas são pequenas e as telas leem quase tudo da rede Solana, não do banco. Vou conferir as consultas lentas e só criar índice se aparecer algo real.
 - CDN: o site já é servido por CDN pela hospedagem.

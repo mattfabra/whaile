@@ -8,8 +8,29 @@ import { PRICE_CONFIG } from './price/priceConfig';
 import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 import { XSTOCKS } from '@/config/xstocks';
 import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
+import { useSharedPoll } from '@/utils/sharedPoll';
 
 const STABLE_PRICE_SYMBOLS = new Set(['USDC', 'USDT', 'DAI', 'PYUSD']);
+
+const fetchXStockPrices = async (): Promise<CryptoPrice[] | null> => {
+  const results = await Promise.all(
+    XSTOCKS.map(async (s) => {
+      const price = await getXStockUsdPrice(s.symbol);
+      return {
+        symbol: s.symbol,
+        name: s.name,
+        price,
+        change24h: 0,
+        volume24h: 0,
+        marketCap: 0,
+        lastUpdated: new Date().toISOString(),
+        image: s.logoURI,
+      } as CryptoPrice;
+    }),
+  );
+  const valid = results.filter((p) => p.price > 0);
+  return valid.length ? valid : null;
+};
 
 // Tokens com preço determinístico/administrado. Não inclui SOL/BTC/ETH:
 // saldos reais não podem começar com preço mockado e depois corrigir.
@@ -43,6 +64,27 @@ const WHAILE_DEX_TOKENS: CryptoPrice[] = [
   }
 ];
 
+let backgroundSubscribers = 0;
+let backgroundTimer: number | null = null;
+
+const runBackgroundPriceCheck = async (
+  hasSignificantChange: (a: CryptoPrice[], b: CryptoPrice[]) => boolean,
+) => {
+  // Aba em segundo plano: não gasta rede nem trava ao voltar
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const timeSinceLastUpdate = Date.now() - priceStore.lastUpdate.getTime();
+  if (timeSinceLastUpdate < PRICE_CONFIG.UPDATE_INTERVAL) return;
+
+  try {
+    const newPrices = await fetchCryptoData();
+    if (newPrices.length > 0 && hasSignificantChange(priceStore.prices, newPrices)) {
+      priceStore.updatePrices(newPrices);
+    }
+  } catch (err) {
+    console.error('Background price update error:', err);
+  }
+};
+
 export const useCryptoPrices = () => {
   // Use local state that will sync with the global store
   const [prices, setPrices] = useState<CryptoPrice[]>(priceStore.prices);
@@ -53,34 +95,12 @@ export const useCryptoPrices = () => {
 
   const { updatePrices, hasSignificantChange, refreshPrices, cleanup } = usePriceUpdateService();
 
-  // Buscar preços das xStocks via Jupiter (1 token USDC) e re-fetch a cada 60s
+  // Preços das xStocks via Jupiter: UM fetch e UM timer para todo o app
+  // (sharedPoll), em vez de um par por componente montado.
+  const sharedXstocks = useSharedPoll<CryptoPrice[]>('xstock-prices', fetchXStockPrices, 60_000);
   useEffect(() => {
-    let cancelled = false;
-    const fetchXStocks = async () => {
-      const results = await Promise.all(
-        XSTOCKS.map(async (s) => {
-          const price = await getXStockUsdPrice(s.symbol);
-          return {
-            symbol: s.symbol,
-            name: s.name,
-            price,
-            change24h: 0,
-            volume24h: 0,
-            marketCap: 0,
-            lastUpdated: new Date().toISOString(),
-            image: s.logoURI,
-          } as CryptoPrice;
-        }),
-      );
-      if (!cancelled) setXstockPrices(results.filter((p) => p.price > 0));
-    };
-    fetchXStocks();
-    const id = setInterval(fetchXStocks, 60_000);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  }, []);
+    if (sharedXstocks) setXstockPrices(sharedXstocks);
+  }, [sharedXstocks]);
   
   // Combinar preços da API com tokens Whaile DEX
   const combinedPrices = useMemo(() => {
@@ -154,35 +174,24 @@ export const useCryptoPrices = () => {
     };
   }, [refreshPrices, cleanup]);
   
-  // Less frequent background updates - only using the interval approach for significant changes  
+  // Atualização de fundo: UM timer para todo o app, mesmo com dezenas de
+  // componentes usando o hook (antes era um timer por componente).
   useEffect(() => {
-    const interval = setInterval(async () => {
-      // Skip if it's been less than UPDATE_INTERVAL since last update
-      const timeSinceLastUpdate = Date.now() - priceStore.lastUpdate.getTime();
-      if (timeSinceLastUpdate < PRICE_CONFIG.UPDATE_INTERVAL) {
-        return;
-      }
-      
-      console.log("Checking for significant price changes...");
-      try {
-        const newPrices = await fetchCryptoData();
-        if (newPrices.length > 0) {
-          // Only update UI if there's a significant price change
-          const shouldUpdate = hasSignificantChange(priceStore.prices, newPrices);
-          
-          if (shouldUpdate) {
-            console.log('Significant price change detected, updating UI');
-            priceStore.updatePrices(newPrices);
-          } else {
-            console.log('No significant price change, skipping update');
-          }
-        }
-      } catch (err) {
-        console.error('Background price update error:', err);
-      }
-    }, PRICE_CONFIG.UPDATE_INTERVAL);
+    backgroundSubscribers += 1;
+    if (backgroundTimer === null) {
+      backgroundTimer = window.setInterval(() => {
+        void runBackgroundPriceCheck(hasSignificantChange);
+      }, PRICE_CONFIG.UPDATE_INTERVAL);
+    }
 
-    return () => clearInterval(interval);
+    return () => {
+      backgroundSubscribers -= 1;
+      if (backgroundSubscribers <= 0 && backgroundTimer !== null) {
+        window.clearInterval(backgroundTimer);
+        backgroundTimer = null;
+        backgroundSubscribers = 0;
+      }
+    };
   }, [hasSignificantChange]);
 
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
