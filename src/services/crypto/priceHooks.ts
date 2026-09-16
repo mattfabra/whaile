@@ -153,37 +153,24 @@ export const useCryptoPrices = () => {
     };
   }, [refreshPrices, cleanup]);
   
-  // Less frequent background updates - only using the interval approach for significant changes  
+  // Atualização de fundo: UM timer para todo o app, mesmo com dezenas de
+  // componentes usando o hook (antes era um timer por componente).
   useEffect(() => {
-    const interval = setInterval(async () => {
-      // Aba em segundo plano: não gasta rede nem trava ao voltar
-      if (typeof document !== 'undefined' && document.hidden) return;
-      // Skip if it's been less than UPDATE_INTERVAL since last update
-      const timeSinceLastUpdate = Date.now() - priceStore.lastUpdate.getTime();
-      if (timeSinceLastUpdate < PRICE_CONFIG.UPDATE_INTERVAL) {
-        return;
-      }
-      
-      console.log("Checking for significant price changes...");
-      try {
-        const newPrices = await fetchCryptoData();
-        if (newPrices.length > 0) {
-          // Only update UI if there's a significant price change
-          const shouldUpdate = hasSignificantChange(priceStore.prices, newPrices);
-          
-          if (shouldUpdate) {
-            console.log('Significant price change detected, updating UI');
-            priceStore.updatePrices(newPrices);
-          } else {
-            console.log('No significant price change, skipping update');
-          }
-        }
-      } catch (err) {
-        console.error('Background price update error:', err);
-      }
-    }, PRICE_CONFIG.UPDATE_INTERVAL);
+    backgroundSubscribers += 1;
+    if (backgroundTimer === null) {
+      backgroundTimer = window.setInterval(() => {
+        void runBackgroundPriceCheck(hasSignificantChange);
+      }, PRICE_CONFIG.UPDATE_INTERVAL);
+    }
 
-    return () => clearInterval(interval);
+    return () => {
+      backgroundSubscribers -= 1;
+      if (backgroundSubscribers <= 0 && backgroundTimer !== null) {
+        window.clearInterval(backgroundTimer);
+        backgroundTimer = null;
+        backgroundSubscribers = 0;
+      }
+    };
   }, [hasSignificantChange]);
 
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
