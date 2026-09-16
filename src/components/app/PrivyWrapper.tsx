@@ -91,15 +91,13 @@ const PrivyOverlayCleanup: React.FC = () => {
         if (mutation.removedNodes.length > 0) {
           mutation.removedNodes.forEach((node) => {
             if (node instanceof HTMLElement) {
-              if (node.querySelector?.('iframe') || 
+              // Só marcadores do Privy. O check anterior chamava
+              // getComputedStyle a cada nó removido do app inteiro, forçando
+              // recálculo de layout constante (origem de travadas).
+              if (node.querySelector?.('iframe') ||
                   node.id?.includes('privy') ||
                   node.className?.toString().includes('privy') ||
                   node.getAttribute?.('data-privy') !== null) {
-                shouldCleanup = true;
-              }
-              // Also trigger on any fixed overlay removal
-              const style = node instanceof HTMLElement ? window.getComputedStyle(node) : null;
-              if (style?.position === 'fixed') {
                 shouldCleanup = true;
               }
             }
