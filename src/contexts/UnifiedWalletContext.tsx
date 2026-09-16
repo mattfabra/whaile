@@ -250,6 +250,8 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const balanceFailures = useRef(0);
   const balanceWarned = useRef(false);
   const [lastFetchedBalanceAddress, setLastFetchedBalanceAddress] = useState<string | null>(null);
+  const lastFetchedBalanceAddressRef = useRef<string | null>(null);
+  useEffect(() => { lastFetchedBalanceAddressRef.current = lastFetchedBalanceAddress; }, [lastFetchedBalanceAddress]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
