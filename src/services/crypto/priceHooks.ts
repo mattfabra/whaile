@@ -8,8 +8,29 @@ import { PRICE_CONFIG } from './price/priceConfig';
 import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 import { XSTOCKS } from '@/config/xstocks';
 import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
+import { useSharedPoll } from '@/utils/sharedPoll';
 
 const STABLE_PRICE_SYMBOLS = new Set(['USDC', 'USDT', 'DAI', 'PYUSD']);
+
+const fetchXStockPrices = async (): Promise<CryptoPrice[] | null> => {
+  const results = await Promise.all(
+    XSTOCKS.map(async (s) => {
+      const price = await getXStockUsdPrice(s.symbol);
+      return {
+        symbol: s.symbol,
+        name: s.name,
+        price,
+        change24h: 0,
+        volume24h: 0,
+        marketCap: 0,
+        lastUpdated: new Date().toISOString(),
+        image: s.logoURI,
+      } as CryptoPrice;
+    }),
+  );
+  const valid = results.filter((p) => p.price > 0);
+  return valid.length ? valid : null;
+};
 
 // Tokens com preço determinístico/administrado. Não inclui SOL/BTC/ETH:
 // saldos reais não podem começar com preço mockado e depois corrigir.
@@ -135,6 +156,8 @@ export const useCryptoPrices = () => {
   // Less frequent background updates - only using the interval approach for significant changes  
   useEffect(() => {
     const interval = setInterval(async () => {
+      // Aba em segundo plano: não gasta rede nem trava ao voltar
+      if (typeof document !== 'undefined' && document.hidden) return;
       // Skip if it's been less than UPDATE_INTERVAL since last update
       const timeSinceLastUpdate = Date.now() - priceStore.lastUpdate.getTime();
       if (timeSinceLastUpdate < PRICE_CONFIG.UPDATE_INTERVAL) {
