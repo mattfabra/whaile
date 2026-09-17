@@ -29,26 +29,18 @@ const PrivyOverlayCleanup: React.FC = () => {
     document.body.style.top = '';
     document.documentElement.style.overflow = '';
 
-    // 2. Hide (don't remove!) fixed/absolute overlays that block the screen
-    //    Removing DOM nodes managed by React causes "removeChild" errors.
-    const allElements = document.querySelectorAll('body > div, body > section');
+    // 2. Hide only containers owned by Privy. Broad full-screen matching used
+    // to hide legitimate Whaile dialog overlays, including their backdrop blur.
+    const allElements = document.querySelectorAll(
+      'body > [id*="privy"], body > [class*="privy"], body > [data-privy], #headlessui-portal-root'
+    );
     allElements.forEach((el) => {
       const htmlEl = el as HTMLElement;
       if (htmlEl.id === 'root') return;
       
       const style = window.getComputedStyle(htmlEl);
       const isOverlay = style.position === 'fixed' || style.position === 'absolute';
-      const coversScreen = (
-        (style.inset === '0px' || (style.top === '0px' && style.left === '0px')) &&
-        (style.width === '100%' || style.width === '100vw' || 
-         parseInt(style.width) >= window.innerWidth * 0.9)
-      );
-      const hasBackdrop = style.backdropFilter !== 'none' && style.backdropFilter !== '';
-      const isBlack = style.backgroundColor.includes('rgba(0, 0, 0') || 
-                      style.backgroundColor === 'rgb(0, 0, 0)';
-      const isTransparentOverlay = style.backgroundColor.includes('rgba') && style.opacity !== '0';
-
-      if (isOverlay && (coversScreen || hasBackdrop || isBlack || isTransparentOverlay)) {
+      if (isOverlay) {
         const hasActiveContent = htmlEl.querySelector('iframe[src*="privy"], form[class*="privy"]');
         if (!hasActiveContent) {
           // Hide instead of removing to avoid React DOM conflicts

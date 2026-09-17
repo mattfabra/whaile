@@ -15,21 +15,37 @@ export async function registerActiveWallet(
   userId: string,
   walletAddress: string,
   source: string = "external",
-): Promise<void> {
-  if (!userId || !walletAddress) return;
+): Promise<boolean> {
+  if (!userId || !walletAddress) return false;
   const key = `${userId}:${walletAddress}`;
-  if (registered.has(key)) return;
+  if (registered.has(key)) return true;
   registered.add(key);
 
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("user_wallets" as any)
-      .upsert(
+      .insert(
         { user_id: userId, wallet_address: walletAddress, source } as any,
-        { onConflict: "wallet_address", ignoreDuplicates: true },
-      );
-    if (error) registered.delete(key);
+      )
+      .select("wallet_address")
+      .maybeSingle();
+
+    if (!error && data) return true;
+
+    // A linha pode já pertencer a esta mesma conta. Confirme isso em vez de
+    // tratar um conflito UNIQUE como sucesso silencioso.
+    const { data: existing, error: readError } = await supabase
+      .from("user_wallets" as any)
+      .select("wallet_address")
+      .eq("user_id", userId)
+      .eq("wallet_address", walletAddress)
+      .maybeSingle();
+
+    if (!readError && existing) return true;
+    registered.delete(key);
+    return false;
   } catch {
     registered.delete(key);
+    return false;
   }
 }

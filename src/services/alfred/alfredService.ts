@@ -142,9 +142,6 @@ export async function streamAlfred(
   onComplete: (fullText: string) => void,
   onError: (error: string) => void
 ): Promise<void> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s client timeout
-
   try {
     const accessToken = await getAccessTokenWithTimeout();
 
@@ -168,7 +165,6 @@ export async function streamAlfred(
       method: "POST",
       headers,
       body: JSON.stringify(params),
-      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -258,13 +254,7 @@ export async function streamAlfred(
 
     onComplete(fullText);
   } catch (e) {
-    if ((e as Error).name === "AbortError") {
-      onError("Algo deu errado. Tente novamente.");
-    } else {
-      onError((e as Error).message);
-    }
-  } finally {
-    clearTimeout(timeoutId);
+    onError((e as Error).message);
   }
 }
 
