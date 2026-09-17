@@ -1008,7 +1008,9 @@ function isSmallTalk(message: unknown, history: unknown): boolean {
   const m = message.trim();
   if (!m || m.length > 40) return false;
   if (/\d/.test(m)) return false;
-  if (!SMALL_TALK_RE.test(m)) return false;
+  const parts = m.split(/[,;!.?]+/).map((p) => p.trim()).filter(Boolean);
+  if (!parts.length || !parts.every((p) => SMALL_TALK_RE.test(p))) return false;
+
   // Se a conversa anterior tem uma operação pendente, mantém o prompt completo.
   const last = Array.isArray(history) ? history.slice(-2) : [];
   for (const h of last as any[]) {
