@@ -1,7 +1,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/responsive-dialog";
 import { LendingDialog } from "@/components/lending/LendingDialog";
 
 interface EmptyPositionsCardProps {

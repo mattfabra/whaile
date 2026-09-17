@@ -1,7 +1,6 @@
 
 import { Wallet } from "lucide-react";
-import { DialogTrigger } from "@/components/ui/dialog";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/responsive-dialog";
 import { LendingDialog } from "./LendingDialog";
 
 export function LendingCard({ isInDialog = false }: { isInDialog?: boolean }) {

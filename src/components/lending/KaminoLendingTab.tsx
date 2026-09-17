@@ -3,7 +3,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
 import { Loader2, TrendingUp, Info, HandCoins } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';

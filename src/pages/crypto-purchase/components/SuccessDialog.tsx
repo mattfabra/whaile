@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from "@/components/ui/dialog";
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 
