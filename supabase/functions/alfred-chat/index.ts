@@ -2074,15 +2074,17 @@ serve(async (req: Request) => {
     }
 
     const fxKey = usdBrlRate > 0 ? usdBrlRate.toFixed(2) : "na";
-    const [prices, xstockPrices, userAssetsContext] = await Promise.all([
-      timed("prices", cachedText(`prices:${fxKey}`, () => fetchRealtimePrices(usdBrlRate))),
-      timed("xstocks", cachedText(`xstocks:${fxKey}`, () => fetchXStockPrices(usdBrlRate))),
-      timed("assetsContext", buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress)),
-    ]);
+    const [prices, xstockPrices, userAssetsContext] = smallTalk
+      ? ["", "", ""]
+      : await Promise.all([
+          timed("prices", cachedText(`prices:${fxKey}`, () => fetchRealtimePrices(usdBrlRate))),
+          timed("xstocks", cachedText(`xstocks:${fxKey}`, () => fetchXStockPrices(usdBrlRate))),
+          timed("assetsContext", buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress)),
+        ]);
     metrics.contextTotal = since();
 
 
-    const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
+    const usdBrlText = usdBrlRate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}` : "";
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
     const rawNews = [tavilyNews, rssNews].filter(Boolean).join("\n");
     const newsBlock = rawNews
@@ -2100,15 +2102,21 @@ serve(async (req: Request) => {
       : "";
     const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
-    const systemPrompt = await buildSystemPrompt(
-      userProfile?.userName || "Usuário",
-      userProfile?.userLevel || "iniciante",
-      portfolioData.portfolio,
-      portfolioData.totalYield,
-      userProfile?.memberSince || "hoje",
-      realtimeData,
-      userAssetsContext
-    );
+    const systemPrompt = smallTalk
+      ? buildSmallTalkPrompt(
+          userProfile?.userName || "Usuário",
+          userProfile?.userLevel || "iniciante",
+        )
+      : await buildSystemPrompt(
+          userProfile?.userName || "Usuário",
+          userProfile?.userLevel || "iniciante",
+          portfolioData.portfolio,
+          portfolioData.totalYield,
+          userProfile?.memberSince || "hoje",
+          realtimeData,
+          userAssetsContext
+        );
+
 
     // Add WhatsApp channel instructions if needed
     let finalSystemPrompt = systemPrompt;
