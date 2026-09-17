@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
 import { Loader2, CreditCard, Copy, Check, ExternalLink } from 'lucide-react';
 import { useFundWallet } from '@privy-io/react-auth/solana';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from 'sonner';
 
 interface AddFundsModalProps {
@@ -22,6 +24,7 @@ const AMOUNT_PRESETS = [50, 100, 250, 500];
 export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange, defaultToken = 'SOL' }) => {
   const { walletAddress } = useUnifiedWallet();
   const { fundWallet } = useFundWallet();
+  const isMobile = useIsMobile();
   const [token, setToken] = useState<'SOL' | 'USDC'>(defaultToken);
   const [amount, setAmount] = useState<number>(100);
   const [loading, setLoading] = useState(false);
@@ -59,91 +62,122 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     }
   };
 
+  const title = (
+    <span className="flex items-center gap-2">
+      <CreditCard className="h-5 w-5 text-primary" />
+      Adicionar fundos
+    </span>
+  );
+
+  const description = "Compre SOL ou USDC via Privy (cartão, Pix, Apple Pay, Google Pay). Os fundos vão direto para a sua carteira.";
+
+  const content = (
+    <div className="space-y-3 px-4 sm:px-0">
+      <div>
+        <label className="text-xs text-muted-foreground mb-1.5 block">Token a receber</label>
+        <div className="grid grid-cols-2 gap-2">
+          {TOKENS.map((t) => (
+            <button
+              key={t.value}
+              onClick={() => setToken(t.value)}
+              className={`px-2 py-2 rounded-md border text-xs transition-colors ${
+                token === t.value ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
+              }`}
+            >
+              <div className="font-semibold">{t.label}</div>
+              <div className="text-[10px] text-muted-foreground">{t.sub}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label className="text-xs text-muted-foreground mb-1.5 block">Valor sugerido (USD)</label>
+        <div className="grid grid-cols-4 gap-2">
+          {AMOUNT_PRESETS.map((v) => (
+            <button
+              key={v}
+              onClick={() => setAmount(v)}
+              className={`px-2 py-2 rounded-md border text-xs transition-colors ${
+                amount === v ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
+              }`}
+            >
+              ${v}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-muted-foreground mt-1.5">
+          Você poderá ajustar o valor final e escolher o método de pagamento na tela do Privy.
+        </p>
+      </div>
+
+      <div>
+        <label className="text-xs text-muted-foreground mb-1.5 block">Carteira de destino</label>
+        <button
+          onClick={copyAddress}
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs font-mono hover:bg-muted/50 transition-colors"
+        >
+          <span className="truncate">{walletAddress}</span>
+          {copied ? <Check className="h-3.5 w-3.5 text-success shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
+        </button>
+      </div>
+    </div>
+  );
+
+  const footer = (
+    <div className="flex flex-col sm:flex-row gap-2 w-full">
+      <Button variant="outline" onClick={() => onOpenChange(false)} className="sm:flex-1">
+        Cancelar
+      </Button>
+      <Button
+        onClick={handleFund}
+        disabled={loading || !walletAddress}
+        className="sm:flex-1 gap-2 bg-primary"
+      >
+        {loading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Abrindo...
+          </>
+        ) : (
+          <>
+            <ExternalLink className="h-4 w-4" />
+            Continuar
+          </>
+        )}
+      </Button>
+    </div>
+  );
+
+  if (isMobile) {
+    return (
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent>
+          <DrawerHeader className="text-left">
+            <DrawerTitle>{title}</DrawerTitle>
+            <DrawerDescription className="text-xs">{description}</DrawerDescription>
+          </DrawerHeader>
+          <div className="py-2">
+            {content}
+          </div>
+          <DrawerFooter>
+            {footer}
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <CreditCard className="h-5 w-5 text-primary" />
-            Adicionar fundos
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            Compre SOL ou USDC via Privy (cartão, Pix, Apple Pay, Google Pay). Os fundos vão direto para a sua carteira.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="text-xs">{description}</DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs text-muted-foreground mb-1.5 block">Token a receber</label>
-            <div className="grid grid-cols-2 gap-2">
-              {TOKENS.map((t) => (
-                <button
-                  key={t.value}
-                  onClick={() => setToken(t.value)}
-                  className={`px-2 py-2 rounded-md border text-xs transition-colors ${
-                    token === t.value ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
-                  }`}
-                >
-                  <div className="font-semibold">{t.label}</div>
-                  <div className="text-[10px] text-muted-foreground">{t.sub}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-muted-foreground mb-1.5 block">Valor sugerido (USD)</label>
-            <div className="grid grid-cols-4 gap-2">
-              {AMOUNT_PRESETS.map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setAmount(v)}
-                  className={`px-2 py-2 rounded-md border text-xs transition-colors ${
-                    amount === v ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
-                  }`}
-                >
-                  ${v}
-                </button>
-              ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-1.5">
-              Você poderá ajustar o valor final e escolher o método de pagamento na tela do Privy.
-            </p>
-          </div>
-
-          <div>
-            <label className="text-xs text-muted-foreground mb-1.5 block">Carteira de destino</label>
-            <button
-              onClick={copyAddress}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs font-mono hover:bg-muted/50 transition-colors"
-            >
-              <span className="truncate">{walletAddress}</span>
-              {copied ? <Check className="h-3.5 w-3.5 text-success shrink-0" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
-            </button>
-          </div>
-        </div>
-
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="sm:flex-1">
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleFund}
-            disabled={loading || !walletAddress}
-            className="sm:flex-1 gap-2 bg-primary"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Abrindo...
-              </>
-            ) : (
-              <>
-                <ExternalLink className="h-4 w-4" />
-                Continuar
-              </>
-            )}
-          </Button>
+        {content}
+        <DialogFooter className="mt-4">
+          {footer}
         </DialogFooter>
       </DialogContent>
     </Dialog>
