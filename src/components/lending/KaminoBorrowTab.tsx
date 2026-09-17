@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from '@/components/ui/dialog';
+} from '@/components/ui/responsive-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Loader2, AlertTriangle, ShieldCheck, ShieldAlert, Shield, Info } from 'lucide-react';
 import { toast } from 'sonner';

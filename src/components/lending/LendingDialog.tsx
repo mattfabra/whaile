@@ -1,6 +1,6 @@
 
 import React from "react";
-import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/responsive-dialog";
 import { LendingTabs } from "./LendingTabs";
 
 export function LendingDialog() {

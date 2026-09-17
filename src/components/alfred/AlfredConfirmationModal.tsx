@@ -6,7 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from "@/components/ui/dialog";
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmationData } from "@/hooks/useAlfredChat";
 import { Check, X, AlertTriangle } from "lucide-react";
