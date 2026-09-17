@@ -2025,6 +2025,7 @@ serve(async (req: Request) => {
     };
 
     const doSearch = message ? needsWebSearch(message) : false;
+    const smallTalk = !doSearch && isSmallTalk(message, conversationHistory);
 
     const usagePromise = userId
       ? timed("usage", supabaseAdmin.rpc("bump_ai_usage", {
@@ -2037,17 +2038,18 @@ serve(async (req: Request) => {
         }))
       : Promise.resolve(null);
 
-    const fxPromise = timed("fx", fetchUsdBrlRate());
+    const fxPromise = smallTalk ? Promise.resolve(0) : timed("fx", fetchUsdBrlRate());
 
     // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
     // montamos no servidor para o Alfred enxergar saldo e posicoes em qualquer canal.
-    const snapshotPromise = (!userAssets && channel && channel !== "web" && walletAddress)
+    const snapshotPromise = (!smallTalk && !userAssets && channel && channel !== "web" && walletAddress)
       ? timed("snapshot", buildServerSnapshot(supabaseAdmin, walletAddress))
       : Promise.resolve(userAssets);
 
-    const portfolioPromise = walletAddress
+    const portfolioPromise = (walletAddress && !smallTalk)
       ? timed("portfolio", fetchPortfolio(supabaseAdmin, walletAddress))
       : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" });
+
 
     const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
     const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
