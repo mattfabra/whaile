@@ -998,6 +998,39 @@ async function cachedText(key: string, fn: () => Promise<string>): Promise<strin
   return value;
 }
 
+// Conversa leve (cumprimento, agradecimento, "tudo bem?"): não precisa do
+// manual operacional inteiro. Qualquer sinal de dinheiro, número, ativo,
+// operação ou dúvida sobre produto cai fora daqui e usa o prompt completo.
+const SMALL_TALK_RE =
+  /^(oi+|ol[áa]|e a[ií]|opa|fala|bom dia|boa tarde|boa noite|tudo bem\??|tudo certo\??|como vai\??|beleza\??|blz\??|obrigad[oa]|valeu|vlw|brigad[oa]|tchau|at[ée] mais|boa|legal|show|ok|okay|entendi|perfeito|ótimo|otimo|tá bom|ta bom|quem é você\??|quem e voce\??|qual seu nome\??)[\s!.,?]*$/i;
+function isSmallTalk(message: unknown, history: unknown): boolean {
+  if (typeof message !== "string") return false;
+  const m = message.trim();
+  if (!m || m.length > 40) return false;
+  if (/\d/.test(m)) return false;
+  if (!SMALL_TALK_RE.test(m)) return false;
+  // Se a conversa anterior tem uma operação pendente, mantém o prompt completo.
+  const last = Array.isArray(history) ? history.slice(-2) : [];
+  for (const h of last as any[]) {
+    const c = typeof h?.content === "string" ? h.content : "";
+    if (/confirmation_required|"type"\s*:|swap|investir|resgat|emprest/i.test(c)) return false;
+  }
+  return true;
+}
+
+function buildSmallTalkPrompt(userName: string, userLevel: string): string {
+  return (
+    `Você é o Alfred, concierge de investimentos da Whaile, uma plataforma brasileira de investimentos em cripto (Solana).\n` +
+    `Fale português do Brasil, em tom humano, direto e acolhedor. Nunca use termos técnicos de cripto sem explicar.\n` +
+    `Usuário: ${userName} (nível ${userLevel}).\n` +
+    `Esta é uma conversa de cumprimento. Responda em NO MÁXIMO 2 frases curtas e ofereça ajuda com investimentos, saldo, rendimentos ou preços.\n` +
+    `Não invente números, saldos, preços ou rendimentos. Se o usuário pedir qualquer dado ou operação, apenas peça que ele diga o que quer que você faça.\n` +
+    `Nunca peça chave privada, seed phrase ou senha.`
+  );
+}
+
+
+
 async function fetchXStockPrices(usdBrlRate?: number): Promise<string> {
 
   try {
