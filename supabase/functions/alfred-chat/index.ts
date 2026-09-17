@@ -2223,6 +2223,8 @@ serve(async (req: Request) => {
     console.log("[alfred-chat][perf] contexto", JSON.stringify({
       ...metrics,
       doSearch,
+      smallTalk,
+
       channel: channel || "web",
       promptChars,
       historyMessages: messages.length - 2,
