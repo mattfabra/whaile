@@ -2321,7 +2321,17 @@ serve(async (req: Request) => {
             }
           }
 
+          console.log("[alfred-chat][perf] done", JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            provider: "lovable-ai-gateway",
+            contextMs: metrics.contextTotal,
+            ttftMs: ttft,
+            generationMs: ttft ? since() - ttft : null,
+            totalMs: since(),
+            outputChars: fullText.length,
+          }));
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
+
           controller.close();
 
           // NOTE: Em canais externos (WhatsApp/Telegram), a criacao da
