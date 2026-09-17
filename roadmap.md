@@ -2,5 +2,10 @@
 
 - [ ] Corrigir vínculo da carteira Phantom no empréstimo sem alterar a operação financeira
 - [ ] Fazer o fundo desfocar levemente em todos os painéis e janelas
-- [ ] Diagnosticar e reduzir a latência percebida do Alfred no site e WhatsApp
+- [ ] Otimizar integralmente a latência do Alfred no site e WhatsApp
+  - [x] Medir o fluxo atual e localizar os gargalos
+  - [ ] Reduzir o tempo até o primeiro texto sem perder precisão
+  - [ ] Enxugar contexto, histórico e processamento duplicado
+  - [ ] Adicionar métricas por etapa, modelo e tokens
+  - [ ] Comparar latência antes e depois
 - [ ] Validar fluxos sem executar operações financeiras reais
