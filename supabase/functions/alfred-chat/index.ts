@@ -1977,54 +1977,75 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Teto diário de uso do Alfred por usuário (protege o custo de IA).
-    if (userId) {
+    // === Pipeline de contexto (somente leitura) em paralelo ===
+    // Nada aqui altera preparação, cotação final, assinatura ou envio de operações.
+    const tStart = Date.now();
+    const since = () => Date.now() - tStart;
+    const metrics: Record<string, number> = {};
+    const timed = async <T>(name: string, p: Promise<T>): Promise<T> => {
+      const t = Date.now();
       try {
-        const { data: used } = await supabaseAdmin.rpc("bump_ai_usage", {
+        return await p;
+      } finally {
+        metrics[name] = Date.now() - t;
+      }
+    };
+
+    const doSearch = message ? needsWebSearch(message) : false;
+
+    const usagePromise = userId
+      ? timed("usage", supabaseAdmin.rpc("bump_ai_usage", {
           p_user_id: userId,
           p_messages: 1,
           p_audio_seconds: 0,
-        });
-        if (typeof used === "number" && used > DAILY_AI_MESSAGE_CAP) {
-          return new Response(
-            JSON.stringify({
-              error: "Você atingiu o limite diário de conversas com o Alfred. Ele volta amanhã.",
-            }),
-            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
-        }
-      } catch (e) {
-        console.error("[alfred-chat] ai usage cap:", e);
-      }
-    }
+        }).then((r: any) => r?.data).catch((e: any) => {
+          console.error("[alfred-chat] ai usage cap:", e);
+          return null;
+        }))
+      : Promise.resolve(null);
 
-
-
-    // Fetch USD/BRL rate as numeric (reused for assets context)
-    // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
-    let usdBrlRate = await fetchUsdBrlRate();
-    let rateSource = usdBrlRate > 0 ? "fx-shared" : "indisponivel";
-    console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
+    const fxPromise = timed("fx", fetchUsdBrlRate());
 
     // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
     // montamos no servidor para o Alfred enxergar saldo e posicoes em qualquer canal.
-    let effectiveAssets = userAssets;
-    if (!effectiveAssets && channel && channel !== "web" && walletAddress) {
-      effectiveAssets = await buildServerSnapshot(supabaseAdmin, walletAddress);
+    const snapshotPromise = (!userAssets && channel && channel !== "web" && walletAddress)
+      ? timed("snapshot", buildServerSnapshot(supabaseAdmin, walletAddress))
+      : Promise.resolve(userAssets);
+
+    const portfolioPromise = walletAddress
+      ? timed("portfolio", fetchPortfolio(supabaseAdmin, walletAddress))
+      : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" });
+
+    const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
+    const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+
+    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews] = await Promise.all([
+      usagePromise,
+      fxPromise,
+      snapshotPromise,
+      portfolioPromise,
+      tavilyPromise,
+      rssPromise,
+    ]);
+
+    // Teto diário de uso do Alfred por usuário (protege o custo de IA).
+    if (typeof usedMessages === "number" && usedMessages > DAILY_AI_MESSAGE_CAP) {
+      return new Response(
+        JSON.stringify({
+          error: "Você atingiu o limite diário de conversas com o Alfred. Ele volta amanhã.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
-    // Fetch portfolio + prices (crypto + xStocks) + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
-    const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, xstockPrices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
-      walletAddress
-        ? fetchPortfolio(supabaseAdmin, walletAddress)
-        : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
-      fetchRealtimePrices(usdBrlRate),
-      fetchXStockPrices(usdBrlRate),
-      doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
-      doSearch ? fetchRSSNews() : Promise.resolve(""),
-      buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress),
+    const fxKey = usdBrlRate > 0 ? usdBrlRate.toFixed(2) : "na";
+    const [prices, xstockPrices, userAssetsContext] = await Promise.all([
+      timed("prices", cachedText(`prices:${fxKey}`, () => fetchRealtimePrices(usdBrlRate))),
+      timed("xstocks", cachedText(`xstocks:${fxKey}`, () => fetchXStockPrices(usdBrlRate))),
+      timed("assetsContext", buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress)),
     ]);
+    metrics.contextTotal = since();
+
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
