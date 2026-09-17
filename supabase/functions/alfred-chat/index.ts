@@ -2247,6 +2247,7 @@ serve(async (req: Request) => {
     }
 
     // Stream SSE response through to client
+    const tGatewayHeaders = since();
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
@@ -2254,6 +2255,7 @@ serve(async (req: Request) => {
         const decoder = new TextDecoder();
         let fullText = "";
         let textBuffer = "";
+        let ttft = 0;
 
         try {
           while (true) {
@@ -2278,6 +2280,14 @@ serve(async (req: Request) => {
                 const parsed = JSON.parse(jsonStr);
                 const text = parsed?.choices?.[0]?.delta?.content || "";
                 if (text) {
+                  if (!ttft) {
+                    ttft = since();
+                    console.log("[alfred-chat][perf] ttft", JSON.stringify({
+                      contextMs: metrics.contextTotal,
+                      gatewayHeadersMs: tGatewayHeaders,
+                      ttftMs: ttft,
+                    }));
+                  }
                   fullText += text;
                   controller.enqueue(
                     encoder.encode(`data: ${JSON.stringify({ token: text, fullText })}\n\n`)
@@ -2288,6 +2298,7 @@ serve(async (req: Request) => {
               }
             }
           }
+
 
           // Flush remaining buffer
           if (textBuffer.trim()) {
