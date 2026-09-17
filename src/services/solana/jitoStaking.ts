@@ -56,13 +56,8 @@ const parseTokenAmount = (tokenAmount: any, fallbackDecimals = 9): number => {
 
 export const jitoStaking = {
   async getExchangeRate(connection: Connection): Promise<number> {
-    try {
-      const data = await callJupiterProxy('price', { ids: JITOSOL_MINT, vsToken: SOL_MINT });
-      const price = data?.data?.[JITOSOL_MINT]?.price;
-      return price ? Number(price) : 1.03;
-    } catch {
-      return 1.03;
-    }
+    // Cotação resiliente: cache curto + última cotação válida.
+    return getLstExchangeRate(JITOSOL_MINT, 1.3);
   },
 
   async getBalance(connection: Connection, walletAddress: string): Promise<{ tokenBalance: number; solEquivalent: number }> {
