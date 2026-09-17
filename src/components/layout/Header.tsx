@@ -12,6 +12,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 
 import {
   DropdownMenu,
@@ -80,6 +81,10 @@ export const Header = () => {
 
     setWalletPanelOpen(true);
   };
+
+  const whatsappModalTitle = "Conecte seu WhatsApp";
+  const whatsappModalDescription = "Fale com o Alfred e opere pela Whaile direto no WhatsApp.";
+  const whatsappModalContent = <WhatsAppConnectCard withCard={false} />;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -187,18 +192,30 @@ export const Header = () => {
       {/* Panels */}
       <MyWalletPanel open={walletPanelOpen} onOpenChange={setWalletPanelOpen} />
       <UnlockModal open={unlockModalOpen} onOpenChange={setUnlockModalOpen} />
-      <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Conecte seu WhatsApp</DialogTitle>
-            <DialogDescription>
-              Fale com o Alfred e opere pela Whaile direto no WhatsApp.
-            </DialogDescription>
-          </DialogHeader>
-          <WhatsAppConnectCard withCard={false} />
-        </DialogContent>
-      </Dialog>
+      
+      {isMobile ? (
+        <Drawer open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
+          <DrawerContent>
+            <DrawerHeader className="text-left">
+              <DrawerTitle>{whatsappModalTitle}</DrawerTitle>
+              <DrawerDescription>{whatsappModalDescription}</DrawerDescription>
+            </DrawerHeader>
+            <div className="px-4 pb-8">
+              {whatsappModalContent}
+            </div>
+          </DrawerContent>
+        </Drawer>
+      ) : (
+        <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{whatsappModalTitle}</DialogTitle>
+              <DialogDescription>{whatsappModalDescription}</DialogDescription>
+            </DialogHeader>
+            {whatsappModalContent}
+          </DialogContent>
+        </Dialog>
+      )}
     </header>
   );
 };
-
