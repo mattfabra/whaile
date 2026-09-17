@@ -5,6 +5,7 @@
  */
 import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { getLstExchangeRate } from './lstExchangeRate';
 
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -29,13 +30,9 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
 
 export const classicStaking = {
   async getExchangeRate(connection: Connection): Promise<number> {
-    try {
-      const data = await callJupiterProxy('price', { ids: BSOL_MINT, vsToken: SOL_MINT });
-      const price = data?.data?.[BSOL_MINT]?.price;
-      return price ? Number(price) : 1.02;
-    } catch {
-      return 1.02;
-    }
+    // Cotação resiliente: cache curto + última cotação válida.
+    // Nunca cai para um valor fixo defasado, que encolheria a posição exibida.
+    return getLstExchangeRate(BSOL_MINT, 1.3);
   },
 
   async getBalance(connection: Connection, walletAddress: string): Promise<{ tokenBalance: number; solEquivalent: number }> {
