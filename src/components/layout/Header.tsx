@@ -11,8 +11,7 @@ import { AddFundsButton } from "@/components/onramp/AddFundsButton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/responsive-dialog";
 
 import {
   DropdownMenu,
@@ -193,29 +192,15 @@ export const Header = () => {
       <MyWalletPanel open={walletPanelOpen} onOpenChange={setWalletPanelOpen} />
       <UnlockModal open={unlockModalOpen} onOpenChange={setUnlockModalOpen} />
       
-      {isMobile ? (
-        <Drawer open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
-          <DrawerContent>
-            <DrawerHeader className="text-left">
-              <DrawerTitle>{whatsappModalTitle}</DrawerTitle>
-              <DrawerDescription>{whatsappModalDescription}</DrawerDescription>
-            </DrawerHeader>
-            <div className="px-4 pb-8">
-              {whatsappModalContent}
-            </div>
-          </DrawerContent>
-        </Drawer>
-      ) : (
-        <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{whatsappModalTitle}</DialogTitle>
-              <DialogDescription>{whatsappModalDescription}</DialogDescription>
-            </DialogHeader>
-            {whatsappModalContent}
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{whatsappModalTitle}</DialogTitle>
+            <DialogDescription>{whatsappModalDescription}</DialogDescription>
+          </DialogHeader>
+          {whatsappModalContent}
+        </DialogContent>
+      </Dialog>
     </header>
   );
 };
