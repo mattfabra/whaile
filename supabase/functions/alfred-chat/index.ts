@@ -2156,10 +2156,15 @@ serve(async (req: Request) => {
     ];
 
     if (conversationHistory?.length) {
-      for (const msg of conversationHistory.slice(-10)) {
+      // Histórico recente: mantém o contexto da conversa, evitando reenviar
+      // mensagens antigas muito longas que só aumentam o tempo de resposta.
+      for (const msg of conversationHistory.slice(-8)) {
+        const content = typeof msg.content === "string" && msg.content.length > 4000
+          ? msg.content.slice(-4000)
+          : msg.content;
         messages.push({
           role: msg.role === "assistant" ? "assistant" : "user",
-          content: msg.content,
+          content,
         });
       }
     }
@@ -2168,9 +2173,22 @@ serve(async (req: Request) => {
       messages.push({ role: "user", content: message });
     }
 
+    const promptChars = messages.reduce(
+      (n: number, m: any) => n + (typeof m.content === "string" ? m.content.length : 0),
+      0,
+    );
+    console.log("[alfred-chat][perf] contexto", JSON.stringify({
+      ...metrics,
+      doSearch,
+      channel: channel || "web",
+      promptChars,
+      historyMessages: messages.length - 2,
+    }));
+
     // Call Lovable AI Gateway with timeout
     const aiController = new AbortController();
     const aiTimeout = setTimeout(() => aiController.abort(), 25000); // 25s timeout
+
 
     let aiResponse: Response;
     try {
