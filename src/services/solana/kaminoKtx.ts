@@ -40,9 +40,16 @@ async function callKaminoKtx<T = any>(
       const user = await ensureSupabaseUser();
       if (!accessToken) accessToken = await getAccessToken();
       if (user?.id && payload?.wallet) {
-        await registerActiveWallet(user.id, String(payload.wallet));
+        const linked = await registerActiveWallet(user.id, String(payload.wallet));
+        if (!linked) {
+          const err: any = new Error('Não conseguimos vincular a carteira Phantom à sua conta. Reconecte a carteira e tente novamente.');
+          err.transient = false;
+          throw err;
+        }
       }
-    } catch { /* segue com o que já existe */ }
+    } catch (error: any) {
+      if (error?.transient === false) throw error;
+    }
 
     if (!accessToken) {
       const err: any = new Error('Sessão expirada. Faça login novamente para continuar.');

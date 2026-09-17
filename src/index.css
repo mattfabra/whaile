@@ -102,12 +102,6 @@
     z-index: 9999 !important;
   }
 
-  /* Ensure dialog overlay and content are above everything else */
-  [role="dialog"] {
-    position: relative;
-    z-index: 9999 !important;
-  }
-
   .fixed.z-40, .fixed.z-50 {
     z-index: 9999 !important;
   }
