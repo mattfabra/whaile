@@ -986,7 +986,55 @@ function detectStockRefs(query: string): typeof XSTOCK_REFS {
   return hits;
 }
 
+// Micro-cache de leitura (somente contexto informativo do prompt).
+// NUNCA usado em preparação, cotação final, assinatura ou envio de operações.
+const READ_CACHE = new Map<string, { at: number; value: string }>();
+const READ_CACHE_TTL_MS = 20_000;
+async function cachedText(key: string, fn: () => Promise<string>): Promise<string> {
+  const hit = READ_CACHE.get(key);
+  if (hit && Date.now() - hit.at < READ_CACHE_TTL_MS) return hit.value;
+  const value = await fn();
+  if (value) READ_CACHE.set(key, { at: Date.now(), value });
+  return value;
+}
+
+// Conversa leve (cumprimento, agradecimento, "tudo bem?"): não precisa do
+// manual operacional inteiro. Qualquer sinal de dinheiro, número, ativo,
+// operação ou dúvida sobre produto cai fora daqui e usa o prompt completo.
+const SMALL_TALK_RE =
+  /^(oi+|ol[áa]|e a[ií]|opa|fala|bom dia|boa tarde|boa noite|tudo bem\??|tudo certo\??|como vai\??|beleza\??|blz\??|obrigad[oa]|valeu|vlw|brigad[oa]|tchau|at[ée] mais|boa|legal|show|ok|okay|entendi|perfeito|ótimo|otimo|tá bom|ta bom|quem é você\??|quem e voce\??|qual seu nome\??)[\s!.,?]*$/i;
+function isSmallTalk(message: unknown, history: unknown): boolean {
+  if (typeof message !== "string") return false;
+  const m = message.trim();
+  if (!m || m.length > 40) return false;
+  if (/\d/.test(m)) return false;
+  const parts = m.split(/[,;!.?]+/).map((p) => p.trim()).filter(Boolean);
+  if (!parts.length || !parts.every((p) => SMALL_TALK_RE.test(p))) return false;
+
+  // Se a conversa anterior tem uma operação pendente, mantém o prompt completo.
+  const last = Array.isArray(history) ? history.slice(-2) : [];
+  for (const h of last as any[]) {
+    const c = typeof h?.content === "string" ? h.content : "";
+    if (/confirmation_required|"type"\s*:|swap|investir|resgat|emprest/i.test(c)) return false;
+  }
+  return true;
+}
+
+function buildSmallTalkPrompt(userName: string, userLevel: string): string {
+  return (
+    `Você é o Alfred, concierge de investimentos da Whaile, uma plataforma brasileira de investimentos em cripto (Solana).\n` +
+    `Fale português do Brasil, em tom humano, direto e acolhedor. Nunca use termos técnicos de cripto sem explicar.\n` +
+    `Usuário: ${userName} (nível ${userLevel}).\n` +
+    `Esta é uma conversa de cumprimento. Responda em NO MÁXIMO 2 frases curtas e ofereça ajuda com investimentos, saldo, rendimentos ou preços.\n` +
+    `Não invente números, saldos, preços ou rendimentos. Se o usuário pedir qualquer dado ou operação, apenas peça que ele diga o que quer que você faça.\n` +
+    `Nunca peça chave privada, seed phrase ou senha.`
+  );
+}
+
+
+
 async function fetchXStockPrices(usdBrlRate?: number): Promise<string> {
+
   try {
     const mintIds = XSTOCK_REFS.map((r) => r.mint).join(",");
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
@@ -1964,56 +2012,81 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Teto diário de uso do Alfred por usuário (protege o custo de IA).
-    if (userId) {
+    // === Pipeline de contexto (somente leitura) em paralelo ===
+    // Nada aqui altera preparação, cotação final, assinatura ou envio de operações.
+    const tStart = Date.now();
+    const since = () => Date.now() - tStart;
+    const metrics: Record<string, number> = {};
+    const timed = async <T>(name: string, p: Promise<T>): Promise<T> => {
+      const t = Date.now();
       try {
-        const { data: used } = await supabaseAdmin.rpc("bump_ai_usage", {
+        return await p;
+      } finally {
+        metrics[name] = Date.now() - t;
+      }
+    };
+
+    const doSearch = message ? needsWebSearch(message) : false;
+    const smallTalk = !doSearch && isSmallTalk(message, conversationHistory);
+
+    const usagePromise = userId
+      ? timed("usage", supabaseAdmin.rpc("bump_ai_usage", {
           p_user_id: userId,
           p_messages: 1,
           p_audio_seconds: 0,
-        });
-        if (typeof used === "number" && used > DAILY_AI_MESSAGE_CAP) {
-          return new Response(
-            JSON.stringify({
-              error: "Você atingiu o limite diário de conversas com o Alfred. Ele volta amanhã.",
-            }),
-            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
-        }
-      } catch (e) {
-        console.error("[alfred-chat] ai usage cap:", e);
-      }
-    }
+        }).then((r: any) => r?.data).catch((e: any) => {
+          console.error("[alfred-chat] ai usage cap:", e);
+          return null;
+        }))
+      : Promise.resolve(null);
 
-
-
-    // Fetch USD/BRL rate as numeric (reused for assets context)
-    // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
-    let usdBrlRate = await fetchUsdBrlRate();
-    let rateSource = usdBrlRate > 0 ? "fx-shared" : "indisponivel";
-    console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
+    const fxPromise = smallTalk ? Promise.resolve(0) : timed("fx", fetchUsdBrlRate());
 
     // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
     // montamos no servidor para o Alfred enxergar saldo e posicoes em qualquer canal.
-    let effectiveAssets = userAssets;
-    if (!effectiveAssets && channel && channel !== "web" && walletAddress) {
-      effectiveAssets = await buildServerSnapshot(supabaseAdmin, walletAddress);
-    }
+    const snapshotPromise = (!smallTalk && !userAssets && channel && channel !== "web" && walletAddress)
+      ? timed("snapshot", buildServerSnapshot(supabaseAdmin, walletAddress))
+      : Promise.resolve(userAssets);
 
-    // Fetch portfolio + prices (crypto + xStocks) + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
-    const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, xstockPrices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
-      walletAddress
-        ? fetchPortfolio(supabaseAdmin, walletAddress)
-        : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
-      fetchRealtimePrices(usdBrlRate),
-      fetchXStockPrices(usdBrlRate),
-      doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
-      doSearch ? fetchRSSNews() : Promise.resolve(""),
-      buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress),
+    const portfolioPromise = (walletAddress && !smallTalk)
+      ? timed("portfolio", fetchPortfolio(supabaseAdmin, walletAddress))
+      : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" });
+
+
+    const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
+    const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+
+    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews] = await Promise.all([
+      usagePromise,
+      fxPromise,
+      snapshotPromise,
+      portfolioPromise,
+      tavilyPromise,
+      rssPromise,
     ]);
 
-    const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
+    // Teto diário de uso do Alfred por usuário (protege o custo de IA).
+    if (typeof usedMessages === "number" && usedMessages > DAILY_AI_MESSAGE_CAP) {
+      return new Response(
+        JSON.stringify({
+          error: "Você atingiu o limite diário de conversas com o Alfred. Ele volta amanhã.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const fxKey = usdBrlRate > 0 ? usdBrlRate.toFixed(2) : "na";
+    const [prices, xstockPrices, userAssetsContext] = smallTalk
+      ? ["", "", ""]
+      : await Promise.all([
+          timed("prices", cachedText(`prices:${fxKey}`, () => fetchRealtimePrices(usdBrlRate))),
+          timed("xstocks", cachedText(`xstocks:${fxKey}`, () => fetchXStockPrices(usdBrlRate))),
+          timed("assetsContext", buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress)),
+        ]);
+    metrics.contextTotal = since();
+
+
+    const usdBrlText = usdBrlRate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}` : "";
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
     const rawNews = [tavilyNews, rssNews].filter(Boolean).join("\n");
     const newsBlock = rawNews
@@ -2031,15 +2104,21 @@ serve(async (req: Request) => {
       : "";
     const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
-    const systemPrompt = await buildSystemPrompt(
-      userProfile?.userName || "Usuário",
-      userProfile?.userLevel || "iniciante",
-      portfolioData.portfolio,
-      portfolioData.totalYield,
-      userProfile?.memberSince || "hoje",
-      realtimeData,
-      userAssetsContext
-    );
+    const systemPrompt = smallTalk
+      ? buildSmallTalkPrompt(
+          userProfile?.userName || "Usuário",
+          userProfile?.userLevel || "iniciante",
+        )
+      : await buildSystemPrompt(
+          userProfile?.userName || "Usuário",
+          userProfile?.userLevel || "iniciante",
+          portfolioData.portfolio,
+          portfolioData.totalYield,
+          userProfile?.memberSince || "hoje",
+          realtimeData,
+          userAssetsContext
+        );
+
 
     // Add WhatsApp channel instructions if needed
     let finalSystemPrompt = systemPrompt;
@@ -2122,10 +2201,15 @@ serve(async (req: Request) => {
     ];
 
     if (conversationHistory?.length) {
-      for (const msg of conversationHistory.slice(-10)) {
+      // Histórico recente: mantém o contexto da conversa, evitando reenviar
+      // mensagens antigas muito longas que só aumentam o tempo de resposta.
+      for (const msg of conversationHistory.slice(-8)) {
+        const content = typeof msg.content === "string" && msg.content.length > 4000
+          ? msg.content.slice(-4000)
+          : msg.content;
         messages.push({
           role: msg.role === "assistant" ? "assistant" : "user",
-          content: msg.content,
+          content,
         });
       }
     }
@@ -2134,9 +2218,24 @@ serve(async (req: Request) => {
       messages.push({ role: "user", content: message });
     }
 
+    const promptChars = messages.reduce(
+      (n: number, m: any) => n + (typeof m.content === "string" ? m.content.length : 0),
+      0,
+    );
+    console.log("[alfred-chat][perf] contexto", JSON.stringify({
+      ...metrics,
+      doSearch,
+      smallTalk,
+
+      channel: channel || "web",
+      promptChars,
+      historyMessages: messages.length - 2,
+    }));
+
     // Call Lovable AI Gateway with timeout
     const aiController = new AbortController();
     const aiTimeout = setTimeout(() => aiController.abort(), 25000); // 25s timeout
+
 
     let aiResponse: Response;
     try {
@@ -2195,6 +2294,7 @@ serve(async (req: Request) => {
     }
 
     // Stream SSE response through to client
+    const tGatewayHeaders = since();
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
@@ -2202,6 +2302,7 @@ serve(async (req: Request) => {
         const decoder = new TextDecoder();
         let fullText = "";
         let textBuffer = "";
+        let ttft = 0;
 
         try {
           while (true) {
@@ -2226,6 +2327,14 @@ serve(async (req: Request) => {
                 const parsed = JSON.parse(jsonStr);
                 const text = parsed?.choices?.[0]?.delta?.content || "";
                 if (text) {
+                  if (!ttft) {
+                    ttft = since();
+                    console.log("[alfred-chat][perf] ttft", JSON.stringify({
+                      contextMs: metrics.contextTotal,
+                      gatewayHeadersMs: tGatewayHeaders,
+                      ttftMs: ttft,
+                    }));
+                  }
                   fullText += text;
                   controller.enqueue(
                     encoder.encode(`data: ${JSON.stringify({ token: text, fullText })}\n\n`)
@@ -2236,6 +2345,7 @@ serve(async (req: Request) => {
               }
             }
           }
+
 
           // Flush remaining buffer
           if (textBuffer.trim()) {
@@ -2258,7 +2368,17 @@ serve(async (req: Request) => {
             }
           }
 
+          console.log("[alfred-chat][perf] done", JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            provider: "lovable-ai-gateway",
+            contextMs: metrics.contextTotal,
+            ttftMs: ttft,
+            generationMs: ttft ? since() - ttft : null,
+            totalMs: since(),
+            outputChars: fullText.length,
+          }));
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
+
           controller.close();
 
           // NOTE: Em canais externos (WhatsApp/Telegram), a criacao da
