@@ -986,7 +986,20 @@ function detectStockRefs(query: string): typeof XSTOCK_REFS {
   return hits;
 }
 
+// Micro-cache de leitura (somente contexto informativo do prompt).
+// NUNCA usado em preparação, cotação final, assinatura ou envio de operações.
+const READ_CACHE = new Map<string, { at: number; value: string }>();
+const READ_CACHE_TTL_MS = 20_000;
+async function cachedText(key: string, fn: () => Promise<string>): Promise<string> {
+  const hit = READ_CACHE.get(key);
+  if (hit && Date.now() - hit.at < READ_CACHE_TTL_MS) return hit.value;
+  const value = await fn();
+  if (value) READ_CACHE.set(key, { at: Date.now(), value });
+  return value;
+}
+
 async function fetchXStockPrices(usdBrlRate?: number): Promise<string> {
+
   try {
     const mintIds = XSTOCK_REFS.map((r) => r.mint).join(",");
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
