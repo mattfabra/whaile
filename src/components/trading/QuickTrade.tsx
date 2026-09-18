@@ -110,11 +110,13 @@ export const QuickTrade = () => {
   return (
     <Card className="w-full">
       <CardContent className="pt-6">
-        <Tabs defaultValue="cripto" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="cripto">Cripto/Ações</TabsTrigger>
-            <TabsTrigger value="pesquisar">Pesquisar Tokens</TabsTrigger>
-          </TabsList>
+        <Tabs value={quickTradeTab} onValueChange={setQuickTradeTab} className="w-full">
+          <FluidTabs
+            label="Seções de compra"
+            tabs={quickTradeTabs}
+            value={quickTradeTab}
+            className="mb-4"
+          />
           <TabsContent value="cripto" className="mt-0">
             <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
           </TabsContent>
