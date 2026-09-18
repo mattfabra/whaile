@@ -3,8 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, HandCoins, Wallet, Clock } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FluidTabs, type FluidTabItem } from "@/components/ui/fluid-tabs";
 import { KaminoLendingTab } from "@/components/lending/KaminoLendingTab";
+
+const lendingTabs: FluidTabItem[] = [
+  { id: "lending", label: "Emprestar", icon: HandCoins },
+  { id: "borrow", label: "Pegar emprestado", icon: Wallet },
+];
 
 const LendingPage = () => {
   const navigate = useNavigate();
@@ -38,16 +44,7 @@ const LendingPage = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="lending" className="flex items-center gap-2">
-              <HandCoins className="h-4 w-4" />
-              Emprestar
-            </TabsTrigger>
-            <TabsTrigger value="borrow" className="flex items-center gap-2">
-              <Wallet className="h-4 w-4" />
-              Pegar Emprestado
-            </TabsTrigger>
-          </TabsList>
+          <FluidTabs label="Seções de empréstimo" tabs={lendingTabs} value={activeTab} />
 
           <TabsContent value="lending">
             <KaminoLendingTab />
