@@ -68,32 +68,27 @@
   <body>
     <div id="root"></div>
     <script>
-      // Limpeza agressiva de cache SÓ no preview/desenvolvimento.
-      // Em produção isso apagava todo o cache a cada abertura e forçava
-      // recarregar a página inteira ao voltar — origem das travadas.
+      // Remove qualquer service worker antigo e seu cache, em preview e em
+      // produção. A versão antiga guardava a página inicial e continuava
+      // mostrando builds desatualizadas.
       (function() {
-        var host = window.location.hostname;
-        var isPreview = host === 'localhost' || host === '127.0.0.1' ||
-          host.indexOf('lovable.dev') !== -1 || host.indexOf('lovableproject.com') !== -1 ||
-          host.indexOf('id-preview') === 0;
-        if (!isPreview) return;
-
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function(registrations) {
             for (var i = 0; i < registrations.length; i++) {
               registrations[i].unregister();
             }
           });
-          if ('caches' in window) {
-            caches.keys().then(function(names) {
-              for (var i = 0; i < names.length; i++) {
-                caches.delete(names[i]);
-              }
-            });
-          }
+        }
+        if ('caches' in window) {
+          caches.keys().then(function(names) {
+            for (var i = 0; i < names.length; i++) {
+              caches.delete(names[i]);
+            }
+          });
         }
       })();
     </script>
+
     <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
     <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
     <script type="module" src="/src/main.tsx"></script>

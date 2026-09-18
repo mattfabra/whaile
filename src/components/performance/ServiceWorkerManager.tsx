@@ -25,21 +25,14 @@ export const ServiceWorkerManager: React.FC = () => {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Register service worker
+    // Não registramos mais service worker: o cache offline antigo fazia o app
+    // continuar mostrando versões desatualizadas.
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js')
-        .then((registration) => {
-          setSwRegistration(registration);
-          
-          // Check for updates
-          registration.addEventListener('updatefound', () => {
-            setUpdateAvailable(true);
-          });
-        })
-        .catch((error) => {
-          console.error('SW registration failed:', error);
-        });
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        registrations.forEach((registration) => registration.unregister());
+      });
     }
+
 
     // Listen for online/offline events
     const handleOnline = () => setIsOnline(true);
