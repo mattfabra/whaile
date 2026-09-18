@@ -176,7 +176,9 @@ Deno.serve(async (req) => {
       const isNotTradable =
         data?.errorCode === 'TOKEN_NOT_TRADABLE' ||
         (typeof data?.error === 'string' && data.error.includes('not tradable'))
-      if (isNotTradable || response.status === 400) {
+      const isStalePool =
+        typeof data?.error === 'string' && data.error.includes('Pool has not been updated')
+      if (isNotTradable || isStalePool || response.status === 400) {
         return new Response(
           JSON.stringify({
             error: data?.error || data?.message || 'Jupiter request failed',
