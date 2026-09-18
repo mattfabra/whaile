@@ -101,44 +101,44 @@ export const Header = () => {
           </div>
 
           {/* Wallet section */}
-          <div className="flex w-full min-w-0 flex-nowrap items-center justify-start gap-1.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:justify-center md:overflow-visible md:pb-0">
+          <div className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-1 md:flex-wrap md:gap-1.5">
             {!isConnected ? (
               <>
-                <Button onClick={handleWalletButtonClick} variant="default" size="sm" className={`${mobileFlowControl} h-8 gap-1.5`}>
+                <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
                   <Wallet className="h-3.5 w-3.5" />
-                  <span className="text-xs">Whaile Wallet</span>
+                  <span className="text-[11px] md:text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className={`${mobileFlowControl} h-8 gap-1.5`}>
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" aria-label="Wallet externa" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
                   <ExternalLink className="h-3.5 w-3.5" />
-                  <span className="text-xs">Wallet externa</span>
+                  <span className="text-[11px] md:text-xs">Wallet externa</span>
                 </Button>
               </>
             ) : isLocked ? (
-              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" className={`${mobileFlowControl} h-8 gap-1.5`}>
+              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
                 <Lock className="h-3.5 w-3.5" />
-                <span className="text-xs">Whaile Wallet</span>
+                <span className="text-[11px] md:text-xs">Whaile Wallet</span>
               </Button>
             ) : (
               <>
                 {/* Solana network indicator */}
-                <div className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2">
+                <div className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-1.5 md:px-2" title="Rede Solana">
                   <img
                     src="https://assets.coingecko.com/coins/images/4128/small/solana.png"
                     alt="Solana"
                     loading="lazy"
                     className="w-3.5 h-3.5 rounded-full object-contain"
                   />
-                  <span className="text-[10px] text-muted-foreground">Solana</span>
+                  <span className="hidden text-[10px] text-muted-foreground md:inline">Solana</span>
                 </div>
 
-                <div className="shrink-0">
+                <div className="shrink-0 [&_span]:hidden md:[&_span]:inline">
                   <ExternalWalletBadge clientType={externalWalletClientType} />
                 </div>
 
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-8 max-w-[110px] gap-1 truncate font-mono text-xs`}>
+                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-8 max-w-[76px] gap-1 truncate px-1.5 font-mono text-[10px] md:max-w-[110px] md:px-3 md:text-xs`}>
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
                     </Button>
                   </DropdownMenuTrigger>
@@ -152,7 +152,8 @@ export const Header = () => {
 
                 <AddFundsButton
                   label="Adicionar fundos"
-                  className={`${mobileFlowControl} h-8 gap-1 bg-primary font-semibold text-primary-foreground`}
+                  aria-label="Adicionar fundos"
+                  className={`${mobileFlowControl} h-8 gap-1 bg-primary px-2 font-semibold text-primary-foreground md:px-3 [&>span]:hidden md:[&>span]:inline`}
                 />
 
                 <Button
@@ -161,20 +162,24 @@ export const Header = () => {
                   onClick={handleOpenWallet}
                   variant="default"
                   size="sm"
-                  className={`${mobileFlowControl} h-8 gap-1 text-xs`}
+                  aria-label="Minha carteira"
+                  className={`${mobileFlowControl} h-8 gap-1 px-2 text-xs md:px-3`}
                 >
                   <Wallet className="h-3.5 w-3.5" />
-                  Minha carteira
+                  <span className="hidden md:inline">Minha carteira</span>
                 </Button>
 
                 <Button
                   onClick={() => setWhatsappModalOpen(true)}
                   variant="outline"
                   size="sm"
-                  className={`${mobileFlowControl} h-8 gap-1 text-xs`}
+                  aria-label={hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                  className={`${mobileFlowControl} h-8 gap-1 px-2 text-xs md:px-3`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
-                  {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                  <span className="hidden md:inline">
+                    {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                  </span>
                 </Button>
 
               </>
@@ -185,7 +190,7 @@ export const Header = () => {
               variant="outline"
               size="sm"
               aria-label="Configurações"
-              className={`${mobileFlowControl} h-8 w-8 p-0 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+              className={`${mobileFlowControl} h-8 w-8 shrink-0 p-0 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
             >
               <Settings className="h-4 w-4" />
             </Button>
