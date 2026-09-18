@@ -62,10 +62,22 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     const drop = () => {
       if (walletAddress) clearPortfolioCache(walletAddress);
     };
-    const events = ['transaction-complete', 'swap-completed', 'dex-swap-success', 'portfolio-updated'];
+    const events = [
+      'transaction-complete',
+      'swap-completed',
+      'dex-swap-success',
+      'portfolio-updated',
+      'staking-updated',
+      'positions-updated',
+    ];
     events.forEach((e) => window.addEventListener(e, drop));
     return () => events.forEach((e) => window.removeEventListener(e, drop));
   }, [walletAddress]);
+
+  // Valor salvo defasado em relação às posições já lidas: descarta na hora.
+  useEffect(() => {
+    if (seedIsStale && walletAddress) clearPortfolioCache(walletAddress);
+  }, [seedIsStale, walletAddress]);
 
   // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
   const assets = useMemo(
