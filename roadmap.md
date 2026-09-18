@@ -17,5 +17,5 @@
   - [ ] Segunda rodada com 100 pessoas e abertura ampla depois
 - [x] Rendimento do staking somado ao saldo total sem valor defasado em cache
 - [ ] Validar fluxos sem executar operações financeiras reais
-- [ ] Aplicar abas animadas em Investir sem alterar conteúdo ou operações
-- [ ] Manter todos os controles do cabeçalho em uma linha no iPhone
+- [x] Aplicar abas animadas em Investir sem alterar conteúdo ou operações
+- [x] Manter todos os controles do cabeçalho em uma linha no iPhone
