@@ -19,6 +19,7 @@ const quickTradeTabs: FluidTabItem[] = [
 
 export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
+  const [quickTradeTab, setQuickTradeTab] = useState("cripto");
   
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [tradeKey, setTradeKey] = useState(0);
