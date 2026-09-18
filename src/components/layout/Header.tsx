@@ -23,7 +23,7 @@ import {
 const abbreviateAddress = (addr: string) =>
   addr ? `${addr.slice(0, 4)}...${addr.slice(-4)}` : '';
 
-const mobileFlowControl = "group relative isolate shrink-0 overflow-hidden transition-[color,border-color,background-color,transform,border-radius] duration-500 before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-0 before:w-0 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-primary before:transition-[width,height] before:duration-700 active:scale-95 active:text-primary-foreground active:before:h-40 active:before:w-40 motion-reduce:transition-none motion-reduce:before:transition-none md:before:hidden md:active:scale-100";
+const mobileFlowControl = "group relative isolate shrink-0 overflow-hidden rounded-full transition-[color,border-color,background-color,transform,border-radius] duration-700 ease-out before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-4 before:w-4 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-primary before:opacity-0 before:transition-[width,height,opacity] before:duration-700 before:ease-out hover:rounded-md hover:border-transparent hover:text-primary-foreground hover:before:h-48 hover:before:w-48 hover:before:opacity-100 focus-visible:rounded-md focus-visible:text-primary-foreground focus-visible:before:h-48 focus-visible:before:w-48 focus-visible:before:opacity-100 active:scale-95 active:rounded-md active:text-primary-foreground active:before:h-48 active:before:w-48 active:before:opacity-100 [&>*]:transition-transform [&>*]:duration-700 [&>*]:ease-out hover:[&>*]:translate-x-1 focus-visible:[&>*]:translate-x-1 active:[&>*]:translate-x-1 motion-reduce:transition-none motion-reduce:before:transition-none motion-reduce:[&>*]:transition-none";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -88,7 +88,8 @@ export const Header = () => {
   const whatsappModalContent = <WhatsAppConnectCard withCard={false} />;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <>
+    <header className="fixed inset-x-0 top-0 z-40 min-h-[104px] border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="w-full max-w-full overflow-x-hidden px-3 py-2">
         <div className="flex flex-col items-center gap-2">
           {/* Brand */}
@@ -206,5 +207,7 @@ export const Header = () => {
         </DialogContent>
       </Dialog>
     </header>
+    <div className="h-[104px] shrink-0" aria-hidden="true" />
+    </>
   );
 };

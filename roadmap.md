@@ -19,3 +19,4 @@
 - [ ] Validar fluxos sem executar operações financeiras reais
 - [x] Aplicar abas animadas em Investir sem alterar conteúdo ou operações
 - [x] Manter todos os controles do cabeçalho em uma linha no iPhone
+- [x] Fixar o cabeçalho no topo e aplicar a animação fluida aos seus botões
