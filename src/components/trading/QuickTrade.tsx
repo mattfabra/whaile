@@ -1,7 +1,9 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FluidTabs, type FluidTabItem } from "@/components/ui/fluid-tabs";
+import { ArrowLeftRight, Search } from "lucide-react";
 import { SwapPanel } from "./quick-trade/SwapPanel";
 import { TokenSearchPanel } from "./market/TokenSearchPanel";
 import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
@@ -9,6 +11,11 @@ import { TradeDetails } from "./types";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { toast } from "sonner";
+
+const quickTradeTabs: FluidTabItem[] = [
+  { id: "cripto", label: "Cripto/Ações", icon: ArrowLeftRight },
+  { id: "pesquisar", label: "Pesquisar Tokens", icon: Search },
+];
 
 export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
