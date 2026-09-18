@@ -22,4 +22,6 @@
 - [x] Fixar o cabeçalho no topo e aplicar a animação fluida aos seus botões
 - [x] Aplicar as abas animadas na página real de Emprestar
 - [x] Exibir ícone e nome em todos os botões do cabeçalho no celular e computador
-- [ ] Mapear e validar a capacidade dos serviços externos para 30, 100 e 200 usuários
+- [x] Mapear a capacidade e os riscos dos serviços externos para 30, 100 e 200 usuários
+- [ ] Rodar carga autenticada somente de leitura em Supabase, Helius, Jupiter, Alfred, Tavily e Kamino
+- [ ] Confirmar os planos ativos de Privy, Helius, Jupiter, Tavily e Z-API
