@@ -1,17 +1,22 @@
 
-import React from "react";
+import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Clock } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Clock, HandCoins, PiggyBank } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FluidTabs, type FluidTabItem } from "@/components/ui/fluid-tabs";
 import { LendingTabContent } from "./LendingTabContent";
 
+const lendingTabs: FluidTabItem[] = [
+  { id: "borrowing", label: "Tomar emprestado", icon: HandCoins },
+  { id: "lending", label: "Emprestar", icon: PiggyBank },
+];
+
 export function LendingTabs() {
+  const [activeTab, setActiveTab] = useState("lending");
+
   return (
-    <Tabs defaultValue="lending" className="w-full">
-      <TabsList className="grid grid-cols-2 mb-4">
-        <TabsTrigger value="borrowing">Tomar emprestado</TabsTrigger>
-        <TabsTrigger value="lending">Emprestar</TabsTrigger>
-      </TabsList>
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <FluidTabs label="Seções de empréstimo" tabs={lendingTabs} value={activeTab} className="mb-4" />
       <TabsContent value="borrowing">
         <Card className="p-8 text-center space-y-4 bg-muted/40 border-dashed">
           <div className="flex justify-center">
