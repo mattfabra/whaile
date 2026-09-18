@@ -130,7 +130,9 @@ export const Header = () => {
                   <span className="text-[10px] text-muted-foreground">Solana</span>
                 </div>
 
-                <ExternalWalletBadge clientType={externalWalletClientType} />
+                <div className="shrink-0">
+                  <ExternalWalletBadge clientType={externalWalletClientType} />
+                </div>
 
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
