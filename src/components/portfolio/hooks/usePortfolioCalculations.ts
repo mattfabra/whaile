@@ -43,6 +43,13 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   // back to Home doesn't show a skeleton. The fresh value overrides it as
   // soon as all downstream hooks are ready.
   const seed = useMemo(() => readPortfolioCache(walletAddress), [walletAddress]);
+  // Se as posições já estão prontas e valem diferente do que foi salvo (ex.: o
+  // rendimento do staking cresceu), o valor salvo é descartado na hora em vez de
+  // ficar na tela até o recálculo terminar.
+  const seedIsStale = useMemo(() => {
+    if (!seed || !extraPositionsReady) return false;
+    return Math.abs((seed.extraPositionsUsd || 0) - (extraPositionsUsd || 0)) > 0.01;
+  }, [seed, extraPositionsReady, extraPositionsUsd]);
   const [portfolioValue, setPortfolioValue] = useState<number | null>(seed?.portfolioValue ?? null);
   const [availableValue, setAvailableValue] = useState<number | null>(seed?.availableValue ?? null);
   const [portfolioChange, setPortfolioChange] = useState(seed?.portfolioChange ?? 0);
@@ -55,10 +62,22 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     const drop = () => {
       if (walletAddress) clearPortfolioCache(walletAddress);
     };
-    const events = ['transaction-complete', 'swap-completed', 'dex-swap-success', 'portfolio-updated'];
+    const events = [
+      'transaction-complete',
+      'swap-completed',
+      'dex-swap-success',
+      'portfolio-updated',
+      'staking-updated',
+      'positions-updated',
+    ];
     events.forEach((e) => window.addEventListener(e, drop));
     return () => events.forEach((e) => window.removeEventListener(e, drop));
   }, [walletAddress]);
+
+  // Valor salvo defasado em relação às posições já lidas: descarta na hora.
+  useEffect(() => {
+    if (seedIsStale && walletAddress) clearPortfolioCache(walletAddress);
+  }, [seedIsStale, walletAddress]);
 
   // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
   const assets = useMemo(

@@ -11,7 +11,10 @@
  */
 const PREFIX = "portfolio:last:";
 const CHART_PREFIX = "portfolio:chart:";
-const TTL_MS = 30 * 60 * 1000; // 30 minutes — cross-session persistence
+// 5 minutos: só para evitar o "esqueleto" ao voltar para a Home. Acima disso o
+// número pode estar defasado (ex.: rendimento de staking que já cresceu), e é
+// preferível recalcular do que mostrar um total velho.
+const TTL_MS = 5 * 60 * 1000;
 
 export interface CachedPortfolio {
   portfolioValue: number;
