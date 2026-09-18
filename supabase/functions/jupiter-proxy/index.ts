@@ -107,6 +107,17 @@ Deno.serve(async (req) => {
         const fallbackUrl = `${FALLBACK_API_BASE}/swap/v1/quote?${searchParams.toString()}`
         console.log(`[jupiter-proxy] Quote request: ${primaryUrl}`)
         response = await fetchWithFallback(primaryUrl, fallbackUrl)
+
+        // Jupiter sometimes routes through a stale pool and answers 500
+        // ("Pool has not been updated in a while"). Retry briefly before failing.
+        for (let attempt = 0; attempt < 2 && response.status >= 500; attempt++) {
+          const clone = response.clone()
+          const body = await clone.text().catch(() => '')
+          if (!body.includes('Pool has not been updated')) break
+          console.warn(`[jupiter-proxy] Stale pool on quote, retry ${attempt + 1}`)
+          await new Promise((r) => setTimeout(r, 400))
+          response = await fetchWithFallback(primaryUrl, fallbackUrl)
+        }
         break
       }
 
@@ -165,7 +176,9 @@ Deno.serve(async (req) => {
       const isNotTradable =
         data?.errorCode === 'TOKEN_NOT_TRADABLE' ||
         (typeof data?.error === 'string' && data.error.includes('not tradable'))
-      if (isNotTradable || response.status === 400) {
+      const isStalePool =
+        typeof data?.error === 'string' && data.error.includes('Pool has not been updated')
+      if (isNotTradable || isStalePool || response.status === 400) {
         return new Response(
           JSON.stringify({
             error: data?.error || data?.message || 'Jupiter request failed',
