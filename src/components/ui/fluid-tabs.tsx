@@ -15,20 +15,23 @@ interface FluidTabsProps {
   tabs: FluidTabItem[];
   value: string;
   className?: string;
+  label?: string;
 }
 
-export function FluidTabs({ tabs, value, className }: FluidTabsProps) {
+export function FluidTabs({ tabs, value, className, label = "Seções" }: FluidTabsProps) {
   const reduceMotion = useReducedMotion();
   const instanceId = React.useId();
 
   return (
     <TabsList
-      aria-label="Seções de investimento"
+      aria-label={label}
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
       className={cn(
-        "mb-6 grid min-h-12 w-full grid-cols-4 gap-1 rounded-lg border border-border bg-muted/50 p-1",
+        "mb-6 grid min-h-12 w-full gap-1 rounded-lg border border-border bg-muted/50 p-1",
         className,
       )}
     >
+
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = value === tab.id;

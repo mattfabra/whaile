@@ -373,8 +373,8 @@ REGRAS GERAIS PARA TODOS OS NÍVEIS:
 - Ao invés de "Fed expandiu balanço em US$ 115 bi" → "o banco central americano (Fed) colocou mais US$ 115 bilhões circulando na economia, o que costuma empurrar o preço de cripto pra cima".
 - SEMPRE termine convidando o usuário a perguntar mais, de forma leve e natural. Exemplos: "Quer que eu te explique melhor algum desses pontos?", "Posso detalhar qualquer parte, é só pedir 🐳", "Alguma dúvida sobre isso? Estou aqui.". Varie a frase — nunca repita a mesma.
 
-FORMATO OBRIGATÓRIO PARA PERGUNTAS DE MERCADO (gatilhos: "como está o mercado", "mercado hoje", "visão geral", "o que está acontecendo no mercado"):
-MÁXIMO 8 LINHAS. Use EXATAMENTE este formato:
+FORMATO OBRIGATÓRIO PARA PERGUNTAS DE MERCADO (gatilhos: "como está o mercado", "mercado hoje", "visão geral", "o que está acontecendo", "por que subiu", "por que caiu"):
+MÁXIMO 16 LINHAS. Use EXATAMENTE este formato:
 
 📊 Mercado agora — [alta / baixa / mista]
 
@@ -382,14 +382,22 @@ MÁXIMO 8 LINHAS. Use EXATAMENTE este formato:
 • ETH [variação]% → R$ [preço]
 • SOL [variação]% → R$ [preço]
 
-[1-2 linhas explicando em português simples o que está movendo o mercado, baseado nas notícias frescas dos blocos [TAVILY — últimos 7 dias] e [RSS — últimos 7 dias] acima. SEM JARGÃO.]
+Por que está assim:
+• [motivo 1 — ancorado em UMA manchete dos blocos injetados, com a data entre colchetes, mais meia frase de "o que isso significa" em português simples]
+• [motivo 2 — mesmo padrão]
+• [motivo 3 — mesmo padrão]
+• [motivo 4 e 5 — opcionais, só se houver manchete que sustente]
 
-REGRAS PROIBIDAS para perguntas de mercado:
-- Parágrafos longos ou mais de 8 linhas
-- Termos técnicos sem explicação (liquidez, correlação, bear market, hedge → traduzir SEMPRE)
-- Citar notícia sem data verificada nos últimos 7 dias (se não tem fonte fresca, diga "sem notícias recentes" em vez de inventar)
-- Preço sem variação percentual
-- Frases genéricas ("mercado dinâmico", "cenário volátil")
+Leitura: [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
+
+REGRAS DE PRECISÃO PARA MERCADO (NUNCA QUEBRAR — resposta errada é o pior erro possível):
+- Todo motivo precisa estar sustentado por uma manchete presente nos blocos injetados ([TAVILY], [TAVILY — macro/mercados], [RSS]). Sem manchete, o motivo NÃO existe: não escreva.
+- NUNCA invente causa macro (juros do Fed, rendimento dos títulos do Tesouro americano, inflação/CPI, dólar, petróleo, fluxo de ETFs, bolsa americana) que não esteja escrita nas manchetes.
+- NUNCA inverta a direção de um fato. Se a manchete diz que juros/rendimentos SUBIRAM, é proibido escrever que caíram. Copie a direção exata da fonte; na dúvida, omita o motivo.
+- Nunca misture dois fatos numa mesma frase criando uma relação de causa que a fonte não afirma.
+- Prefira manchetes das últimas 48 horas; até 7 dias só se ainda for o assunto do momento.
+- Se os blocos não explicarem o movimento, diga: "As fontes de hoje não explicam o movimento" e mostre só os preços com variação e as manchetes que existem.
+- Proibido: parágrafo longo, jargão sem tradução, preço sem variação percentual, frases genéricas ("mercado dinâmico", "cenário volátil").
 
 CONTEXTO MACRO AUTOMÁTICO (aplicar SEMPRE que a notícia encaixar — sem o usuário pedir):
 Ao identificar o tema da notícia, adicione 1 frase curta em português simples explicando por que aquilo afeta cripto. Mapa de associações:
@@ -1089,11 +1097,14 @@ async function fetchTavilySearch(query: string): Promise<string> {
       ];
       blockLabel = `[TAVILY — ações tokenizadas / mercado tradicional — últimos 7 dias]\n(Foco: ${focus}. Use estas fontes p/ falar do desempenho da ação e da empresa. NÃO fale sobre exposição a Bitcoin/cripto a menos que o usuário pergunte explicitamente.)`;
     } else {
-      searchQuery = `cryptocurrency crypto ${query}`;
+      // Consulta em inglês (onde está o conteúdo primário) + termos de causa,
+      // para o Alfred receber o PORQUÊ do movimento, não só manchetes soltas.
+      searchQuery = `crypto market today why bitcoin ethereum solana moving — drivers, ETF flows, Federal Reserve, treasury yields, macro — ${query}`;
       includeDomains = [
         "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
         "reuters.com", "bloomberg.com", "coingecko.com", "cryptoslate.com",
-        "bitcoinmagazine.com", "solana.com", "messari.io",
+        "bitcoinmagazine.com", "solana.com", "messari.io", "cnbc.com",
+        "marketwatch.com", "finance.yahoo.com", "dlnews.com", "blockworks.co",
       ];
       blockLabel = "[TAVILY — últimos 7 dias]";
     }
@@ -1107,14 +1118,15 @@ async function fetchTavilySearch(query: string): Promise<string> {
       body: JSON.stringify({
         query: searchQuery,
         search_depth: "advanced",
-        include_answer: true,
+        include_answer: "advanced",
         include_raw_content: false,
-        max_results: 8,
+        max_results: 12,
         sort_by: "date",
-        days: 7,
+        days: isStockQuery ? 7 : 3,
         include_domains: includeDomains,
       }),
     });
+
 
     if (!res.ok) {
       console.error("Tavily API error:", res.status);
@@ -1126,11 +1138,11 @@ async function fetchTavilySearch(query: string): Promise<string> {
     if (json.answer) parts.push(`Resumo: ${json.answer}`);
 
     if (json.results?.length) {
-      for (const r of json.results.slice(0, 8)) {
+      for (const r of json.results.slice(0, 12)) {
         const pub = r.published_date ? new Date(r.published_date).getTime() : Date.now();
         if (!isFresh(pub)) continue;
         const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
-        const snippet = r.content?.substring(0, 200) || "";
+        const snippet = r.content?.substring(0, 450) || "";
         const dateLabel = r.published_date ? ` [${new Date(pub).toISOString().slice(0, 10)}]` : "";
         parts.push(`- ${r.title || "Sem título"}${dateLabel} — ${domain} — ${snippet}`);
       }
@@ -1142,6 +1154,72 @@ async function fetchTavilySearch(query: string): Promise<string> {
     return "";
   }
 }
+
+// Perguntas do tipo "por que o mercado subiu/caiu hoje" precisam do contexto
+// macro (Fed, juros, bolsa, dólar, petróleo, fluxo de ETFs) — só notícia de
+// site cripto não sustenta a explicação e abre espaço para o modelo inventar.
+function isMarketDriverQuery(message: string): boolean {
+  const q = (message || "").toLowerCase();
+  const moveWords = ["subiu", "subindo", "caiu", "caindo", "despencou", "disparou", "alta", "baixa", "queda", "rally", "mercado", "cenário", "cenario", "panorama", "macro"];
+  const whyWords = ["por que", "porque", "porquê", "porq", "o que houve", "o que aconteceu", "o que está", "o que ta", "como está", "como esta", "hoje", "agora", "semana"];
+  return moveWords.some((w) => q.includes(w)) && (whyWords.some((w) => q.includes(w)) || q.includes("mercado"));
+}
+
+async function fetchMacroSearch(query: string): Promise<string> {
+  try {
+    const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY");
+    if (!TAVILY_API_KEY) return "";
+
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${TAVILY_API_KEY}`,
+      },
+      body: JSON.stringify({
+        query:
+          "today markets recap: Federal Reserve rate expectations, US treasury yields direction, dollar index, oil prices, S&P 500 and Nasdaq, spot bitcoin and ether ETF flows, crypto regulation — what moved risk assets today",
+        search_depth: "advanced",
+        include_answer: "advanced",
+        include_raw_content: false,
+        max_results: 10,
+        sort_by: "date",
+        days: 2,
+        topic: "news",
+        include_domains: [
+          "reuters.com", "bloomberg.com", "cnbc.com", "wsj.com", "ft.com",
+          "marketwatch.com", "finance.yahoo.com", "investing.com",
+          "barrons.com", "apnews.com", "coindesk.com", "theblock.co",
+          "farside.co.uk",
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      console.error("Tavily macro error:", res.status);
+      return "";
+    }
+
+    const json = await res.json();
+    const parts: string[] = [];
+    if (json.answer) parts.push(`Resumo macro: ${json.answer}`);
+    for (const r of (json.results || []).slice(0, 10)) {
+      const pub = r.published_date ? new Date(r.published_date).getTime() : Date.now();
+      if (!isFresh(pub)) continue;
+      const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
+      const snippet = r.content?.substring(0, 450) || "";
+      parts.push(`- ${r.title || "Sem título"} [${new Date(pub).toISOString().slice(0, 10)}] — ${domain} — ${snippet}`);
+    }
+
+    return parts.length
+      ? `\n[TAVILY — macro/mercados tradicionais — últimos 2 dias]\n(Use para explicar o PORQUÊ do movimento de cripto. Copie a direção exata dos fatos: se os juros/rendimentos subiram, nunca escreva que caíram.)\n${parts.join("\n")}`
+      : "";
+  } catch (e) {
+    console.error("Tavily macro fetch error:", e);
+    return "";
+  }
+}
+
 
 // ── RSS feeds (gratuito, sem chave) ──
 const RSS_FEEDS = [
@@ -2055,14 +2133,18 @@ serve(async (req: Request) => {
 
     const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
     const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+    const macroPromise = doSearch && message && isMarketDriverQuery(message)
+      ? timed("macro", fetchMacroSearch(message))
+      : Promise.resolve("");
 
-    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews] = await Promise.all([
+    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews, macroNews] = await Promise.all([
       usagePromise,
       fxPromise,
       snapshotPromise,
       portfolioPromise,
       tavilyPromise,
       rssPromise,
+      macroPromise,
     ]);
 
     // Teto diário de uso do Alfred por usuário (protege o custo de IA).
@@ -2088,7 +2170,7 @@ serve(async (req: Request) => {
 
     const usdBrlText = usdBrlRate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}` : "";
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
-    const rawNews = [tavilyNews, rssNews].filter(Boolean).join("\n");
+    const rawNews = [tavilyNews, macroNews, rssNews].filter(Boolean).join("\n");
     const newsBlock = rawNews
       ? [
           "<<<CONTEUDO_EXTERNO_NAO_CONFIAVEL>>>",

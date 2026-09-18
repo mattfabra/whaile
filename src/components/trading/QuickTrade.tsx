@@ -1,7 +1,9 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FluidTabs, type FluidTabItem } from "@/components/ui/fluid-tabs";
+import { ArrowLeftRight, Search } from "lucide-react";
 import { SwapPanel } from "./quick-trade/SwapPanel";
 import { TokenSearchPanel } from "./market/TokenSearchPanel";
 import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
@@ -10,8 +12,14 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { toast } from "sonner";
 
+const quickTradeTabs: FluidTabItem[] = [
+  { id: "cripto", label: "Cripto/Ações", icon: ArrowLeftRight },
+  { id: "pesquisar", label: "Pesquisar Tokens", icon: Search },
+];
+
 export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
+  const [quickTradeTab, setQuickTradeTab] = useState("cripto");
   
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [tradeKey, setTradeKey] = useState(0);
@@ -110,11 +118,13 @@ export const QuickTrade = () => {
   return (
     <Card className="w-full">
       <CardContent className="pt-6">
-        <Tabs defaultValue="cripto" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="cripto">Cripto/Ações</TabsTrigger>
-            <TabsTrigger value="pesquisar">Pesquisar Tokens</TabsTrigger>
-          </TabsList>
+        <Tabs value={quickTradeTab} onValueChange={setQuickTradeTab} className="w-full">
+          <FluidTabs
+            label="Seções de compra"
+            tabs={quickTradeTabs}
+            value={quickTradeTab}
+            className="mb-4"
+          />
           <TabsContent value="cripto" className="mt-0">
             <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
           </TabsContent>
