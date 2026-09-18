@@ -101,7 +101,7 @@ export const Header = () => {
           </div>
 
           {/* Wallet section */}
-          <div className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-1 md:flex-wrap md:gap-1.5">
+          <div className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-0.5 md:flex-wrap md:gap-1.5 [&_svg]:max-sm:h-3 [&_svg]:max-sm:w-3">
             {!isConnected ? (
               <>
                 <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
@@ -128,10 +128,10 @@ export const Header = () => {
                     loading="lazy"
                     className="w-3.5 h-3.5 rounded-full object-contain"
                   />
-                  <span className="hidden text-[10px] text-muted-foreground md:inline">Solana</span>
+                  <span className="whitespace-nowrap text-[8px] text-muted-foreground sm:text-[10px]">Solana</span>
                 </div>
 
-                <div className="shrink-0 [&_span]:hidden md:[&_span]:inline">
+                <div className="shrink-0 max-sm:[&>div]:gap-0.5 max-sm:[&>div]:px-1 max-sm:[&_span]:text-[8px]">
                   <ExternalWalletBadge clientType={externalWalletClientType} />
                 </div>
 
@@ -151,9 +151,9 @@ export const Header = () => {
                 </DropdownMenu>
 
                 <AddFundsButton
-                  label="Adicionar fundos"
+                  label={isMobile ? "Fundos" : "Adicionar fundos"}
                   aria-label="Adicionar fundos"
-                  className={`${mobileFlowControl} h-8 gap-1 bg-primary px-2 font-semibold text-primary-foreground md:px-3 [&>span]:hidden md:[&>span]:inline`}
+                  className={`${mobileFlowControl} h-8 gap-0.5 bg-primary px-1 font-semibold text-primary-foreground sm:gap-1 sm:px-2 md:px-3 [&>span]:whitespace-nowrap [&>span]:text-[8px] sm:[&>span]:text-xs`}
                 />
 
                 <Button
@@ -163,10 +163,11 @@ export const Header = () => {
                   variant="default"
                   size="sm"
                   aria-label="Minha carteira"
-                  className={`${mobileFlowControl} h-8 gap-1 px-2 text-xs md:px-3`}
+                  className={`${mobileFlowControl} h-8 gap-0.5 px-1 text-[8px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
                 >
                   <Wallet className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Minha carteira</span>
+                  <span className="whitespace-nowrap md:hidden">Carteira</span>
+                  <span className="hidden whitespace-nowrap md:inline">Minha carteira</span>
                 </Button>
 
                 <Button
@@ -174,10 +175,11 @@ export const Header = () => {
                   variant="outline"
                   size="sm"
                   aria-label={hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
-                  className={`${mobileFlowControl} h-8 gap-1 px-2 text-xs md:px-3`}
+                  className={`${mobileFlowControl} h-8 gap-0.5 px-1 text-[8px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">
+                  <span className="whitespace-nowrap md:hidden">WhatsApp</span>
+                  <span className="hidden whitespace-nowrap md:inline">
                     {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
                   </span>
                 </Button>
@@ -190,9 +192,11 @@ export const Header = () => {
               variant="outline"
               size="sm"
               aria-label="Configurações"
-              className={`${mobileFlowControl} h-8 w-8 shrink-0 p-0 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+              className={`${mobileFlowControl} h-8 shrink-0 gap-0.5 px-1 text-[8px] sm:gap-1 sm:px-2 sm:text-xs md:px-3 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
             >
               <Settings className="h-4 w-4" />
+              <span className="whitespace-nowrap md:hidden">Ajustes</span>
+              <span className="hidden whitespace-nowrap md:inline">Configurações</span>
             </Button>
           </div>
         </div>

@@ -20,3 +20,6 @@
 - [x] Aplicar abas animadas em Investir sem alterar conteúdo ou operações
 - [x] Manter todos os controles do cabeçalho em uma linha no iPhone
 - [x] Fixar o cabeçalho no topo e aplicar a animação fluida aos seus botões
+- [x] Aplicar as abas animadas na página real de Emprestar
+- [x] Exibir ícone e nome em todos os botões do cabeçalho no celular e computador
+- [ ] Mapear e validar a capacidade dos serviços externos para 30, 100 e 200 usuários
