@@ -3,12 +3,20 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FluidTabs, type FluidTabItem } from "@/components/ui/fluid-tabs";
 import { WalletGate } from "@/components/earn/WalletGate";
 import { EarnStaking } from "@/components/earn/EarnStaking";
 import { EarnLiquidity } from "@/components/earn/EarnLiquidity";
 import { EarnRealYield } from "@/components/earn/EarnRealYield";
 import { Posicoes } from "@/components/earn/Posicoes";
+
+const earnTabs: FluidTabItem[] = [
+  { id: "positions", label: "Posições", icon: LayoutDashboard },
+  { id: "staking", label: "Staking", icon: Coins },
+  { id: "liquidity", label: "Liquidez", icon: Droplets },
+  { id: "realyield", label: "Renda Real", icon: Landmark },
+];
 
 const Earn = () => {
   const navigate = useNavigate();
@@ -51,24 +59,7 @@ const Earn = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 mb-6">
-          <TabsTrigger value="positions" className="flex items-center gap-1.5">
-            <LayoutDashboard className="h-4 w-4" />
-            <span className="hidden sm:inline">Posições</span>
-          </TabsTrigger>
-          <TabsTrigger value="staking" className="flex items-center gap-1.5">
-            <Coins className="h-4 w-4" />
-            <span className="hidden sm:inline">Staking</span>
-          </TabsTrigger>
-          <TabsTrigger value="liquidity" className="flex items-center gap-1.5">
-            <Droplets className="h-4 w-4" />
-            <span className="hidden sm:inline">Liquidez</span>
-          </TabsTrigger>
-          <TabsTrigger value="realyield" className="flex items-center gap-1.5">
-            <Landmark className="h-4 w-4" />
-            <span className="hidden sm:inline">Renda Real</span>
-          </TabsTrigger>
-        </TabsList>
+        <FluidTabs tabs={earnTabs} value={activeTab} />
 
         <TabsContent value="positions">
           <Posicoes onNavigateTab={setActiveTab} />
