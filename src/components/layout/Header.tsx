@@ -23,6 +23,8 @@ import {
 const abbreviateAddress = (addr: string) =>
   addr ? `${addr.slice(0, 4)}...${addr.slice(-4)}` : '';
 
+const mobileFlowControl = "group relative isolate shrink-0 overflow-hidden transition-[color,border-color,background-color,transform,border-radius] duration-500 before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-0 before:w-0 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-primary before:transition-[width,height] before:duration-700 active:scale-95 active:text-primary-foreground active:before:h-40 active:before:w-40 motion-reduce:transition-none motion-reduce:before:transition-none md:before:hidden md:active:scale-100";
+
 export const Header = () => {
   const navigate = useNavigate();
   const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout, externalWalletClientType } = useUnifiedWallet();
@@ -98,27 +100,27 @@ export const Header = () => {
           </div>
 
           {/* Wallet section */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5 w-full min-w-0">
+          <div className="flex w-full min-w-0 flex-nowrap items-center justify-start gap-1.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:justify-center md:overflow-visible md:pb-0">
             {!isConnected ? (
               <>
-                <Button onClick={handleWalletButtonClick} variant="default" size="sm" className="gap-1.5 h-8">
+                <Button onClick={handleWalletButtonClick} variant="default" size="sm" className={`${mobileFlowControl} h-8 gap-1.5`}>
                   <Wallet className="h-3.5 w-3.5" />
                   <span className="text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className="gap-1.5 h-8">
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className={`${mobileFlowControl} h-8 gap-1.5`}>
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span className="text-xs">Wallet externa</span>
                 </Button>
               </>
             ) : isLocked ? (
-              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" className="gap-1.5 h-8">
+              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" className={`${mobileFlowControl} h-8 gap-1.5`}>
                 <Lock className="h-3.5 w-3.5" />
                 <span className="text-xs">Whaile Wallet</span>
               </Button>
             ) : (
               <>
                 {/* Solana network indicator */}
-                <div className="flex items-center gap-1.5 px-2 h-8 rounded-md bg-muted/50 border border-border">
+                <div className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2">
                   <img
                     src="https://assets.coingecko.com/coins/images/4128/small/solana.png"
                     alt="Solana"
@@ -133,7 +135,7 @@ export const Header = () => {
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 gap-1 text-xs font-mono max-w-[110px] truncate">
+                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-8 max-w-[110px] gap-1 truncate font-mono text-xs`}>
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
                     </Button>
                   </DropdownMenuTrigger>
@@ -147,7 +149,7 @@ export const Header = () => {
 
                 <AddFundsButton
                   label="Adicionar fundos"
-                  className="h-8 gap-1 bg-primary text-primary-foreground font-semibold"
+                  className={`${mobileFlowControl} h-8 gap-1 bg-primary font-semibold text-primary-foreground`}
                 />
 
                 <Button
@@ -156,7 +158,7 @@ export const Header = () => {
                   onClick={handleOpenWallet}
                   variant="default"
                   size="sm"
-                  className="h-8 gap-1 text-xs"
+                  className={`${mobileFlowControl} h-8 gap-1 text-xs`}
                 >
                   <Wallet className="h-3.5 w-3.5" />
                   Minha carteira
@@ -166,7 +168,7 @@ export const Header = () => {
                   onClick={() => setWhatsappModalOpen(true)}
                   variant="outline"
                   size="sm"
-                  className="h-8 gap-1 text-xs"
+                  className={`${mobileFlowControl} h-8 gap-1 text-xs`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
@@ -180,7 +182,7 @@ export const Header = () => {
               variant="outline"
               size="sm"
               aria-label="Configurações"
-              className={`h-8 w-8 p-0 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+              className={`${mobileFlowControl} h-8 w-8 p-0 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
             >
               <Settings className="h-4 w-4" />
             </Button>
