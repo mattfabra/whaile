@@ -2133,14 +2133,18 @@ serve(async (req: Request) => {
 
     const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
     const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+    const macroPromise = doSearch && message && isMarketDriverQuery(message)
+      ? timed("macro", fetchMacroSearch(message))
+      : Promise.resolve("");
 
-    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews] = await Promise.all([
+    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews, macroNews] = await Promise.all([
       usagePromise,
       fxPromise,
       snapshotPromise,
       portfolioPromise,
       tavilyPromise,
       rssPromise,
+      macroPromise,
     ]);
 
     // Teto diário de uso do Alfred por usuário (protege o custo de IA).
@@ -2166,7 +2170,7 @@ serve(async (req: Request) => {
 
     const usdBrlText = usdBrlRate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}` : "";
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
-    const rawNews = [tavilyNews, rssNews].filter(Boolean).join("\n");
+    const rawNews = [tavilyNews, macroNews, rssNews].filter(Boolean).join("\n");
     const newsBlock = rawNews
       ? [
           "<<<CONTEUDO_EXTERNO_NAO_CONFIAVEL>>>",
