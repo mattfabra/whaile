@@ -4,6 +4,18 @@ import App from './App.tsx'
 import './index.css'
 import { initializeDataCleanup } from './services/crypto/lending/dataValidation';
 
+// A Whaile é Solana-only. Extensões EVM (MetaMask) injetam scripts na página e
+// emitem rejeições não tratadas ("Failed to connect to MetaMask") que não vêm
+// do nosso código. Silenciamos apenas essas para não derrubar a tela.
+window.addEventListener('unhandledrejection', (event) => {
+  const reason: any = event.reason;
+  const text = `${reason?.message ?? ''} ${reason?.stack ?? ''}`;
+  if (/metamask|chrome-extension:\/\/nkbihfbeogaeaoehlefnkodbefgpgknn/i.test(text)) {
+    event.preventDefault();
+    console.warn('[Whaile] Rejeição de extensão externa ignorada:', reason?.message);
+  }
+});
+
 // Get the root element
 const root = document.getElementById("root");
 
