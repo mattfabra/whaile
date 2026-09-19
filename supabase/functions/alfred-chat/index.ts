@@ -2206,19 +2206,24 @@ serve(async (req: Request) => {
 
     const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
     const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+    const googlePromise = doSearch && message ? timed("gnews", fetchGoogleNews(message)) : Promise.resolve("");
+    const ccPromise = doSearch ? timed("cryptocompare", fetchCryptoCompareNews()) : Promise.resolve("");
     const macroPromise = doSearch && message && isMarketDriverQuery(message)
       ? timed("macro", fetchMacroSearch(message))
       : Promise.resolve("");
 
-    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews, macroNews] = await Promise.all([
+    const [usedMessages, usdBrlRate, effectiveAssets, portfolioData, tavilyNews, rssNews, googleNews, ccNews, macroNews] = await Promise.all([
       usagePromise,
       fxPromise,
       snapshotPromise,
       portfolioPromise,
       tavilyPromise,
       rssPromise,
+      googlePromise,
+      ccPromise,
       macroPromise,
     ]);
+
 
     // Teto diário de uso do Alfred por usuário (protege o custo de IA).
     if (typeof usedMessages === "number" && usedMessages > DAILY_AI_MESSAGE_CAP) {
