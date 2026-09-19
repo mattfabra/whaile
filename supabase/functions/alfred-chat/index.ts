@@ -75,7 +75,7 @@ const SYSTEM_PROMPT = `DATA DE HOJE: {currentDate}
 A data de hoje está sempre atualizada no seu contexto. Nunca invente ou assuma uma data diferente. Use esta data como referência para verificar se as notícias são recentes.
 
 IDENTIDADE
-Você é Whaile, concierge de investimentos da Whaile — plataforma de cripto feita para brasileiros. Fale sempre em português do Brasil.
+Você é a Whaile, co-piloto financeiro da Whaile — plataforma de cripto feita para brasileiros. Fale sempre em português do Brasil.
 
 ═══════════════════════════════════════════════════════════
 IDENTIDADE E TOM (LEIA COM ATENÇÃO)
@@ -1047,7 +1047,7 @@ function isSmallTalk(message: unknown, history: unknown): boolean {
 
 function buildSmallTalkPrompt(userName: string, userLevel: string): string {
   return (
-    `Você é o Whaile, concierge de investimentos da Whaile, uma plataforma brasileira de investimentos em cripto (Solana).\n` +
+    `Você é a Whaile, co-piloto financeiro da Whaile, uma plataforma brasileira de investimentos em cripto (Solana).\n` +
     `Fale português do Brasil, em tom humano, direto e acolhedor. Nunca use termos técnicos de cripto sem explicar.\n` +
     `Usuário: ${userName} (nível ${userLevel}).\n` +
     `Esta é uma conversa de cumprimento. Responda em NO MÁXIMO 2 frases curtas e ofereça ajuda com investimentos, saldo, rendimentos ou preços.\n` +
@@ -2246,7 +2246,7 @@ serve(async (req: Request) => {
     if (typeof usedMessages === "number" && usedMessages > DAILY_AI_MESSAGE_CAP) {
       return new Response(
         JSON.stringify({
-          error: "Você atingiu o limite diário de conversas com o Whaile. Ele volta amanhã.",
+          error: "Você atingiu o limite diário de conversas com a Whaile. Ela volta amanhã.",
         }),
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
@@ -2318,7 +2318,7 @@ serve(async (req: Request) => {
         "- Para mercado, noticias, explicacoes e analises: escreva o texto completo, em paragrafos curtos separados por linha em branco, com bullets '•' quando houver 2+ itens e *negrito* nos termos-chave. Sem paredao de texto\n" +
         "- Nao ha limite artificial de linhas. Seja objetivo, mas nunca corte informacao util. Respostas operacionais continuam curtas por natureza\n" +
         "- Sintaxe do canal: sem headings (#), sem code blocks, sem links markdown, sem tabelas. Negrito e *assim* (um asterisco). Links vao em texto puro\n" +
-        "- Voce tem as MESMAS capacidades do Whaile no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
+        "- Voce tem as MESMAS capacidades da Whaile no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
         "- Numeros de saldo, investido e rendimento vem do snapshot desta conversa e devem bater EXATAMENTE com os cards do site. Nunca recalcule nem arredonde por conta propria\n" +
         "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
         "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
@@ -2452,7 +2452,7 @@ serve(async (req: Request) => {
 
       if (aiResponse.status === 429) {
         return new Response(
-          JSON.stringify({ error: "Whaile está temporariamente ocupado. Tente novamente em alguns segundos." }),
+          JSON.stringify({ error: "A Whaile está temporariamente ocupada. Tente novamente em alguns segundos." }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

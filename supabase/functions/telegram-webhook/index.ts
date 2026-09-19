@@ -55,7 +55,7 @@ async function handleStart(
     await sendMessage(
       botToken,
       chatId,
-      `🐳 *Olá! Eu sou o Whaile, seu assistente da Whaile.*
+      `🐳 *Olá! Eu sou a Whaile, seu co-piloto financeiro.*
 
 Para conectar sua conta:
 
@@ -122,7 +122,7 @@ A partir de agora você recebe:
 ☀️ Morning Call diário
 📊 Resumo semanal
 🎯 Alertas de preço
-💬 Pode me mandar mensagens a qualquer hora — sou o mesmo Whaile do app.
+💬 Pode me mandar mensagens a qualquer hora — sou a mesma Whaile do app.
 
 Digite /ajuda para ver os comandos.`
   );

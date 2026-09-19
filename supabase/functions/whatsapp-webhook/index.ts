@@ -143,7 +143,7 @@ async function handleOnboarding(admin: any, rawPhone: string, messageText: strin
     });
     await provider.sendText(
       phone,
-      "Olá! Sou o Whaile, concierge de investimentos da Whaile.\n\n" +
+      "Olá! Sou a Whaile, seu co-piloto financeiro.\n\n" +
         "Posso abrir sua conta agora mesmo por aqui. Em menos de 2 minutos você já pode investir em dólar rendendo, ouro digital, ações tokenizadas e mais — tudo em reais.\n\n" +
         "Para começar: como você se chama?"
     );
