@@ -1269,7 +1269,7 @@ async function fetchRSSNews(): Promise<string> {
     const all = results.flat().filter((x) => isFresh(x.pubMs));
     if (!all.length) return "";
     all.sort((a, b) => b.pubMs - a.pubMs);
-    const top = all.slice(0, 8);
+    const top = all.slice(0, 16);
     const lines = top.map((n) => {
       const date = new Date(n.pubMs).toISOString().slice(0, 16).replace("T", " ");
       return `- [${date}] ${n.title} — ${n.source}${n.desc ? ` — ${n.desc}` : ""}`;
@@ -1280,6 +1280,69 @@ async function fetchRSSNews(): Promise<string> {
     return "";
   }
 }
+
+// ── Google News RSS (gratuito, sem chave): busca por pergunta + macro ──
+async function fetchGoogleNewsFeed(query: string, lang: "pt" | "en", days: number) {
+  const locale = lang === "pt"
+    ? "hl=pt-BR&gl=BR&ceid=BR:pt-419"
+    : "hl=en-US&gl=US&ceid=US:en";
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${query} when:${days}d`)}&${locale}`;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(url, { signal: ctrl.signal, redirect: "follow" });
+    clearTimeout(t);
+    if (!res.ok) {
+      console.warn("Google News error:", res.status);
+      return [];
+    }
+    const xml = await res.text();
+    return parseRssItems(xml, "Google News");
+  } catch {
+    return [];
+  }
+}
+
+async function fetchGoogleNews(message: string): Promise<string> {
+  try {
+    const stockRefs = detectStockRefs(message);
+    const queries: Array<{ q: string; lang: "pt" | "en"; days: number }> = stockRefs.length
+      ? stockRefs.slice(0, 2).flatMap((r) => ([
+          { q: `${r.company} ${r.ticker} stock`, lang: "en" as const, days: 3 },
+          { q: `${r.company} ações`, lang: "pt" as const, days: 3 },
+        ]))
+      : [
+          { q: message.slice(0, 120), lang: "pt", days: 3 },
+          { q: "bitcoin ethereum solana crypto market today", lang: "en", days: 2 },
+          { q: "Federal Reserve treasury yields dollar oil stocks bitcoin ETF flows", lang: "en", days: 2 },
+        ];
+
+    const batches = await Promise.all(queries.map((x) => fetchGoogleNewsFeed(x.q, x.lang, x.days)));
+    const seen = new Set<string>();
+    const all = batches
+      .flat()
+      .filter((x) => isFresh(x.pubMs))
+      .filter((x) => {
+        const k = x.title.toLowerCase().slice(0, 80);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .sort((a, b) => b.pubMs - a.pubMs)
+      .slice(0, 16);
+
+    if (!all.length) return "";
+    const lines = all.map((n) => {
+      const date = new Date(n.pubMs).toISOString().slice(0, 16).replace("T", " ");
+      return `- [${date}] ${n.title}${n.desc ? ` — ${n.desc}` : ""}`;
+    });
+    return `\n[NOTÍCIAS WEB — Google News — últimos dias]\n(Manchetes datadas de veículos de mercado. Use a direção exata do que a manchete diz; nunca inverta juros, dólar, petróleo ou fluxo de ETFs.)\n${lines.join("\n")}`;
+  } catch (e) {
+    console.error("Google News fetch error:", e);
+    return "";
+  }
+}
+
 
 // ── CryptoCompare News (ativa quando CRYPTOCOMPARE_API_KEY existir) ──
 async function fetchCryptoCompareNews(): Promise<string> {
