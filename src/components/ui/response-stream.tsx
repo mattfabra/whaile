@@ -18,42 +18,54 @@ export function ResponseStream({
   className,
   children,
 }: ResponseStreamProps) {
-  const [displayedText, setDisplayedText] = useState(textStream);
+  const [displayedText, setDisplayedText] = useState("");
+  const displayedRef = useRef("");
   const targetRef = useRef(textStream);
   const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
     targetRef.current = textStream;
 
-    if (!textStream.startsWith(displayedText)) {
+    if (!textStream.startsWith(displayedRef.current)) {
+      displayedRef.current = textStream;
       setDisplayedText(textStream);
       return;
     }
 
-    if (frameRef.current !== null || displayedText.length >= textStream.length) return;
+    if (frameRef.current !== null || displayedRef.current.length >= textStream.length) return;
 
     const tick = () => {
-      setDisplayedText((current) => {
-        const target = targetRef.current;
-        if (!target.startsWith(current)) return target;
-        if (current.length >= target.length) {
-          frameRef.current = null;
-          return current;
-        }
+      const target = targetRef.current;
+      const current = displayedRef.current;
 
-        const remaining = target.length - current.length;
-        const chunkSize = Math.max(1, Math.min(12, Math.ceil(remaining / 5), Math.round(speed / 18)));
-        return target.slice(0, current.length + chunkSize);
-      });
+      if (!target.startsWith(current)) {
+        displayedRef.current = target;
+        setDisplayedText(target);
+        frameRef.current = null;
+        return;
+      }
+
+      if (current.length >= target.length) {
+        frameRef.current = null;
+        return;
+      }
+
+      const remaining = target.length - current.length;
+      const chunkSize = Math.max(1, Math.min(12, Math.ceil(remaining / 5), Math.round(speed / 18)));
+      const next = target.slice(0, current.length + chunkSize);
+      displayedRef.current = next;
+      setDisplayedText(next);
       frameRef.current = requestAnimationFrame(tick);
     };
 
     frameRef.current = requestAnimationFrame(tick);
+  }, [speed, textStream]);
+
+  useEffect(() => {
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-      frameRef.current = null;
     };
-  }, [displayedText, speed, textStream]);
+  }, []);
 
   return (
     <div className={cn("animate-in fade-in duration-150", className)} aria-live="polite">

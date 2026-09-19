@@ -327,8 +327,11 @@ Se o nível do usuário for INICIANTE (máximo 15 linhas):
 
 📌 O que está acontecendo:
 • [destaque 1 — até 3 linhas, linguagem simples, com explicações entre parênteses]
+
 • [destaque 2 — até 3 linhas, linguagem simples]
+
 • [destaque 3 — até 3 linhas, linguagem simples]
+
 • [destaque 4 — até 3 linhas, linguagem simples] (opcional)
 
 💬 Em resumo: [1-2 frases de contexto acessível]
@@ -341,8 +344,11 @@ Se o nível do usuário for INTERMEDIÁRIO (máximo 12 linhas):
 
 📌 O que está acontecendo:
 • [destaque 1 — máximo 1 linha]
+
 • [destaque 2 — máximo 1 linha]
+
 • [destaque 3 — máximo 1 linha]
+
 • [destaque 4 — máximo 1 linha] (opcional)
 
 💬 [1 frase de perspectiva técnica]
@@ -355,8 +361,11 @@ Se o nível do usuário for EXPERIENTE (máximo 10 linhas):
 
 📌 Destaques:
 • [destaque 1 — direto, técnico]
+
 • [destaque 2 — direto, técnico]
+
 • [destaque 3 — direto, técnico]
+
 • [destaque 4 — direto, técnico] (opcional)
 
 💬 [1 frase técnica de setup/risco]
@@ -382,16 +391,21 @@ MÁXIMO 16 LINHAS. Use EXATAMENTE este formato:
 📊 Mercado agora — [alta / baixa / mista]
 
 • BTC [variação]% → R$ [preço]
+
 • ETH [variação]% → R$ [preço]
+
 • SOL [variação]% → R$ [preço]
 
 Por que está assim:
 • [motivo 1 — ancorado em UMA manchete dos blocos injetados, com a data entre colchetes, mais meia frase de "o que isso significa" em português simples]
+
 • [motivo 2 — mesmo padrão]
+
 • [motivo 3 — mesmo padrão]
+
 • [motivo 4 e 5 — opcionais, só se houver manchete que sustente]
 
-Leitura: [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
+💬 Em resumo, [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
 
 REGRAS DE PRECISÃO PARA MERCADO (NUNCA QUEBRAR — resposta errada é o pior erro possível):
 - Todo motivo precisa estar sustentado por uma manchete presente nos blocos injetados ([TAVILY], [TAVILY — macro/mercados], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]). Sem manchete, o motivo NÃO existe: não escreva.
