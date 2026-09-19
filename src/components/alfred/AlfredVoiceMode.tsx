@@ -14,8 +14,8 @@ const STATE_LABEL: Record<string, string> = {
   idle: "Pausado",
   listening: "Ouvindo você...",
   transcribing: "Entendendo...",
-  thinking: "Alfred está pensando...",
-  speaking: "Alfred está falando",
+  thinking: "Whaile está pensando...",
+  speaking: "Whaile está falando",
 };
 
 /**
@@ -28,7 +28,7 @@ const STATE_LABEL: Record<string, string> = {
 function lastSentenceBoundary(text: string): number {
   const match = /^[\s\S]*[.!?…](\s|$)/.exec(text);
   if (match && match[0].trim().length >= 120) return match[0].length;
-  // Primeira frase do turno: solta mais cedo para o Alfred começar a falar logo.
+  // Primeira frase do turno: solta mais cedo para o Whaile começar a falar logo.
   if (match && match[0].trim().length >= 40) return match[0].length;
   // Frases muito longas sem pontuação: quebra numa vírgula para não atrasar a fala.
   if (text.length > 220) {
@@ -76,7 +76,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   /**
    * Fala a resposta enquanto ela ainda está sendo escrita: cada frase completa
-   * já vai para a fila de áudio, então o Alfred começa a falar em ~1s em vez de
+   * já vai para a fila de áudio, então o Whaile começa a falar em ~1s em vez de
    * esperar o texto inteiro.
    */
   useEffect(() => {
@@ -158,7 +158,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">Conversa com o Alfred</p>
+            <p className="truncate text-sm font-medium text-foreground">Conversa com o Whaile</p>
             <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               {busy && <Loader2 className="h-3 w-3 animate-spin" />}
               {conversation.state === "speaking" && <Volume2 className="h-3 w-3 text-primary" />}
@@ -215,7 +215,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 /**
  * Modo conversa global: fica montado no app inteiro, então o usuário continua
- * falando com o Alfred enquanto navega pelas páginas da Whaile.
+ * falando com o Whaile enquanto navega pelas páginas da Whaile.
  */
 export const AlfredVoiceMode: React.FC = () => {
   const [open, setOpen] = useState(false);

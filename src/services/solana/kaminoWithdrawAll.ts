@@ -5,7 +5,7 @@
  * transação é montada. Entre a montagem e a execução os juros continuam
  * pingando, então sempre sobrava uma poeira na posição. Aqui repetimos o
  * resgate total até a posição ficar realmente zerada (ou até o resto ficar
- * abaixo do custo de rede), de forma compartilhada por tela, Alfred e WhatsApp.
+ * abaixo do custo de rede), de forma compartilhada por tela, Whaile e WhatsApp.
  */
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import {

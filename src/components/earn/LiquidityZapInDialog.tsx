@@ -38,15 +38,15 @@ interface Props {
   onClose: () => void;
   pool: LiquidityPoolInfo | null;
   onSuccess: () => void;
-  /** Optional external executor used by Alfred so the wrapper can close globally after signing. */
+  /** Optional external executor used by Whaile so the wrapper can close globally after signing. */
   onExecute?: (txSignature: string) => Promise<void>;
-  /** Optional pre-fill: source token (used when opened from Alfred) */
+  /** Optional pre-fill: source token (used when opened from Whaile) */
   initialSource?: ZapSourceToken;
   /** Optional pre-fill: amount in source-token units (e.g. 0.05 SOL). Converted to BRL on open. */
   initialSourceAmount?: number;
   /** Optional pre-fill: BRL string (e.g. "100"). Takes precedence over initialSourceAmount. */
   initialBrlAmount?: string;
-  /** When true: BRL amount + source selector are locked (Alfred flow). */
+  /** When true: BRL amount + source selector are locked (Whaile flow). */
   readOnly?: boolean;
   /** Faixa inicial sugerida (ex.: 'larga' ao recentralizar uma posição fora da faixa). */
   initialRangeWidth?: LiquidityRangeWidth;
@@ -125,7 +125,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       }
       getSolUsdPrice().then((price) => {
         setSolUsd(price);
-        // Apply Alfred pre-fills once SOL price is known (needed for SOLBRL conv)
+        // Apply Whaile pre-fills once SOL price is known (needed for SOLBRL conv)
         if (!normalizedInitialBrl && initialSourceAmount && initialSourceAmount > 0) {
           const src = initialSource || 'SOL';
           let brl = 0;
@@ -291,7 +291,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       toast.error(balanceMessage, { duration: 7000 });
       return;
     }
-    // Both manual and Alfred (readOnly) paths run the same execute() so the
+    // Both manual and Whaile (readOnly) paths run the same execute() so the
     // dialog stays open and shows the step-by-step progress; only closes after
     // the addLiquidity call succeeds.
     const ok = await execute({
@@ -375,7 +375,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           </DialogTitle>
           <DialogDescription>
             {readOnly
-              ? 'O Alfred já preparou os valores abaixo. Revise e confirme.'
+              ? 'O Whaile já preparou os valores abaixo. Revise e confirme.'
               : 'Informe quanto quer investir em reais. O sistema cuida do resto.'}
           </DialogDescription>
         </DialogHeader>
@@ -383,7 +383,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
         <div className="space-y-4">
           {/* BRL input */}
           <div>
-            <Label>{readOnly ? 'Valor a investir (definido pelo Alfred)' : 'Quanto quer investir? (em R$)'}</Label>
+            <Label>{readOnly ? 'Valor a investir (definido pelo Whaile)' : 'Quanto quer investir? (em R$)'}</Label>
             <div className="relative mt-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
               <Input
@@ -440,7 +440,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* Source selector, inline buttons (no portal) */}
           <div>
-            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
+            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Whaile)' : 'Pagar com'}</Label>
             <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
               {allowedSources.map(opt => {
                 const isActive = source === opt;

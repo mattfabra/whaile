@@ -44,10 +44,10 @@ const PrivacyPolicy: React.FC = () => {
               <ul className="list-disc pl-5 space-y-1">
                 <li><strong>Cadastro:</strong> e-mail e/ou identificador de login social (Google, Apple), nome de exibição e avatar escolhido.</li>
                 <li><strong>Carteira:</strong> endereço público Solana da Whaile Wallet (Privy MPC) ou da carteira externa conectada. <strong>Nunca coletamos chave privada, seed phrase ou senha da carteira.</strong></li>
-                <li><strong>WhatsApp (opcional):</strong> número informado por você para receber notificações e usar o Alfred.</li>
-                <li><strong>Preferências:</strong> alertas, notificações, idioma, tema, configurações do Alfred.</li>
+                <li><strong>WhatsApp (opcional):</strong> número informado por você para receber notificações e usar o Whaile.</li>
+                <li><strong>Preferências:</strong> alertas, notificações, idioma, tema, configurações do Whaile.</li>
                 <li><strong>Operações:</strong> histórico de swaps, empréstimos, staking, liquidez e RWAs realizados pela plataforma (dados também públicos na blockchain).</li>
-                <li><strong>Conversas com o Alfred:</strong> últimas mensagens armazenadas para manter contexto (limite de histórico curto).</li>
+                <li><strong>Conversas com o Whaile:</strong> últimas mensagens armazenadas para manter contexto (limite de histórico curto).</li>
                 <li><strong>Técnicos:</strong> logs de acesso, endereço IP, tipo de dispositivo e navegador, para segurança e diagnóstico.</li>
               </ul>
             </Section>
@@ -56,7 +56,7 @@ const PrivacyPolicy: React.FC = () => {
               <ul className="list-disc pl-5 space-y-1">
                 <li>Autenticar você e proteger sua conta.</li>
                 <li>Exibir seu portfólio, posições ativas e histórico.</li>
-                <li>Permitir que o Alfred contextualize respostas e execute operações mediante sua confirmação.</li>
+                <li>Permitir que o Whaile contextualize respostas e execute operações mediante sua confirmação.</li>
                 <li>Enviar notificações e relatórios via WhatsApp (quando ativado).</li>
                 <li>Prevenir fraude, abuso e uso indevido da plataforma.</li>
                 <li>Cumprir obrigações legais e regulatórias.</li>
@@ -79,7 +79,7 @@ const PrivacyPolicy: React.FC = () => {
                 <li><strong>Jupiter Aggregator</strong>, roteamento de swaps.</li>
                 <li><strong>Meteora, Kamino, Jito, BlazeStake, Ondo Finance, Paxos, Backed Finance</strong>, protocolos DeFi/RWA utilizados nas operações.</li>
                 <li><strong>Z-API</strong>, envio e recebimento de mensagens no WhatsApp.</li>
-                <li><strong>Lovable AI Gateway</strong> e provedores de IA, processamento das mensagens do Alfred.</li>
+                <li><strong>Lovable AI Gateway</strong> e provedores de IA, processamento das mensagens do Whaile.</li>
                 <li><strong>AwesomeAPI / CoinGecko</strong>, cotações de câmbio e preços.</li>
               </ul>
               <p>Não vendemos seus dados pessoais.</p>

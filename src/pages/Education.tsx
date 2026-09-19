@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { SearchBar } from "@/components/education/SearchBar";
 import { ExperienceLevelFilter } from "@/components/education/ExperienceLevelFilter";
 import { ContentTabs } from "@/components/education/ContentTabs";
-// Alfred help section removed
+// Whaile help section removed
 import { EducationHeader } from "@/components/education/EducationHeader";
 import { 
   courses, 
@@ -87,7 +87,7 @@ const EducationPage = () => {
         {/* AI assistant section removed */}
       </main>
       
-      {/* Alfred help section removed */}
+      {/* Whaile help section removed */}
     </div>
   );
 };

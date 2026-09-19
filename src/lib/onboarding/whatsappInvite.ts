@@ -30,7 +30,7 @@ export function clearWhatsAppInviteToken() {
   }
 }
 
-/** Loads the pending WhatsApp signup session (phone + name informed to Alfred). */
+/** Loads the pending WhatsApp signup session (phone + name informed to Whaile). */
 export async function peekWhatsAppInvite(token: string): Promise<WhatsAppInviteSession | null> {
   try {
     const { data, error } = await supabase.functions.invoke("whatsapp-onboarding", {

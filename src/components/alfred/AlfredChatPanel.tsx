@@ -89,7 +89,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     }
   }, [isExpanded, initializeWelcome]);
 
-  // Launchers externos (barra compacta, atalhos) abrem o Alfred via evento
+  // Launchers externos (barra compacta, atalhos) abrem o Whaile via evento
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
@@ -146,7 +146,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     sendMessage(msg);
   };
 
-  // Voz: usuário fala (STT) e pode ouvir a resposta do Alfred (TTS).
+  // Voz: usuário fala (STT) e pode ouvir a resposta do Whaile (TTS).
   const { speak, speakingId, loadingId } = useAlfredVoice();
   const voiceInput = useAlfredVoiceInput();
 

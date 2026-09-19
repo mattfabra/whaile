@@ -127,7 +127,7 @@ const Diagnostico = () => {
         </CardHeader>
         <CardContent className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            Números exatamente como o Alfred os recebe. Devem bater, linha a linha, com a aba Posições.
+            Números exatamente como o Whaile os recebe. Devem bater, linha a linha, com a aba Posições.
             A checagem acende vermelho quando rendimento ≠ (valor hoje − investido).
           </p>
           {!snapshot.isReady && <p className="text-sm text-muted-foreground">Carregando posições...</p>}
@@ -176,8 +176,8 @@ const Diagnostico = () => {
             <li>Liquidez Zap-In: R$ 80 num par suportado, conferir os passos dos swaps, retirar.</li>
             <li>Renda Real: Dólar Rendendo, Crédito Privado e Ouro Digital, investir e resgatar.</li>
             <li>Ações tokenizadas: comprar e vender uma xStock.</li>
-            <li>Alfred texto: pedir cada operação e conferir valor no modal e botão clicável.</li>
-            <li>Alfred voz: mesma coisa por voz, conferir áudio e interrupção.</li>
+            <li>Whaile texto: pedir cada operação e conferir valor no modal e botão clicável.</li>
+            <li>Whaile voz: mesma coisa por voz, conferir áudio e interrupção.</li>
             <li>Perguntar "como estão meus rendimentos" e comparar com a aba Posições.</li>
           </ol>
           <p className="text-xs text-muted-foreground mt-3">

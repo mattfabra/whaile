@@ -685,7 +685,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   }, [open]);
 
   // Listener global: fica fora do Sheet porque o conteúdo é desmontado
-  // enquanto o painel está fechado (era por isso que o pedido do Alfred sumia).
+  // enquanto o painel está fechado (era por isso que o pedido do Whaile sumia).
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = ((e as CustomEvent).detail || {}) as Record<string, unknown>;

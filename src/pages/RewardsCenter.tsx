@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { Card } from "@/components/ui/card";
-// Alfred help section removed
+// Whaile help section removed
 import { TierBenefitsCard } from "@/components/community/TierBenefitsCard";
 import { MissionsCard } from "@/components/community/MissionsCard";
 import { LeaderboardCard } from "@/components/community/LeaderboardCard";
@@ -154,7 +154,7 @@ const RewardsCenter = () => {
         onOpenChange={setShowHowItWorks}
       />
       
-      {/* Alfred help section removed */}
+      {/* Whaile help section removed */}
     </div>
   );
 };

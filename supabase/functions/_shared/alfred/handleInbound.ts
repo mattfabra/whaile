@@ -3,7 +3,7 @@
 // - deduplicar mensagens reenviadas pelo provedor
 // - transcrever áudio
 // - manter memória de conversa por canal
-// - chamar o Alfred com o snapshot real do usuário
+// - chamar o Whaile com o snapshot real do usuário
 // - transformar operações em link de confirmação (assinatura fora do canal)
 
 import { buildServerSnapshot } from "./serverSnapshot.ts";
@@ -290,7 +290,7 @@ async function createPriceAlert(admin: Admin, profile: InboundProfile, alert: an
   return `Alerta criado: te aviso aqui assim que ${symbol} ficar ${direction === "below" ? "abaixo" : "acima"} de ${price}.`;
 }
 
-// ---------- Novos blocos JSON do Alfred (QR, fundos, aportes recorrentes) ----------
+// ---------- Novos blocos JSON do Whaile (QR, fundos, aportes recorrentes) ----------
 
 export function extractTypedJson(text: string, type: string): { json: any; clean: string } {
   if (!text.includes(`"${type}"`)) return { json: null, clean: text };

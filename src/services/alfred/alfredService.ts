@@ -22,7 +22,7 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
   }
 }
 
-// Stream Alfred via SSE
+// Stream Whaile via SSE
 export interface UserAssetsSnapshot {
   walletStatus?: "connected" | "loading" | "disconnected";
   solBalance: number;
@@ -155,7 +155,7 @@ export async function streamAlfred(
     };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
-    console.log('[Alfred Service] POST payload:', {
+    console.log('[Whaile Service] POST payload:', {
       hasWalletAddress: !!params.walletAddress,
       walletStatus: params.userAssets?.walletStatus,
       hasUserId: !!params.userId,
@@ -169,7 +169,7 @@ export async function streamAlfred(
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      onError(errData?.error || "Falha na conexão com Alfred");
+      onError(errData?.error || "Falha na conexão com Whaile");
       return;
     }
 

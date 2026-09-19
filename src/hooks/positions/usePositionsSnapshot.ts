@@ -2,7 +2,7 @@
  * usePositionsSnapshot
  *
  * Lightweight read-only aggregator that surfaces position totals to consumers
- * outside the Posições page (Portfolio summary, Alfred chat). It composes the
+ * outside the Posições page (Portfolio summary, Whaile chat). It composes the
  * existing per-category hooks; each section still owns its own loading/error.
  *
  * Replaces the legacy monolithic `useEarnPositions` hook.

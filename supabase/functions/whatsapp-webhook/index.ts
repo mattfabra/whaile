@@ -92,7 +92,7 @@ serve(async (req: Request) => {
       return ok({ onboarding: true });
     }
 
-    // Responde o provedor rápido; o Alfred processa em segundo plano.
+    // Responde o provedor rápido; o Whaile processa em segundo plano.
     background(
       handleInbound({ admin, provider, inbound, profile, channel: "whatsapp" }).catch((e) =>
         console.error("[whatsapp-webhook] handleInbound erro:", e)
@@ -143,7 +143,7 @@ async function handleOnboarding(admin: any, rawPhone: string, messageText: strin
     });
     await provider.sendText(
       phone,
-      "Olá! Sou o Alfred, concierge de investimentos da Whaile.\n\n" +
+      "Olá! Sou o Whaile, concierge de investimentos da Whaile.\n\n" +
         "Posso abrir sua conta agora mesmo por aqui. Em menos de 2 minutos você já pode investir em dólar rendendo, ouro digital, ações tokenizadas e mais — tudo em reais.\n\n" +
         "Para começar: como você se chama?"
     );

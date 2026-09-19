@@ -55,7 +55,7 @@ async function handleStart(
     await sendMessage(
       botToken,
       chatId,
-      `🐳 *Olá! Eu sou o Alfred, seu assistente da Whaile.*
+      `🐳 *Olá! Eu sou o Whaile, seu assistente da Whaile.*
 
 Para conectar sua conta:
 
@@ -122,7 +122,7 @@ A partir de agora você recebe:
 ☀️ Morning Call diário
 📊 Resumo semanal
 🎯 Alertas de preço
-💬 Pode me mandar mensagens a qualquer hora — sou o mesmo Alfred do app.
+💬 Pode me mandar mensagens a qualquer hora — sou o mesmo Whaile do app.
 
 Digite /ajuda para ver os comandos.`
   );
@@ -233,7 +233,7 @@ async function forwardToAlfred(
     }
   }
 
-  // Strip any JSON action blocks (Alfred sometimes embeds {"type":"swap"…} for in-app execution)
+  // Strip any JSON action blocks (Whaile sometimes embeds {"type":"swap"…} for in-app execution)
   const clean = fullText
     .replace(/```json[\s\S]*?```/g, "")
     .replace(/\{[\s\S]*?"type"\s*:\s*"[a-z_]+"[\s\S]*?\}/g, "")
@@ -295,7 +295,7 @@ serve(async (req: Request) => {
       return new Response("ok");
     }
 
-    // Other commands & free text → forward to Alfred
+    // Other commands & free text → forward to Whaile
     const { data: conn } = await supabaseAdmin
       .from("telegram_connections")
       .select("user_id")

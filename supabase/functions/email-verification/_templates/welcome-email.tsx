@@ -62,7 +62,7 @@ export const WelcomeEmail = ({
           </Text>
           
           <Text style={featureItem}>
-            ✅ <strong>Alfred AI</strong> - Assistente IA para suas operações
+            ✅ <strong>Whaile AI</strong> - Assistente IA para suas operações
           </Text>
         </Section>
         

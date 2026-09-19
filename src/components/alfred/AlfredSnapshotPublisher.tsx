@@ -1,7 +1,7 @@
 /**
  * Mantém a foto financeira do usuário sempre publicada no servidor.
  *
- * Sem isso, o Alfred do WhatsApp precisaria recalcular tudo por conta própria
+ * Sem isso, o Whaile do WhatsApp precisaria recalcular tudo por conta própria
  * (motor paralelo) e os números divergiriam dos cards do site.
  */
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +24,7 @@ export const AlfredSnapshotPublisher = () => {
   const { snapshot: borrowSnap } = useKaminoBorrowPositions(address);
 
   // Toda operação concluída (site ou WhatsApp) dispara `portfolio-updated`.
-  // Nesse caso publicamos imediatamente, sem o intervalo mínimo, para o Alfred
+  // Nesse caso publicamos imediatamente, sem o intervalo mínimo, para o Whaile
   // dos dois canais já enxergar a posição recém-criada ou resgatada.
   const [opTick, setOpTick] = useState(0);
   const publishedTick = useRef(0);

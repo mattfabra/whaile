@@ -93,7 +93,7 @@ serve(async (req: Request) => {
 
     await sendWhatsApp(
       session.phone,
-      `Conta criada com sucesso${session.display_name ? `, ${session.display_name}` : ""}. Sou o Alfred, seu concierge de investimentos da Whaile.\n\nA partir de agora você pode pedir tudo por aqui: saldo, rendimentos, comprar, investir ou resgatar. Quer começar vendo seu saldo?`
+      `Conta criada com sucesso${session.display_name ? `, ${session.display_name}` : ""}. Sou o Whaile, seu concierge de investimentos da Whaile.\n\nA partir de agora você pode pedir tudo por aqui: saldo, rendimentos, comprar, investir ou resgatar. Quer começar vendo seu saldo?`
     );
 
     return json({ ok: true, phone: session.phone });

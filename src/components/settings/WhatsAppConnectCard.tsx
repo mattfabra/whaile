@@ -161,7 +161,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
+          Converse com o Whaile sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
         </p>
         {body}
       </div>
@@ -176,7 +176,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
           Conecte seu WhatsApp
         </CardTitle>
         <CardDescription>
-          Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
+          Converse com o Whaile sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">{body}</CardContent>

@@ -28,7 +28,7 @@ const Earn = () => {
   const initialTab = rawTab === 'farming' ? 'liquidity' : rawTab;
   const [activeTab, setActiveTab] = useState(initialTab);
 
-  // Sync tab when URL changes (e.g. Alfred navigating cross-page)
+  // Sync tab when URL changes (e.g. Whaile navigating cross-page)
   useEffect(() => {
     const t = rawTab === 'farming' ? 'liquidity' : rawTab;
     setActiveTab(t);

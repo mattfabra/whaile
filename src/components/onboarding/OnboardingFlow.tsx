@@ -29,7 +29,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const { state } = useOnboarding();
 
   // Flow simplificado: accountCreation personalization whatsapp done
-  // (Questionário inicial do Alfred removido a pedido do produto.)
+  // (Questionário inicial do Whaile removido a pedido do produto.)
   const [showAccountCreation, setShowAccountCreation] = useState(true);
   const [showPersonalization, setShowPersonalization] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
@@ -37,7 +37,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string | null>(null);
 
-  // Cadastro iniciado pelo WhatsApp (link ?wa=TOKEN enviado pelo Alfred)
+  // Cadastro iniciado pelo WhatsApp (link ?wa=TOKEN enviado pelo Whaile)
   const [waToken] = useState<string | null>(() => getWhatsAppInviteToken());
   const [waSession, setWaSession] = useState<WhatsAppInviteSession | null>(null);
 
@@ -58,7 +58,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     const linked = await completeWhatsAppInvite(waToken, userId);
     if (!linked) return false;
     await refreshProfile(userId);
-    toast.success('Conta criada! Alfred já te chamou no WhatsApp.');
+    toast.success('Conta criada! Whaile já te chamou no WhatsApp.');
     onComplete();
     return true;
   };

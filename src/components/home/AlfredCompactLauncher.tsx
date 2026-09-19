@@ -42,14 +42,14 @@ export const AlfredCompactLauncher: React.FC = () => {
             }
           }}
           onFocus={() => openAlfred()}
-          placeholder="Fale com o Alfred..."
+          placeholder="Fale com o Whaile..."
           className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
         />
         <Button
           size="icon"
           className="h-9 w-9 shrink-0"
           onClick={handleSubmit}
-          aria-label="Abrir Alfred"
+          aria-label="Abrir Whaile"
         >
           <Send className="h-4 w-4" />
         </Button>

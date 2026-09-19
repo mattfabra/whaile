@@ -1,7 +1,7 @@
 /**
  * Publica o snapshot canônico do site em `alfred_snapshots`.
  *
- * É essa linha que o Alfred do WhatsApp lê: assim os dois canais respondem
+ * É essa linha que o Whaile do WhatsApp lê: assim os dois canais respondem
  * exatamente os mesmos números, calculados uma única vez pelo site.
  */
 import { supabase } from "@/integrations/supabase/client";
@@ -42,12 +42,12 @@ export async function publishAlfredSnapshot(params: {
         { onConflict: "wallet_address" }
       );
     if (error) {
-      console.warn("[Alfred] falha ao publicar snapshot:", error.message);
+      console.warn("[Whaile] falha ao publicar snapshot:", error.message);
       return;
     }
     lastPublishedAt = now;
     lastPayload = payload;
   } catch (e) {
-    console.warn("[Alfred] erro ao publicar snapshot:", e);
+    console.warn("[Whaile] erro ao publicar snapshot:", e);
   }
 }
