@@ -7,9 +7,10 @@ import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
-import ReactMarkdown from "react-markdown";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { MessageResponse } from "@/components/ai-elements/message";
+import { ResponseStream } from "@/components/ui/response-stream";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
@@ -211,8 +212,23 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 )}
               >
                 {msg.role === "assistant" ? (
-                  <div className="prose prose-sm dark:prose-invert max-w-none [&_p]:my-1 [&_ul]:my-1 [&_li]:my-0">
-                    <ReactMarkdown>{msg.content || ""}</ReactMarkdown>
+                  <div className="max-w-none">
+                    {msg.isStreaming ? (
+                      <ResponseStream textStream={msg.content || ""}>
+                        {(text) => (
+                          <MessageResponse
+                            isAnimating
+                            className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
+                          >
+                            {text}
+                          </MessageResponse>
+                        )}
+                      </ResponseStream>
+                    ) : (
+                      <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
+                        {msg.content || ""}
+                      </MessageResponse>
+                    )}
                     {msg.isStreaming && (
                       <span className="inline-flex gap-1 ml-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
