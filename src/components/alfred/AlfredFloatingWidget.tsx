@@ -32,11 +32,11 @@ export const AlfredFloatingWidget: React.FC = () => {
           onClick={() => setIsOpen(true)}
           aria-label="Abrir o Whaile"
           className={cn(
-            "fixed right-1 z-50 h-36 w-36 overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none hover:bg-transparent focus-visible:ring-offset-0 sm:right-3 sm:h-40 sm:w-40",
+            "fixed right-1 z-50 h-24 w-24 overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none hover:bg-transparent focus-visible:ring-offset-0 sm:right-3 sm:h-28 sm:w-28",
             "bottom-[calc(0.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
           )}
         >
-          <WhaileAvatar size={144} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-40 sm:[&>svg]:w-40" />
+          <WhaileAvatar size={96} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28" />
         </Button>
       )}
 
@@ -54,7 +54,7 @@ export const AlfredFloatingWidget: React.FC = () => {
         >
           <div className="flex min-h-28 items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
             <div className="flex min-w-0 items-center gap-2">
-              <WhaileAvatar size={112} />
+              <WhaileAvatar size={56} />
               <span className="text-sm font-semibold leading-tight text-foreground">
                 Whaile, seu co-piloto financeiro
               </span>
