@@ -52,9 +52,9 @@ export const AlfredFloatingWidget: React.FC = () => {
           role="dialog"
           aria-label="Chat da Whaile"
         >
-          <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
+          <div className="flex min-h-28 items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
             <div className="flex min-w-0 items-center gap-2">
-              <WhaileAvatar size={84} />
+              <WhaileAvatar size={112} />
               <span className="text-sm font-semibold leading-tight text-foreground">
                 Whaile, seu co-piloto financeiro
               </span>
