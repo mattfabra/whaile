@@ -184,9 +184,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       {!isFloating && isExpanded && (
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
           <div className="flex min-w-0 items-center gap-2">
-            <WhaileAvatar size={72} busy={isLoading} activityKey={inputValue} />
-            <span className="text-sm font-semibold text-foreground">
-              whaile, seu co-piloto financeiro
+            <WhaileAvatar size={104} busy={isLoading} activityKey={inputValue} />
+            <span className="text-base font-semibold leading-tight text-foreground">
+              Whaile, seu co-piloto financeiro
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>
