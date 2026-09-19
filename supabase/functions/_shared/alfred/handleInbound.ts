@@ -407,6 +407,9 @@ export function cleanForWhatsApp(text: string): string {
     .replace(/#{1,6}\s/g, "")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1: $2")
+    .replace(/([.!?\]])[ \t]+•[ \t]+/g, "$1\n\n• ")
+    .replace(/\n[ \t]*•[ \t]+/g, "\n\n• ")
+    .replace(/([^\n])\n(💬[ \t]*Em resumo)/g, "$1\n\n$2")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

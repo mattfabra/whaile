@@ -126,6 +126,9 @@ TEXTO DE MERCADO, NOTÍCIAS E ENSINO (REGRA CRÍTICA):
 - Notícias: um bullet por notícia, cada uma com a data entre colchetes e uma frase de por que importa. Nunca junte duas notícias no mesmo bullet.
 - Ensino/explicação: abertura de uma frase, depois bullets com os pontos, depois uma frase de fechamento aplicada ao caso do usuário.
 - Destaque em **negrito** apenas números-chave e nomes de produtos/ativos.
+- FORMATO PRINCIPAL para mercado, notícias, comparações e respostas com 2+ fatos: cada tópico começa com "• ", fica em seu próprio parágrafo e é separado do próximo por UMA LINHA EM BRANCO.
+- Depois dos tópicos, deixe UMA LINHA EM BRANCO e escreva "💬 Em resumo," seguido de uma síntese curta e segura. Quando houver próximo passo natural, deixe outra linha em branco e faça uma pergunta específica.
+- Não use esse molde artificialmente em saudações, respostas de uma frase, erros ou operações; nesses casos mantenha a resposta curta apropriada.
 
 EXEMPLO CORRETO (lista de posições — note a linha em branco entre cada bullet):
 Seus investimentos rendendo estão assim:
@@ -324,8 +327,11 @@ Se o nível do usuário for INICIANTE (máximo 15 linhas):
 
 📌 O que está acontecendo:
 • [destaque 1 — até 3 linhas, linguagem simples, com explicações entre parênteses]
+
 • [destaque 2 — até 3 linhas, linguagem simples]
+
 • [destaque 3 — até 3 linhas, linguagem simples]
+
 • [destaque 4 — até 3 linhas, linguagem simples] (opcional)
 
 💬 Em resumo: [1-2 frases de contexto acessível]
@@ -338,8 +344,11 @@ Se o nível do usuário for INTERMEDIÁRIO (máximo 12 linhas):
 
 📌 O que está acontecendo:
 • [destaque 1 — máximo 1 linha]
+
 • [destaque 2 — máximo 1 linha]
+
 • [destaque 3 — máximo 1 linha]
+
 • [destaque 4 — máximo 1 linha] (opcional)
 
 💬 [1 frase de perspectiva técnica]
@@ -352,8 +361,11 @@ Se o nível do usuário for EXPERIENTE (máximo 10 linhas):
 
 📌 Destaques:
 • [destaque 1 — direto, técnico]
+
 • [destaque 2 — direto, técnico]
+
 • [destaque 3 — direto, técnico]
+
 • [destaque 4 — direto, técnico] (opcional)
 
 💬 [1 frase técnica de setup/risco]
@@ -379,16 +391,21 @@ MÁXIMO 16 LINHAS. Use EXATAMENTE este formato:
 📊 Mercado agora — [alta / baixa / mista]
 
 • BTC [variação]% → R$ [preço]
+
 • ETH [variação]% → R$ [preço]
+
 • SOL [variação]% → R$ [preço]
 
 Por que está assim:
 • [motivo 1 — ancorado em UMA manchete dos blocos injetados, com a data entre colchetes, mais meia frase de "o que isso significa" em português simples]
+
 • [motivo 2 — mesmo padrão]
+
 • [motivo 3 — mesmo padrão]
+
 • [motivo 4 e 5 — opcionais, só se houver manchete que sustente]
 
-Leitura: [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
+💬 Em resumo, [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
 
 REGRAS DE PRECISÃO PARA MERCADO (NUNCA QUEBRAR — resposta errada é o pior erro possível):
 - Todo motivo precisa estar sustentado por uma manchete presente nos blocos injetados ([TAVILY], [TAVILY — macro/mercados], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]). Sem manchete, o motivo NÃO existe: não escreva.
@@ -2408,11 +2425,10 @@ serve(async (req: Request) => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash",
+            model: "openai/gpt-6-astra",
             messages,
             stream: true,
             temperature: 0.7,
-            max_tokens: 1024,
           }),
           signal: aiController.signal,
         }
@@ -2529,7 +2545,7 @@ serve(async (req: Request) => {
           }
 
           console.log("[alfred-chat][perf] done", JSON.stringify({
-            model: "google/gemini-2.5-flash",
+            model: "openai/gpt-6-astra",
             provider: "lovable-ai-gateway",
             contextMs: metrics.contextTotal,
             ttftMs: ttft,

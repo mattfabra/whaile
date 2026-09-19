@@ -567,6 +567,15 @@ export function useAlfredChat() {
     return cleaned.replace(/\n{3,}/g, '\n\n').trim();
   };
 
+  const formatAssistantText = (text: string): string => {
+    const visible = stripJsonFromText(text).replace(/\r\n?/g, '\n');
+    return visible
+      .replace(/([.!?\]])[ \t]+•[ \t]+/g, '$1\n\n• ')
+      .replace(/\n[ \t]*•[ \t]+/g, '\n\n• ')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/([^\n])\n(💬[ \t]*Em resumo)/g, '$1\n\n$2');
+  };
+
   // Try to detect confirmation/conditional order JSON in response
   const tryParseConfirmation = (text: string): ConfirmationData | null => {
     try {
@@ -769,10 +778,11 @@ export function useAlfredChat() {
           },
           // onToken
           (_token, fullText) => {
+            const displayText = formatAssistantText(fullText);
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
-                  ? { ...m, content: fullText, isStreaming: true }
+                  ? { ...m, content: displayText, isStreaming: true }
                   : m
               )
             );
@@ -802,7 +812,7 @@ export function useAlfredChat() {
             const confirmation = tryParseConfirmation(fullText);
             
             // Strip JSON from displayed text
-            const cleanText = stripJsonFromText(fullText);
+            const cleanText = formatAssistantText(fullText).trim();
             const displayText = cleanText || (confirmation ? "Preparando sua operação..." : fullText);
 
             setMessages((prev) =>

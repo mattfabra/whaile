@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import 'streamdown/styles.css'
 import { initializeDataCleanup } from './services/crypto/lending/dataValidation';
 
 // A Whaile é Solana-only. Extensões EVM (MetaMask) injetam scripts na página e
