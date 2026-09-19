@@ -17,6 +17,7 @@ import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
 import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
+import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
 const SUGGESTION_CHIPS = [
   { label: "Meu rendimento", message: "Como está meu rendimento?" },
@@ -182,9 +183,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     <>
       {!isFloating && isExpanded && (
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <WhaileAvatar size={36} busy={isLoading} />
             <span className="text-sm font-semibold text-foreground">
-              Alfred, Seu Assistente Financeiro
+              Whaile, seu co-piloto financeiro
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>
@@ -241,7 +243,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                         type="button"
                         onClick={() => speak(msg.id, msg.content)}
                         className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-                        aria-label="Ouvir a resposta do Alfred"
+                        aria-label="Ouvir a resposta da Whaile"
                       >
                         {loadingId === msg.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -275,7 +277,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               ? "Transcrevendo seu áudio..."
               : privyLoading
               ? "Carregando sua carteira..."
-              : "Fale com o Alfred..."
+              : "Fale com a Whaile..."
           }
           className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
           disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
@@ -286,7 +288,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           className="h-9 w-9 shrink-0"
           onClick={handleMicClick}
           disabled={isLoading || privyLoading || voiceInput.isTranscribing}
-          aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Alfred"}
+          aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com a Whaile"}
         >
           {voiceInput.isTranscribing ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -301,7 +303,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           variant="outline"
           className="h-9 w-9 shrink-0"
           onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))}
-          aria-label="Conversar por voz com o Alfred"
+          aria-label="Conversar por voz com a Whaile"
           title="Conversar por voz"
         >
           <AudioLines className="h-4 w-4" />
@@ -398,7 +400,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 layoutId={`${layoutId}-placeholder`}
                 className="flex-1 text-sm text-muted-foreground truncate"
               >
-                Fale com o Alfred...
+                Fale com a Whaile...
               </motion.span>
               <Mic className="h-4 w-4 text-muted-foreground shrink-0" />
               <Send className="h-4 w-4 text-primary shrink-0" />

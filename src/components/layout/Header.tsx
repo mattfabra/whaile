@@ -84,13 +84,13 @@ export const Header = () => {
   };
 
   const whatsappModalTitle = "Conecte seu WhatsApp";
-  const whatsappModalDescription = "Fale com o Alfred e opere pela Whaile direto no WhatsApp.";
+  const whatsappModalDescription = "Fale com a Whaile e opere direto pelo WhatsApp.";
   const whatsappModalContent = <WhatsAppConnectCard withCard={false} />;
 
   return (
     <>
-    <header className="fixed inset-x-0 top-0 z-40 h-[104px] overflow-hidden border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <div className="h-full w-full max-w-full px-2 py-1 sm:px-3 sm:py-2">
+    <header className="fixed inset-x-0 top-0 z-40 h-[156px] overflow-hidden border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:h-[104px]">
+      <div className="h-full w-full max-w-full px-3 py-2 sm:px-4 md:px-3">
         <div className="flex h-full flex-col items-center justify-center gap-1 sm:gap-2">
           {/* Brand */}
           <div className="flex flex-col items-center leading-tight">
@@ -101,44 +101,44 @@ export const Header = () => {
           </div>
 
           {/* Wallet section */}
-          <div className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-px sm:gap-0.5 md:gap-1.5 [&_svg]:max-sm:h-2.5 [&_svg]:max-sm:w-2.5">
+          <div className="grid w-full min-w-0 grid-cols-3 items-center gap-1.5 sm:gap-2 md:flex md:flex-nowrap md:justify-center md:gap-1.5">
             {!isConnected ? (
               <>
-                <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
+                <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-11 w-full gap-1.5 px-2 md:h-8 md:w-auto md:px-3`}>
                   <Wallet className="h-3.5 w-3.5" />
                   <span className="text-[11px] md:text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" aria-label="Wallet externa" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" aria-label="Wallet externa" className={`${mobileFlowControl} h-11 w-full gap-1.5 px-2 md:h-8 md:w-auto md:px-3`}>
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span className="text-[11px] md:text-xs">Wallet externa</span>
                 </Button>
               </>
             ) : isLocked ? (
-              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
+              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-11 w-full gap-1.5 px-2 md:h-8 md:w-auto md:px-3`}>
                 <Lock className="h-3.5 w-3.5" />
                 <span className="text-[11px] md:text-xs">Whaile Wallet</span>
               </Button>
             ) : (
               <>
                 {/* Solana network indicator */}
-                <div className="flex h-8 min-w-0 shrink items-center gap-0.5 rounded-md border border-border bg-muted/50 px-1 md:shrink-0 md:gap-1.5 md:px-2" title="Rede Solana">
+                <div className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-md border border-border bg-muted/50 px-2 md:h-8 md:shrink-0 md:gap-1.5" title="Rede Solana">
                   <img
                     src="https://assets.coingecko.com/coins/images/4128/small/solana.png"
                     alt="Solana"
                     loading="lazy"
                     className="w-3.5 h-3.5 rounded-full object-contain"
                   />
-                  <span className="whitespace-nowrap text-[7px] text-muted-foreground sm:text-[10px]">Solana</span>
+                  <span className="whitespace-nowrap text-[10px] text-muted-foreground md:text-[10px]">Solana</span>
                 </div>
 
-                <div className="min-w-0 shrink md:shrink-0 max-sm:[&>div]:gap-0.5 max-sm:[&>div]:px-1 max-sm:[&_span]:text-[7px]">
+                <div className="min-w-0 [&>div]:h-11 [&>div]:justify-center [&>div]:px-2 [&_span]:text-[10px] md:shrink-0 md:[&>div]:h-auto">
                   <ExternalWalletBadge clientType={externalWalletClientType} />
                 </div>
 
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-8 max-w-[58px] gap-0.5 truncate px-1 font-mono text-[7px] md:max-w-[110px] md:px-3 md:text-xs`}>
+                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-11 w-full gap-1 truncate px-2 font-mono text-[10px] md:h-8 md:w-auto md:max-w-[110px] md:px-3 md:text-xs`}>
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
                     </Button>
                   </DropdownMenuTrigger>
@@ -153,7 +153,7 @@ export const Header = () => {
                 <AddFundsButton
                   label={isMobile ? "Fundos" : "Adicionar fundos"}
                   aria-label="Adicionar fundos"
-                  className={`${mobileFlowControl} h-8 gap-0.5 bg-primary px-0.5 font-semibold text-primary-foreground sm:gap-1 sm:px-2 md:px-3 [&>span]:whitespace-nowrap [&>span]:text-[7px] sm:[&>span]:text-xs`}
+                  className={`${mobileFlowControl} h-11 w-full gap-1 bg-primary px-2 font-semibold text-primary-foreground md:h-8 md:w-auto md:px-3 [&>span]:whitespace-nowrap [&>span]:text-[10px] md:[&>span]:text-xs`}
                 />
 
                 <Button
@@ -163,7 +163,7 @@ export const Header = () => {
                   variant="default"
                   size="sm"
                   aria-label="Minha carteira"
-                  className={`${mobileFlowControl} h-8 gap-0.5 px-0.5 text-[7px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
+                  className={`${mobileFlowControl} h-11 w-full gap-1 px-2 text-[10px] md:h-8 md:w-auto md:px-3 md:text-xs`}
                 >
                   <Wallet className="h-3.5 w-3.5" />
                   <span className="whitespace-nowrap md:hidden">Carteira</span>
@@ -175,7 +175,7 @@ export const Header = () => {
                   variant="outline"
                   size="sm"
                   aria-label={hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
-                  className={`${mobileFlowControl} h-8 gap-0.5 px-0.5 text-[7px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
+                  className={`${mobileFlowControl} h-11 w-full gap-1 px-2 text-[10px] md:h-8 md:w-auto md:px-3 md:text-xs`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   <span className="whitespace-nowrap md:hidden">WhatsApp</span>
@@ -192,7 +192,7 @@ export const Header = () => {
               variant="outline"
               size="sm"
               aria-label="Configurações"
-              className={`${mobileFlowControl} h-8 gap-0.5 px-0.5 text-[7px] sm:gap-1 sm:px-2 sm:text-xs md:px-3 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+              className={`${mobileFlowControl} h-11 w-full gap-1 px-2 text-[10px] md:h-8 md:w-auto md:px-3 md:text-xs ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
             >
               <Settings className="h-4 w-4" />
               <span className="whitespace-nowrap md:hidden">Ajustes</span>
@@ -216,7 +216,7 @@ export const Header = () => {
         </DialogContent>
       </Dialog>
     </header>
-    <div className="h-[104px] shrink-0" aria-hidden="true" />
+    <div className="h-[156px] shrink-0 md:h-[104px]" aria-hidden="true" />
     </>
   );
 };
