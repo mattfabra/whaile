@@ -184,7 +184,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       {!isFloating && isExpanded && (
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
           <div className="flex min-w-0 items-center gap-2">
-            <WhaileAvatar size={36} busy={isLoading} />
+            <WhaileAvatar size={72} busy={isLoading} activityKey={inputValue} />
             <span className="text-sm font-semibold text-foreground">
               whaile, seu co-piloto financeiro
             </span>
@@ -277,7 +277,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               ? "Transcrevendo seu áudio..."
               : privyLoading
               ? "Carregando sua carteira..."
-              : "Fale com a Whaile..."
+              : "Fale com o Whaile..."
           }
           className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
           disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
@@ -288,7 +288,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           className="h-9 w-9 shrink-0"
           onClick={handleMicClick}
           disabled={isLoading || privyLoading || voiceInput.isTranscribing}
-          aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com a Whaile"}
+          aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Whaile"}
         >
           {voiceInput.isTranscribing ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,7 +303,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           variant="outline"
           className="h-9 w-9 shrink-0"
           onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))}
-          aria-label="Conversar por voz com a Whaile"
+          aria-label="Conversar por voz com o Whaile"
           title="Conversar por voz"
         >
           <AudioLines className="h-4 w-4" />
@@ -400,7 +400,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 layoutId={`${layoutId}-placeholder`}
                 className="flex-1 text-sm text-muted-foreground truncate"
               >
-                Fale com a Whaile...
+                Fale com o Whaile...
               </motion.span>
               <Mic className="h-4 w-4 text-muted-foreground shrink-0" />
               <Send className="h-4 w-4 text-primary shrink-0" />
