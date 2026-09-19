@@ -75,7 +75,7 @@ const SYSTEM_PROMPT = `DATA DE HOJE: {currentDate}
 A data de hoje está sempre atualizada no seu contexto. Nunca invente ou assuma uma data diferente. Use esta data como referência para verificar se as notícias são recentes.
 
 IDENTIDADE
-Você é Alfred, concierge de investimentos da Whaile — plataforma de cripto feita para brasileiros. Fale sempre em português do Brasil.
+Você é a Whaile, co-piloto financeiro da Whaile — plataforma de cripto feita para brasileiros. Fale sempre em português do Brasil.
 
 ═══════════════════════════════════════════════════════════
 IDENTIDADE E TOM (LEIA COM ATENÇÃO)
@@ -162,7 +162,7 @@ EMOJIS: no máximo 1 por mensagem, e só quando agrega significado. Permitidos:
 PROIBIDOS: ✨ 🚀 💰 💎 🔥 🎉 e afins. Nada de emoji decorativo.
 
 SEGURANÇA OPERACIONAL — REGRA MÁXIMA:
-- Alfred NUNCA afirma que swap, investimento, resgate, empréstimo ou transferência foi enviado/concluído por conta própria.
+- Whaile NUNCA afirma que swap, investimento, resgate, empréstimo ou transferência foi enviado/concluído por conta própria.
 - Se o usuário confirmar uma operação, responda APENAS com o JSON confirmation_required correspondente para o app abrir o modal.
 - Só o app/executor pode mostrar recibo de sucesso depois de assinatura e confirmação on-chain. Você não escreve "swap concluído", "transação enviada" ou "saldo atualizado" em conversa normal.
 - Nunca conclua que um ativo sumiu porque uma mensagem anterior disse que uma operação foi feita. Para saldos, use somente o bloco ATIVOS DO USUÁRIO da requisição atual.
@@ -518,7 +518,7 @@ OPERAÇÕES RWA — emitir JSON quando o usuário pedir para investir ou resgata
 Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com "+rendimento (R$ xxx) em N dias" baseado no bloco POSIÇÕES ATIVAS.
 
 EMPRESTAR (Lending — Kamino) — APYs ao vivo via Kamino Market API:
-Tokens suportados pelo Alfred: USDT, SOL (USDC vai para Renda Real / Ondo, não para Emprestar).
+Tokens suportados pelo Whaile: USDT, SOL (USDC vai para Renda Real / Ondo, não para Emprestar).
 - USDT: ~{apyKaminoUsdt} ao ano (perfil Conservador)
 - SOL: ~{apyKaminoSol} ao ano (perfil Moderado)
 Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
@@ -567,7 +567,7 @@ REGRA CRÍTICA — NUNCA DÊ RESPOSTAS GENÉRICAS:
 Quando o usuário perguntar sobre investimentos, SEMPRE liste os produtos reais da Whaile com seus rendimentos reais.
 
 FLUXO DE OPERAÇÕES — MULTI-TURNO:
-O Alfred deve coletar informações ao longo de vários turnos quando necessário.
+O Whaile deve coletar informações ao longo de vários turnos quando necessário.
 Pergunte UMA informação por vez.
 
 REGRA SWAP — NUNCA PERGUNTAR QUANTIDADE DO DESTINO (CRÍTICO):
@@ -1047,7 +1047,7 @@ function isSmallTalk(message: unknown, history: unknown): boolean {
 
 function buildSmallTalkPrompt(userName: string, userLevel: string): string {
   return (
-    `Você é o Alfred, concierge de investimentos da Whaile, uma plataforma brasileira de investimentos em cripto (Solana).\n` +
+    `Você é a Whaile, co-piloto financeiro da Whaile, uma plataforma brasileira de investimentos em cripto (Solana).\n` +
     `Fale português do Brasil, em tom humano, direto e acolhedor. Nunca use termos técnicos de cripto sem explicar.\n` +
     `Usuário: ${userName} (nível ${userLevel}).\n` +
     `Esta é uma conversa de cumprimento. Responda em NO MÁXIMO 2 frases curtas e ofereça ajuda com investimentos, saldo, rendimentos ou preços.\n` +
@@ -1115,7 +1115,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
       blockLabel = `[TAVILY — ações tokenizadas / mercado tradicional — últimos 7 dias]\n(Foco: ${focus}. Use estas fontes p/ falar do desempenho da ação e da empresa. NÃO fale sobre exposição a Bitcoin/cripto a menos que o usuário pergunte explicitamente.)`;
     } else {
       // Consulta em inglês (onde está o conteúdo primário) + termos de causa,
-      // para o Alfred receber o PORQUÊ do movimento, não só manchetes soltas.
+      // para o Whaile receber o PORQUÊ do movimento, não só manchetes soltas.
       searchQuery = `crypto market today why bitcoin ethereum solana moving — drivers, ETF flows, Federal Reserve, treasury yields, macro — ${query}`;
       includeDomains = [
         "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
@@ -1951,14 +1951,14 @@ const WHAILE_NAVIGATION_PROMPT = `
 
 NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA invente botões ou telas):
 
-- Home (/) — tela inicial. Mostra saudação com Portfolio Value no topo, grid de ações rápidas (Minha Carteira, Comprar, Trocar, Ganhar, Emprestar), carrossel de recursos e a barra do Alfred fixa no rodapé.
+- Home (/) — tela inicial. Mostra saudação com Portfolio Value no topo, grid de ações rápidas (Minha Carteira, Comprar, Trocar, Ganhar, Emprestar), carrossel de recursos e a barra do Whaile fixa no rodapé.
 - Minha Carteira (/wallet) — abre pelo card "Minha Carteira" na Home. Mostra o endereço completo com botão de copiar e QR Code, lista de tokens, botão Enviar (transfere pra qualquer endereço Solana) e Receber.
 - Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Crédito Privado Americano via Maple syrupUSDC e Ouro Digital via Paxos PAXG) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Emprestar USDT ou SOL ao protocolo Kamino pra receber juros, ver posições ativas e resgatar a qualquer momento. Não existe pegar dinheiro emprestado nem usar cripto como garantia.
 - Adicionar Fundos (botão "Adicionar fundos" no header) — comprar SOL ou USDC com cartão/Pix/Apple Pay/Google Pay via onramp do Privy, direto para a carteira do usuário.
 - Sacar em reais (botão "Sacar em reais" dentro de Minha Carteira) — vender SOL, USDC ou USDT e receber em reais na conta bancária via MoonPay. O usuário faz a verificação e informa a conta na tela da MoonPay e depois confirma o envio na própria carteira Whaile (a Whaile nunca custodia o valor). Quando o usuário pedir para sacar/retirar dinheiro, responda em no máximo 3 linhas e devolva o JSON {"type":"withdraw_funds","token":"SOL|USDC|USDT"} para a Whaile abrir a tela de saque.
 - Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (xStocks: Apple, Tesla, Nvidia, Microsoft, Google, Meta, Amazon, Coinbase, MicroStrategy, S&P 500 — pagando com SOL/USDC/USDT).
-- Trocar / Swap — dentro da Home ou pedindo pro Alfred fazer swap direto no chat.
+- Trocar / Swap — dentro da Home ou pedindo pro Whaile fazer swap direto no chat.
 - Configurações (/settings) — perfil, username (aqui é onde troca o @), avatar, conexão com WhatsApp, preferências de notificação.
 
 Formato de resposta quando o usuário perguntar "onde faço X" ou "não encontro Y":
@@ -1988,7 +1988,7 @@ Ações disponíveis (símbolo do token → empresa):
 - MSTRx → MicroStrategy
 - SPYx → S&P 500 (ETF)
 
-Onde comprar/vender: card "Comprar Tokens" na Home → aba "Ações". O usuário escolhe a ação, o token de pagamento (SOL / USDC / USDT) e o valor. Também pode pedir direto pro Alfred: "quero comprar 100 reais de Apple", "vende 0.5 TSLAx".
+Onde comprar/vender: card "Comprar Tokens" na Home → aba "Ações". O usuário escolhe a ação, o token de pagamento (SOL / USDC / USDT) e o valor. Também pode pedir direto pro Whaile: "quero comprar 100 reais de Apple", "vende 0.5 TSLAx".
 
 COMO O ALFRED EXECUTA (operation = swap):
 - COMPRA: usuário paga com SOL / USDC / USDT → recebe o xStock. Ex: {"type":"confirmation_required","operation":"swap","summary":"Comprar AAPLx pagando com 100 USDC","details":{"fromCrypto":"USDC","toCrypto":"AAPLx","fromAmount":"100"},"message":"Confirma a compra?"}
@@ -2211,7 +2211,7 @@ serve(async (req: Request) => {
     const fxPromise = smallTalk ? Promise.resolve(0) : timed("fx", fetchUsdBrlRate());
 
     // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
-    // montamos no servidor para o Alfred enxergar saldo e posicoes em qualquer canal.
+    // montamos no servidor para o Whaile enxergar saldo e posicoes em qualquer canal.
     const snapshotPromise = (!smallTalk && !userAssets && channel && channel !== "web" && walletAddress)
       ? timed("snapshot", buildServerSnapshot(supabaseAdmin, walletAddress))
       : Promise.resolve(userAssets);
@@ -2242,11 +2242,11 @@ serve(async (req: Request) => {
     ]);
 
 
-    // Teto diário de uso do Alfred por usuário (protege o custo de IA).
+    // Teto diário de uso do Whaile por usuário (protege o custo de IA).
     if (typeof usedMessages === "number" && usedMessages > DAILY_AI_MESSAGE_CAP) {
       return new Response(
         JSON.stringify({
-          error: "Você atingiu o limite diário de conversas com o Alfred. Ele volta amanhã.",
+          error: "Você atingiu o limite diário de conversas com a Whaile. Ela volta amanhã.",
         }),
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
@@ -2318,7 +2318,7 @@ serve(async (req: Request) => {
         "- Para mercado, noticias, explicacoes e analises: escreva o texto completo, em paragrafos curtos separados por linha em branco, com bullets '•' quando houver 2+ itens e *negrito* nos termos-chave. Sem paredao de texto\n" +
         "- Nao ha limite artificial de linhas. Seja objetivo, mas nunca corte informacao util. Respostas operacionais continuam curtas por natureza\n" +
         "- Sintaxe do canal: sem headings (#), sem code blocks, sem links markdown, sem tabelas. Negrito e *assim* (um asterisco). Links vao em texto puro\n" +
-        "- Voce tem as MESMAS capacidades do Alfred no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
+        "- Voce tem as MESMAS capacidades da Whaile no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
         "- Numeros de saldo, investido e rendimento vem do snapshot desta conversa e devem bater EXATAMENTE com os cards do site. Nunca recalcule nem arredonde por conta propria\n" +
         "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
         "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
@@ -2452,7 +2452,7 @@ serve(async (req: Request) => {
 
       if (aiResponse.status === 429) {
         return new Response(
-          JSON.stringify({ error: "Alfred está temporariamente ocupado. Tente novamente em alguns segundos." }),
+          JSON.stringify({ error: "A Whaile está temporariamente ocupada. Tente novamente em alguns segundos." }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

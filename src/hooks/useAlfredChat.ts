@@ -176,7 +176,7 @@ async function enrichSwapConfirmation(
         if (brlPerFrom > 0) fromAmount = brlAmount / brlPerFrom;
       }
     } catch (e) {
-      console.warn('[Alfred] enrich price probe failed', e);
+      console.warn('[Whaile] enrich price probe failed', e);
     }
   }
 
@@ -187,7 +187,7 @@ async function enrichSwapConfirmation(
   try {
     quote = await jupiterService.getQuote(fromTok, toTok, fromAmount);
   } catch (e) {
-    console.warn('[Alfred] enrich quote failed', e);
+    console.warn('[Whaile] enrich quote failed', e);
     return conf;
   }
   if (!quote || !quote.outputAmount) return conf;
@@ -273,14 +273,14 @@ export function useAlfredChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   // Operation currently being executed on-chain. While it's set, any new
-  // proposal coming from Alfred is queued instead of racing with the
+  // proposal coming from Whaile is queued instead of racing with the
   // completion of the running one (which used to wipe the new modal).
   const executingRef = useRef<ConfirmationData | null>(null);
   const pendingConfirmationRef = useRef<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
 
   const { user, profile } = useAuth();
-  // Página atual — o Alfred usa isso para responder com consciência de contexto
+  // Página atual — o Whaile usa isso para responder com consciência de contexto
   const location = useLocation();
   const pageContextRef = useRef(getAlfredPageContext(location.pathname));
   useEffect(() => {
@@ -297,7 +297,7 @@ export function useAlfredChat() {
     ? new Date(profile.created_at).toLocaleDateString("pt-BR")
     : undefined;
 
-  // Persistence: session id for the current user's Alfred conversation
+  // Persistence: session id for the current user's Whaile conversation
   const sessionIdRef = useRef<string | null>(null);
   const historyLoadedRef = useRef<string | null>(null); // user id we've loaded for
 
@@ -426,7 +426,7 @@ export function useAlfredChat() {
         }
 
       } catch (e) {
-        console.error('[Alfred] Failed to load conversation history:', e);
+        console.error('[Whaile] Failed to load conversation history:', e);
       }
     })();
   }, [user?.id]);
@@ -447,7 +447,7 @@ export function useAlfredChat() {
         .update({ updated_at: new Date().toISOString() } as any)
         .eq('id', sid);
     } catch (e) {
-      console.warn('[Alfred] Failed to persist message:', e);
+      console.warn('[Whaile] Failed to persist message:', e);
     }
   }, []);
 
@@ -455,7 +455,7 @@ export function useAlfredChat() {
   const initializeWelcome = useCallback(() => {
     if (messages.length > 0) return;
 
-    const welcomeMsg = `Olá ${profileDisplayName}! Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?`;
+    const welcomeMsg = `Olá ${profileDisplayName}! Sou a Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?`;
 
     setMessages([
       {
@@ -471,7 +471,7 @@ export function useAlfredChat() {
     setMessages((prev) => {
       if (prev.length !== 1 || prev[0].role !== "assistant") return prev;
       if (!prev[0].content.startsWith("Olá ")) return prev;
-      return [{ ...prev[0], content: `Olá ${profileDisplayName}! Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?` }];
+      return [{ ...prev[0], content: `Olá ${profileDisplayName}! Sou a Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?` }];
     });
   }, [profileDisplayName]);
 
@@ -590,7 +590,7 @@ export function useAlfredChat() {
         return parsed as ConfirmationData;
       }
     } catch (e) {
-      console.warn('[Alfred] tryParseConfirmation failed:', e);
+      console.warn('[Whaile] tryParseConfirmation failed:', e);
     }
     return null;
   };
@@ -605,7 +605,7 @@ export function useAlfredChat() {
         return parsed as WhatsAppAction;
       }
     } catch (e) {
-      console.warn('[Alfred] tryParseWhatsAppAction failed:', e);
+      console.warn('[Whaile] tryParseWhatsAppAction failed:', e);
     }
     return null;
   };
@@ -669,7 +669,7 @@ export function useAlfredChat() {
       setIsLoading(true);
       void persistMessage('user', userMsg.content);
 
-      console.log('[Alfred] Pre-send wallet state:', {
+      console.log('[Whaile] Pre-send wallet state:', {
         privyReady: privyReadyRef.current,
         authenticated: authenticatedRef.current,
         isConnected,
@@ -701,7 +701,7 @@ export function useAlfredChat() {
             force: true,
           });
         }).catch((err) => {
-          console.warn('[Alfred] Forced balance refresh failed:', err);
+          console.warn('[Whaile] Forced balance refresh failed:', err);
         });
       }
 
@@ -719,7 +719,7 @@ export function useAlfredChat() {
         walletStatus = "connected";
       }
 
-      console.log('[Alfred] Post-wait wallet state:', {
+      console.log('[Whaile] Post-wait wallet state:', {
         walletStatus,
         resolvedAddress: resolvedAddress?.slice(0, 8) ?? null,
       });
@@ -737,7 +737,7 @@ export function useAlfredChat() {
       };
 
       // Snapshot canônico — MESMO builder usado pelo publicador que alimenta o
-      // Alfred do WhatsApp. Se mudar aqui, muda nos dois canais.
+      // Whaile do WhatsApp. Se mudar aqui, muda nos dois canais.
       const userAssets: UserAssetsSnapshot = buildAlfredUserAssets({
         walletStatus,
         solBalance: snapshotSolBalance,
@@ -756,7 +756,7 @@ export function useAlfredChat() {
         force: true,
       });
 
-      console.log('[Alfred] Sending snapshot:', {
+      console.log('[Whaile] Sending snapshot:', {
         walletStatus,
         address: resolvedAddress?.slice(0, 8),
         solBalance: userAssets.solBalance,
@@ -806,7 +806,7 @@ export function useAlfredChat() {
                 }
               }
             } catch (e) {
-              console.warn('[Alfred] withdraw_funds parse failed:', e);
+              console.warn('[Whaile] withdraw_funds parse failed:', e);
             }
 
             const confirmation = tryParseConfirmation(fullText);
@@ -840,7 +840,7 @@ export function useAlfredChat() {
                     presentConfirmation(enriched);
                   })
                   .catch((err) => {
-                    console.warn('[Alfred] enrichSwap failed, using LLM proposal:', err);
+                    console.warn('[Whaile] enrichSwap failed, using LLM proposal:', err);
                     presentConfirmation(confirmation);
                   });
               } else {
@@ -866,7 +866,7 @@ export function useAlfredChat() {
           }
         );
       } catch (error) {
-        console.error("Unexpected Alfred chat error:", error);
+        console.error("Unexpected Whaile chat error:", error);
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId

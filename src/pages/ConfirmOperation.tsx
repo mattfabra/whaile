@@ -167,7 +167,7 @@ export default function ConfirmOperation() {
       <section className="max-w-sm w-full text-center space-y-4">
         <Check className="h-12 w-12 text-success mx-auto" />
         <h1 className="text-xl font-bold text-foreground">Operação realizada</h1>
-        <p className="text-muted-foreground">A transação foi assinada, enviada e confirmada. O recibo foi enviado pelo Alfred no WhatsApp.</p>
+        <p className="text-muted-foreground">A transação foi assinada, enviada e confirmada. O recibo foi enviado pelo Whaile no WhatsApp.</p>
         <Button className="w-full" onClick={() => window.location.assign("/")}>
           Ir para a Whaile <ArrowRight className="h-4 w-4 ml-2" />
         </Button>

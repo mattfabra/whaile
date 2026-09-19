@@ -3,7 +3,7 @@ import { WithdrawFundsModal } from './WithdrawFundsModal';
 import type { OfframpToken } from '@/hooks/useMoonPayOfframp';
 
 /**
- * Escuta o evento global "whaile:withdraw" (disparado pelo Alfred) e abre a
+ * Escuta o evento global "whaile:withdraw" (disparado pelo Whaile) e abre a
  * tela de saque em reais de qualquer página.
  */
 export const WithdrawFundsListener: React.FC = () => {

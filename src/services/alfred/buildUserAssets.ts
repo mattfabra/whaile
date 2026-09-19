@@ -1,7 +1,7 @@
 /**
- * Fonte única de verdade do snapshot financeiro do Alfred.
+ * Fonte única de verdade do snapshot financeiro do Whaile.
  *
- * O mesmo objeto alimenta o Alfred do site (envio direto) e o Alfred do
+ * O mesmo objeto alimenta o Whaile do site (envio direto) e o Whaile do
  * WhatsApp (publicado em `alfred_snapshots` e lido pelo servidor). Enquanto os
  * dois canais consumirem ESTE builder, os números não podem divergir.
  */

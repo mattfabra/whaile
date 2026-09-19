@@ -1,6 +1,6 @@
 /**
- * Mapa de rotas da Whaile -> contexto legível para o Alfred.
- * Usado para o Alfred saber em que página o usuário está e responder melhor.
+ * Mapa de rotas da Whaile -> contexto legível para o Whaile.
+ * Usado para o Whaile saber em que página o usuário está e responder melhor.
  */
 export interface AlfredPageContext {
   path: string;
@@ -19,7 +19,7 @@ const PAGES: PageDef[] = [
     match: /^\/$/,
     name: "Home",
     description:
-      "Tela inicial: saudação, chat do Alfred, Portfólio Pessoal, distribuição de ativos e atalhos para os produtos.",
+      "Tela inicial: saudação, chat do Whaile, Portfólio Pessoal, distribuição de ativos e atalhos para os produtos.",
   },
   {
     match: /^\/wallet$/,

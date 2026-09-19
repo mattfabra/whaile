@@ -1,5 +1,5 @@
 /**
- * Mensagem de boas-vindas do Alfred enviada logo após o usuário conectar o WhatsApp.
+ * Mensagem de boas-vindas do Whaile enviada logo após o usuário conectar o WhatsApp.
  * Usada tanto no onboarding quanto nas Configurações.
  */
 export function buildAlfredWelcomeMessage(displayName?: string | null): string {
@@ -7,7 +7,7 @@ export function buildAlfredWelcomeMessage(displayName?: string | null): string {
   const greeting = name ? `Olá, ${name}!` : "Olá!";
 
   return [
-    `${greeting} Aqui é o Alfred, seu concierge de investimentos da Whaile.`,
+    `${greeting} Aqui é a Whaile, seu co-piloto financeiro.`,
     "",
     "Seu WhatsApp está conectado. Por aqui, por texto ou áudio, você consegue fazer tudo o que faria no site:",
     "",

@@ -635,7 +635,7 @@ serve(async (req: Request) => {
           .maybeSingle(),
       ]);
 
-      // Foto financeira do usuário (mesmo motor do Alfred do site).
+      // Foto financeira do usuário (mesmo motor do Whaile do site).
       let snapshot: unknown = null;
       if (profile?.wallet_address) {
         try {

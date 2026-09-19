@@ -77,7 +77,7 @@ const About: React.FC = () => {
               <strong>Dólar Rendendo</strong> via Ondo USDY (títulos do tesouro americano tokenizados) e
               <strong> Ouro Digital</strong> via PAXG (Paxos, lastreado em ouro físico).
             </Feature>
-            <Feature icon={<MessageCircle className="h-5 w-5" />} title="Alfred, seu concierge de investimentos">
+            <Feature icon={<MessageCircle className="h-5 w-5" />} title="Whaile, seu co-piloto financeiro">
               Uma IA que fala português, entende reais, resume o mercado, envia alertas e relatórios pelo
               WhatsApp e executa operações mediante sua confirmação.
             </Feature>

@@ -9,13 +9,14 @@ import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
 import { unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
+import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
 const STATE_LABEL: Record<string, string> = {
   idle: "Pausado",
   listening: "Ouvindo você...",
   transcribing: "Entendendo...",
-  thinking: "Alfred está pensando...",
-  speaking: "Alfred está falando",
+  thinking: "A Whaile está pensando...",
+  speaking: "A Whaile está falando",
 };
 
 /**
@@ -28,7 +29,7 @@ const STATE_LABEL: Record<string, string> = {
 function lastSentenceBoundary(text: string): number {
   const match = /^[\s\S]*[.!?…](\s|$)/.exec(text);
   if (match && match[0].trim().length >= 120) return match[0].length;
-  // Primeira frase do turno: solta mais cedo para o Alfred começar a falar logo.
+  // Primeira frase do turno: solta mais cedo para o Whaile começar a falar logo.
   if (match && match[0].trim().length >= 40) return match[0].length;
   // Frases muito longas sem pontuação: quebra numa vírgula para não atrasar a fala.
   if (text.length > 220) {
@@ -76,7 +77,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   /**
    * Fala a resposta enquanto ela ainda está sendo escrita: cada frase completa
-   * já vai para a fila de áudio, então o Alfred começa a falar em ~1s em vez de
+   * já vai para a fila de áudio, então o Whaile começa a falar em ~1s em vez de
    * esperar o texto inteiro.
    */
   useEffect(() => {
@@ -148,17 +149,22 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     <>
       <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] sm:bottom-4 left-1/2 z-[60] w-[min(92vw,420px)] -translate-x-1/2">
         <div className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-card/95 px-4 py-3 shadow-xl backdrop-blur">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
             {conversation.state === "listening" && (
               <span
                 className="absolute inset-0 rounded-full border-2 border-primary/60"
                 style={{ transform: `scale(${1 + conversation.level * 0.5})`, transition: "transform 80ms linear" }}
               />
             )}
+            <WhaileAvatar
+              size={40}
+              busy={busy || conversation.state === "speaking"}
+              className="relative z-10"
+            />
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">Conversa com o Alfred</p>
+            <p className="truncate text-sm font-medium text-foreground">Conversa com a Whaile</p>
             <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               {busy && <Loader2 className="h-3 w-3 animate-spin" />}
               {conversation.state === "speaking" && <Volume2 className="h-3 w-3 text-primary" />}
@@ -215,7 +221,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 /**
  * Modo conversa global: fica montado no app inteiro, então o usuário continua
- * falando com o Alfred enquanto navega pelas páginas da Whaile.
+ * falando com o Whaile enquanto navega pelas páginas da Whaile.
  */
 export const AlfredVoiceMode: React.FC = () => {
   const [open, setOpen] = useState(false);

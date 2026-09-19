@@ -101,7 +101,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         );
 
       if (error) throw error;
-      toast.success("Preferências do Alfred salvas!");
+      toast.success("Preferências da Whaile salvas!");
     } catch (e) {
       console.error("Error saving alfred preferences:", e);
       toast.error("Erro ao salvar preferências");
@@ -127,7 +127,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Bot className="h-4 w-4" />
-            Alfred no WhatsApp
+            Whaile no WhatsApp
           </CardTitle>
           <CardDescription>
             Conecte seu WhatsApp acima para configurar o Morning Call e Resumo Semanal.
@@ -142,10 +142,10 @@ export const AlfredWhatsAppSettings: React.FC = () => {
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Bot className="h-4 w-4" />
-          Alfred no WhatsApp
+          Whaile no WhatsApp
         </CardTitle>
         <CardDescription>
-          Configure notificações automáticas do Alfred no seu WhatsApp.
+          Configure notificações automáticas da Whaile no seu WhatsApp.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

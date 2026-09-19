@@ -1,7 +1,7 @@
 import { fetchUsdBrlRate } from "../fx.ts";
 
 // Monta o snapshot de ativos do usuário no SERVIDOR, para canais que não são
-// o site (WhatsApp, Telegram). Assim o Alfred enxerga saldo e posições em
+// o site (WhatsApp, Telegram). Assim o Whaile enxerga saldo e posições em
 // qualquer canal, sem depender do front enviar o contexto.
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -53,7 +53,7 @@ async function quoteToSol(mint: string, decimals = 9): Promise<number | null> {
 }
 
 // Taxa real dos LSTs (jitoSOL/bSOL valem cada vez mais SOL). Hardcode
-// desatualizado fazia o Alfred do WhatsApp mostrar valores menores que o site.
+// desatualizado fazia o Whaile do WhatsApp mostrar valores menores que o site.
 async function fetchLstRates(): Promise<{ premium: number; classic: number }> {
   const [premium, classic] = await Promise.all([
     quoteToSol("J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn"),
@@ -433,12 +433,12 @@ async function fetchPositions(
 
 // Foto canônica publicada pelo site (mesmo motor de cálculo dos cards).
 // Enquanto ela estiver fresca, o servidor NÃO recalcula nada: é isso que
-// garante que o Alfred do WhatsApp responda exatamente os números do site.
+// garante que o Whaile do WhatsApp responda exatamente os números do site.
 const CANONICAL_MAX_AGE_MS = 20 * 60 * 1000;
 
 // Última atividade financeira registrada para a carteira. Se ela for mais
 // nova que o snapshot publicado pelo site, o snapshot está desatualizado:
-// era isso que fazia o Alfred dizer "você não tem essa posição" logo depois
+// era isso que fazia o Whaile dizer "você não tem essa posição" logo depois
 // de uma operação feita pelo WhatsApp.
 // deno-lint-ignore no-explicit-any
 async function lastActivityAt(admin: any, wallet: string): Promise<number> {

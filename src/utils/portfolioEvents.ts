@@ -10,7 +10,7 @@
  *     mesmo que a primeira leitura ainda não estivesse indexada)
  *
  * Se o handler puder rodar em paralelo sem problemas, isso dá a sensação
- * de "instantâneo" após operações do Alfred sem pesar no RPC.
+ * de "instantâneo" após operações do Whaile sem pesar no RPC.
  */
 export function subscribeToPortfolioUpdate(
   handler: () => void | Promise<void>,

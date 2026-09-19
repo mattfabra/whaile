@@ -142,7 +142,7 @@ async function waitForOnchainConfirmation(
 /**
  * Cache curto + dedupe da leitura de posição.
  *
- * Vários blocos da tela (posições, empréstimos, carteira, Alfred) pediam a
+ * Vários blocos da tela (posições, empréstimos, carteira, Whaile) pediam a
  * mesma leitura ao mesmo tempo, gerando dezenas de chamadas por segundo. Aqui
  * existe UMA leitura por carteira a cada 20 segundos, compartilhada por todos.
  */

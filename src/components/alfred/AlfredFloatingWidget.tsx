@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { MessageCircle, Minus, X } from "lucide-react";
+import { Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
+import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
 /** Rotas onde a bolha não deve aparecer (Home já tem o chat embutido). */
 const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
@@ -29,13 +30,13 @@ export const AlfredFloatingWidget: React.FC = () => {
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
-          aria-label="Abrir o Alfred"
+          aria-label="Abrir a Whaile"
           className={cn(
-            "fixed right-4 z-50 h-14 w-14 rounded-full shadow-lg p-0",
+            "fixed right-4 z-50 h-16 w-16 overflow-visible rounded-full border border-primary/30 bg-card p-1 shadow-lg hover:bg-card",
             "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
           )}
         >
-          <MessageCircle className="h-6 w-6" />
+          <WhaileAvatar size={56} className="transition-transform duration-200 active:scale-90" />
         </Button>
       )}
 
@@ -49,12 +50,15 @@ export const AlfredFloatingWidget: React.FC = () => {
             "h-[70vh] max-h-[560px]"
           )}
           role="dialog"
-          aria-label="Chat do Alfred"
+          aria-label="Chat da Whaile"
         >
           <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
-            <span className="text-sm font-semibold text-foreground truncate">
-              Alfred, Seu Assistente Financeiro
-            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <WhaileAvatar size={34} />
+              <span className="truncate text-sm font-semibold text-foreground">
+                whaile, seu co-piloto financeiro
+              </span>
+            </div>
             <div className="flex items-center gap-1 shrink-0">
               <Button
                 variant="ghost"

@@ -10,7 +10,7 @@ export type VoiceState = "idle" | "listening" | "transcribing" | "thinking" | "s
 // Detecção de fala/silêncio (VAD por energia + piso de ruído adaptativo).
 const MIN_SPEECH_RMS = 0.02; // energia mínima absoluta para considerar fala
 const NOISE_MULTIPLIER = 3.0; // fala precisa ser bem mais forte que o ruído ambiente
-const BARGE_MULTIPLIER = 4.5; // limiar mais alto enquanto o Alfred fala
+const BARGE_MULTIPLIER = 4.5; // limiar mais alto enquanto o Whaile fala
 const SPEECH_FRAMES = 3; // frames seguidos acima do limiar para começar um turno
 const BARGE_FRAMES = 6; // barge-in exige mais evidência (evita eco/ruído)
 const SILENCE_MS = 700; // silêncio contínuo que encerra o turno
@@ -67,9 +67,9 @@ interface Options {
 }
 
 /**
- * Modo conversa do Alfred (pipeline encadeado, streamado ponta a ponta):
+ * Modo conversa do Whaile (pipeline encadeado, streamado ponta a ponta):
  *
- * - O microfone fica aberto o tempo todo, inclusive enquanto o Alfred fala —
+ * - O microfone fica aberto o tempo todo, inclusive enquanto o Whaile fala —
  *   é isso que permite o barge-in (você interrompe falando, como no ChatGPT).
  * - A resposta é falada por frase, conforme ela ainda está sendo escrita:
  *   `enqueueSpeech()` recebe cada frase pronta e `endSpeech()` fecha o turno.
@@ -231,7 +231,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         );
         if (audioChunks === 0 && token === speakTokenRef.current) {
           console.error("[voice] TTS terminou sem nenhum chunk de áudio");
-          onErrorRef.current?.("A voz do Alfred não recebeu áudio. Tente novamente.");
+          onErrorRef.current?.("A voz do Whaile não recebeu áudio. Tente novamente.");
         }
         if (token !== speakTokenRef.current) return;
       }
@@ -386,13 +386,13 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         const loud = rms > threshold;
 
         // Piso de ruído adaptativo: só aprende quando não há fala detectada
-        // e o Alfred não está falando (evita calibrar em cima da própria voz).
+        // e o Whaile não está falando (evita calibrar em cima da própria voz).
         if (!loud && !speaking) {
           noiseFloorRef.current = noise * 0.95 + rms * 0.05;
         }
 
         if (speaking) {
-          // Barge-in: o usuário começou a falar por cima do Alfred.
+          // Barge-in: o usuário começou a falar por cima do Whaile.
           loudFrames = loud ? loudFrames + 1 : 0;
           if (loudFrames >= BARGE_FRAMES) {
             stopSpeech();
@@ -469,7 +469,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     setMode("listening");
     // Destrava o áudio de saída ainda dentro do gesto do usuário — sem isso o
     // navegador (principalmente dentro de iframe) deixa o contexto suspenso e
-    // a fala do Alfred é agendada em silêncio.
+    // a fala do Whaile é agendada em silêncio.
     await openMic();
   }, [openMic, setMode]);
 

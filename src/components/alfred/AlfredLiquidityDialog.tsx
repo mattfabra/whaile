@@ -2,7 +2,7 @@
  * AlfredLiquidityDialog
  *
  * Wrapper that opens the full LiquidityZapInDialog in read-only mode when
- * Alfred initiates a liquidity (zap-in) operation. The user already provided
+ * Whaile initiates a liquidity (zap-in) operation. The user already provided
  * the par + amount + source token in chat, so we only let them confirm or
  * cancel — but they still get the complete preview (split, APY simulation,
  * progress animation) of the manual modal.
@@ -40,7 +40,7 @@ function canonicalToken(raw: string): string | null {
 }
 
 /**
- * Robustly resolves the pool key sent by Alfred, tolerating any casing and
+ * Robustly resolves the pool key sent by Whaile, tolerating any casing and
  * either token order (SOL/ETH Ethereum/SOL). Returns null when the pair
  * simply doesn't exist in Whaile — the caller surfaces an error and cancels
  * the flow instead of opening a broken modal.
@@ -218,7 +218,7 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
 
   // Distinguish success-close (LiquidityZapInDialog fires onSuccess THEN onClose)
   // from user-close (Cancelar / clique fora / falha). On success we notify
-  // Alfred; on user-close we cancel the pending confirmation.
+  // Whaile; on user-close we cancel the pending confirmation.
   const completedRef = useRef(false);
 
   if (!poolKey) return null;

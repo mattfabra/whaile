@@ -6,7 +6,7 @@
  * render instantly instead of waiting for every downstream hook to refetch.
  *
  * CRITICAL: this cache is READ-ONLY for UI seeding. No operation flow
- * (swap, staking, RWA, lending, liquidity, Alfred) reads from it. All writes
+ * (swap, staking, RWA, lending, liquidity, Whaile) reads from it. All writes
  * to the chain still go through useOnchainAssets / useUnifiedWallet.
  */
 const PREFIX = "portfolio:last:";

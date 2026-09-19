@@ -91,7 +91,7 @@ function extractAmount(data: ConfirmationData): number {
   for (const val of fields) {
     const n = parseNumeric(val);
     if (n > 0) {
-      console.log('[Alfred] extractAmount picked:', val, '→', n);
+      console.log('[Whaile] extractAmount picked:', val, '→', n);
       return n;
     }
   }
@@ -99,11 +99,11 @@ function extractAmount(data: ConfirmationData): number {
   if (data.summary) {
     const summaryNum = parseNumeric(data.summary);
     if (summaryNum > 0) {
-      console.log('[Alfred] extractAmount from summary:', data.summary, '→', summaryNum);
+      console.log('[Whaile] extractAmount from summary:', data.summary, '→', summaryNum);
       return summaryNum;
     }
   }
-  console.warn('[Alfred] extractAmount sources exhausted:', {
+  console.warn('[Whaile] extractAmount sources exhausted:', {
     amount: data.amount, amountSol: d.amountSol, amount2: d.amount,
     valor: d.valor, summary: data.summary,
   });
@@ -895,7 +895,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx]);
 
   // PEGAR EMPRESTADO (Borrow) — abre wizard com risco obrigatório
-  // Por segurança, Alfred NÃO executa borrow direto. Abre o wizard pré-preenchido
+  // Por segurança, Whaile NÃO executa borrow direto. Abre o wizard pré-preenchido
   // em Ganhar Pegar Emprestado, onde o usuário precisa marcar o checkbox de risco.
   const executePegarEmprestado = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
@@ -983,7 +983,7 @@ export function useAlfredOperationExecutor() {
 
 
   // TRANSFER (envio para endereço externo)
-  // O modal do Alfred é a etapa de revisão. Ao confirmar, a transação é montada
+  // O modal do Whaile é a etapa de revisão. Ao confirmar, a transação é montada
   // imediatamente e enviada ao signer oficial do Privy — sem abrir My Wallet.
   const executeTransfer = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }

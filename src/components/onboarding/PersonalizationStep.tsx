@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface PersonalizationStepProps {
   onComplete: (username: string, emoji: string) => void;
   isLoading?: boolean;
-  /** Nome informado ao Alfred no WhatsApp (pré-preenche o campo) */
+  /** Nome informado ao Whaile no WhatsApp (pré-preenche o campo) */
   suggestedName?: string;
 }
 

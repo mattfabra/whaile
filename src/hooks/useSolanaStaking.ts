@@ -385,7 +385,7 @@ export const useSolanaStaking = (
   }, [refreshBalances]);
 
   // Auto-refresh whenever any operation in the app dispatches portfolio-updated
-  // (Alfred swaps/staking/liquidity/RWA/lending, manual screens, etc).
+  // (Whaile swaps/staking/liquidity/RWA/lending, manual screens, etc).
   useEffect(() => {
     if (!walletAddress) return;
     return subscribeToPortfolioUpdate(() => { void refreshBalances(); });

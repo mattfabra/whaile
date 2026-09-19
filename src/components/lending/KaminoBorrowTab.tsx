@@ -91,7 +91,7 @@ export function KaminoBorrowTab() {
     })();
   }, []);
 
-  // Alfred pode abrir o wizard pré-preenchido — risco continua obrigatório.
+  // Whaile pode abrir o wizard pré-preenchido — risco continua obrigatório.
   useEffect(() => {
     const h = (e: any) => {
       const d = e?.detail || {};
