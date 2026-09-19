@@ -54,6 +54,13 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
     react(happy, 420);
   }, [activityKey, interactive, lookAt]);
 
+  useEffect(() => {
+    if (!interactive) return;
+    const respondToTyping = () => react(happy, 420);
+    window.addEventListener("whaile:typing", respondToTyping);
+    return () => window.removeEventListener("whaile:typing", respondToTyping);
+  }, [interactive]);
+
   const react = (expression: AvatarExpression, duration = 900) => {
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
     setReaction(expression);
@@ -63,6 +70,7 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
   return (
     <span
       className={cn("inline-flex shrink-0 touch-manipulation items-center justify-center", className)}
+      style={{ width: size, height: size }}
       onPointerDown={(event) => {
         lookAt({ x: event.clientX, y: event.clientY });
         react(surprised);
@@ -81,7 +89,7 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
         expression={busy ? thinking : reaction}
         size={size}
         title={title}
-        className="block max-h-full max-w-full"
+        className="block !h-full !w-full max-h-none max-w-none"
       />
     </span>
   );

@@ -267,7 +267,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <Input
           ref={inputRef}
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={(e) => {
+            setInputValue(e.target.value);
+            window.dispatchEvent(new CustomEvent("whaile:typing"));
+          }}
           onKeyDown={handleKeyDown}
           onFocus={() => !isExpanded && setIsExpanded(true)}
           placeholder={
