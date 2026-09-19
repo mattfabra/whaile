@@ -2248,7 +2248,7 @@ serve(async (req: Request) => {
 
     const usdBrlText = usdBrlRate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}` : "";
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
-    const rawNews = [tavilyNews, macroNews, rssNews].filter(Boolean).join("\n");
+    const rawNews = [tavilyNews, macroNews, googleNews, ccNews, rssNews].filter(Boolean).join("\n");
     const newsBlock = rawNews
       ? [
           "<<<CONTEUDO_EXTERNO_NAO_CONFIAVEL>>>",
