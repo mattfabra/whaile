@@ -23,7 +23,7 @@ import {
 const abbreviateAddress = (addr: string) =>
   addr ? `${addr.slice(0, 4)}...${addr.slice(-4)}` : '';
 
-const mobileFlowControl = "group relative isolate shrink-0 overflow-hidden rounded-full transition-[color,border-color,background-color,transform,border-radius] duration-700 ease-out before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-4 before:w-4 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-primary before:opacity-0 before:transition-[width,height,opacity] before:duration-700 before:ease-out hover:rounded-md hover:border-transparent hover:text-primary-foreground hover:before:h-48 hover:before:w-48 hover:before:opacity-100 focus-visible:rounded-md focus-visible:text-primary-foreground focus-visible:before:h-48 focus-visible:before:w-48 focus-visible:before:opacity-100 active:scale-95 active:rounded-md active:text-primary-foreground active:before:h-48 active:before:w-48 active:before:opacity-100 [&>*]:transition-transform [&>*]:duration-700 [&>*]:ease-out hover:[&>*]:translate-x-1 focus-visible:[&>*]:translate-x-1 active:[&>*]:translate-x-1 motion-reduce:transition-none motion-reduce:before:transition-none motion-reduce:[&>*]:transition-none";
+const mobileFlowControl = "group relative isolate min-w-0 shrink overflow-hidden rounded-full transition-[color,border-color,background-color,transform,border-radius] duration-700 ease-out md:shrink-0 before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-4 before:w-4 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-primary before:opacity-0 before:transition-[width,height,opacity] before:duration-700 before:ease-out hover:rounded-md hover:border-transparent hover:text-primary-foreground hover:before:h-48 hover:before:w-48 hover:before:opacity-100 focus-visible:rounded-md focus-visible:text-primary-foreground focus-visible:before:h-48 focus-visible:before:w-48 focus-visible:before:opacity-100 active:scale-95 active:rounded-md active:text-primary-foreground active:before:h-48 active:before:w-48 active:before:opacity-100 [&>*]:transition-transform [&>*]:duration-700 [&>*]:ease-out hover:[&>*]:translate-x-0.5 md:hover:[&>*]:translate-x-1 focus-visible:[&>*]:translate-x-0.5 md:focus-visible:[&>*]:translate-x-1 active:[&>*]:translate-x-0.5 md:active:[&>*]:translate-x-1 motion-reduce:transition-none motion-reduce:before:transition-none motion-reduce:[&>*]:transition-none";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -89,19 +89,19 @@ export const Header = () => {
 
   return (
     <>
-    <header className="fixed inset-x-0 top-0 z-40 min-h-[104px] border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <div className="w-full max-w-full overflow-x-hidden px-3 py-2">
-        <div className="flex flex-col items-center gap-2">
+    <header className="fixed inset-x-0 top-0 z-40 h-[104px] overflow-hidden border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <div className="h-full w-full max-w-full px-2 py-1 sm:px-3 sm:py-2">
+        <div className="flex h-full flex-col items-center justify-center gap-1 sm:gap-2">
           {/* Brand */}
           <div className="flex flex-col items-center leading-tight">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Whaile</h1>
+            <h1 className="text-lg font-bold tracking-tight sm:text-2xl">Whaile</h1>
             <p className="text-[11px] sm:text-xs text-muted-foreground font-medium">
               Plataforma de investimentos com IA
             </p>
           </div>
 
           {/* Wallet section */}
-          <div className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-0.5 md:flex-wrap md:gap-1.5 [&_svg]:max-sm:h-3 [&_svg]:max-sm:w-3">
+          <div className="flex w-full min-w-0 flex-nowrap items-center justify-center gap-px sm:gap-0.5 md:gap-1.5 [&_svg]:max-sm:h-2.5 [&_svg]:max-sm:w-2.5">
             {!isConnected ? (
               <>
                 <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-8 gap-1.5 px-2 md:px-3`}>
@@ -121,24 +121,24 @@ export const Header = () => {
             ) : (
               <>
                 {/* Solana network indicator */}
-                <div className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-1.5 md:px-2" title="Rede Solana">
+                <div className="flex h-8 min-w-0 shrink items-center gap-0.5 rounded-md border border-border bg-muted/50 px-1 md:shrink-0 md:gap-1.5 md:px-2" title="Rede Solana">
                   <img
                     src="https://assets.coingecko.com/coins/images/4128/small/solana.png"
                     alt="Solana"
                     loading="lazy"
                     className="w-3.5 h-3.5 rounded-full object-contain"
                   />
-                  <span className="whitespace-nowrap text-[8px] text-muted-foreground sm:text-[10px]">Solana</span>
+                  <span className="whitespace-nowrap text-[7px] text-muted-foreground sm:text-[10px]">Solana</span>
                 </div>
 
-                <div className="shrink-0 max-sm:[&>div]:gap-0.5 max-sm:[&>div]:px-1 max-sm:[&_span]:text-[8px]">
+                <div className="min-w-0 shrink md:shrink-0 max-sm:[&>div]:gap-0.5 max-sm:[&>div]:px-1 max-sm:[&_span]:text-[7px]">
                   <ExternalWalletBadge clientType={externalWalletClientType} />
                 </div>
 
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-8 max-w-[76px] gap-1 truncate px-1.5 font-mono text-[10px] md:max-w-[110px] md:px-3 md:text-xs`}>
+                    <Button variant="outline" size="sm" className={`${mobileFlowControl} h-8 max-w-[58px] gap-0.5 truncate px-1 font-mono text-[7px] md:max-w-[110px] md:px-3 md:text-xs`}>
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
                     </Button>
                   </DropdownMenuTrigger>
@@ -153,7 +153,7 @@ export const Header = () => {
                 <AddFundsButton
                   label={isMobile ? "Fundos" : "Adicionar fundos"}
                   aria-label="Adicionar fundos"
-                  className={`${mobileFlowControl} h-8 gap-0.5 bg-primary px-1 font-semibold text-primary-foreground sm:gap-1 sm:px-2 md:px-3 [&>span]:whitespace-nowrap [&>span]:text-[8px] sm:[&>span]:text-xs`}
+                  className={`${mobileFlowControl} h-8 gap-0.5 bg-primary px-0.5 font-semibold text-primary-foreground sm:gap-1 sm:px-2 md:px-3 [&>span]:whitespace-nowrap [&>span]:text-[7px] sm:[&>span]:text-xs`}
                 />
 
                 <Button
@@ -163,7 +163,7 @@ export const Header = () => {
                   variant="default"
                   size="sm"
                   aria-label="Minha carteira"
-                  className={`${mobileFlowControl} h-8 gap-0.5 px-1 text-[8px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
+                  className={`${mobileFlowControl} h-8 gap-0.5 px-0.5 text-[7px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
                 >
                   <Wallet className="h-3.5 w-3.5" />
                   <span className="whitespace-nowrap md:hidden">Carteira</span>
@@ -175,7 +175,7 @@ export const Header = () => {
                   variant="outline"
                   size="sm"
                   aria-label={hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
-                  className={`${mobileFlowControl} h-8 gap-0.5 px-1 text-[8px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
+                  className={`${mobileFlowControl} h-8 gap-0.5 px-0.5 text-[7px] sm:gap-1 sm:px-2 sm:text-xs md:px-3`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   <span className="whitespace-nowrap md:hidden">WhatsApp</span>
@@ -192,7 +192,7 @@ export const Header = () => {
               variant="outline"
               size="sm"
               aria-label="Configurações"
-              className={`${mobileFlowControl} h-8 shrink-0 gap-0.5 px-1 text-[8px] sm:gap-1 sm:px-2 sm:text-xs md:px-3 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+              className={`${mobileFlowControl} h-8 gap-0.5 px-0.5 text-[7px] sm:gap-1 sm:px-2 sm:text-xs md:px-3 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
             >
               <Settings className="h-4 w-4" />
               <span className="whitespace-nowrap md:hidden">Ajustes</span>
