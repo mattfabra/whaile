@@ -2425,11 +2425,10 @@ serve(async (req: Request) => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash",
+            model: "openai/gpt-6-astra",
             messages,
             stream: true,
             temperature: 0.7,
-            max_tokens: 1024,
           }),
           signal: aiController.signal,
         }
@@ -2546,7 +2545,7 @@ serve(async (req: Request) => {
           }
 
           console.log("[alfred-chat][perf] done", JSON.stringify({
-            model: "google/gemini-2.5-flash",
+            model: "openai/gpt-6-astra",
             provider: "lovable-ai-gateway",
             contextMs: metrics.contextTotal,
             ttftMs: ttft,
