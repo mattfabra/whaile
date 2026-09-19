@@ -84,7 +84,7 @@ export const Header = () => {
   };
 
   const whatsappModalTitle = "Conecte seu WhatsApp";
-  const whatsappModalDescription = "Fale com a Whaile e opere direto pelo WhatsApp.";
+  const whatsappModalDescription = "Fale com o Whaile e opere direto pelo WhatsApp.";
   const whatsappModalContent = <WhatsAppConnectCard withCard={false} />;
 
   return (

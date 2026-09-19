@@ -42,7 +42,7 @@ export const AlfredCompactLauncher: React.FC = () => {
             }
           }}
           onFocus={() => openAlfred()}
-          placeholder="Fale com a Whaile..."
+          placeholder="Fale com o Whaile..."
           className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
         />
         <Button

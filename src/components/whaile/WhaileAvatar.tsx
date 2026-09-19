@@ -13,6 +13,7 @@ interface WhaileAvatarProps {
   className?: string;
   busy?: boolean;
   interactive?: boolean;
+  activityKey?: string | number;
   title?: string;
 }
 
@@ -21,6 +22,7 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
   className,
   busy = false,
   interactive = true,
+  activityKey,
   title = "Whaile",
 }) => {
   const { ref, lookAt } = useGaze({ travel: 3.4, lookAt: interactive ? "pointer" : null });
@@ -31,19 +33,49 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
   }, []);
 
-  const react = (expression: AvatarExpression) => {
+  useEffect(() => {
+    if (!interactive) return;
+
+    const followPointer = (event: PointerEvent) => {
+      lookAt({ x: event.clientX, y: event.clientY });
+    };
+
+    window.addEventListener("pointermove", followPointer, { passive: true });
+    return () => window.removeEventListener("pointermove", followPointer);
+  }, [interactive, lookAt]);
+
+  useEffect(() => {
+    if (!interactive || activityKey === undefined || activityKey === "") return;
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement) {
+      const rect = activeElement.getBoundingClientRect();
+      lookAt({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    }
+    react(happy, 420);
+  }, [activityKey, interactive, lookAt]);
+
+  useEffect(() => {
+    if (!interactive) return;
+    const respondToTyping = () => react(happy, 420);
+    window.addEventListener("whaile:typing", respondToTyping);
+    return () => window.removeEventListener("whaile:typing", respondToTyping);
+  }, [interactive]);
+
+  const react = (expression: AvatarExpression, duration = 900) => {
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
     setReaction(expression);
-    reactionTimer.current = setTimeout(() => setReaction(idle), 900);
+    reactionTimer.current = setTimeout(() => setReaction(idle), duration);
   };
 
   return (
     <span
       className={cn("inline-flex shrink-0 touch-manipulation items-center justify-center", className)}
+      style={{ width: size, height: size }}
       onPointerDown={(event) => {
         lookAt({ x: event.clientX, y: event.clientY });
         react(surprised);
       }}
+      onPointerMove={(event) => lookAt({ x: event.clientX, y: event.clientY })}
       onPointerUp={() => react(happy)}
       onPointerCancel={() => setReaction(idle)}
       onPointerLeave={() => !busy && setReaction(idle)}
@@ -57,7 +89,7 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
         expression={busy ? thinking : reaction}
         size={size}
         title={title}
-        className="block max-h-full max-w-full"
+        className="block !h-full !w-full max-h-none max-w-none"
       />
     </span>
   );
