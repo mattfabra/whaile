@@ -25,3 +25,6 @@
 - [x] Mapear a capacidade e os riscos dos serviços externos para 30, 100 e 200 usuários
 - [ ] Rodar carga autenticada somente de leitura em Supabase, Helius, Jupiter, Alfred, Tavily e Kamino
 - [ ] Confirmar os planos ativos de Privy, Helius, Jupiter, Tavily e Z-API
+- [ ] Corrigir a formatação progressiva das respostas do Alfred no site e WhatsApp
+- [ ] Aplicar o efeito Response Stream às respostas do Alfred no site
+- [ ] Validar o limite e a evolução possível da conversa por voz
