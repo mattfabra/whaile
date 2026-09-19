@@ -1224,7 +1224,17 @@ async function fetchMacroSearch(query: string): Promise<string> {
 // ── RSS feeds (gratuito, sem chave) ──
 const RSS_FEEDS = [
   { name: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml" },
+  { name: "Cointelegraph", url: "https://cointelegraph.com/rss" },
+  { name: "Decrypt", url: "https://decrypt.co/feed" },
+  { name: "Bitcoin Magazine", url: "https://bitcoinmagazine.com/feed" },
+  { name: "CryptoSlate", url: "https://cryptoslate.com/feed/" },
+  { name: "Blockworks", url: "https://blockworks.co/feed" },
+  { name: "CNBC Markets", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664" },
+  { name: "CNBC Economy", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258" },
+  { name: "Yahoo Finance", url: "https://finance.yahoo.com/news/rssindex" },
+  { name: "InfoMoney", url: "https://www.infomoney.com.br/feed/" },
 ];
+
 
 function parseRssItems(xml: string, source: string): Array<{ title: string; pubMs: number; source: string; desc: string }> {
   const items: Array<{ title: string; pubMs: number; source: string; desc: string }> = [];
