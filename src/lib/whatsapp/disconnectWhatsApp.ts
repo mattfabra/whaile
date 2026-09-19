@@ -29,7 +29,7 @@ export async function disconnectWhatsAppEverywhere(
         body: {
           phone,
           message:
-            "Seu WhatsApp foi desconectado da Whaile. A partir de agora o Whaile não responde mais por aqui e você não vai receber avisos neste número. Se não foi você, entre no site e conecte novamente.",
+            "Seu WhatsApp foi desconectado da Whaile. A partir de agora a Whaile não responde mais por aqui e você não vai receber avisos neste número. Se não foi você, entre no site e conecte novamente.",
           type: "notification",
           userId,
         },

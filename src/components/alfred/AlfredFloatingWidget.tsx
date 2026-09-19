@@ -56,7 +56,7 @@ export const AlfredFloatingWidget: React.FC = () => {
             <div className="flex min-w-0 items-center gap-2">
               <WhaileAvatar size={34} />
               <span className="truncate text-sm font-semibold text-foreground">
-                Whaile, seu co-piloto financeiro
+                whaile, seu co-piloto financeiro
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0">

@@ -58,7 +58,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     const linked = await completeWhatsAppInvite(waToken, userId);
     if (!linked) return false;
     await refreshProfile(userId);
-    toast.success('Conta criada! Whaile já te chamou no WhatsApp.');
+    toast.success('Conta criada! A Whaile já te chamou no WhatsApp.');
     onComplete();
     return true;
   };

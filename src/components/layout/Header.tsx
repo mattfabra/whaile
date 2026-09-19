@@ -101,7 +101,7 @@ export const Header = () => {
           </div>
 
           {/* Wallet section */}
-          <div className="grid w-full min-w-0 grid-cols-3 items-center gap-1.5 sm:gap-2 md:flex md:flex-nowrap md:justify-center md:gap-1.5">
+          <div className={`grid w-full min-w-0 items-center gap-1.5 sm:gap-2 md:flex md:flex-nowrap md:justify-center md:gap-1.5 ${isConnected && !isLocked ? "grid-cols-4" : "grid-cols-3"}`}>
             {!isConnected ? (
               <>
                 <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-11 w-full gap-1.5 px-2 md:h-8 md:w-auto md:px-3`}>

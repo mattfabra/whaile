@@ -375,7 +375,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           </DialogTitle>
           <DialogDescription>
             {readOnly
-              ? 'O Whaile já preparou os valores abaixo. Revise e confirme.'
+              ? 'A Whaile já preparou os valores abaixo. Revise e confirme.'
               : 'Informe quanto quer investir em reais. O sistema cuida do resto.'}
           </DialogDescription>
         </DialogHeader>
@@ -383,7 +383,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
         <div className="space-y-4">
           {/* BRL input */}
           <div>
-            <Label>{readOnly ? 'Valor a investir (definido pelo Whaile)' : 'Quanto quer investir? (em R$)'}</Label>
+            <Label>{readOnly ? 'Valor a investir (definido pela Whaile)' : 'Quanto quer investir? (em R$)'}</Label>
             <div className="relative mt-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
               <Input
@@ -440,7 +440,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* Source selector, inline buttons (no portal) */}
           <div>
-            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Whaile)' : 'Pagar com'}</Label>
+            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pela Whaile)' : 'Pagar com'}</Label>
             <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
               {allowedSources.map(opt => {
                 const isActive = source === opt;

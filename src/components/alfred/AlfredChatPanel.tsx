@@ -186,7 +186,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <div className="flex min-w-0 items-center gap-2">
             <WhaileAvatar size={36} busy={isLoading} />
             <span className="text-sm font-semibold text-foreground">
-              Whaile, seu co-piloto financeiro
+              whaile, seu co-piloto financeiro
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>

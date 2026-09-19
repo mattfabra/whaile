@@ -7,7 +7,7 @@ export function buildAlfredWelcomeMessage(displayName?: string | null): string {
   const greeting = name ? `Olá, ${name}!` : "Olá!";
 
   return [
-    `${greeting} Aqui é o Whaile, seu concierge de investimentos da Whaile.`,
+    `${greeting} Aqui é a Whaile, seu co-piloto financeiro.`,
     "",
     "Seu WhatsApp está conectado. Por aqui, por texto ou áudio, você consegue fazer tudo o que faria no site:",
     "",

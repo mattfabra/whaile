@@ -101,7 +101,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         );
 
       if (error) throw error;
-      toast.success("Preferências do Whaile salvas!");
+      toast.success("Preferências da Whaile salvas!");
     } catch (e) {
       console.error("Error saving alfred preferences:", e);
       toast.error("Erro ao salvar preferências");
@@ -145,7 +145,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
           Whaile no WhatsApp
         </CardTitle>
         <CardDescription>
-          Configure notificações automáticas do Whaile no seu WhatsApp.
+          Configure notificações automáticas da Whaile no seu WhatsApp.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

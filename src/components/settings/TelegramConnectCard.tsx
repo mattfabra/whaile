@@ -153,7 +153,7 @@ export const TelegramConnectCard: React.FC = () => {
             Telegram
           </CardTitle>
           <CardDescription>
-            Receba Morning Call, alertas e converse com o Whaile direto no Telegram.
+            Receba Morning Call, alertas e converse com a Whaile direto no Telegram.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -236,7 +236,7 @@ export const TelegramConnectCard: React.FC = () => {
           Conecte seu Telegram
         </CardTitle>
         <CardDescription>
-          Receba Morning Call, alertas de preço e converse com o Whaile sem abrir o app.
+          Receba Morning Call, alertas de preço e converse com a Whaile sem abrir o app.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

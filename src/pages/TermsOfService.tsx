@@ -61,7 +61,7 @@ const TermsOfService: React.FC = () => {
                 <li><strong>Staking líquido:</strong> bSOL (BlazeStake) e jitoSOL (Jito).</li>
                 <li><strong>Liquidez:</strong> pools na <strong>Meteora DLMM</strong> com fluxo exclusivo de Zap-In (pagando com um único token).</li>
                 <li><strong>Renda Real (RWA):</strong> Dólar Rendendo via <strong>Ondo USDY</strong> (títulos do tesouro americano tokenizados) e Ouro Digital via <strong>PAXG</strong> (Paxos).</li>
-                <li><strong>Whaile (IA):</strong> concierge de investimentos por chat e WhatsApp, que informa, sugere e executa operações mediante sua confirmação.</li>
+                <li><strong>Whaile (IA):</strong> co-piloto financeiro por chat e WhatsApp, que informa, sugere e executa operações mediante sua confirmação.</li>
               </ul>
             </Section>
 
@@ -101,8 +101,8 @@ const TermsOfService: React.FC = () => {
 
             <Section title="7. Whaile, IA e execução automatizada">
               <p>
-                O Whaile é um assistente de IA. Sugestões, resumos de mercado e notícias têm caráter <strong>informativo</strong>
-                e não constituem recomendação personalizada de investimento. Toda operação executada pelo Whaile exige sua
+                A Whaile é uma assistente de IA. Sugestões, resumos de mercado e notícias têm caráter <strong>informativo</strong>
+                e não constituem recomendação personalizada de investimento. Toda operação executada pela Whaile exige sua
                 confirmação explícita (na tela ou via link do WhatsApp), e você é o único responsável pelas decisões tomadas.
               </p>
             </Section>
@@ -128,7 +128,7 @@ const TermsOfService: React.FC = () => {
                 Na máxima extensão permitida pela legislação brasileira, a Whaile não se responsabiliza por perdas
                 decorrentes de: variação de preço dos ativos, falhas de protocolos de terceiros, ataques a smart contracts,
                 indisponibilidade da rede Solana, erros do usuário na assinatura de transações, perda de credenciais ou
-                decisões de investimento tomadas com base em conteúdo informativo do Whaile.
+                decisões de investimento tomadas com base em conteúdo informativo da Whaile.
               </p>
             </Section>
 

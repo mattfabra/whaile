@@ -119,7 +119,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
           </div>
           <h2 className="text-2xl font-bold">WhatsApp Conectado!</h2>
           <p className="text-muted-foreground">
-            O Whaile já te mandou a primeira mensagem no WhatsApp.
+            A Whaile já te mandou a primeira mensagem no WhatsApp.
           </p>
         </div>
       </div>
