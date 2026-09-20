@@ -22,6 +22,14 @@ export async function registerActiveWallet(
   registered.add(key);
 
   try {
+    // Caminho principal: função no servidor que assume a carteira para a conta
+    // atual mesmo se ela já estiver registrada em uma conta antiga.
+    const { data: linked, error: rpcError } = await supabase.rpc(
+      "link_active_wallet" as any,
+      { _wallet: walletAddress, _source: source } as any,
+    );
+    if (!rpcError && linked === true) return true;
+
     const { data, error } = await supabase
       .from("user_wallets" as any)
       .insert(
