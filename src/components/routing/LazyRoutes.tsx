@@ -17,23 +17,12 @@ import ConfirmOperation from '../../pages/ConfirmOperation';
 const Analytics = lazy(() => import('../../pages/Analytics'));
 const Wallet = lazy(() => import('../../pages/Wallet'));
 const LendingPage = lazy(() => import('../../pages/LendingPage'));
-const Governance = lazy(() => import('../../pages/Governance'));
-const MonitoringDashboard = lazy(() => import('../../pages/MonitoringDashboard'));
-const PerformanceDashboard = lazy(() => import('../../pages/PerformanceDashboard'));
 
 // Lazy load - Utility pages
-const Community = lazy(() => import('../../pages/Community'));
 const EducationPage = lazy(() => import('../../pages/Education'));
-const RewardsCenter = lazy(() => import('../../pages/RewardsCenter'));
 const DepositPage = lazy(() => import('../../pages/Deposit'));
 const CryptoPurchase = lazy(() => import('../../pages/CryptoPurchase'));
 const CryptoDetails = lazy(() => import('../../pages/CryptoDetails'));
-
-// Lazy load - Advanced features
-const MultiChain = lazy(() => import('../../pages/MultiChain'));
-const Security = lazy(() => import('../../pages/Security'));
-const SecurityAudit = lazy(() => import('../../pages/SecurityAudit'));
-const Social = lazy(() => import('../../pages/Social'));
 
 // Lazy load - Documentation
 const Documentation = lazy(() => import('../../pages/Documentation'));
@@ -91,22 +80,20 @@ export const LazyRoutes = () => {
         
         {/* Analytics routes */}
         <Route path="/analytics" element={<Analytics />} />
-        
-        {/* Governance */}
-        <Route path="/governance" element={<Governance />} />
-        
-        {/* Advanced features */}
-        <Route path="/multichain" element={<MultiChain />} />
-        <Route path="/security" element={<Security />} />
-        <Route path="/security-audit" element={<SecurityAudit />} />
-        <Route path="/monitoring" element={<MonitoringDashboard />} />
-        <Route path="/performance" element={<PerformanceDashboard />} />
-        <Route path="/social" element={<Social />} />
-        
-        {/* Community routes */}
+
+        {/* Páginas legadas removidas - redirecionam para a home */}
+        <Route path="/governance" element={<Navigate to="/" replace />} />
+        <Route path="/multichain" element={<Navigate to="/" replace />} />
+        <Route path="/security" element={<Navigate to="/" replace />} />
+        <Route path="/security-audit" element={<Navigate to="/" replace />} />
+        <Route path="/monitoring" element={<Navigate to="/" replace />} />
+        <Route path="/performance" element={<Navigate to="/" replace />} />
+        <Route path="/social" element={<Navigate to="/" replace />} />
+        <Route path="/community" element={<Navigate to="/" replace />} />
+        <Route path="/rewards" element={<Navigate to="/" replace />} />
+
+        {/* Education */}
         <Route path="/education" element={<EducationPage />} />
-        <Route path="/community" element={<Community />} />
-        <Route path="/rewards" element={<RewardsCenter />} />
         
         {/* Insurance & legacy dex routes - redirect to home */}
         <Route path="/defi-insurance" element={<Navigate to="/" replace />} />
