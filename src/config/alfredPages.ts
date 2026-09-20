@@ -72,16 +72,6 @@ const PAGES: PageDef[] = [
     description: "Conteúdos educativos sobre cripto, DeFi e investimentos.",
   },
   {
-    match: /^\/rewards$/,
-    name: "Recompensas",
-    description: "Central de recompensas e benefícios do usuário.",
-  },
-  {
-    match: /^\/community$/,
-    name: "Comunidade",
-    description: "Área de comunidade da Whaile.",
-  },
-  {
     match: /^\/auth$/,
     name: "Entrar / Criar conta",
     description: "Tela de autenticação.",

@@ -864,8 +864,8 @@ npm run test:e2e:ui        # Run with UI`}
               <p className="text-sm text-muted-foreground mb-3">
                 Join our community for support and discussions
               </p>
-              <a href="/community" className="text-sm text-primary hover:underline">
-                Visit Community
+              <a href="/" className="text-sm text-primary hover:underline">
+                Visit Home
               </a>
             </CardContent>
           </Card>
@@ -896,9 +896,6 @@ npm run test:e2e:ui        # Run with UI`}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <a href="/security-audit" className="text-sm text-primary hover:underline block">
-                Security Audit
-              </a>
               <a href="/compliance" className="text-sm text-primary hover:underline block">
                 Compliance
               </a>
