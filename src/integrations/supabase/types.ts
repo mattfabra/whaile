@@ -2071,6 +2071,10 @@ export type Database = {
       }
       get_user_voting_power: { Args: { p_user_id: string }; Returns: number }
       is_owner_wallet: { Args: { p_wallet: string }; Returns: boolean }
+      link_active_wallet: {
+        Args: { _source?: string; _wallet: string }
+        Returns: boolean
+      }
       owns_wallet: { Args: { _wallet: string }; Returns: boolean }
       verify_wallet_ownership: {
         Args: {
