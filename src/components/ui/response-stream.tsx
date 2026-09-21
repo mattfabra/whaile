@@ -51,7 +51,9 @@ export function ResponseStream({
       }
 
       const remaining = target.length - current.length;
-      const chunkSize = Math.max(1, Math.min(12, Math.ceil(remaining / 5), Math.round(speed / 18)));
+      // Acompanha o ritmo do modelo: quanto mais texto pendente, maior o passo,
+      // para a leitura nunca ficar atrasada em relação à resposta.
+      const chunkSize = Math.max(2, Math.min(40, Math.ceil(remaining / 4)));
       const next = target.slice(0, current.length + chunkSize);
       displayedRef.current = next;
       setDisplayedText(next);
