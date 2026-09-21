@@ -20,6 +20,7 @@ import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl } from "@/utils/investedBasis";
