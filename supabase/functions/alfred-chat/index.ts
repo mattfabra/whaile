@@ -2430,7 +2430,7 @@ serve(async (req: Request) => {
             stream: true,
             // Raciocínio leve: reduz bastante o tempo até a primeira palavra
             // sem mudar nenhuma regra de operação.
-            reasoning_effort: smallTalk ? "low" : "low",
+            reasoning_effort: "low",
           }),
           signal: aiController.signal,
         }
