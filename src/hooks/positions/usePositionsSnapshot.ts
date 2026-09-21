@@ -493,6 +493,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       (sum, s) => sum + perDay(s.solEquivalent * (solPrice ?? 0), s.apy),
       0,
     );
+    const farmingDailyYieldUsd = farmingPositions.reduce((sum, p) => {
+      const poolApy = liquidity.pools.find((pool) => pool.key === p.poolKey)?.estimatedApy ?? 0;
+      const marketUsd =
+        tokenUsd(p.tokenASymbol, p.depositedA, solPrice) + tokenUsd(p.tokenBSymbol, p.depositedB, solPrice);
+      return sum + perDay(marketUsd, poolApy);
+    }, 0);
     const rwaDailyYieldUsd = rwaPositions.reduce((sum, r) => sum + perDay(r.currentValueUsd, r.apy), 0);
     const lendingDailyYieldUsd = lendingPositions.reduce(
       (sum, l) => sum + perDay(tokenUsd(l.token, l.amount, solPrice), l.apy),
@@ -500,10 +506,45 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     );
 
     const dailyYieldUsd =
-      liquidityDailyYieldUsd + stakingDailyYieldUsd + rwaDailyYieldUsd + lendingDailyYieldUsd;
+      liquidityDailyYieldUsd +
+      stakingDailyYieldUsd +
+      farmingDailyYieldUsd +
+      rwaDailyYieldUsd +
+      lendingDailyYieldUsd;
 
     const totalCurrentUsd =
       liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd;
+
+    // Quanto das posições está exposto ao preço do SOL (staking, SOL dentro de
+    // pools e do empréstimo). Essa parte também sobe ou desce com o mercado,
+    // então precisa entrar na variação do dia — não só o rendimento.
+    const solPart = (sym: string, amt: number) => (sym === "SOL" ? amt * (solPrice ?? 0) : 0);
+    const solExposureUsd =
+      stakingCurrentUsd +
+      liquidityPositions.reduce(
+        (sum, p) =>
+          sum +
+          solPart(p.tokenASymbol, p.currentA + p.earningsA) +
+          solPart(p.tokenBSymbol, p.currentB + p.earningsB),
+        0,
+      ) +
+      farmingPositions.reduce(
+        (sum, p) => sum + solPart(p.tokenASymbol, p.depositedA) + solPart(p.tokenBSymbol, p.depositedB),
+        0,
+      ) +
+      lendingPositions.reduce((sum, l) => sum + solPart(l.token, l.amount), 0);
+
+    // Ouro digital (PAXG) também oscila com o mercado.
+    const goldUsd = rwaPositions
+      .filter((r) => r.productKey === "gold")
+      .reduce((sum, r) => sum + r.currentValueUsd, 0);
+
+    const prevOf = (usd: number, change24h: number) =>
+      usd > 0 ? usd / (1 + (change24h || 0) / 100) : 0;
+
+    const stableUsd = Math.max(0, totalCurrentUsd - solExposureUsd - goldUsd);
+    const prevMarketUsd =
+      prevOf(solExposureUsd, solChange24h) + prevOf(goldUsd, goldChange24h) + stableUsd;
 
     return {
       totalCurrentUsd,
@@ -515,9 +556,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       rwaCurrentUsd,
       lendingCurrentUsd,
       dailyYieldUsd,
-      prevTotalUsd: Math.max(0, totalCurrentUsd - dailyYieldUsd),
+      // Valor das posições 24h atrás: preços de ontem, sem o rendimento do dia.
+      prevTotalUsd: Math.max(0, prevMarketUsd - dailyYieldUsd),
     };
-  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice, liquidity.pools]);
+  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice, liquidity.pools, solChange24h, goldChange24h]);
 
   return {
     isAuthenticated,
