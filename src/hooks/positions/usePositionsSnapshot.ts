@@ -134,6 +134,11 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const { isAuthenticated, address } = useUnifiedWallet();
   const { rate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
+  // Variação de 24h dos ativos que oscilam dentro das posições.
+  const { getPriceBySymbol } = useCryptoPrices();
+  const solChange24h = getPriceBySymbol("SOL")?.change24h ?? 0;
+  const goldChange24h = getPriceBySymbol("PAXG")?.change24h ?? 0;
+
 
   // Pass nulls for staking sign fns — read-only consumers don't withdraw.
   const staking = useSolanaStaking(address, null, null);
