@@ -8,6 +8,8 @@ import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
@@ -24,13 +26,18 @@ const Index = () => {
   const location = useLocation();
 
   const wallet = useWallet();
-  const { user, profile, isLoading: authLoading } = useAuth();
+  const { user, profile, isLoading: authLoading, refreshProfile } = useAuth();
+  const { address, isLoading: walletLoading } = useUnifiedWallet();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
 
 
   useEffect(() => {
     if (authLoading) return;
     if (user && !profile) return;
+    // Espera a carteira terminar de carregar: sem isso, quem volta depois de
+    // dias (sessão expirada ou navegador que apagou os dados) caía no cadastro
+    // antes de a conta existente ser reconhecida.
+    if (walletLoading) return;
 
     // Cadastro iniciado no WhatsApp: sempre abre o onboarding
     const hasWaInvite =
@@ -48,13 +55,42 @@ const Index = () => {
       return;
     }
 
-    if (location.pathname === '/') {
-      const shouldShow = needsOnboarding();
-      setShowOnboarding(shouldShow);
+    if (location.pathname !== '/') return;
+
+    if (!needsOnboarding()) {
+      setShowOnboarding(false);
       sessionStorage.setItem('onboardingChecked', 'true');
+      return;
     }
+
+    // Antes de pedir o cadastro de novo, confere se essa carteira já tem conta.
+    if (address) {
+      void (async () => {
+        try {
+          const { data } = await supabase
+            .rpc('get_public_profile_by_wallet', { p_wallet_address: address })
+            .maybeSingle();
+
+          if ((data as any)?.display_name) {
+            localStorage.setItem('onboardingCompleted', 'true');
+            setShowOnboarding(false);
+            sessionStorage.setItem('onboardingChecked', 'true');
+            if (user?.id) await refreshProfile(user.id);
+            return;
+          }
+        } catch {
+          /* sem resposta do servidor: segue o fluxo normal */
+        }
+        setShowOnboarding(true);
+        sessionStorage.setItem('onboardingChecked', 'true');
+      })();
+      return;
+    }
+
+    setShowOnboarding(true);
+    sessionStorage.setItem('onboardingChecked', 'true');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user, profile]);
+  }, [authLoading, user, profile, walletLoading, address]);
 
 
   useEffect(() => {
