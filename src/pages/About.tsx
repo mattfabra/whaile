@@ -26,7 +26,7 @@ const About: React.FC = () => {
         <h1 className="text-lg font-semibold text-foreground">Sobre a Whaile</h1>
       </div>
 
-      <div className="container mx-auto py-6 px-4 max-w-3xl space-y-6">
+      <div className="container mx-auto py-6 px-4 max-w-3xl space-y-6 lg:max-w-5xl lg:px-6 lg:py-8">
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Whaile</CardTitle>

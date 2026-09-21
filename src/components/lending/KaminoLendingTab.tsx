@@ -341,6 +341,7 @@ export function KaminoLendingTab() {
         </div>
       </Card>
 
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];
@@ -439,6 +440,7 @@ export function KaminoLendingTab() {
           </div>
         );
       })}
+      </div>
 
 
       {/* Deposit Modal */}

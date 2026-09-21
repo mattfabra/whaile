@@ -89,11 +89,11 @@ export const Header = () => {
 
   return (
     <>
-    <header className="fixed inset-x-0 top-0 z-40 h-[156px] overflow-hidden border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:h-[104px]">
-      <div className="h-full w-full max-w-full px-3 py-2 sm:px-4 md:px-3">
-        <div className="flex h-full flex-col items-center justify-center gap-1 sm:gap-2">
+    <header className="fixed inset-x-0 top-0 z-40 h-[156px] overflow-hidden border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:h-[104px] lg:h-[72px]">
+      <div className="mx-auto h-full w-full max-w-full px-3 py-2 sm:px-4 md:px-3 lg:max-w-7xl lg:px-6">
+        <div className="flex h-full flex-col items-center justify-center gap-1 sm:gap-2 lg:flex-row lg:justify-between lg:gap-6">
           {/* Brand */}
-          <div className="flex flex-col items-center leading-tight">
+          <div className="flex flex-col items-center leading-tight lg:shrink-0 lg:items-start">
             <h1 className="text-lg font-bold tracking-tight sm:text-2xl">Whaile</h1>
             <p className="text-[11px] sm:text-xs text-muted-foreground font-medium">
               Plataforma de investimentos com IA
@@ -101,7 +101,7 @@ export const Header = () => {
           </div>
 
           {/* Wallet section */}
-          <div className={`grid w-full min-w-0 items-center gap-1.5 sm:gap-2 md:flex md:flex-nowrap md:justify-center md:gap-1.5 ${isConnected && !isLocked ? "grid-cols-4" : "grid-cols-3"}`}>
+          <div className={`grid w-full min-w-0 items-center gap-1.5 sm:gap-2 md:flex md:flex-nowrap md:justify-center md:gap-1.5 lg:w-auto lg:flex-1 lg:justify-end ${isConnected && !isLocked ? "grid-cols-4" : "grid-cols-3"}`}>
             {!isConnected ? (
               <>
                 <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-11 w-full gap-1.5 px-2 md:h-8 md:w-auto md:px-3`}>
@@ -216,7 +216,7 @@ export const Header = () => {
         </DialogContent>
       </Dialog>
     </header>
-    <div className="h-[156px] shrink-0 md:h-[104px]" aria-hidden="true" />
+    <div className="h-[156px] shrink-0 md:h-[104px] lg:h-[72px]" aria-hidden="true" />
     </>
   );
 };

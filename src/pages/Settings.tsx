@@ -294,7 +294,7 @@ const Settings: React.FC = () => {
         <h1 className="text-lg font-semibold text-foreground">Configurações</h1>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-lg mx-auto px-4 py-6 space-y-6 lg:max-w-4xl lg:px-6 lg:py-8">
         {/* ── SEÇÃO 1: MINHA CONTA ── */}
         <Card>
           <CardHeader className="pb-3">

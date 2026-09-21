@@ -82,7 +82,7 @@ export default function NotificationSettings() {
   ];
 
   return (
-    <div className="container mx-auto py-8 px-4 max-w-4xl">
+    <div className="container mx-auto py-8 px-4 max-w-4xl lg:max-w-6xl lg:px-6">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2">Notification Settings</h1>
         <p className="text-muted-foreground">

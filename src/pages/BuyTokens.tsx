@@ -12,7 +12,7 @@ const BuyTokens = () => {
   }, []);
 
   return (
-    <div className="container mx-auto p-4 pb-20">
+    <div className="container mx-auto p-4 pb-20 lg:max-w-6xl lg:px-6 lg:py-8">
       <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6" size="sm">
         <ArrowLeft className="mr-2 h-4 w-4" />
         Voltar
@@ -25,7 +25,7 @@ const BuyTokens = () => {
         </p>
       </div>
 
-      <div className="max-w-xl">
+      <div className="max-w-xl lg:max-w-3xl">
         <QuickTrade />
       </div>
     </div>

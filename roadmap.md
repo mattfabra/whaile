@@ -29,3 +29,4 @@
 - [ ] Aplicar o efeito Response Stream às respostas do Alfred no site
 - [ ] Validar o limite e a evolução possível da conversa por voz
 - [x] Ampliar o avatar da Whaile, remover a moldura do atalho e fazê-lo reagir ao ponteiro e à digitação
+- [x] Adaptar todas as páginas oficiais para desktop sem alterar o layout mobile ou operações
