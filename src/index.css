@@ -228,10 +228,15 @@
     @apply rounded-full w-full py-3 flex justify-center items-center gap-2 text-sm font-medium min-h-[44px];
   }
 
-  /* Prevent horizontal overflow on all containers */
+  /* Prevent horizontal overflow without cancelling desktop max-width utilities. */
   .container, .mobile-container, .insurance-mobile-container, .community-mobile-container, main {
-    max-width: 100vw !important;
     overflow-x: hidden;
+  }
+
+  @media (max-width: 767px) {
+    .container, .mobile-container, .insurance-mobile-container, .community-mobile-container, main {
+      max-width: 100vw !important;
+    }
   }
   
   /* Ensure select dropdowns don't cause overflow */

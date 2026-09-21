@@ -24,7 +24,7 @@ const TermsOfService: React.FC = () => {
         <h1 className="text-lg font-semibold text-foreground">Termos de Uso</h1>
       </div>
 
-      <div className="container mx-auto py-6 px-4 max-w-3xl">
+      <div className="container mx-auto py-6 px-4 max-w-3xl lg:max-w-5xl lg:px-6 lg:py-8">
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Termos de Uso da Whaile</CardTitle>

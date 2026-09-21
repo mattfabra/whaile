@@ -7,7 +7,7 @@ export default function Wallet() {
   const navigate = useNavigate();
 
   return (
-    <div className="container mx-auto max-w-lg py-6 space-y-6">
+    <div className="container mx-auto max-w-lg px-4 py-6 space-y-6 lg:max-w-4xl lg:px-6 lg:py-8">
       <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="gap-2">
         <ArrowLeft className="h-4 w-4" />
         <Home className="h-4 w-4" />

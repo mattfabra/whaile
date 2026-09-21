@@ -28,7 +28,7 @@ const LendingPage = () => {
 
   return (
     <div className="min-h-screen overflow-y-auto pb-20">
-      <div className="container mx-auto p-4">
+      <div className="container mx-auto p-4 lg:max-w-6xl lg:px-6 lg:py-8">
         <Button
           variant="ghost"
           size="sm"

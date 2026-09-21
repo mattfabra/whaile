@@ -31,7 +31,7 @@ export const ContentTabs = ({
       
       <TabsContent value="courses" className="space-y-6">
         {filteredCourses.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredCourses.map((course) => (
               <CourseCard
                 key={course.id}
@@ -51,7 +51,7 @@ export const ContentTabs = ({
       
       <TabsContent value="articles" className="space-y-6">
         {filteredArticles.length > 0 ? (
-          <div className="grid gap-4">
+          <div className="grid gap-4 lg:grid-cols-2">
             {filteredArticles.map((article) => (
               <ArticleCard
                 key={article.id}
@@ -71,7 +71,7 @@ export const ContentTabs = ({
       
       <TabsContent value="videos" className="space-y-6">
         {filteredVideos.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredVideos.map((video) => (
               <VideoCard
                 key={video.id}

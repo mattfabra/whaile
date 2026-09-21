@@ -60,8 +60,8 @@ const EducationPage = () => {
   const filteredVideos = filterContent(videos, "video");
 
   return (
-    <div className="container mx-auto p-4 pb-20">
-      <main className="max-w-3xl mx-auto">
+    <div className="container mx-auto p-4 pb-20 lg:max-w-7xl lg:px-6 lg:py-8">
+      <main className="max-w-3xl mx-auto lg:max-w-6xl">
         <EducationHeader handleBack={handleBack} />
         
         <SearchBar 

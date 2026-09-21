@@ -157,7 +157,7 @@ const DepositPage = () => {
     cryptoAddresses[cryptoSelected as keyof typeof cryptoAddresses][networkSelected] : "";
 
   return (
-    <div className="container mx-auto p-4 pb-20">
+    <div className="container mx-auto p-4 pb-20 lg:max-w-6xl lg:px-6 lg:py-8">
       <Button 
         variant="ghost" 
         onClick={handleBack}
@@ -168,7 +168,7 @@ const DepositPage = () => {
         Voltar
       </Button>
 
-      <main className="max-w-md mx-auto">
+      <main className="max-w-md mx-auto lg:max-w-3xl">
         <Card className="p-6">
           <h1 className="text-2xl font-bold mb-6">Movimentar Ativos</h1>
           

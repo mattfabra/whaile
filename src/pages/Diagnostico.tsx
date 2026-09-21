@@ -68,7 +68,7 @@ const Diagnostico = () => {
   }, []);
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8 space-y-6">
+    <div className="container mx-auto max-w-4xl px-4 py-8 space-y-6 lg:max-w-6xl lg:px-6">
 
 
       <header className="space-y-2">

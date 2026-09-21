@@ -135,7 +135,7 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-20">
       <Header />
 
-      <main className="px-4 py-4">
+      <main className="px-4 py-4 lg:px-6 lg:py-6">
         {!isLoaded && (
           <div className="flex justify-center items-center min-h-[50vh]">
             <div className="animate-pulse text-center">
@@ -143,11 +143,17 @@ const Index = () => {
             </div>
           </div>
         )}
-        <div className="max-w-md mx-auto">
+        <div className="mx-auto max-w-md lg:max-w-7xl">
           <HomeGreeting />
-          <HomeAlfredChat />
-          <HomeGrid />
-          <HomeActionGrid />
+          <div className="lg:grid lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.35fr)] lg:items-start lg:gap-6">
+            <div className="lg:sticky lg:top-24">
+              <HomeAlfredChat />
+            </div>
+            <div className="min-w-0">
+              <HomeGrid />
+              <HomeActionGrid />
+            </div>
+          </div>
         </div>
       </main>
 

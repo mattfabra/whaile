@@ -381,7 +381,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   return (
     <>
       {!isExpanded ? (
-        <div className={cn("mb-4 mx-auto w-full max-w-[420px]", className)}>
+        <div className={cn("mb-4 mx-auto w-full max-w-[420px] lg:max-w-none", className)}>
           <BorderBeam
             size="sm"
             colorVariant="ocean"

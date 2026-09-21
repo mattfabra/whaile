@@ -69,7 +69,7 @@ const CryptoDetails = () => {
   // Loading state
   if (isLoading) {
     return (
-      <main className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-4xl lg:max-w-6xl lg:px-6 lg:py-8">
         <div className="animate-pulse space-y-6">
           <div className="h-10 bg-muted rounded w-32"></div>
           <div className="h-16 bg-muted rounded"></div>
@@ -82,7 +82,7 @@ const CryptoDetails = () => {
   // Not found state
   if (!cryptoData) {
     return (
-      <main className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-4xl lg:max-w-6xl lg:px-6 lg:py-8">
         <Button 
           variant="ghost" 
           onClick={() => navigate(-1)}
@@ -104,7 +104,7 @@ const CryptoDetails = () => {
   }
 
   return (
-    <main className="container mx-auto px-4 py-6 max-w-4xl space-y-6">
+    <main className="container mx-auto px-4 py-6 max-w-4xl space-y-6 lg:max-w-6xl lg:px-6 lg:py-8">
       {/* Header */}
       <Button 
         variant="ghost" 
