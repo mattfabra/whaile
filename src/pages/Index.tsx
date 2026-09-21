@@ -8,6 +8,8 @@ import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
