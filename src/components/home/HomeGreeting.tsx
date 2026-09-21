@@ -32,9 +32,10 @@ export const HomeGreeting: React.FC = () => {
     (summary?.farmingCurrentUsd || 0) +
     (summary?.rwaCurrentUsd || 0) +
     (summary?.lendingCurrentUsd || 0);
-  // Valor dessas mesmas posições 24h atrás — assim o rendimento gerado por
-  // liquidez, staking, RWA e empréstimo entra na variação do dia.
-  const extraPositionsPrevUsd = Math.max(0, extraPositionsUsd - (summary?.dailyYieldUsd || 0));
+  // Valor dessas mesmas posições 24h atrás: preços de ontem (SOL e ouro) sem o
+  // rendimento do dia. Assim a variação mostra valorização + rendimento.
+  const extraPositionsPrevUsd =
+    summary?.prevTotalUsd ?? Math.max(0, extraPositionsUsd - (summary?.dailyYieldUsd || 0));
   const { portfolioValue, portfolioChange, isReady } = usePortfolioCalculations({
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
