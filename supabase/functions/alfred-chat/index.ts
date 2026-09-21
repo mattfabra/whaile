@@ -2428,7 +2428,9 @@ serve(async (req: Request) => {
             model: "openai/gpt-6-astra",
             messages,
             stream: true,
-            temperature: 0.7,
+            // Raciocínio leve: reduz bastante o tempo até a primeira palavra
+            // sem mudar nenhuma regra de operação.
+            reasoning_effort: smallTalk ? "low" : "low",
           }),
           signal: aiController.signal,
         }
