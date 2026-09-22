@@ -55,7 +55,7 @@ async function handleStart(
     await sendMessage(
       botToken,
       chatId,
-      `🐳 *Olá! Eu sou a Whaile, seu co-piloto financeiro.*
+      `🐳 *Olá! Eu sou o Whaile, seu co-piloto financeiro.*
 
 Para conectar sua conta:
 
