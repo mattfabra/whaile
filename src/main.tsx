@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import ErrorBoundary from './components/ErrorBoundary'
 import './index.css'
 import 'streamdown/styles.css'
 import { initializeDataCleanup } from './services/crypto/lending/dataValidation';
@@ -34,7 +35,11 @@ if (!root) {
     
     // Create the React root and render the App
     const reactRoot = createRoot(root);
-    reactRoot.render(<App />);
+    reactRoot.render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    );
     console.log("Application mounted successfully");
   } catch (error) {
     console.error("Critical Error during application rendering:", error);
