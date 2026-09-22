@@ -68,16 +68,18 @@ const DialogContent = React.forwardRef<
 >(({ className, children, onFocusCapture, style, ...props }, ref) => {
   const isMobile = useIsMobile();
 
-  // Quando o teclado do celular abre, a visualViewport encolhe e o painel
-  // inferior ficaria escondido atrás dele. Medimos o deslocamento do teclado
-  // e subimos o painel junto, mantendo o campo digitado visível.
-  const [keyboardOffset, setKeyboardOffset] = React.useState(0);
+  // Mantém o painel imediatamente acima do teclado, sem transformar o teclado
+  // em padding interno (o que comprimia o conteúdo duas vezes no iPhone).
+  const [keyboardViewport, setKeyboardViewport] = React.useState({ inset: 0, height: 0 });
   React.useEffect(() => {
     if (!isMobile || typeof window === "undefined" || !window.visualViewport) return;
     const vv = window.visualViewport;
     const update = () => {
-      const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      setKeyboardOffset(Math.round(offset));
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardViewport({
+        inset: Math.round(inset),
+        height: Math.max(0, Math.round(vv.height - 8)),
+      });
     };
     update();
     vv.addEventListener("resize", update);
@@ -98,16 +100,18 @@ const DialogContent = React.forwardRef<
         )}
         style={{
           ...style,
-          paddingBottom: keyboardOffset > 0 ? keyboardOffset : undefined,
-          maxHeight: keyboardOffset > 0 ? `calc(92dvh - ${keyboardOffset}px)` : undefined,
+          bottom: keyboardViewport.inset > 0 ? keyboardViewport.inset : undefined,
+          maxHeight: keyboardViewport.inset > 0 ? keyboardViewport.height : undefined,
         }}
         onFocusCapture={(e) => {
           onFocusCapture?.(e);
           const target = e.target as HTMLElement | null;
           if (!target || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
           window.setTimeout(() => {
-            target.scrollIntoView({ block: "center", behavior: "smooth" });
-          }, 300);
+            if (document.activeElement === target) {
+              target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }
+          }, 180);
         }}
         {...props}
       >

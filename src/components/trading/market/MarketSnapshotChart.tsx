@@ -98,13 +98,13 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
 
   return (
     <div
-      className={`w-full max-w-xl overflow-hidden rounded-lg border ${className || ""}`}
+      className={`w-full max-w-none overflow-hidden rounded-lg border ${className || ""}`}
       style={{ background: SURFACE, borderColor: HAIRLINE }}
     >
       <div className="flex items-start justify-between px-5 pb-2 pt-5">
         <div>
-          <p className="text-[11px] font-medium" style={{ color: TEXT_MUTED }}>
-            {name || current?.name || symbol} ({symbol})
+          <p className="text-sm font-semibold leading-snug" style={{ color: TEXT }}>
+            Resumo de {name || current?.name || symbol} nos últimos 7 dias
           </p>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
             <AnimatePresence mode="popLayout" initial={false}>

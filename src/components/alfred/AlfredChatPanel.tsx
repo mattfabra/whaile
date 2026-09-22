@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
@@ -65,7 +65,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const [inputValue, setInputValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const {
     messages,
@@ -264,8 +264,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
 
-      <div className="flex shrink-0 items-center gap-2 bg-background">
-        <Input
+      <div className="relative shrink-0 rounded-lg border border-input bg-muted/50 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
+        <Textarea
           ref={inputRef}
           value={inputValue}
           onChange={(e) => {
@@ -283,47 +283,21 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               ? "Carregando sua carteira..."
               : "Fale com o Whaile..."
           }
-          className="flex-1 h-9 text-base md:text-sm bg-muted/50"
+          rows={3}
+          className="min-h-[96px] max-h-40 resize-none border-0 bg-transparent pb-12 pr-32 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
           disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
         />
-        <Button
-          size="icon"
-          variant={voiceInput.isRecording ? "destructive" : "outline"}
-          className="h-9 w-9 shrink-0"
-          onClick={handleMicClick}
-          disabled={isLoading || privyLoading || voiceInput.isTranscribing}
-          aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Whaile"}
-        >
-          {voiceInput.isTranscribing ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : voiceInput.isRecording ? (
-            <Square className="h-4 w-4" />
-          ) : (
-            <Mic className="h-4 w-4" />
-          )}
-        </Button>
-        <Button
-          size="icon"
-          variant="outline"
-          className="h-9 w-9 shrink-0"
-          onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))}
-          aria-label="Conversar por voz com o Whaile"
-          title="Conversar por voz"
-        >
-          <AudioLines className="h-4 w-4" />
-        </Button>
-        <Button
-          size="icon"
-          className="h-9 w-9 shrink-0"
-          onClick={() => {
-            if (!isExpanded) setIsExpanded(true);
-            handleSend();
-          }}
-          disabled={isLoading || privyLoading}
-          aria-label="Enviar"
-        >
-          <Send className="h-4 w-4" />
-        </Button>
+        <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+          <Button size="icon" variant={voiceInput.isRecording ? "destructive" : "ghost"} className="h-8 w-8 shrink-0" onClick={handleMicClick} disabled={isLoading || privyLoading || voiceInput.isTranscribing} aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Whaile"}>
+            {voiceInput.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : voiceInput.isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </Button>
+          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))} aria-label="Conversar por voz com o Whaile" title="Conversar por voz">
+            <AudioLines className="h-4 w-4" />
+          </Button>
+          <Button size="icon" className="h-8 w-8 shrink-0" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       {(!isExpanded || !hasUserMessages) && !privyLoading && !isFloating && (
@@ -406,7 +380,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               >
                 Fale com o Whaile...
               </motion.span>
-              <Mic className="h-4 w-4 text-muted-foreground shrink-0" />
               <Send className="h-4 w-4 text-primary shrink-0" />
             </motion.div>
           </BorderBeam>

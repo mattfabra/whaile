@@ -33,7 +33,10 @@ const Index = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    if (user && !profile) return;
+    if (user && !profile) {
+      setShowOnboarding(false);
+      return;
+    }
     // Espera a carteira terminar de carregar: sem isso, quem volta depois de
     // dias (sessão expirada ou navegador que apagou os dados) caía no cadastro
     // antes de a conta existente ser reconhecida.
@@ -81,8 +84,11 @@ const Index = () => {
         } catch {
           /* sem resposta do servidor: segue o fluxo normal */
         }
-        setShowOnboarding(true);
-        sessionStorage.setItem('onboardingChecked', 'true');
+        // Uma resposta lenta ou vazia não deve sobrescrever uma sessão válida.
+        if (!user) {
+          setShowOnboarding(true);
+          sessionStorage.setItem('onboardingChecked', 'true');
+        }
       })();
       return;
     }

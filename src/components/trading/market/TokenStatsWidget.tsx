@@ -128,11 +128,14 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
 
   return (
     <div className="w-full rounded-3xl border border-border bg-card p-4 text-card-foreground sm:p-6">
+      <p className="mb-3 text-sm font-semibold leading-snug text-foreground">
+        Resumo de {symbol} nos últimos 7 dias
+      </p>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex w-1/2 flex-col">
-          <div className="flex items-center text-sm text-muted-foreground">
-            <span>{symbol} · 7 dias</span>
-            <span className={`ml-2 flex items-center font-semibold ${changeColorClass}`}>
+        <div className="flex min-w-0 w-1/2 flex-col">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className="whitespace-nowrap">{symbol} · 7 dias</span>
+            <span className={`flex items-center font-semibold ${changeColorClass}`}>
               {Math.abs(Number(change) || 0).toFixed(2)}%
               {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}
             </span>
