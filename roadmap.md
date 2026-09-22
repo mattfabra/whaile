@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] Corrigir painéis móveis com teclado sem comprimir ou ocultar conteúdo
+- [x] Evitar onboarding para usuário recorrente e remover aviso automático do assinador
+- [x] Auditar e alinhar rendimentos de Staking, Liquidez, Farming, Renda Real e Empréstimos
+- [x] Ajustar título de Distribuição de Ativos, chat, avatar e gráficos de tokens
+
 - [ ] Corrigir vínculo da carteira Phantom no empréstimo sem alterar a operação financeira
 - [ ] Fazer o fundo desfocar levemente em todos os painéis e janelas
 - [ ] Otimizar integralmente a latência do Alfred no site e WhatsApp

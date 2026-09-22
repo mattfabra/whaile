@@ -25,12 +25,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [autoLoginAttempts, setAutoLoginAttempts] = useState(0);
-  const [lastAutoLoginAttempt, setLastAutoLoginAttempt] = useState<number>(0);
   const [hasExplicitlyLoggedOut, setHasExplicitlyLoggedOut] = useState(false);
-  
-  const MAX_AUTO_LOGIN_ATTEMPTS = 3;
-  const AUTO_LOGIN_COOLDOWN = 5000; // 5 seconds
   
   const { address, isConnected, signer } = useUnifiedWallet();
   const account = address;
@@ -92,7 +87,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return;
     }
     if (!signer) {
-      toast.error('Assinador da carteira indisponível');
+      console.warn('[AUTH] Assinador legado indisponível; login automático ignorado.');
       return;
     }
 
@@ -286,36 +281,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     return () => subscription.unsubscribe();
   }, []);
-
-  // Auto-sign in when wallet connects (but only if no user is logged in)
-  useEffect(() => {
-    const now = Date.now();
-    const canAttempt = 
-      isConnected && 
-      account && 
-      !user && 
-      !isLoading &&
-      !hasExplicitlyLoggedOut &&
-      autoLoginAttempts < MAX_AUTO_LOGIN_ATTEMPTS &&
-      (now - lastAutoLoginAttempt) > AUTO_LOGIN_COOLDOWN;
-
-    if (canAttempt) {
-      console.log(`Auto-signing in with wallet (attempt ${autoLoginAttempts + 1}/${MAX_AUTO_LOGIN_ATTEMPTS}):`, account);
-      setLastAutoLoginAttempt(now);
-      setAutoLoginAttempts(prev => prev + 1);
-      signInWithWallet();
-    } else if (autoLoginAttempts >= MAX_AUTO_LOGIN_ATTEMPTS) {
-      console.warn('Maximum auto-login attempts reached. Please try manually.');
-    }
-  }, [isConnected, account, user, isLoading, autoLoginAttempts, lastAutoLoginAttempt, hasExplicitlyLoggedOut]);
-
-  // Reset auto-login counter when user logs out
-  useEffect(() => {
-    if (!user) {
-      setAutoLoginAttempts(0);
-      setLastAutoLoginAttempt(0);
-    }
-  }, [user]);
 
   // Reset logout flag when user logs in
   useEffect(() => {

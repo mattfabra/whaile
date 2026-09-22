@@ -21,7 +21,7 @@ export const TokenSearchPanel = () => {
         placeholder="Pesquise qualquer moeda"
       />
 
-      <div className="flex justify-center">
+      <div className="w-full">
         <MarketSnapshotChart symbol={symbol} name={selected?.name} />
       </div>
 

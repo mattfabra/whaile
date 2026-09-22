@@ -313,8 +313,12 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice)
       + tokenUsd(i.tokenASymbol, i.earningsA, solPrice) + tokenUsd(i.tokenBSymbol, i.earningsB, solPrice), 0);
 
-  const farmingUsd = farmingItems.reduce((s, i) =>
-    s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
+  const farmingUsd = farmingItems.reduce((s, i) => {
+    const earnings = farming.poolEarnings?.[i.poolKey];
+    return s
+      + tokenUsd(i.tokenASymbol, i.depositedA + (earnings?.tokenA ?? 0), solPrice)
+      + tokenUsd(i.tokenBSymbol, i.depositedB + (earnings?.tokenB ?? 0), solPrice);
+  }, 0);
   const rwaMarket = (h: { balance: number; currentValueUsd?: number }) =>
     h.currentValueUsd && h.currentValueUsd > 0 ? h.currentValueUsd : h.balance;
   const rwaUsd =
@@ -546,10 +550,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
 
             {/* Cofres com auto-compound */}
             {farmingItems.map(item => {
-              const usd = tokenUsd(item.tokenASymbol, item.depositedA, solPrice) + tokenUsd(item.tokenBSymbol, item.depositedB, solPrice);
               const earn = farming.poolEarnings?.[item.poolKey];
               const earnA = earn?.tokenA ?? 0;
               const earnB = earn?.tokenB ?? 0;
+              const usd = tokenUsd(item.tokenASymbol, item.depositedA + earnA, solPrice) + tokenUsd(item.tokenBSymbol, item.depositedB + earnB, solPrice);
               const poolInfo = farming.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `farm:${item.poolKey}`, usd > 0);

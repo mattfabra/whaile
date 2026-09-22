@@ -88,6 +88,8 @@ export interface PositionsSnapshot {
     tokenBSymbol: string;
     depositedA: number;
     depositedB: number;
+    earningsA: number;
+    earningsB: number;
   }>;
   rwaPositions: Array<{
     id: string;
@@ -381,10 +383,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
           tokenBSymbol,
           depositedA: agg.totalA,
           depositedB: agg.totalB,
+          earningsA: farming.poolEarnings[poolKey]?.tokenA ?? 0,
+          earningsB: farming.poolEarnings[poolKey]?.tokenB ?? 0,
         };
       })
       .filter(Boolean) as PositionsSnapshot["farmingPositions"];
-  }, [farming.userDeposits, farming.getPoolDeposit]);
+  }, [farming.userDeposits, farming.getPoolDeposit, farming.poolEarnings]);
 
   const rwaPositions = useMemo(() => {
     const items: PositionsSnapshot["rwaPositions"] = [];
@@ -475,8 +479,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     const farmingCurrentUsd = farmingPositions.reduce(
       (sum, p) =>
         sum +
-        tokenUsd(p.tokenASymbol, p.depositedA, solPrice) +
-        tokenUsd(p.tokenBSymbol, p.depositedB, solPrice),
+        tokenUsd(p.tokenASymbol, p.depositedA + p.earningsA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.depositedB + p.earningsB, solPrice),
       0,
     );
     const rwaCurrentUsd = rwaPositions.reduce((sum, r) => sum + r.currentValueUsd, 0);
@@ -502,7 +506,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     const farmingDailyYieldUsd = farmingPositions.reduce((sum, p) => {
       const poolApy = liquidity.pools.find((pool) => pool.key === p.poolKey)?.estimatedApy ?? 0;
       const marketUsd =
-        tokenUsd(p.tokenASymbol, p.depositedA, solPrice) + tokenUsd(p.tokenBSymbol, p.depositedB, solPrice);
+        tokenUsd(p.tokenASymbol, p.depositedA + p.earningsA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.depositedB + p.earningsB, solPrice);
       return sum + perDay(marketUsd, poolApy);
     }, 0);
     const rwaDailyYieldUsd = rwaPositions.reduce((sum, r) => sum + perDay(r.currentValueUsd, r.apy), 0);
@@ -535,7 +540,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         0,
       ) +
       farmingPositions.reduce(
-        (sum, p) => sum + solPart(p.tokenASymbol, p.depositedA) + solPart(p.tokenBSymbol, p.depositedB),
+        (sum, p) =>
+          sum +
+          solPart(p.tokenASymbol, p.depositedA + p.earningsA) +
+          solPart(p.tokenBSymbol, p.depositedB + p.earningsB),
         0,
       ) +
       lendingPositions.reduce((sum, l) => sum + solPart(l.token, l.amount), 0);
