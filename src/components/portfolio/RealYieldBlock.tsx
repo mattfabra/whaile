@@ -11,6 +11,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   "ondo-dr": "Dólar Rendendo",
   maple: "Crédito Privado Americano",
   kamino: "Dólar Rendendo (Kamino - legado)",
+  gold: "Ouro Digital",
 };
 
 /**

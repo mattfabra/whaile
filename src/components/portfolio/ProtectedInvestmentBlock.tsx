@@ -2,23 +2,21 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShieldCheck, ChevronRight } from "lucide-react";
-import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
-import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
 export const ProtectedInvestmentBlock: React.FC = () => {
-  const { balance, firstDepositAt, apy } = useProtectedRwa();
-  const { rate: brlRate } = useUsdBrlRate();
+  const { rwaPositions, brlRate } = usePositionsSnapshot();
   const navigate = useNavigate();
+  const position = rwaPositions.find((item) => item.productKey === "protected");
+  const balance = position?.balance ?? 0;
+  const apy = position?.apy ?? 0;
+  const currentValueUsd = position?.currentValueUsd ?? balance;
+  const yieldUsd = position?.yieldUsd ?? 0;
 
   if (!balance || balance <= 0) return null;
-
-  const days = firstDepositAt
-    ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / 86400000)
-    : 0;
-  const yieldUsd = balance * (apy / 100) / 365 * days;
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate)}` : `$ ${fmt(usd)}`;
 
@@ -52,7 +50,7 @@ export const ProtectedInvestmentBlock: React.FC = () => {
             )}
           </div>
           <div className="text-right shrink-0 ml-3">
-            <p className="font-semibold text-sm">{fmtMoney(balance)}</p>
+            <p className="font-semibold text-sm">{fmtMoney(currentValueUsd)}</p>
             {yieldUsd > 0 && (
               <p className="text-xs text-success">+{fmtMoney(yieldUsd)}</p>
             )}

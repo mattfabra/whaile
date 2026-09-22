@@ -4,7 +4,7 @@
  * Mostra posições on-chain de Kamino: depósitos (lending) e dívidas (borrow).
  * Clique navega para /lending (lending tab) ou /lending?tab=borrow.
  */
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HandCoins, ChevronRight, Wallet } from "lucide-react";
@@ -12,8 +12,8 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
-import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
@@ -26,12 +26,8 @@ export const MyLoansBlock: React.FC = () => {
   const { rate: brlRate } = useUsdBrlRate();
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot } = useKaminoBorrowPositions(address);
-  const [prices, setPrices] = useState<Record<string, number>>({});
+  const { getPriceBySymbol } = useCryptoPrices();
   const liveApy = useLiveApyRates();
-
-  useEffect(() => {
-    fetchTokenPrices().then(setPrices).catch(() => {});
-  }, []);
 
   const borrows = snapshot.borrows.filter((b) => b.amount > 0);
   const deposits = lendingPositions;
@@ -39,7 +35,7 @@ export const MyLoansBlock: React.FC = () => {
   if (deposits.length === 0 && borrows.length === 0) return null;
 
   const usdValue = (token: string, amount: number, fallbackUsd?: number) => {
-    const price = prices[token];
+    const price = Number(getPriceBySymbol(token)?.price) || (token === "USDC" || token === "USDT" ? 1 : 0);
     if (price && price > 0) return amount * price;
     if (fallbackUsd && fallbackUsd > 0) return fallbackUsd;
     return amount;
