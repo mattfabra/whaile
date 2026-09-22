@@ -455,7 +455,7 @@ export function useAlfredChat() {
   const initializeWelcome = useCallback(() => {
     if (messages.length > 0) return;
 
-    const welcomeMsg = `Olá ${profileDisplayName}! Sou a Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?`;
+    const welcomeMsg = `Olá ${profileDisplayName}! Sou o Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?`;
 
     setMessages([
       {
@@ -471,7 +471,7 @@ export function useAlfredChat() {
     setMessages((prev) => {
       if (prev.length !== 1 || prev[0].role !== "assistant") return prev;
       if (!prev[0].content.startsWith("Olá ")) return prev;
-      return [{ ...prev[0], content: `Olá ${profileDisplayName}! Sou a Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?` }];
+      return [{ ...prev[0], content: `Olá ${profileDisplayName}! Sou o Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?` }];
     });
   }, [profileDisplayName]);
 
