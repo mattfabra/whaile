@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => ({
     mode === 'development' && componentTagger(),
     ...(mode === 'production' ? [VitePWA({
       registerType: 'autoUpdate',
+      // O cache offline antigo servia um index.html desatualizado (apontando
+      // para arquivos que não existem mais), o que deixava a tela preta em
+      // celulares que já tinham aberto a Whaile antes. Este modo publica um
+      // service worker que se desinstala e limpa os caches em todos os
+      // aparelhos. Nada do conteúdo ou das operações muda.
+      selfDestroying: true,
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
         name: 'Whaile - DeFi Platform',
