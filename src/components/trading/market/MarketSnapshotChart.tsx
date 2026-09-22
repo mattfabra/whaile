@@ -19,7 +19,7 @@ const PERIODS = [
   { label: "3M", range: "90d" as const },
 ];
 
-const W = 320;
+const W = 600;
 const H = 150;
 
 interface MarketSnapshotChartProps {
@@ -98,7 +98,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
 
   return (
     <div
-      className={`w-full max-w-[340px] overflow-hidden rounded-lg border ${className || ""}`}
+      className={`w-full max-w-xl overflow-hidden rounded-lg border ${className || ""}`}
       style={{ background: SURFACE, borderColor: HAIRLINE }}
     >
       <div className="flex items-start justify-between px-5 pb-2 pt-5">
