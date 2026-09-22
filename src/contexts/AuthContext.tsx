@@ -87,7 +87,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return;
     }
     if (!signer) {
-      toast.error('Assinador da carteira indisponível');
+      console.warn('[AUTH] Assinador legado indisponível; login automático ignorado.');
       return;
     }
 
