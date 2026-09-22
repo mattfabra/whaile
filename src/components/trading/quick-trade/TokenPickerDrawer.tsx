@@ -149,7 +149,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
             <div className="relative mb-3">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                autoFocus
+                // Sem autoFocus: o teclado só abre quando o usuário toca no campo.
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar moeda ou ação"
