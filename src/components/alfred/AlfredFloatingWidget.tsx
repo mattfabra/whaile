@@ -12,11 +12,6 @@ const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
 export const AlfredFloatingWidget: React.FC = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
-  const [keyboardViewport, setKeyboardViewport] = useState<{ open: boolean; height: number; top: number }>({
-    open: false,
-    height: 0,
-    top: 0,
-  });
 
   const hidden = HIDDEN_PATHS.includes(location.pathname.replace(/\/+$/, "") || "/");
 
@@ -28,25 +23,6 @@ export const AlfredFloatingWidget: React.FC = () => {
     return () => window.removeEventListener("alfred:open", handler);
   }, [hidden]);
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.visualViewport) return;
-    const viewport = window.visualViewport;
-    const updateViewport = () => {
-      const keyboardHeight = window.innerHeight - viewport.height - viewport.offsetTop;
-      setKeyboardViewport({
-        open: keyboardHeight > 120,
-        height: Math.round(viewport.height),
-        top: Math.round(viewport.offsetTop),
-      });
-    };
-    updateViewport();
-    viewport.addEventListener("resize", updateViewport);
-    viewport.addEventListener("scroll", updateViewport);
-    return () => {
-      viewport.removeEventListener("resize", updateViewport);
-      viewport.removeEventListener("scroll", updateViewport);
-    };
-  }, []);
 
   if (hidden) return null;
 
