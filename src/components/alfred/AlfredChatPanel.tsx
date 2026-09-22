@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
@@ -65,9 +65,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const [inputValue, setInputValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
-  const [keyboardViewport, setKeyboardViewport] = useState({ height: 0, top: 0 });
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const {
     messages,
@@ -91,40 +89,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     }
   }, [isExpanded, initializeWelcome]);
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.visualViewport) return;
-    const viewport = window.visualViewport;
-    const updateViewport = () => {
-      const keyboardHeight = window.innerHeight - viewport.height - viewport.offsetTop;
-      const open = keyboardHeight > 120;
-      setIsKeyboardOpen(open);
-      setKeyboardViewport({ height: Math.round(viewport.height), top: Math.round(viewport.offsetTop) });
-    };
-
-    updateViewport();
-    viewport.addEventListener("resize", updateViewport);
-    viewport.addEventListener("scroll", updateViewport);
-    return () => {
-      viewport.removeEventListener("resize", updateViewport);
-      viewport.removeEventListener("scroll", updateViewport);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (isFloating || !isKeyboardOpen || !isExpanded) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isExpanded, isFloating, isKeyboardOpen]);
-
-  useLayoutEffect(() => {
-    const textarea = inputRef.current;
-    if (!textarea) return;
-    textarea.style.height = "0px";
-    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 44), 120)}px`;
-  }, [inputValue]);
 
   // Launchers externos (barra compacta, atalhos) abrem o Whaile via evento
   useEffect(() => {
@@ -168,7 +132,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     if (!inputValue.trim()) return;
     sendMessage(inputValue);
     setInputValue("");
-    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -301,8 +264,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
 
-      <div className="flex shrink-0 items-end gap-2 bg-background">
-        <Textarea
+      <div className="flex shrink-0 items-center gap-2 bg-background">
+        <Input
           ref={inputRef}
           value={inputValue}
           onChange={(e) => {
@@ -320,8 +283,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               ? "Carregando sua carteira..."
               : "Fale com o Whaile..."
           }
-          rows={1}
-          className="min-h-11 max-h-[120px] flex-1 resize-none overflow-y-auto bg-muted/50 py-2.5 text-base leading-6 transition-[height] duration-150 ease-out md:text-sm"
+          className="flex-1 h-9 text-base md:text-sm bg-muted/50"
           disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
         />
         <Button
@@ -464,14 +426,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           )}
         </div>
       ) : (
-        <div
-          className={cn(
-            "mb-4",
-            isKeyboardOpen && "fixed inset-x-0 z-[70] m-0 flex flex-col overflow-hidden bg-background p-3",
-            className,
-          )}
-          style={isKeyboardOpen ? { top: keyboardViewport.top, height: keyboardViewport.height } : undefined}
-        >
+        <div className={cn("mb-4", className)}>
           <BorderBeam
             size="sm"
             colorVariant="ocean"
@@ -486,10 +441,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             <motion.div
               layoutId={layoutId}
               transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className={cn(
-                "rounded-xl border border-primary/20 bg-card p-3 shadow-lg",
-                isKeyboardOpen && "flex h-full min-h-0 flex-col rounded-none border-0",
-              )}
+              className="rounded-xl border border-primary/20 bg-card p-3 shadow-lg"
             >
               {body}
             </motion.div>
