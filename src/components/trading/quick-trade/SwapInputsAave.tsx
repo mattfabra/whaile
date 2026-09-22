@@ -85,9 +85,9 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             >
               <CryptoLogo symbol={fromCrypto || "?"} image={fromToken?.logoURI} size="md" />
               <div className="min-w-0">
-                <div className="flex items-center gap-1 truncate text-base font-medium text-foreground sm:text-lg">
-                  {fromToken?.name || fromCrypto || "Selecionar moeda/ação"}
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
+                  <span className="truncate">{fromToken?.name || fromCrypto || "Selecionar moeda/ação"}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </div>
                 <div className="truncate text-xs text-muted-foreground sm:text-sm">
                   Saldo {formatBalance(fromCryptoBalance)} {fromCrypto}
@@ -208,9 +208,9 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
           >
             <CryptoLogo symbol={toCrypto || "?"} image={toToken?.logoURI} size="md" />
             <div className="min-w-0">
-              <div className="flex items-center gap-1 truncate text-base font-medium text-foreground sm:text-lg">
-                {toToken?.name || toCrypto || "Selecionar moeda/ação"}
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
+                <span className="truncate">{toToken?.name || toCrypto || "Selecionar moeda/ação"}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="truncate text-xs text-muted-foreground sm:text-sm">
                 Receber {toCrypto}
