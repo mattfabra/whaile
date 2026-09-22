@@ -65,8 +65,29 @@ DialogClose.displayName = "ResponsiveDialogClose";
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DesktopDialogContent>,
   React.ComponentPropsWithoutRef<typeof DesktopDialogContent>
->(({ className, children, ...props }, ref) => {
+>(({ className, children, onFocusCapture, style, ...props }, ref) => {
   const isMobile = useIsMobile();
+
+  // Quando o teclado do celular abre, a visualViewport encolhe e o painel
+  // inferior ficaria escondido atrás dele. Medimos o deslocamento do teclado
+  // e subimos o painel junto, mantendo o campo digitado visível.
+  const [keyboardOffset, setKeyboardOffset] = React.useState(0);
+  React.useEffect(() => {
+    if (!isMobile || typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardOffset(Math.round(offset));
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [isMobile]);
+
   if (isMobile) {
     return (
       <DrawerContent
@@ -75,6 +96,19 @@ const DialogContent = React.forwardRef<
           "z-[9999] !w-full !max-w-none max-h-[92dvh] rounded-t-[10px] border-border [&>div:last-child]:flex [&>div:last-child]:max-h-[calc(92dvh-2.5rem)] [&>div:last-child]:flex-col [&>div:last-child]:overflow-y-auto [&>div:last-child]:p-6",
           className,
         )}
+        style={{
+          ...style,
+          paddingBottom: keyboardOffset > 0 ? keyboardOffset : undefined,
+          maxHeight: keyboardOffset > 0 ? `calc(92dvh - ${keyboardOffset}px)` : undefined,
+        }}
+        onFocusCapture={(e) => {
+          onFocusCapture?.(e);
+          const target = e.target as HTMLElement | null;
+          if (!target || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+          window.setTimeout(() => {
+            target.scrollIntoView({ block: "center", behavior: "smooth" });
+          }, 300);
+        }}
         {...props}
       >
         {children}

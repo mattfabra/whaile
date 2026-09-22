@@ -52,6 +52,22 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const reduce = useReducedMotion();
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // Sobe o painel junto com o teclado do celular para o campo de busca ficar visível.
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      setKeyboardOffset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, []);
   const [tradable, setTradable] = useState<Set<string>>(() => getTradableXStockSymbols());
   // Só busca depois que o usuário para de digitar: evita recalcular a lista
   // inteira a cada tecla.
@@ -129,6 +145,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
             exit={{ y: "100%" }}
             transition={{ duration: reduce ? 0.15 : 0.45, ease: EASE_DRAWER }}
             className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border border-border bg-card p-4 shadow-2xl"
+            style={{ paddingBottom: keyboardOffset > 0 ? keyboardOffset + 16 : undefined }}
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
@@ -149,7 +166,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
             <div className="relative mb-3">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                autoFocus
+                // Sem autoFocus: o teclado só abre quando o usuário toca no campo.
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar moeda ou ação"
