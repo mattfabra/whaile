@@ -103,9 +103,6 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
     >
       <div className="flex items-start justify-between px-5 pb-2 pt-5">
         <div>
-          <p className="text-sm font-semibold leading-snug" style={{ color: TEXT }}>
-            Resumo de {name || current?.name || symbol} nos últimos 7 dias
-          </p>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
