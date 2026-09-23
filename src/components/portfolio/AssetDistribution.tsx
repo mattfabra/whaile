@@ -1,12 +1,11 @@
 
 import { Card } from "@/components/ui/card";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useMemo, useState } from "react";
-import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { BRAND_COLORS } from "@/config/tokenLogos";
 
@@ -101,7 +100,7 @@ export const AssetDistribution = () => {
       
       {distributionData.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <div className="h-[180px] w-full">
+          <div className="relative h-[180px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
                 <Pie
