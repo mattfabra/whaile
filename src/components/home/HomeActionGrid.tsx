@@ -128,7 +128,7 @@ export const HomeActionGrid: React.FC = () => {
           )}
         </AnimatePresence>
 
-        <motion.div layout className={`grid gap-3 ${activeId ? "grid-cols-3" : "grid-cols-2 lg:grid-cols-4"}`}>
+        <motion.div layout className={`grid gap-3 ${activeId ? "grid-cols-3" : "grid-cols-2"}`}>
           {(activeId ? secondary : cards).map((card) => (
             <motion.button
               key={card.id}
