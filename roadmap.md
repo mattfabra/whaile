@@ -2,6 +2,7 @@
 
 - [x] Fixar as pills do cabeçalho em uma linha rolável e remover o subtítulo
 - [x] Levar o chat da Home ao rodapé e mostrar as sugestões ao expandir
+- [x] Manter o fechar visível no chat aberto e alinhar perguntas rápidas em uma faixa rolável
 - [x] Subir os cartões de operações para o espaço antes ocupado pelo chat
 - [ ] Incorporar os arquivos licenciados da fonte F37 Zagma (regular e Bold): aguardando envio dos arquivos
 
