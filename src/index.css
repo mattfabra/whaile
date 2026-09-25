@@ -54,6 +54,7 @@
   
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: "F37 Zagma", Zagma, system-ui, sans-serif;
     overflow-x: hidden;
     width: 100%;
     max-width: 100vw;
