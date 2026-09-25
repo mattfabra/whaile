@@ -181,7 +181,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const hasUserMessages = messages.some((m) => m.role === "user");
 
   const body = (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       {!isFloating && isExpanded && (
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
           <div className="flex min-w-0 items-center gap-2">
@@ -190,7 +190,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               Whaile, seu co-piloto financeiro
             </span>
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -200,8 +200,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <div
           ref={scrollRef}
           className={cn(
-            "overflow-y-auto px-1 py-2 space-y-3 mb-2",
-            isFloating ? "flex-1 min-h-0" : "h-[min(42vh,420px)]"
+             "min-h-0 overflow-y-auto px-1 py-2 space-y-3 mb-2",
+             isFloating ? "flex-1" : "h-[min(42vh,420px)] shrink"
           )}
         >
           {messages.map((msg) => (
@@ -301,19 +301,20 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       </div>
 
       {isExpanded && !hasUserMessages && !privyLoading && !isFloating && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+        <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
           {SUGGESTION_CHIPS.map((chip) => (
-            <button
+            <Button
               key={chip.label}
               onClick={() => handleChipClick(chip.message)}
-              className="w-full h-9 px-3 flex items-center justify-center text-center text-xs leading-tight rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
+              variant="ghost"
+              className="h-9 shrink-0 rounded-full border border-primary/20 bg-primary/10 px-3 text-xs text-primary hover:bg-primary/20 hover:text-primary"
             >
               {chip.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 
   const modals = (
@@ -401,7 +402,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             <motion.div
               layoutId={layoutId}
               transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className="rounded-xl border border-primary/20 bg-card p-3 shadow-lg"
+              className="flex max-h-[calc(100dvh-3.5rem)] flex-col overflow-hidden rounded-xl border border-primary/20 bg-card p-3 shadow-lg"
             >
               {body}
             </motion.div>
