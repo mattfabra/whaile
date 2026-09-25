@@ -201,7 +201,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           ref={scrollRef}
           className={cn(
             "overflow-y-auto px-1 py-2 space-y-3 mb-2",
-            isFloating ? "flex-1 min-h-0" : "h-[55vh] max-h-[520px]"
+            isFloating ? "flex-1 min-h-0" : "h-[min(42vh,420px)]"
           )}
         >
           {messages.map((msg) => (
@@ -300,7 +300,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       </div>
 
-      {(!isExpanded || !hasUserMessages) && !privyLoading && !isFloating && (
+      {isExpanded && !hasUserMessages && !privyLoading && !isFloating && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
           {SUGGESTION_CHIPS.map((chip) => (
             <button
@@ -384,19 +384,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             </motion.div>
           </BorderBeam>
 
-          {!privyLoading && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
-              {SUGGESTION_CHIPS.map((chip) => (
-                <button
-                  key={chip.label}
-                  onClick={() => handleChipClick(chip.message)}
-                  className="w-full h-9 px-3 flex items-center justify-center text-center text-xs leading-tight rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       ) : (
         <div className={cn("mb-4", className)}>
