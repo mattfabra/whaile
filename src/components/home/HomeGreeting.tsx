@@ -21,10 +21,10 @@ const formatBRL = (v: number) =>
 export const HomeGreeting: React.FC = () => {
   const { profile } = useAuth();
   const { isConnected } = useUnifiedWallet();
-  const { assets: onchainAssets, pricesReady, balancesReady } = useOnchainAssets();
+  const { assets: onchainAssets, balancesReady } = useOnchainAssets();
   const { assets: localAssets } = useWallet();
   const { rate: brlRate } = useUsdBrlRate();
-  const { summary, isReady: positionsReady } = usePositionsSnapshot();
+  const { summary } = usePositionsSnapshot();
 
   const extraPositionsUsd =
     (summary?.stakingCurrentUsd || 0) +

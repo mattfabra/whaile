@@ -25,13 +25,12 @@ export const PortfolioSummary = () => {
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
-    pricesReady,
     balancesReady,
     lastUpdated,
     refresh: refreshOnchain 
   } = useOnchainAssets();
   const { transactions } = useTransactionHistory();
-  const { summary, isReady: positionsReady } = usePositionsSnapshot();
+  const { summary } = usePositionsSnapshot();
 
   // REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;

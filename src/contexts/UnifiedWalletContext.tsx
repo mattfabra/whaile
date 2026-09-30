@@ -128,19 +128,20 @@ const writeBalanceCache = (address: string, solBalance: number, tokens: TokenInf
 const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
   const connection = new Connection(rpcUrl, 'confirmed');
   const pubkey = new PublicKey(walletAddress);
-  const [balanceResult, ...accountResults] = await Promise.allSettled([
-    withTimeout(connection.getBalance(pubkey), 10_000, 'Saldo SOL'),
-    ...TOKEN_PROGRAM_IDS.map((programId) =>
+  const [balanceResult, accountResults] = await Promise.all([
+    Promise.allSettled([withTimeout(connection.getBalance(pubkey), 10_000, 'Saldo SOL')]),
+    Promise.allSettled(TOKEN_PROGRAM_IDS.map((programId) =>
       withTimeout(connection.getParsedTokenAccountsByOwner(pubkey, { programId }), 10_000, 'Saldos de tokens')
-    ),
+    )),
   ]);
 
-  const lamports = balanceResult.status === 'fulfilled' ? balanceResult.value : 0;
+  const solResult = balanceResult[0];
+  const lamports = solResult?.status === 'fulfilled' ? solResult.value : 0;
   const accountGroups = accountResults
-    .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<Connection['getParsedTokenAccountsByOwner']>>> => result.status === 'fulfilled')
+    .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof connection.getParsedTokenAccountsByOwner>>> => result.status === 'fulfilled')
     .map((result) => result.value);
 
-  if (balanceResult.status === 'rejected' && accountGroups.length === 0) {
+  if (solResult?.status === 'rejected' && accountGroups.length === 0) {
     throw new Error('RPC não respondeu à leitura de saldos.');
   }
 
