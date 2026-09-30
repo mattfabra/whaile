@@ -2,6 +2,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@keyframes portfolio-line-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+
+.portfolio-chart-draw {
+  animation: portfolio-line-draw 900ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-chart-draw { animation: none; }
+}
  
 @layer base {
   :root {
