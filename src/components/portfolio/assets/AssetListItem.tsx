@@ -1,7 +1,6 @@
 
 import React from "react";
 import { Asset } from "@/types/wallet";
-import { formatBrazilianCurrency } from "../utils/formatters";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
@@ -32,47 +31,31 @@ export const AssetListItem = ({
   
   return (
     <div 
-      className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
+      className="flex min-h-20 min-w-0 items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/20"
       data-crypto-symbol={asset.symbol}
       data-crypto-amount={asset.amount}
       data-crypto-value={currentValue}
       data-crypto-price={currentPrice}
     >
-      <div className="flex items-center gap-3">
-        <CryptoLogo 
-          symbol={asset.symbol} 
-          image={cryptoInfo?.image} 
-          size="sm" 
-        />
-        <div className="flex flex-col">
-          <div className="flex items-center gap-1">
-            <span className="font-medium">{asset.name}</span>
-          </div>
-          <div className="text-muted-foreground text-sm">
-            <span className="text-foreground">Disponível: </span>
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted/70">
+          <CryptoLogo symbol={asset.symbol} image={cryptoInfo?.image} size="lg" />
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-base font-bold text-foreground" title={asset.name}>{asset.symbol}</span>
+          <div className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
             <CryptoBalanceDisplay 
               value={availableBalance} 
               symbol={asset.symbol}
               maxDecimals={6}
             />
+            {lockedAmount > 0 && <Lock className="ml-1 h-3 w-3 shrink-0 text-warning" aria-label="Há saldo em garantia" />}
           </div>
         </div>
       </div>
-      <div className="text-right">
-        <div className="font-medium">
-          <MoneyDisplay value={currentValue} symbol={asset.symbol} size="md" stack />
-        </div>
-        {lockedAmount > 0 && (
-          <div className="text-xs text-warning flex items-center justify-end gap-1">
-            <Lock className="h-3 w-3" />
-            <CryptoBalanceDisplay 
-              value={lockedAmount} 
-              symbol={asset.symbol}
-              maxDecimals={4}
-            /> bloqueado
-          </div>
-        )}
-        <div className="text-sm flex items-center justify-end gap-1">
+      <div className="min-w-0 shrink-0 text-right tabular-nums">
+        <MoneyDisplay value={currentValue} symbol={asset.symbol} size="md" hideSecondary primaryClassName="font-semibold" />
+        <div className="mt-0.5 flex items-center justify-end gap-1 text-sm">
           <span className={change >= 0 ? "text-success" : "text-destructive"}>
             {change > 0 ? "+" : ""}{change.toFixed(2)}%
           </span>

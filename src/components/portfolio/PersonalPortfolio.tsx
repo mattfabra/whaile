@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Leaf, RefreshCw } from "lucide-react";
+import { Leaf } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
 
 import { LockedCollateralSection } from "./LockedCollateralSection";
@@ -222,13 +220,10 @@ export const PersonalPortfolio: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <Card className="bg-card shadow-md">
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-lg flex items-center shrink-0">
-              Portfólio Pessoal
-            </CardTitle>
-            <div className="flex items-center gap-2 min-w-0">
+      <section className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+          <h2 className="text-xl font-bold text-foreground">Portfólio Pessoal</h2>
+          <div className="flex items-center gap-2 min-w-0">
               <OnchainBalanceIndicator 
                 isLoading={isLoadingOnchain}
                 lastUpdated={lastUpdated}
@@ -240,10 +235,9 @@ export const PersonalPortfolio: React.FC = () => {
                   <Leaf className="h-3 w-3 mr-1" /> Whaile Verde
                 </Badge>
               )}
-            </div>
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div>
           {isConnected && !balancesReady ? (
             <div className="space-y-4" aria-label="Carregando ativos reais">
               <Skeleton className="h-16 w-full rounded-lg" />
@@ -255,8 +249,8 @@ export const PersonalPortfolio: React.FC = () => {
             // fill in as prices resolve (no full-list skeleton gate on prices).
             <AssetList assets={positiveBalanceAssets} prices={prices} />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
       
       {/* Active Kamino lending/borrow positions */}
       <MyLoansBlock />
