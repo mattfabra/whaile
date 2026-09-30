@@ -2512,62 +2512,20 @@ serve(async (req: Request) => {
       historyMessages: messages.length - 2,
     }));
 
-    // Motor principal: Claude (Anthropic). Fallback automático para o
-    // Lovable AI Gateway em falha/timeout. Kill-switch: ALFRED_ENGINE=openai.
-    const callGateway = async (): Promise<Response> => {
-      const aiController = new AbortController();
-      const aiTimeout = setTimeout(() => aiController.abort(), 25000);
-      try {
-        return await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "openai/gpt-6-astra",
-            messages,
-            stream: true,
-            reasoning_effort: "low",
-          }),
-          signal: aiController.signal,
-        });
-      } finally {
-        clearTimeout(aiTimeout);
-      }
-    };
-
-    let engineUsed = "lovable-ai-gateway";
-    let modelUsed = "openai/gpt-6-astra";
-    let aiResponse: Response | null = null;
-
-    const engine = (Deno.env.get("ALFRED_ENGINE") || "claude").toLowerCase();
-    if (engine !== "openai" && Deno.env.get("ANTHROPIC_API_KEY")) {
-      const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
-      try {
-        aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
-        engineUsed = "anthropic";
-        modelUsed = claudeModel;
-      } catch (e) {
-        console.error("[alfred-chat] Claude falhou, usando fallback:", (e as Error).message);
-        aiResponse = null;
-      }
+    // Motor único: Claude (Anthropic). Sem fallback para o gateway antigo.
+    const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
+    let aiResponse: Response;
+    try {
+      aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
+    } catch (e) {
+      console.error("[alfred-chat] Claude falhou:", (e as Error).message);
+      return new Response(
+        JSON.stringify({ error: "O Whaile está temporariamente indisponível. Tente novamente em alguns segundos." }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
-
-    if (!aiResponse) {
-      try {
-        aiResponse = await callGateway();
-      } catch (e) {
-        if ((e as Error).name === "AbortError") {
-          console.error("AI Gateway timeout after 25s");
-          return new Response(
-            JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
-            { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-        throw e;
-      }
-    }
+    const engineUsed = "anthropic";
+    const modelUsed = claudeModel;
 
     if (!aiResponse.ok) {
       const errText = await aiResponse.text();
