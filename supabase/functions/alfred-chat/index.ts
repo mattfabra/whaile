@@ -2409,16 +2409,13 @@ serve(async (req: Request) => {
       historyMessages: messages.length - 2,
     }));
 
-    // Call Lovable AI Gateway with timeout
-    const aiController = new AbortController();
-    const aiTimeout = setTimeout(() => aiController.abort(), 25000); // 25s timeout
-
-
-    let aiResponse: Response;
-    try {
-      aiResponse = await fetch(
-        "https://ai.gateway.lovable.dev/v1/chat/completions",
-        {
+    // Motor principal: Claude (Anthropic). Fallback automático para o
+    // Lovable AI Gateway em falha/timeout. Kill-switch: ALFRED_ENGINE=openai.
+    const callGateway = async (): Promise<Response> => {
+      const aiController = new AbortController();
+      const aiTimeout = setTimeout(() => aiController.abort(), 25000);
+      try {
+        return await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${LOVABLE_API_KEY}`,
@@ -2428,25 +2425,46 @@ serve(async (req: Request) => {
             model: "openai/gpt-6-astra",
             messages,
             stream: true,
-            // Raciocínio leve: reduz bastante o tempo até a primeira palavra
-            // sem mudar nenhuma regra de operação.
             reasoning_effort: "low",
           }),
           signal: aiController.signal,
-        }
-      );
-    } catch (e) {
-      clearTimeout(aiTimeout);
-      if ((e as Error).name === "AbortError") {
-        console.error("AI Gateway timeout after 25s");
-        return new Response(
-          JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
-          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        });
+      } finally {
+        clearTimeout(aiTimeout);
       }
-      throw e;
+    };
+
+    let engineUsed = "lovable-ai-gateway";
+    let modelUsed = "openai/gpt-6-astra";
+    let aiResponse: Response | null = null;
+
+    const engine = (Deno.env.get("ALFRED_ENGINE") || "claude").toLowerCase();
+    if (engine !== "openai" && Deno.env.get("ANTHROPIC_API_KEY")) {
+      const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
+      try {
+        aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
+        engineUsed = "anthropic";
+        modelUsed = claudeModel;
+      } catch (e) {
+        console.error("[alfred-chat] Claude falhou, usando fallback:", (e as Error).message);
+        aiResponse = null;
+      }
     }
-    clearTimeout(aiTimeout);
+
+    if (!aiResponse) {
+      try {
+        aiResponse = await callGateway();
+      } catch (e) {
+        if ((e as Error).name === "AbortError") {
+          console.error("AI Gateway timeout after 25s");
+          return new Response(
+            JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
+            { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        throw e;
+      }
+    }
 
     if (!aiResponse.ok) {
       const errText = await aiResponse.text();
