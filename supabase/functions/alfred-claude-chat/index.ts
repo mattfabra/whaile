@@ -297,13 +297,17 @@ async function callAnthropic(
   body: Record<string, unknown>,
   stream: boolean,
 ): Promise<Response> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    "x-api-key": apiKey,
+    "anthropic-version": "2023-06-01",
+  };
+  // Chaves não vinculadas a um workspace exigem este cabeçalho.
+  const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
+  if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
   return fetch(ANTHROPIC_URL, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
+    headers,
     body: JSON.stringify({ ...body, stream }),
   });
 }
