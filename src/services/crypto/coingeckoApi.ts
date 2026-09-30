@@ -17,6 +17,8 @@ const fetchWithTimeout = async (url: string): Promise<Response> => {
 // List of cryptocurrencies we want to track
 const CRYPTO_IDS = [
   'bitcoin',
+  'wrapped-bitcoin',
+  'coinbase-wrapped-btc',
   'ethereum',
   'tether',
   'binancecoin',
@@ -40,6 +42,8 @@ const CRYPTO_IDS = [
 // Mapping from CoinGecko IDs to our symbol format
 const ID_TO_SYMBOL: Record<string, string> = {
   'bitcoin': 'BTC',
+  'wrapped-bitcoin': 'WBTC',
+  'coinbase-wrapped-btc': 'CBBTC',
   'ethereum': 'ETH',
   'tether': 'USDT',
   'binancecoin': 'BNB',
