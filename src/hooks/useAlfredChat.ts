@@ -2,6 +2,8 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { getAlfredPageContext } from "@/config/alfredPages";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
+import { streamClaude } from "@/services/alfred/claudeService";
+import { getAiEngine } from "@/services/alfred/aiEngine";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
