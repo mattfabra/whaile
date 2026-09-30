@@ -2133,8 +2133,7 @@ async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
 // ============= Motor Claude (Anthropic) =============
 // Converte o stream da Anthropic para o formato SSE estilo OpenAI
 // (choices[0].delta.content), para que o pipeline existente continue igual.
-// Lança erro se a Anthropic falhar ou não emitir o primeiro token a tempo,
-// permitindo fallback para o gateway antigo.
+// Claude é o único motor: se a Anthropic falhar, a requisição falha (sem fallback).
 async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
@@ -2160,28 +2159,18 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
   };
   if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
 
-  const ctrl = new AbortController();
-  const firstTokenTimer = setTimeout(() => ctrl.abort(), 12000);
-  let res: Response;
-  try {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model,
-        max_tokens: 4096,
-        system: systemParts.join("\n\n"),
-        messages: conv,
-        stream: true,
-      }),
-      signal: ctrl.signal,
-    });
-  } catch (e) {
-    clearTimeout(firstTokenTimer);
-    throw e;
-  }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model,
+      max_tokens: 4096,
+      system: systemParts.join("\n\n"),
+      messages: conv,
+      stream: true,
+    }),
+  });
   if (!res.ok || !res.body) {
-    clearTimeout(firstTokenTimer);
     const detail = await res.text().catch(() => "");
     throw new Error(`Anthropic ${res.status}: ${detail.slice(0, 200)}`);
   }
