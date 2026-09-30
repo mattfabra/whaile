@@ -57,8 +57,8 @@ export const PortfolioSummary = () => {
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
     extraPositionsUsd,
-    assetsReady: isConnected ? balancesReady && pricesReady : true,
-    extraPositionsReady: positionsReady,
+    assetsReady: isConnected ? balancesReady : true,
+    extraPositionsReady: true,
   });
 
   // Real historical data from snapshots (7 / 30 / 90 dias)
@@ -90,7 +90,7 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   });
 
-  const isLoading = isLoadingChart || isLoadingOnchain || (isConnected && (!balancesReady || !pricesReady)) || !positionsReady;
+  const isLoading = isLoadingChart || (isConnected && !balancesReady);
 
   return (
     <div>

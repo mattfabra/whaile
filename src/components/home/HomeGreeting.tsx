@@ -41,8 +41,10 @@ export const HomeGreeting: React.FC = () => {
     useOnchainOnly: isConnected,
     extraPositionsUsd,
     extraPositionsPrevUsd,
-    assetsReady: isConnected ? balancesReady && pricesReady : true,
-    extraPositionsReady: positionsReady,
+    assetsReady: isConnected ? balancesReady : true,
+    // Mostra o saldo líquido assim que estiver disponível; as posições são
+    // incorporadas incrementalmente quando cada leitura terminar.
+    extraPositionsReady: true,
   });
 
   const name = profile?.display_name || profile?.username || "Investidor";
