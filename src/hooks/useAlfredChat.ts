@@ -2,8 +2,6 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { getAlfredPageContext } from "@/config/alfredPages";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
-import { streamClaude } from "@/services/alfred/claudeService";
-import { getAiEngine } from "@/services/alfred/aiEngine";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
@@ -249,8 +247,6 @@ export interface ConfirmationData {
   /** Unique id assigned when the proposal is created — used to remount the modal */
   id?: string;
   type: "confirmation_required" | "conditional_order" | "cancel_order";
-  /** Motor Claude (teste): prévia apenas, nunca executa. */
-  dryRun?: boolean;
   operation?: string;
   orderType?: string;
   summary: string;
@@ -769,9 +765,7 @@ export function useAlfredChat() {
       });
 
       try {
-        // Motor experimental Claude: rota isolada, operações em dry-run.
-        const streamer = getAiEngine() === "claude" ? streamClaude : streamAlfred;
-        await streamer(
+        await streamAlfred(
           {
             message: text.trim(),
             walletAddress: resolvedAddress || undefined,
@@ -832,24 +826,7 @@ export function useAlfredChat() {
             void persistMessage('assistant', displayText);
 
             if (confirmation) {
-              if (confirmation.dryRun) {
-                // Motor Claude (teste): mostra a prévia como mensagem e
-                // NUNCA abre o modal de execução.
-                const previewLines = [
-                  `🧪 Prévia (modo teste Claude) — nada foi executado:`,
-                  `• Operação: ${confirmation.operation}`,
-                  confirmation.summary ? `• ${confirmation.summary}` : null,
-                  confirmation.details
-                    ? `• Parâmetros: ${Object.entries(confirmation.details)
-                        .map(([k, v]) => `${k}=${v}`)
-                        .join(", ")}`
-                    : null,
-                ].filter(Boolean).join("\n");
-                setMessages((prev) => [
-                  ...prev,
-                  { id: crypto.randomUUID(), role: "assistant" as const, content: previewLines, timestamp: new Date(), isStreaming: false },
-                ]);
-              } else if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
+              if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
               } else if (confirmation.operation === "liquidez") {
                 const normalized = normalizeLiquidityConfirmation(confirmation, text.trim());
