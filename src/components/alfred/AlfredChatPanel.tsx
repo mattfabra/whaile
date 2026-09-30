@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
+import { Send, X, Mic, Square, Volume2, Loader2, AudioLines, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getAiEngine, setAiEngine, AI_ENGINE_EVENT, type AiEngine } from "@/services/alfred/aiEngine";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useAlfredChat } from "@/hooks/useAlfredChat";
@@ -64,8 +65,26 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const [inputValue, setInputValue] = useState("");
+  const [aiEngine, setAiEngineState] = useState<AiEngine>(() => getAiEngine());
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => setAiEngineState((e as CustomEvent).detail?.engine ?? getAiEngine());
+    window.addEventListener(AI_ENGINE_EVENT, handler as EventListener);
+    return () => window.removeEventListener(AI_ENGINE_EVENT, handler as EventListener);
+  }, []);
+
+  const toggleAiEngine = () => {
+    const next: AiEngine = aiEngine === "claude" ? "openai" : "claude";
+    setAiEngine(next);
+    setAiEngineState(next);
+    toast(
+      next === "claude"
+        ? "Motor Claude ativado (teste): operações viram só prévia, nada é executado."
+        : "Motor padrão ativado."
+    );
+  };
 
   const {
     messages,
