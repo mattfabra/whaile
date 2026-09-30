@@ -2,6 +2,17 @@
 import { CryptoPrice } from './types';
 
 const COINGECKO_API_URL = 'https://api.coingecko.com/api/v3';
+const PRICE_FETCH_TIMEOUT_MS = 6_000;
+
+const fetchWithTimeout = async (url: string): Promise<Response> => {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), PRICE_FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+};
 
 // List of cryptocurrencies we want to track
 const CRYPTO_IDS = [
@@ -53,7 +64,7 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
   try {
     // Fetch prices with additional data
     const url = `${COINGECKO_API_URL}/coins/markets?vs_currency=usd&ids=${CRYPTO_IDS.join(',')}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h`;
-    const response = await fetch(url);
+    const response = await fetchWithTimeout(url);
     
     if (!response.ok) {
       console.error('CoinGecko API error:', response.status);
@@ -85,7 +96,7 @@ const fetchJupiterFallbackPrices = async (): Promise<CryptoPrice[]> => {
     const { SOLANA_KNOWN_TOKENS } = await import('@/config/knownTokens');
     const tokens = SOLANA_KNOWN_TOKENS.filter((t: any) => t.address).slice(0, 50);
     const ids = tokens.map((t: any) => t.address).join(',');
-    const res = await fetch(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
+    const res = await fetchWithTimeout(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
     if (!res.ok) return [];
     const data = await res.json();
     const out: CryptoPrice[] = [];

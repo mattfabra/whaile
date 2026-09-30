@@ -111,7 +111,6 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     let totalValue = 0;
     let totalAvailableValue = 0;
     let previousTotalValue = 0;
-    let missingPrice = false;
 
     const nonZeroAssets = assets.filter(asset => asset.amount > 0);
 
@@ -120,8 +119,8 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       const currentPrice = getRealPrice(asset.symbol);
 
       if (currentPrice === undefined) {
-        // Real price still loading for this asset mark not ready and skip.
-        missingPrice = true;
+        // Uma moeda sem cotação não pode prender todo o saldo. Ela continua
+        // visível com a quantidade real e entra no total assim que for cotada.
         return;
       }
 
@@ -142,7 +141,6 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
         const currentPrice = getRealPrice(position.asset);
         if (currentPrice === undefined) {
-          missingPrice = true;
           return;
         }
         totalValue += position.amount * currentPrice;
@@ -160,7 +158,6 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
         const currentPrice = getRealPrice(position.asset);
         if (currentPrice === undefined) {
-          missingPrice = true;
           return;
         }
         const currentInterest = calculateAccumulatedInterest(position);
@@ -172,11 +169,6 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
           previousTotalValue += totalPositionAmount * previousPrice;
         }
       });
-    }
-
-    if (missingPrice) {
-      if (!hasExisting) setIsReady(false);
-      return;
     }
 
     const finalTotal = totalValue + (extraPositionsUsd || 0);

@@ -21,10 +21,10 @@ const formatBRL = (v: number) =>
 export const HomeGreeting: React.FC = () => {
   const { profile } = useAuth();
   const { isConnected } = useUnifiedWallet();
-  const { assets: onchainAssets, pricesReady, balancesReady } = useOnchainAssets();
+  const { assets: onchainAssets, balancesReady } = useOnchainAssets();
   const { assets: localAssets } = useWallet();
   const { rate: brlRate } = useUsdBrlRate();
-  const { summary, isReady: positionsReady } = usePositionsSnapshot();
+  const { summary } = usePositionsSnapshot();
 
   const extraPositionsUsd =
     (summary?.stakingCurrentUsd || 0) +
@@ -41,8 +41,10 @@ export const HomeGreeting: React.FC = () => {
     useOnchainOnly: isConnected,
     extraPositionsUsd,
     extraPositionsPrevUsd,
-    assetsReady: isConnected ? balancesReady && pricesReady : true,
-    extraPositionsReady: positionsReady,
+    assetsReady: isConnected ? balancesReady : true,
+    // Mostra o saldo líquido assim que estiver disponível; as posições são
+    // incorporadas incrementalmente quando cada leitura terminar.
+    extraPositionsReady: true,
   });
 
   const name = profile?.display_name || profile?.username || "Investidor";

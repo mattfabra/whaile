@@ -6,6 +6,7 @@ import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { withTimeout } from '@/utils/asyncTimeout';
 import { toast } from 'sonner';
 
 type WalletType = 'whaile' | 'external' | null;
@@ -72,26 +73,6 @@ const parseRawTokenAmount = (rawAmount: string, decimals: number): number => {
   return Number(fraction ? `${whole}.${fraction}` : whole);
 };
 
-const resolveTrustedDecimals = async (connection: Connection, mint: string, fallbackDecimals?: number): Promise<number> => {
-  const knownToken = SOLANA_KNOWN_TOKENS.find(token => token.address === mint);
-  if (knownToken) return knownToken.decimals;
-
-  const cachedToken = resolveToken(mint);
-  if (cachedToken.name !== 'Unknown Token' && Number.isFinite(cachedToken.decimals)) {
-    return cachedToken.decimals;
-  }
-
-  try {
-    const mintInfo = await connection.getParsedAccountInfo(new PublicKey(mint));
-    const parsedDecimals = Number((mintInfo.value?.data as any)?.parsed?.info?.decimals);
-    if (Number.isFinite(parsedDecimals)) return parsedDecimals;
-  } catch (error) {
-    console.warn('[UnifiedWallet] Failed to resolve mint decimals:', mint, error);
-  }
-
-  return Number.isFinite(fallbackDecimals) ? fallbackDecimals! : 9;
-};
-
 const parseTokenBalance = (tokenAmount: any, trustedDecimals?: number): { amount: number; decimals: number } => {
   const rpcDecimals = Number(tokenAmount?.decimals ?? NaN);
   const decimals = Number.isFinite(trustedDecimals) ? trustedDecimals! : Number.isFinite(rpcDecimals) ? rpcDecimals : 9;
@@ -147,12 +128,22 @@ const writeBalanceCache = (address: string, solBalance: number, tokens: TokenInf
 const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
   const connection = new Connection(rpcUrl, 'confirmed');
   const pubkey = new PublicKey(walletAddress);
-  const [lamports, ...accountGroups] = await Promise.all([
-    connection.getBalance(pubkey),
-    ...TOKEN_PROGRAM_IDS.map((programId) =>
-      connection.getParsedTokenAccountsByOwner(pubkey, { programId })
-    ),
+  const [balanceResult, accountResults] = await Promise.all([
+    Promise.allSettled([withTimeout(connection.getBalance(pubkey), 10_000, 'Saldo SOL')]),
+    Promise.allSettled(TOKEN_PROGRAM_IDS.map((programId) =>
+      withTimeout(connection.getParsedTokenAccountsByOwner(pubkey, { programId }), 10_000, 'Saldos de tokens')
+    )),
   ]);
+
+  const solResult = balanceResult[0];
+  const lamports = solResult?.status === 'fulfilled' ? solResult.value : 0;
+  const accountGroups = accountResults
+    .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof connection.getParsedTokenAccountsByOwner>>> => result.status === 'fulfilled')
+    .map((result) => result.value);
+
+  if (solResult?.status === 'rejected' && accountGroups.length === 0) {
+    throw new Error('RPC não respondeu à leitura de saldos.');
+  }
 
   const tokenMap = new Map<string, TokenInfo>();
   const parsedAccounts = accountGroups.flatMap((group) =>
@@ -161,22 +152,19 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
       .filter((info): info is { mint: string; tokenAmount: any } => Boolean(info?.mint))
   );
 
-  const decimalsEntries = await Promise.all(
-    Array.from(new Set(parsedAccounts.map((info) => info.mint))).map(async (mint) => {
-      const fallbackDecimals = Number(parsedAccounts.find((info) => info.mint === mint)?.tokenAmount?.decimals ?? 9);
-      return [mint, await resolveTrustedDecimals(connection, mint, fallbackDecimals)] as const;
-    })
-  );
-  const mintDecimals = new Map<string, number>(decimalsEntries);
-
   for (const parsedInfo of parsedAccounts) {
       const mint = parsedInfo.mint;
-      const trustedDecimals = mintDecimals.get(mint);
+      // A resposta parsed do próprio token account já traz os decimals do mint.
+      // Evita uma chamada RPC adicional por moeda, que antes podia prender a
+      // carteira inteira quando apenas uma dessas chamadas não respondia.
+      const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
+      const cached = resolveToken(mint);
+      const rpcDecimals = Number(parsedInfo?.tokenAmount?.decimals ?? 9);
+      const trustedDecimals = knownToken?.decimals ??
+        (cached.name !== 'Unknown Token' && Number.isFinite(cached.decimals) ? cached.decimals : rpcDecimals);
       const { amount, decimals } = parseTokenBalance(parsedInfo?.tokenAmount, trustedDecimals);
       if (!Number.isFinite(amount) || amount <= 0) continue;
 
-      const cached = resolveToken(mint);
-      const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
       const existing = tokenMap.get(mint);
 
       tokenMap.set(mint, {
@@ -481,17 +469,15 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       return applied;
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
-      // Se a rede não responde duas vezes seguidas, liberamos a tela com um
-      // aviso. Antes disso o site ficava girando para sempre, sem explicação.
+      // Libera a tela já na primeira falha. O último saldo em cache permanece
+      // visível e a atualização automática tenta novamente em segundo plano.
       balanceFailures.current += 1;
-      if (balanceFailures.current >= 2) {
-        setLastFetchedBalanceAddress(activeAddress);
-        if (!balanceWarned.current) {
-          balanceWarned.current = true;
-          toast.error('Não conseguimos ler seus saldos agora', {
-            description: 'A conexão com a rede está indisponível. Os valores podem aparecer desatualizados até normalizar.',
-          });
-        }
+      setLastFetchedBalanceAddress(activeAddress);
+      if (!balanceWarned.current) {
+        balanceWarned.current = true;
+        toast.error('Não conseguimos atualizar seus saldos agora', {
+          description: 'Mostrando o último valor disponível enquanto a rede normaliza.',
+        });
       }
       return null;
     } finally {

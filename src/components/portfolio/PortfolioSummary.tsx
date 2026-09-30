@@ -25,13 +25,12 @@ export const PortfolioSummary = () => {
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
-    pricesReady,
     balancesReady,
     lastUpdated,
     refresh: refreshOnchain 
   } = useOnchainAssets();
   const { transactions } = useTransactionHistory();
-  const { summary, isReady: positionsReady } = usePositionsSnapshot();
+  const { summary } = usePositionsSnapshot();
 
   // REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
@@ -57,8 +56,8 @@ export const PortfolioSummary = () => {
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
     extraPositionsUsd,
-    assetsReady: isConnected ? balancesReady && pricesReady : true,
-    extraPositionsReady: positionsReady,
+    assetsReady: isConnected ? balancesReady : true,
+    extraPositionsReady: true,
   });
 
   // Real historical data from snapshots (7 / 30 / 90 dias)
@@ -90,7 +89,7 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   });
 
-  const isLoading = isLoadingChart || isLoadingOnchain || (isConnected && (!balancesReady || !pricesReady)) || !positionsReady;
+  const isLoading = isLoadingChart || (isConnected && !balancesReady);
 
   return (
     <div>
