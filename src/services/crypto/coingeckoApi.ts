@@ -77,7 +77,7 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
     
     const data = await response.json();
     
-    return data.map((coin: any) => ({
+    const cg: CryptoPrice[] = data.map((coin: any) => ({
       symbol: ID_TO_SYMBOL[coin.id] || coin.symbol.toUpperCase(),
       name: coin.name,
       price: coin.current_price,
@@ -87,6 +87,11 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
       lastUpdated: new Date().toISOString(),
       image: coin.image, // Add the image URL from the API response
     }));
+    // A CoinGecko não cobre os tokens da Solana (JUP, BONK, ações...):
+    // completa com a Jupiter apenas os símbolos que faltaram.
+    const have = new Set(cg.map(p => p.symbol.toUpperCase()));
+    const jup = await fetchJupiterFallbackPrices();
+    return [...cg, ...jup.filter(p => !have.has(p.symbol.toUpperCase()))];
   } catch (error) {
     console.warn('CoinGecko indisponível, usando cotação Jupiter:', error);
     return fetchJupiterFallbackPrices();
