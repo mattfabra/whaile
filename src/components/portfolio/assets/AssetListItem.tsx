@@ -6,7 +6,6 @@ import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
 import { MoneyDisplay } from "@/components/common/MoneyDisplay";
 import { Lock } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface AssetListItemProps {
   asset: Asset;
@@ -49,8 +48,13 @@ export const AssetListItem = ({
               symbol={asset.symbol}
               maxDecimals={6}
             />
-            {lockedAmount > 0 && <Lock className="ml-1 h-3 w-3 shrink-0 text-warning" aria-label="Há saldo em garantia" />}
           </div>
+          {lockedAmount > 0 && (
+            <span className="flex items-center gap-1 text-xs text-warning">
+              <Lock className="h-3 w-3 shrink-0" />
+              <CryptoBalanceDisplay value={lockedAmount} symbol={asset.symbol} maxDecimals={4} /> em garantia
+            </span>
+          )}
         </div>
       </div>
       <div className="min-w-0 shrink-0 text-right tabular-nums">
