@@ -24,11 +24,6 @@ export const PortfolioChartSection = ({
   onPeriodChange,
 }: PortfolioChartSectionProps) => (
   <div className="mt-3">
-    {!isLoading && data.length === 1 && (
-      <p className="text-xs text-muted-foreground text-center mb-2">
-        Seu histórico começou hoje. Volte amanhã para ver a evolução.
-      </p>
-    )}
     <div className="h-[250px] w-full lg:h-[290px]">
       {isLoading && data.length === 0 ? (
         <PortfolioChartSpinner />

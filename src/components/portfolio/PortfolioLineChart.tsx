@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { useMemo, useState, type PointerEvent } from "react";
 import { curveMonotoneX, line } from "d3-shape";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -21,7 +21,6 @@ const BOTTOM = 174;
 
 export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps) => {
   const { rate } = useUsdBrlRate();
-  const pathRef = useRef<SVGPathElement>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number; value: number; timestamp: number } | null>(null);
 
   const chart = useMemo(() => {
@@ -63,29 +62,14 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width) return;
     const x = Math.max(0, Math.min(WIDTH, ((event.clientX - rect.left) / rect.width) * WIDTH));
-    const exactIndex = (x / WIDTH) * (chart.points.length - 1);
-    const leftIndex = Math.min(chart.points.length - 2, Math.floor(exactIndex));
-    const fraction = exactIndex - leftIndex;
-    const left = chart.points[leftIndex];
-    const right = chart.points[leftIndex + 1];
-    const path = pathRef.current;
-    let y = left.y + (right.y - left.y) * fraction;
-    if (path) {
-      let start = 0;
-      let end = path.getTotalLength();
-      for (let i = 0; i < 15; i++) {
-        const mid = (start + end) / 2;
-        const point = path.getPointAtLength(mid);
-        if (point.x < x) start = mid;
-        else end = mid;
-      }
-      y = path.getPointAtLength((start + end) / 2).y;
-    }
+    // Snap to a recorded sample: never present a value between snapshots as fact.
+    const index = Math.min(chart.points.length - 1, Math.round((x / WIDTH) * (chart.points.length - 1)));
+    const point = chart.points[index];
     setCursor({
-      x,
-      y,
-      value: left.value + (right.value - left.value) * fraction,
-      timestamp: left.timestamp + (right.timestamp - left.timestamp) * fraction,
+      x: point.x,
+      y: point.y,
+      value: point.value,
+      timestamp: point.timestamp,
     });
   };
 
@@ -97,12 +81,21 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     <div className="relative h-full w-full select-none" aria-label="Histórico real da carteira; toque ou mova o mouse para consultar valores">
       {cursor && (
         <div className="pointer-events-none absolute left-2 top-0 z-10 flex items-baseline gap-2" aria-live="off">
-          <AnimateNumber
-            value={cursor.value * (rate || 0)}
-            locale="pt-BR"
-            format={{ style: "currency", currency: "BRL", maximumFractionDigits: 2 }}
-            className="text-base font-bold text-foreground"
-          />
+          {rate ? (
+            <AnimateNumber
+              value={cursor.value * rate}
+              locale="pt-BR"
+              format={{ style: "currency", currency: "BRL", maximumFractionDigits: 2 }}
+              className="text-base font-bold text-foreground"
+            />
+          ) : (
+            <AnimateNumber
+              value={cursor.value}
+              locale="pt-BR"
+              format={{ style: "currency", currency: "USD", maximumFractionDigits: 2 }}
+              className="text-base font-bold text-foreground"
+            />
+          )}
           <span className="text-xs text-muted-foreground">{date}</span>
         </div>
       )}
@@ -131,7 +124,6 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         </defs>
         <path d={chart.path || ""} fill="none" stroke="hsl(var(--muted))" strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
         <path
-          ref={pathRef}
           d={chart.path || ""}
           fill="none"
           stroke="hsl(var(--portfolio-chart-up))"
