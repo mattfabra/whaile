@@ -2133,8 +2133,7 @@ async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
 // ============= Motor Claude (Anthropic) =============
 // Converte o stream da Anthropic para o formato SSE estilo OpenAI
 // (choices[0].delta.content), para que o pipeline existente continue igual.
-// Lança erro se a Anthropic falhar ou não emitir o primeiro token a tempo,
-// permitindo fallback para o gateway antigo.
+// Claude é o único motor: se a Anthropic falhar, a requisição falha (sem fallback).
 async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
@@ -2160,28 +2159,18 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
   };
   if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
 
-  const ctrl = new AbortController();
-  const firstTokenTimer = setTimeout(() => ctrl.abort(), 12000);
-  let res: Response;
-  try {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model,
-        max_tokens: 4096,
-        system: systemParts.join("\n\n"),
-        messages: conv,
-        stream: true,
-      }),
-      signal: ctrl.signal,
-    });
-  } catch (e) {
-    clearTimeout(firstTokenTimer);
-    throw e;
-  }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model,
+      max_tokens: 4096,
+      system: systemParts.join("\n\n"),
+      messages: conv,
+      stream: true,
+    }),
+  });
   if (!res.ok || !res.body) {
-    clearTimeout(firstTokenTimer);
     const detail = await res.text().catch(() => "");
     throw new Error(`Anthropic ${res.status}: ${detail.slice(0, 200)}`);
   }
@@ -2218,12 +2207,8 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
     }
   };
 
-  // Aguarda o primeiro token antes de assumir a resposta (fallback seguro).
-  try {
-    while (!pending.length && !finished) await pump();
-  } finally {
-    clearTimeout(firstTokenTimer);
-  }
+  // Aguarda o primeiro token antes de assumir a resposta.
+  while (!pending.length && !finished) await pump();
   if (!pending.length) throw new Error("Anthropic sem conteúdo");
 
   const chunk = (t: string) =>
@@ -2286,9 +2271,8 @@ serve(async (req: Request) => {
 
     const isWhatsApp = channel === "whatsapp";
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {
+    if (!Deno.env.get("ANTHROPIC_API_KEY")) {
+      return new Response(JSON.stringify({ error: "ANTHROPIC_API_KEY not configured" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -2527,62 +2511,20 @@ serve(async (req: Request) => {
       historyMessages: messages.length - 2,
     }));
 
-    // Motor principal: Claude (Anthropic). Fallback automático para o
-    // Lovable AI Gateway em falha/timeout. Kill-switch: ALFRED_ENGINE=openai.
-    const callGateway = async (): Promise<Response> => {
-      const aiController = new AbortController();
-      const aiTimeout = setTimeout(() => aiController.abort(), 25000);
-      try {
-        return await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "openai/gpt-6-astra",
-            messages,
-            stream: true,
-            reasoning_effort: "low",
-          }),
-          signal: aiController.signal,
-        });
-      } finally {
-        clearTimeout(aiTimeout);
-      }
-    };
-
-    let engineUsed = "lovable-ai-gateway";
-    let modelUsed = "openai/gpt-6-astra";
-    let aiResponse: Response | null = null;
-
-    const engine = (Deno.env.get("ALFRED_ENGINE") || "claude").toLowerCase();
-    if (engine !== "openai" && Deno.env.get("ANTHROPIC_API_KEY")) {
-      const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
-      try {
-        aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
-        engineUsed = "anthropic";
-        modelUsed = claudeModel;
-      } catch (e) {
-        console.error("[alfred-chat] Claude falhou, usando fallback:", (e as Error).message);
-        aiResponse = null;
-      }
+    // Motor único: Claude (Anthropic). Sem fallback para o gateway antigo.
+    const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
+    let aiResponse: Response;
+    try {
+      aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
+    } catch (e) {
+      console.error("[alfred-chat] Claude falhou:", (e as Error).message);
+      return new Response(
+        JSON.stringify({ error: "O Whaile está temporariamente indisponível. Tente novamente em alguns segundos." }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
-
-    if (!aiResponse) {
-      try {
-        aiResponse = await callGateway();
-      } catch (e) {
-        if ((e as Error).name === "AbortError") {
-          console.error("AI Gateway timeout after 25s");
-          return new Response(
-            JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
-            { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-        throw e;
-      }
-    }
+    const engineUsed = "anthropic";
+    const modelUsed = claudeModel;
 
     if (!aiResponse.ok) {
       const errText = await aiResponse.text();
