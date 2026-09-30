@@ -183,16 +183,19 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
       {!isFloating && isExpanded && (
-        <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
-          <div className="flex min-w-0 items-center gap-2">
-            <WhaileAvatar size={72} busy={isLoading} activityKey={inputValue} />
-            <span className="text-base font-semibold leading-tight text-foreground">
-              Whaile, seu co-piloto financeiro
-            </span>
+        <div className="mb-2 border-b border-border pb-2">
+          <p className="mb-1 text-center text-xs leading-snug text-muted-foreground">O Whaile é uma IA e pode cometer erros. Confira as respostas e os valores antes de confirmar.</p>
+          <div className="flex items-center justify-between">
+            <div className="flex min-w-0 items-center gap-2">
+              <WhaileAvatar size={72} busy={isLoading} activityKey={inputValue} />
+              <span className="text-base font-semibold leading-tight text-foreground">
+                Whaile, seu co-piloto financeiro
+              </span>
+            </div>
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
+              <X className="h-4 w-4" />
+            </Button>
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
-            <X className="h-4 w-4" />
-          </Button>
         </div>
       )}
 
