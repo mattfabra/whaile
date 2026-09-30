@@ -31,7 +31,13 @@ const APY_FALLBACK: LiveApyRates = {
 };
 const APY_TTL_MS = 5 * 60 * 1000;
 const _apy = globalThis as unknown as { __alfredApy?: { at: number; rates: LiveApyRates } };
-async function getLiveApyRates(): Promise<LiveApyRates> {
+let _apyInflight: Promise<LiveApyRates> | null = null;
+function getLiveApyRates(): Promise<LiveApyRates> {
+  if (_apy.__alfredApy && Date.now() - _apy.__alfredApy.at < APY_TTL_MS) return Promise.resolve(_apy.__alfredApy.rates);
+  if (!_apyInflight) _apyInflight = fetchLiveApyRates().finally(() => { _apyInflight = null; });
+  return _apyInflight;
+}
+async function fetchLiveApyRates(): Promise<LiveApyRates> {
   const now = Date.now();
   if (_apy.__alfredApy && now - _apy.__alfredApy.at < APY_TTL_MS) return _apy.__alfredApy.rates;
   try {
