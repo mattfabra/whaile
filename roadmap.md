@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Reforçar conferência de contas em BRL/USD/USDC no Whaile e mostrar aviso de IA acima do título do chat
+
 - [x] Redesenhar Portfólio Pessoal e gráfico da Home com referência Phantom, em iPhone e computador, sem alterar dados ou operações
 - [x] Impedir carregamento infinito do saldo total e dos tokens quando RPC, cotação ou posição auxiliar falhar
 - [x] Fixar as pills do cabeçalho em uma linha rolável e remover o subtítulo

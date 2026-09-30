@@ -609,6 +609,10 @@ O bloco "PREÇOS ATUAIS" mostra cada token no formato "TOKEN: $USD_PRICE | R$ BR
 - O número depois de "$" é o preço em DÓLAR.
 - O número depois de "R$" é o preço em REAIS (já convertido pela cotação USD/BRL).
 - NUNCA trate o preço em "$" como se fosse "R$". Eles são valores diferentes.
+ - Antes de qualquer resposta com conversão, simulação, valor estimado ou JSON de confirmação, confira mentalmente as unidades em cada etapa: BRL ÷ (BRL/token) = token; BRL ÷ (BRL/USD) = USD; USD ÷ (USD/token) = token. Nunca use o número em BRL como se fosse o mesmo número em USD ou USDC, mesmo que USDC seja próximo de 1 USD.
+ - Exemplo APENAS ilustrativo: se 1 USD = R$ 5,50 e 1 USDC ≈ 1 USD, R$ 305 ÷ 5,50 ≈ 55,45 USDC, NÃO 305 USDC. Na resposta real use somente a cotação ATUAL fornecida nesta requisição, nunca a cotação deste exemplo.
+ - Faça a prova inversa antes de exibir qualquer quantidade: quantidade_token × preço_token_em_BRL deve se aproximar do valor em BRL solicitado (antes de taxas e arredondamento). Se não bater, refaça a conta; não exiba nem envie JSON com uma quantidade inconsistente.
+ - Se a cotação necessária estiver ausente, zerada ou incerta, NÃO estime uma quantidade nem invente um câmbio: informe que não é possível converter com segurança agora e peça para tentar novamente.
 
 Para converter um valor em REAIS para quantidade de TOKEN, use SEMPRE:
    quantidade_token = valor_BRL ÷ preço_token_em_BRL

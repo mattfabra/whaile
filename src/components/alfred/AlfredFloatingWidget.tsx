@@ -53,14 +53,16 @@ export const AlfredFloatingWidget: React.FC = () => {
           role="dialog"
           aria-label="Chat da Whaile"
         >
-          <div className="flex min-h-28 items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <WhaileAvatar size={56} />
-              <span className="text-sm font-semibold leading-tight text-foreground">
-                Whaile, seu co-piloto financeiro
-              </span>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
+          <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-2">
+            <p className="mb-1 text-center text-xs leading-snug text-muted-foreground">O Whaile é uma IA e pode cometer erros. Confira as respostas e os valores antes de confirmar.</p>
+            <div className="flex min-w-0 items-center justify-between">
+              <div className="flex min-w-0 items-center gap-2">
+                <WhaileAvatar size={56} />
+                <span className="text-sm font-semibold leading-tight text-foreground">
+                  Whaile, seu co-piloto financeiro
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
               <Button
                 variant="ghost"
                 size="icon"
@@ -79,6 +81,7 @@ export const AlfredFloatingWidget: React.FC = () => {
               >
                 <X className="h-4 w-4" />
               </Button>
+              </div>
             </div>
           </div>
 
