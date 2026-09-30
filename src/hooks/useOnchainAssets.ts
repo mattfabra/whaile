@@ -185,7 +185,10 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
   const tokenAssets = useMemo(() => assets.filter(a => !a.isNative), [assets]);
 
   const getAssetBalance = useCallback((symbol: string): number => {
-    const asset = assets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
+    const s = symbol.toUpperCase();
+    // BTC e WBTC são o mesmo contrato (Portal) na Solana.
+    const aliases = s === 'BTC' || s === 'WBTC' ? ['BTC', 'WBTC'] : [s];
+    const asset = assets.find(a => aliases.includes(a.symbol.toUpperCase()));
     return asset?.amount || 0;
   }, [assets]);
 

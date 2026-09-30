@@ -92,9 +92,11 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     decimals: 8,
   },
   {
+    // Mesmo contrato usado em Comprar Tokens e na Liquidez Bitcoin.
+    // Símbolo 'BTC' mantém a identidade que o resto do app já usa.
     address: '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh',
-    symbol: 'WBTC',
-    name: 'Wrapped BTC (Portal)',
+    symbol: 'BTC',
+    name: 'Bitcoin',
     decimals: 8,
   },
   {
