@@ -270,7 +270,15 @@ function toolToConfirmationJson(name: string, input: Record<string, unknown>): R
         message: "Confira o endereço com cuidado 👆",
       };
     case "withdraw_funds":
-      return { type: "withdraw_funds", dryRun: true, token: input.token };
+      // Mantido como confirmation_required para o frontend nunca disparar o
+      // fluxo real de saque (ele reage ao tipo "withdraw_funds" solto).
+      return {
+        ...base,
+        operation: "withdraw_funds",
+        summary: `Sacar em reais a partir de ${input.token}`,
+        details: { token: input.token },
+        message: "No modo teste, a tela de saque não é aberta.",
+      };
     default:
       return null;
   }

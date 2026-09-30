@@ -249,6 +249,8 @@ export interface ConfirmationData {
   /** Unique id assigned when the proposal is created — used to remount the modal */
   id?: string;
   type: "confirmation_required" | "conditional_order" | "cancel_order";
+  /** Motor Claude (teste): prévia apenas, nunca executa. */
+  dryRun?: boolean;
   operation?: string;
   orderType?: string;
   summary: string;
@@ -845,7 +847,7 @@ export function useAlfredChat() {
                 ].filter(Boolean).join("\n");
                 setMessages((prev) => [
                   ...prev,
-                  { id: crypto.randomUUID(), role: "assistant" as const, content: previewLines, isStreaming: false },
+                  { id: crypto.randomUUID(), role: "assistant" as const, content: previewLines, timestamp: new Date(), isStreaming: false },
                 ]);
               } else if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
