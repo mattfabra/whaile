@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
+import { Send, X, Mic, Square, Volume2, Loader2, AudioLines, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getAiEngine, setAiEngine, AI_ENGINE_EVENT, type AiEngine } from "@/services/alfred/aiEngine";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useAlfredChat } from "@/hooks/useAlfredChat";
@@ -64,8 +65,26 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const [inputValue, setInputValue] = useState("");
+  const [aiEngine, setAiEngineState] = useState<AiEngine>(() => getAiEngine());
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => setAiEngineState((e as CustomEvent).detail?.engine ?? getAiEngine());
+    window.addEventListener(AI_ENGINE_EVENT, handler as EventListener);
+    return () => window.removeEventListener(AI_ENGINE_EVENT, handler as EventListener);
+  }, []);
+
+  const toggleAiEngine = () => {
+    const next: AiEngine = aiEngine === "claude" ? "openai" : "claude";
+    setAiEngine(next);
+    setAiEngineState(next);
+    toast(
+      next === "claude"
+        ? "Motor Claude ativado (teste): operações viram só prévia, nada é executado."
+        : "Motor padrão ativado."
+    );
+  };
 
   const {
     messages,
@@ -189,6 +208,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             <span className="text-base font-semibold leading-tight text-foreground">
               Whaile, seu co-piloto financeiro
             </span>
+            {aiEngine === "claude" && (
+              <span className="shrink-0 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                Claude · teste
+              </span>
+            )}
           </div>
           <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
             <X className="h-4 w-4" />
@@ -284,10 +308,20 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               : "Fale com o Whaile..."
           }
           rows={3}
-          className="min-h-[96px] max-h-40 resize-none border-0 bg-transparent pb-12 pr-32 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+          className="min-h-[96px] max-h-40 resize-none border-0 bg-transparent pb-12 pr-40 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
           disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
         />
         <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+          <Button
+            size="icon"
+            variant="ghost"
+            className={cn("h-8 w-8 shrink-0", aiEngine === "claude" && "text-primary bg-primary/10")}
+            onClick={toggleAiEngine}
+            aria-label={aiEngine === "claude" ? "Voltar ao motor padrão" : "Testar motor Claude (operações só em prévia)"}
+            title={aiEngine === "claude" ? "Claude ativo (teste) — tocar para voltar ao padrão" : "Testar motor Claude (dry-run)"}
+          >
+            <FlaskConical className="h-4 w-4" />
+          </Button>
           <Button size="icon" variant={voiceInput.isRecording ? "destructive" : "ghost"} className="h-8 w-8 shrink-0" onClick={handleMicClick} disabled={isLoading || privyLoading || voiceInput.isTranscribing} aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Whaile"}>
             {voiceInput.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : voiceInput.isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </Button>
