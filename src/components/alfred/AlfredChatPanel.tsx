@@ -308,7 +308,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               : "Fale com o Whaile..."
           }
           rows={3}
-          className="min-h-[96px] max-h-40 resize-none border-0 bg-transparent pb-12 pr-32 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+          className="min-h-[96px] max-h-40 resize-none border-0 bg-transparent pb-12 pr-40 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
           disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
         />
         <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
