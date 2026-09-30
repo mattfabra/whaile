@@ -2129,6 +2129,124 @@ async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
 
 // --- Main handler ---
 
+
+// ============= Motor Claude (Anthropic) =============
+// Converte o stream da Anthropic para o formato SSE estilo OpenAI
+// (choices[0].delta.content), para que o pipeline existente continue igual.
+// Lança erro se a Anthropic falhar ou não emitir o primeiro token a tempo,
+// permitindo fallback para o gateway antigo.
+async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise<Response> {
+  const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
+  const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
+  const systemParts: string[] = [];
+  const conv: { role: "user" | "assistant"; content: string }[] = [];
+  for (const m of messages) {
+    const content = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
+    if (!content.trim()) continue;
+    if (m.role === "system") { systemParts.push(content); continue; }
+    const role = m.role === "assistant" ? "assistant" : "user";
+    const last = conv[conv.length - 1];
+    if (last && last.role === role) last.content += "\n\n" + content;
+    else conv.push({ role, content });
+  }
+  while (conv.length && conv[0].role !== "user") conv.shift();
+  if (!conv.length) conv.push({ role: "user", content: "Olá" });
+  if (conv[conv.length - 1].role !== "user") conv.push({ role: "user", content: "Continue." });
+
+  const headers: Record<string, string> = {
+    "x-api-key": apiKey,
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+  };
+  if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
+
+  const ctrl = new AbortController();
+  const firstTokenTimer = setTimeout(() => ctrl.abort(), 12000);
+  let res: Response;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        system: systemParts.join("\n\n"),
+        messages: conv,
+        stream: true,
+      }),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    clearTimeout(firstTokenTimer);
+    throw e;
+  }
+  if (!res.ok || !res.body) {
+    clearTimeout(firstTokenTimer);
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Anthropic ${res.status}: ${detail.slice(0, 200)}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buf = "";
+  const pending: string[] = [];
+  let finished = false;
+
+  const pump = async (): Promise<void> => {
+    const { done, value } = await reader.read();
+    if (done) { finished = true; return; }
+    buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n")) !== -1) {
+      let line = buf.slice(0, idx);
+      buf = buf.slice(idx + 1);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      if (!line.startsWith("data:")) continue;
+      try {
+        const ev = JSON.parse(line.slice(5).trim());
+        if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
+          pending.push(ev.delta.text);
+        } else if (ev.type === "error") {
+          throw new Error(`Anthropic stream error: ${ev.error?.message || "unknown"}`);
+        } else if (ev.type === "message_stop") {
+          finished = true;
+        }
+      } catch (e) {
+        if ((e as Error).message.startsWith("Anthropic")) throw e;
+      }
+    }
+  };
+
+  // Aguarda o primeiro token antes de assumir a resposta (fallback seguro).
+  try {
+    while (!pending.length && !finished) await pump();
+  } finally {
+    clearTimeout(firstTokenTimer);
+  }
+  if (!pending.length) throw new Error("Anthropic sem conteúdo");
+
+  const chunk = (t: string) =>
+    encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`);
+
+  const body = new ReadableStream({
+    async start(controller) {
+      try {
+        while (true) {
+          while (pending.length) controller.enqueue(chunk(pending.shift()!));
+          if (finished) break;
+          await pump();
+        }
+      } catch (e) {
+        console.error("[alfred-chat] Claude stream interrompido:", (e as Error).message);
+      }
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -2409,16 +2527,13 @@ serve(async (req: Request) => {
       historyMessages: messages.length - 2,
     }));
 
-    // Call Lovable AI Gateway with timeout
-    const aiController = new AbortController();
-    const aiTimeout = setTimeout(() => aiController.abort(), 25000); // 25s timeout
-
-
-    let aiResponse: Response;
-    try {
-      aiResponse = await fetch(
-        "https://ai.gateway.lovable.dev/v1/chat/completions",
-        {
+    // Motor principal: Claude (Anthropic). Fallback automático para o
+    // Lovable AI Gateway em falha/timeout. Kill-switch: ALFRED_ENGINE=openai.
+    const callGateway = async (): Promise<Response> => {
+      const aiController = new AbortController();
+      const aiTimeout = setTimeout(() => aiController.abort(), 25000);
+      try {
+        return await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${LOVABLE_API_KEY}`,
@@ -2428,25 +2543,46 @@ serve(async (req: Request) => {
             model: "openai/gpt-6-astra",
             messages,
             stream: true,
-            // Raciocínio leve: reduz bastante o tempo até a primeira palavra
-            // sem mudar nenhuma regra de operação.
             reasoning_effort: "low",
           }),
           signal: aiController.signal,
-        }
-      );
-    } catch (e) {
-      clearTimeout(aiTimeout);
-      if ((e as Error).name === "AbortError") {
-        console.error("AI Gateway timeout after 25s");
-        return new Response(
-          JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
-          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        });
+      } finally {
+        clearTimeout(aiTimeout);
       }
-      throw e;
+    };
+
+    let engineUsed = "lovable-ai-gateway";
+    let modelUsed = "openai/gpt-6-astra";
+    let aiResponse: Response | null = null;
+
+    const engine = (Deno.env.get("ALFRED_ENGINE") || "claude").toLowerCase();
+    if (engine !== "openai" && Deno.env.get("ANTHROPIC_API_KEY")) {
+      const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
+      try {
+        aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
+        engineUsed = "anthropic";
+        modelUsed = claudeModel;
+      } catch (e) {
+        console.error("[alfred-chat] Claude falhou, usando fallback:", (e as Error).message);
+        aiResponse = null;
+      }
     }
-    clearTimeout(aiTimeout);
+
+    if (!aiResponse) {
+      try {
+        aiResponse = await callGateway();
+      } catch (e) {
+        if ((e as Error).name === "AbortError") {
+          console.error("AI Gateway timeout after 25s");
+          return new Response(
+            JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
+            { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        throw e;
+      }
+    }
 
     if (!aiResponse.ok) {
       const errText = await aiResponse.text();
@@ -2476,7 +2612,7 @@ serve(async (req: Request) => {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
-        const reader = aiResponse.body!.getReader();
+        const reader = aiResponse!.body!.getReader();
         const decoder = new TextDecoder();
         let fullText = "";
         let textBuffer = "";
@@ -2547,8 +2683,8 @@ serve(async (req: Request) => {
           }
 
           console.log("[alfred-chat][perf] done", JSON.stringify({
-            model: "openai/gpt-6-astra",
-            provider: "lovable-ai-gateway",
+            model: modelUsed,
+            provider: engineUsed,
             contextMs: metrics.contextTotal,
             ttftMs: ttft,
             generationMs: ttft ? since() - ttft : null,
