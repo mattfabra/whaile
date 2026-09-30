@@ -17,6 +17,8 @@ const fetchWithTimeout = async (url: string): Promise<Response> => {
 // List of cryptocurrencies we want to track
 const CRYPTO_IDS = [
   'bitcoin',
+  'wrapped-bitcoin',
+  'coinbase-wrapped-btc',
   'ethereum',
   'tether',
   'binancecoin',
@@ -40,6 +42,8 @@ const CRYPTO_IDS = [
 // Mapping from CoinGecko IDs to our symbol format
 const ID_TO_SYMBOL: Record<string, string> = {
   'bitcoin': 'BTC',
+  'wrapped-bitcoin': 'WBTC',
+  'coinbase-wrapped-btc': 'CBBTC',
   'ethereum': 'ETH',
   'tether': 'USDT',
   'binancecoin': 'BNB',
@@ -73,7 +77,7 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
     
     const data = await response.json();
     
-    return data.map((coin: any) => ({
+    const cg: CryptoPrice[] = data.map((coin: any) => ({
       symbol: ID_TO_SYMBOL[coin.id] || coin.symbol.toUpperCase(),
       name: coin.name,
       price: coin.current_price,
@@ -83,6 +87,11 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
       lastUpdated: new Date().toISOString(),
       image: coin.image, // Add the image URL from the API response
     }));
+    // A CoinGecko não cobre os tokens da Solana (JUP, BONK, ações...):
+    // completa com a Jupiter apenas os símbolos que faltaram.
+    const have = new Set(cg.map(p => p.symbol.toUpperCase()));
+    const jup = await fetchJupiterFallbackPrices();
+    return [...cg, ...jup.filter(p => !have.has(p.symbol.toUpperCase()))];
   } catch (error) {
     console.warn('CoinGecko indisponível, usando cotação Jupiter:', error);
     return fetchJupiterFallbackPrices();
@@ -94,11 +103,16 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
 const fetchJupiterFallbackPrices = async (): Promise<CryptoPrice[]> => {
   try {
     const { SOLANA_KNOWN_TOKENS } = await import('@/config/knownTokens');
-    const tokens = SOLANA_KNOWN_TOKENS.filter((t: any) => t.address).slice(0, 50);
-    const ids = tokens.map((t: any) => t.address).join(',');
-    const res = await fetchWithTimeout(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
-    if (!res.ok) return [];
-    const data = await res.json();
+    const tokens = SOLANA_KNOWN_TOKENS.filter((t: any) => t.address);
+    // A API aceita no máximo 50 ids por chamada: consulta em lotes.
+    const data: Record<string, any> = {};
+    for (let i = 0; i < tokens.length; i += 50) {
+      const ids = tokens.slice(i, i + 50).map((t: any) => t.address).join(',');
+      try {
+        const res = await fetchWithTimeout(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
+        if (res.ok) Object.assign(data, await res.json());
+      } catch { /* lote falhou: os demais seguem */ }
+    }
     const out: CryptoPrice[] = [];
     const seen = new Set<string>();
     for (const t of tokens as any[]) {
@@ -115,6 +129,11 @@ const fetchJupiterFallbackPrices = async (): Promise<CryptoPrice[]> => {
         marketCap: 0,
         lastUpdated: new Date().toISOString(),
       } as CryptoPrice);
+    }
+    // Variantes de Bitcoin na Solana também respondem pela cotação 'BTC'.
+    if (!seen.has('BTC')) {
+      const btc = out.find(p => p.symbol === 'CBBTC' || p.symbol === 'WBTC');
+      if (btc) out.push({ ...btc, symbol: 'BTC', name: 'Bitcoin' });
     }
     return out;
   } catch (e) {
