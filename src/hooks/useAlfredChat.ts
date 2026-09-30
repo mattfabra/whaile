@@ -767,7 +767,9 @@ export function useAlfredChat() {
       });
 
       try {
-        await streamAlfred(
+        // Motor experimental Claude: rota isolada, operações em dry-run.
+        const streamer = getAiEngine() === "claude" ? streamClaude : streamAlfred;
+        await streamer(
           {
             message: text.trim(),
             walletAddress: resolvedAddress || undefined,
@@ -828,7 +830,24 @@ export function useAlfredChat() {
             void persistMessage('assistant', displayText);
 
             if (confirmation) {
-              if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
+              if (confirmation.dryRun) {
+                // Motor Claude (teste): mostra a prévia como mensagem e
+                // NUNCA abre o modal de execução.
+                const previewLines = [
+                  `🧪 Prévia (modo teste Claude) — nada foi executado:`,
+                  `• Operação: ${confirmation.operation}`,
+                  confirmation.summary ? `• ${confirmation.summary}` : null,
+                  confirmation.details
+                    ? `• Parâmetros: ${Object.entries(confirmation.details)
+                        .map(([k, v]) => `${k}=${v}`)
+                        .join(", ")}`
+                    : null,
+                ].filter(Boolean).join("\n");
+                setMessages((prev) => [
+                  ...prev,
+                  { id: crypto.randomUUID(), role: "assistant" as const, content: previewLines, isStreaming: false },
+                ]);
+              } else if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
               } else if (confirmation.operation === "liquidez") {
                 const normalized = normalizeLiquidityConfirmation(confirmation, text.trim());
