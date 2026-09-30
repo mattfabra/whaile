@@ -86,6 +86,18 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     isInvestmentToken: true,
   },
   {
+    address: 'cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij',
+    symbol: 'cbBTC',
+    name: 'Coinbase Wrapped BTC',
+    decimals: 8,
+  },
+  {
+    address: '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh',
+    symbol: 'WBTC',
+    name: 'Wrapped BTC (Portal)',
+    decimals: 8,
+  },
+  {
     address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
     symbol: 'JUP',
     name: 'Jupiter',

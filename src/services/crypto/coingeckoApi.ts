@@ -94,11 +94,16 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
 const fetchJupiterFallbackPrices = async (): Promise<CryptoPrice[]> => {
   try {
     const { SOLANA_KNOWN_TOKENS } = await import('@/config/knownTokens');
-    const tokens = SOLANA_KNOWN_TOKENS.filter((t: any) => t.address).slice(0, 50);
-    const ids = tokens.map((t: any) => t.address).join(',');
-    const res = await fetchWithTimeout(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
-    if (!res.ok) return [];
-    const data = await res.json();
+    const tokens = SOLANA_KNOWN_TOKENS.filter((t: any) => t.address);
+    // A API aceita no máximo 50 ids por chamada: consulta em lotes.
+    const data: Record<string, any> = {};
+    for (let i = 0; i < tokens.length; i += 50) {
+      const ids = tokens.slice(i, i + 50).map((t: any) => t.address).join(',');
+      try {
+        const res = await fetchWithTimeout(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
+        if (res.ok) Object.assign(data, await res.json());
+      } catch { /* lote falhou: os demais seguem */ }
+    }
     const out: CryptoPrice[] = [];
     const seen = new Set<string>();
     for (const t of tokens as any[]) {
@@ -115,6 +120,11 @@ const fetchJupiterFallbackPrices = async (): Promise<CryptoPrice[]> => {
         marketCap: 0,
         lastUpdated: new Date().toISOString(),
       } as CryptoPrice);
+    }
+    // Variantes de Bitcoin na Solana também respondem pela cotação 'BTC'.
+    if (!seen.has('BTC')) {
+      const btc = out.find(p => p.symbol === 'CBBTC' || p.symbol === 'WBTC');
+      if (btc) out.push({ ...btc, symbol: 'BTC', name: 'Bitcoin' });
     }
     return out;
   } catch (e) {

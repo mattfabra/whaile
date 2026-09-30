@@ -52,6 +52,11 @@ export const priceStore = {
 
   // Update prices and notify listeners
   updatePrices(newPrices: CryptoPrice[]) {
+    // Mescla com a última cotação real conhecida: se uma fonte falhar para
+    // um token, ele mantém o último preço real em vez de sumir da carteira.
+    const fresh = new Set(newPrices.map(p => p.symbol.toUpperCase()));
+    const kept = (this.prices || []).filter(p => !fresh.has(p.symbol.toUpperCase()));
+    newPrices = [...newPrices, ...kept];
     this.prices = newPrices;
     this.lastUpdate = new Date();
     writeCache(newPrices);
