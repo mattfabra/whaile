@@ -73,7 +73,41 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
       image: coin.image, // Add the image URL from the API response
     }));
   } catch (error) {
-    console.error('Error fetching cryptocurrency data:', error);
+    console.warn('CoinGecko indisponível, usando cotação Jupiter:', error);
+    return fetchJupiterFallbackPrices();
+  }
+};
+
+// Fallback when CoinGecko rate-limits (429 arrives without CORS headers):
+// real prices from Jupiter for the Solana tokens the wallet can hold.
+const fetchJupiterFallbackPrices = async (): Promise<CryptoPrice[]> => {
+  try {
+    const { SOLANA_KNOWN_TOKENS } = await import('@/config/knownTokens');
+    const tokens = SOLANA_KNOWN_TOKENS.filter((t: any) => t.address).slice(0, 50);
+    const ids = tokens.map((t: any) => t.address).join(',');
+    const res = await fetch(`https://lite-api.jup.ag/price/v3?ids=${ids}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const out: CryptoPrice[] = [];
+    const seen = new Set<string>();
+    for (const t of tokens as any[]) {
+      const p = data?.[t.address];
+      const sym = String(t.symbol).toUpperCase();
+      if (!p?.usdPrice || seen.has(sym)) continue;
+      seen.add(sym);
+      out.push({
+        symbol: sym,
+        name: t.name || sym,
+        price: p.usdPrice,
+        change24h: p.priceChange24h ?? 0,
+        volume24h: 0,
+        marketCap: 0,
+        lastUpdated: new Date().toISOString(),
+      } as CryptoPrice);
+    }
+    return out;
+  } catch (e) {
+    console.error('Error fetching fallback prices:', e);
     return [];
   }
 };
