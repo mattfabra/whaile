@@ -31,7 +31,13 @@ const APY_FALLBACK: LiveApyRates = {
 };
 const APY_TTL_MS = 5 * 60 * 1000;
 const _apy = globalThis as unknown as { __alfredApy?: { at: number; rates: LiveApyRates } };
-async function getLiveApyRates(): Promise<LiveApyRates> {
+let _apyInflight: Promise<LiveApyRates> | null = null;
+function getLiveApyRates(): Promise<LiveApyRates> {
+  if (_apy.__alfredApy && Date.now() - _apy.__alfredApy.at < APY_TTL_MS) return Promise.resolve(_apy.__alfredApy.rates);
+  if (!_apyInflight) _apyInflight = fetchLiveApyRates().finally(() => { _apyInflight = null; });
+  return _apyInflight;
+}
+async function fetchLiveApyRates(): Promise<LiveApyRates> {
   const now = Date.now();
   if (_apy.__alfredApy && now - _apy.__alfredApy.at < APY_TTL_MS) return _apy.__alfredApy.rates;
   try {
@@ -265,11 +271,7 @@ NOTÍCIAS E VISÃO DE MERCADO: mantenha os templates já definidos abaixo — el
 ═══════════════════════════════════════════════════════════
 USUÁRIO ATUAL
 ═══════════════════════════════════════════════════════════
-Nome: {userName}
-Nível: {userLevel}
-Portfólio: {userPortfolio}
-Rendimento acumulado: {totalYield}
-Membro desde: {memberSince}
+Os dados do usuário atual (nome, nível, portfólio, rendimento acumulado, membro desde) estão no bloco "CONTEXTO DESTA CONVERSA" no fim destas instruções.
 
 TOM POR NÍVEL DE EXPERIÊNCIA:
 - Iniciante: analogias simples, paciente, sem jargão. Explica sempre que usar um termo técnico.
@@ -300,7 +302,7 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 - Confirmação é EXCLUSIVA para: "vou executar X operação, confirma?"
 
 PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
-{realtimeData}
+Estão no bloco "CONTEXTO DESTA CONVERSA" no fim destas instruções (seção PREÇOS, NOTÍCIAS E BUSCA).
 
 ⚠️ REGRA DE ATUALIDADE (INVIOLÁVEL):
 - Hoje é {currentDate}. NUNCA apresente fatos, números, notícias, eventos ou datas vindos da sua memória de treinamento — eles estão desatualizados.
@@ -2032,6 +2034,8 @@ Quando o usuário perguntar "como está a Tesla?", "e a Apple?", "o que está ac
 
 // --- Portfolio ---
 
+const DYNAMIC_MARKER = "\n<<<WHAILE_DYNAMIC>>>\n";
+
 async function buildSystemPrompt(
   userName: string,
   userLevel: string,
@@ -2053,21 +2057,30 @@ async function buildSystemPrompt(
   const apyKSol = fmtApyBr(apy.lending.sol);
   // Investimento Protegido = 70% Ondo + 30% Maple.
   const apyProtected = fmtApyBr(apy.rwa.ondoUsdy * 0.7 + apy.rwa.mapleSyrup * 0.3);
-  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
+  // Parte fixa (igual para todos por ~5 min: data do dia + APYs em cache) vem
+  // antes do marcador e é cacheada na Anthropic; o que muda a cada pedido vai depois.
+  const dynamicBlock =
+    `═══════════════════════════════════════════════════════════\n` +
+    `CONTEXTO DESTA CONVERSA\n` +
+    `═══════════════════════════════════════════════════════════\n` +
+    `USUÁRIO ATUAL\n` +
+    `Nome: ${userName || "Usuário"}\n` +
+    `Nível: ${userLevel || "iniciante"}\n` +
+    `Portfólio: ${portfolio || "Nenhum investimento ainda"}\n` +
+    `Rendimento acumulado: ${totalYield || "R$ 0,00"}\n` +
+    `Membro desde: ${memberSince || "hoje"}\n\n` +
+    `PREÇOS, NOTÍCIAS E BUSCA:\n` +
+    `${realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência."}\n` +
+    (userAssetsContext ? `\n${userAssetsContext}\n` : "");
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT)
     .replaceAll("{currentDate}", currentDate)
-    .replaceAll("{userName}", userName || "Usuário")
-    .replaceAll("{userLevel}", userLevel || "iniciante")
-    .replaceAll("{userPortfolio}", portfolio || "Nenhum investimento ainda")
-    .replaceAll("{totalYield}", totalYield || "R$ 0,00")
-    .replaceAll("{memberSince}", memberSince || "hoje")
-    .replaceAll("{realtimeData}", realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência.")
     .replaceAll("{apyOndo}", apyOndo)
     .replaceAll("{apyMaple}", apyMaple)
     .replaceAll("{apyProtected}", apyProtected)
     .replaceAll("{apyStakingClassic}", apyClassic)
     .replaceAll("{apyStakingPremium}", apyPremium)
     .replaceAll("{apyKaminoUsdt}", apyKUsdt)
-    .replaceAll("{apyKaminoSol}", apyKSol);
+    .replaceAll("{apyKaminoSol}", apyKSol) + DYNAMIC_MARKER + dynamicBlock;
 }
 
 async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
@@ -2152,6 +2165,16 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
   if (!conv.length) conv.push({ role: "user", content: "Olá" });
   if (conv[conv.length - 1].role !== "user") conv.push({ role: "user", content: "Continue." });
 
+  // Prompt caching: a parte fixa das instruções fica em cache na Anthropic.
+  const fullSystem = systemParts.join("\n\n");
+  const markerAt = fullSystem.indexOf(DYNAMIC_MARKER);
+  const systemBlocks: any[] = markerAt >= 0
+    ? [
+        { type: "text", text: fullSystem.slice(0, markerAt), cache_control: { type: "ephemeral" } },
+        { type: "text", text: fullSystem.slice(markerAt + DYNAMIC_MARKER.length) },
+      ]
+    : [{ type: "text", text: fullSystem }];
+
   const headers: Record<string, string> = {
     "x-api-key": apiKey,
     "anthropic-version": "2023-06-01",
@@ -2165,7 +2188,7 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
     body: JSON.stringify({
       model,
       max_tokens: 4096,
-      system: systemParts.join("\n\n"),
+      system: systemBlocks,
       messages: conv,
       stream: true,
     }),
@@ -2310,6 +2333,8 @@ serve(async (req: Request) => {
         }))
       : Promise.resolve(null);
 
+    // Aquece os APYs em paralelo (usados no contexto de ativos e nas instruções).
+    if (!smallTalk) getLiveApyRates().catch(() => {});
     const fxPromise = smallTalk ? Promise.resolve(0) : timed("fx", fetchUsdBrlRate());
 
     // Canais externos (WhatsApp/Telegram) nao enviam o snapshot do front:
@@ -2512,7 +2537,8 @@ serve(async (req: Request) => {
     }));
 
     // Motor único: Claude (Anthropic). Sem fallback para o gateway antigo.
-    const claudeModel = voiceMode ? "claude-haiku-4-5" : "claude-sonnet-5";
+    // Haiku em tudo (texto e voz): menor tempo até a primeira palavra.
+    const claudeModel = "claude-haiku-4-5";
     let aiResponse: Response;
     try {
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
