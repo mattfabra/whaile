@@ -89,7 +89,7 @@ export const Header = () => {
 
   return (
     <>
-    <header className="fixed inset-x-0 top-0 z-40 h-16 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className={`fixed inset-x-0 top-0 h-16 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 ${walletPanelOpen ? 'z-[40]' : 'z-40'}`}>
       <div className="mx-auto flex h-full w-full max-w-full items-center gap-3 pl-3 lg:max-w-7xl lg:pl-6">
           {/* Brand */}
           <h1 className="shrink-0 text-lg font-bold sm:text-xl">Whaile</h1>
