@@ -2207,12 +2207,8 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
     }
   };
 
-  // Aguarda o primeiro token antes de assumir a resposta (fallback seguro).
-  try {
-    while (!pending.length && !finished) await pump();
-  } finally {
-    clearTimeout(firstTokenTimer);
-  }
+  // Aguarda o primeiro token antes de assumir a resposta.
+  while (!pending.length && !finished) await pump();
   if (!pending.length) throw new Error("Anthropic sem conteúdo");
 
   const chunk = (t: string) =>
