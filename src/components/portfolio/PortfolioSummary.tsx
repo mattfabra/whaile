@@ -94,7 +94,8 @@ export const PortfolioSummary = () => {
 
   return (
     <div>
-      <div className="mb-4">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 className="text-xl font-bold text-foreground">Evolução da carteira</h2>
         <OnchainBalanceIndicator 
           isLoading={isLoadingOnchain}
           lastUpdated={lastUpdated}

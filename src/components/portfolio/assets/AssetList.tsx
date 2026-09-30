@@ -27,8 +27,8 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
 
   if (assets.length === 0) {
     return (
-      <div className="text-center text-muted-foreground py-4">
-        No assets in your portfolio
+      <div className="py-12 text-center text-sm text-muted-foreground">
+        Nenhum ativo na carteira
       </div>
     );
   }
@@ -55,7 +55,7 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
   });
 
   return (
-    <div className="space-y-4" key={refreshKey}>
+    <div className="divide-y divide-border/50" key={refreshKey}>
       {sortedAssets.map((asset, index) => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         const change = priceData ? priceData.change24h || 0 : 0;

@@ -1,14 +1,7 @@
-
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
-import { PortfolioChartTooltipModern } from "./PortfolioChartTooltipModern";
-import { usePortfolioTheme } from "./hooks/usePortfolioTheme";
+import { useMemo, useState, type PointerEvent } from "react";
+import { curveMonotoneX, line } from "d3-shape";
+import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
 interface HistoricalDataPoint {
   name: string;
@@ -21,114 +14,135 @@ interface PortfolioLineChartProps {
   isLoading: boolean;
 }
 
+const WIDTH = 1000;
+const HEIGHT = 200;
+const TOP = 24;
+const BOTTOM = 174;
+
 export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps) => {
-  const { hslColor, themeColor } = usePortfolioTheme();
+  const { rate } = useUsdBrlRate();
+  const [cursor, setCursor] = useState<{ x: number; y: number; value: number; timestamp: number } | null>(null);
 
-  if (isLoading) {
+  const chart = useMemo(() => {
+    if (data.length < 2) return null;
+    const values = data.map((point) => point.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min;
+    const padding = span > 0 ? span * 0.18 : Math.max(Math.abs(max) * 0.05, 1);
+    const lower = min - padding;
+    const range = span + padding * 2;
+    const points = data.map((point, index) => ({
+      x: (index / (data.length - 1)) * WIDTH,
+      y: BOTTOM - ((point.value - lower) / range) * (BOTTOM - TOP),
+      value: point.value,
+      timestamp: point.timestamp,
+    }));
+    const path = line<(typeof points)[number]>()
+      .x((point) => point.x)
+      .y((point) => point.y)
+      .curve(curveMonotoneX)(points);
+    return { points, path };
+  }, [data]);
+
+  if (isLoading && data.length === 0) {
+    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Carregando histórico...</div>;
+  }
+
+  if (!chart) {
     return (
-      <div className="h-full w-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+        <span>{data.length === 1 ? "Seu histórico começou hoje" : "Faça seu primeiro aporte para ver o gráfico"}</span>
+        {data.length === 1 && <span className="text-xs">A linha aparece com novos registros reais.</span>}
       </div>
     );
   }
 
-  if (!data || data.length === 0) {
-    return (
-      <div className="h-full w-full flex items-center justify-center">
-        <p className="text-muted-foreground text-sm">Faça seu primeiro aporte para ver o gráfico</p>
-      </div>
-    );
-  }
+  const updateCursor = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
+    const x = Math.max(0, Math.min(WIDTH, ((event.clientX - rect.left) / rect.width) * WIDTH));
+    // Snap to a recorded sample: never present a value between snapshots as fact.
+    const index = Math.min(chart.points.length - 1, Math.round((x / WIDTH) * (chart.points.length - 1)));
+    const point = chart.points[index];
+    setCursor({
+      x: point.x,
+      y: point.y,
+      value: point.value,
+      timestamp: point.timestamp,
+    });
+  };
 
-  // Single-point state: show a highlighted dot with a clear label so the user
-  // understands tracking has started and the line will form from tomorrow.
-  if (data.length === 1) {
-    const point = data[0];
-    return (
-      <div className="h-full w-full flex flex-col items-center justify-center gap-2">
-        <div
-          className="h-3 w-3 rounded-full shadow-md"
-          style={{ backgroundColor: `hsl(${hslColor})` }}
-        />
-        <p className="text-xs text-muted-foreground">
-          {point.name} · Começou a acompanhar hoje
-        </p>
-      </div>
-    );
-  }
+  const date = cursor && new Date(cursor.timestamp).toLocaleDateString("pt-BR", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
 
-  // Calculate if portfolio is trending up or down for color
-  const isPositiveTrend = data.length > 1 ? 
-    data[data.length - 1].value >= data[0].value : true;
-
-  // Debug log to see what data we're receiving
-  console.log("📊 PortfolioLineChart rendering with", data.length, "data points:", data.map(d => `${d.name}: $${d.value}`));
-  
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <AreaChart
-        data={data}
-        margin={{ top: 10, right: 5, bottom: 20, left: 0 }}
+    <div className="relative h-full w-full select-none" aria-label="Histórico real da carteira; toque ou mova o mouse para consultar valores">
+      {cursor && (
+        <div className="pointer-events-none absolute left-2 top-0 z-10 flex items-baseline gap-2" aria-live="off">
+          {rate ? (
+            <AnimateNumber
+              value={cursor.value * rate}
+              locale="pt-BR"
+              format={{ style: "currency", currency: "BRL", maximumFractionDigits: 2 }}
+              className="text-base font-bold text-foreground"
+            />
+          ) : (
+            <AnimateNumber
+              value={cursor.value}
+              locale="pt-BR"
+              format={{ style: "currency", currency: "USD", maximumFractionDigits: 2 }}
+              className="text-base font-bold text-foreground"
+            />
+          )}
+          <span className="text-xs text-muted-foreground">{date}</span>
+        </div>
+      )}
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        preserveAspectRatio="none"
+        className="h-full w-full touch-pan-y overflow-visible"
+        role="img"
+        aria-label="Evolução do valor da carteira"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          updateCursor(event);
+        }}
+        onPointerMove={updateCursor}
+        onPointerLeave={() => setCursor(null)}
+        onPointerUp={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          setCursor(null);
+        }}
+        onPointerCancel={() => setCursor(null)}
       >
         <defs>
-          <linearGradient id="portfolioAreaGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={`hsl(${hslColor})`} stopOpacity={0.25} />
-            <stop offset="100%" stopColor={`hsl(${hslColor})`} stopOpacity={0} />
-          </linearGradient>
+          <clipPath id="portfolio-chart-reveal">
+            <rect x="0" y="0" width={cursor?.x ?? WIDTH} height={HEIGHT} />
+          </clipPath>
         </defs>
-        <CartesianGrid
-          strokeDasharray="3 3"
-          stroke="hsl(var(--border))"
-          opacity={0.2}
-          vertical={false}
+        <path d={chart.path || ""} fill="none" stroke="hsl(var(--muted))" strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
+        <path
+          d={chart.path || ""}
+          fill="none"
+          stroke="hsl(var(--portfolio-chart-up))"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+          clipPath="url(#portfolio-chart-reveal)"
+          className="portfolio-chart-draw"
+          pathLength={1}
         />
-        
-        <XAxis 
-          dataKey="name" 
-          axisLine={false}
-          tickLine={false}
-          tick={{ 
-            fontSize: 10, 
-            fill: "hsl(var(--muted-foreground))",
-            dy: 5
-          }}
-          tickMargin={8}
-          interval="preserveStartEnd"
-        />
-        
-        <Tooltip 
-          content={<PortfolioChartTooltipModern data={data} />}
-          cursor={{
-            stroke: "hsl(var(--border))",
-            strokeWidth: 1,
-            strokeDasharray: "3 3"
-          }}
-        />
-        
-        <Area
-          type="monotoneX"
-          dataKey="value"
-          stroke={`hsl(${hslColor})`}
-          strokeWidth={2}
-          fill="url(#portfolioAreaGradient)"
-          connectNulls={true}
-          dot={data.length <= 5 ? {
-            r: 3,
-            strokeWidth: 2,
-            stroke: `hsl(${hslColor})`,
-            fill: `hsl(${hslColor})`
-          } : false}
-          activeDot={{
-            r: 5,
-            strokeWidth: 2,
-            stroke: "hsl(var(--background))",
-            fill: `hsl(${hslColor})`,
-            className: "drop-shadow-lg"
-          }}
-          animationDuration={1100}
-          animationBegin={100}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
+        {cursor && (
+          <g className="pointer-events-none">
+            <line x1={cursor.x} x2={cursor.x} y1={TOP - 10} y2={HEIGHT - 8} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.75" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <line x1="0" x2={WIDTH} y1={cursor.y} y2={cursor.y} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.45" strokeDasharray="4 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <circle cx={cursor.x} cy={cursor.y} r="7" fill="hsl(var(--portfolio-chart-up))" stroke="hsl(var(--background))" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </g>
+        )}
+      </svg>
+    </div>
   );
 };

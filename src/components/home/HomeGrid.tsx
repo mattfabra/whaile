@@ -6,14 +6,14 @@ import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 
 export const HomeGrid: React.FC = () => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 lg:gap-4">
-      <Card className="overflow-hidden p-3 border-primary/20">
+    <div className="grid grid-cols-1 gap-6 mb-4 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-8">
+      <section className="min-w-0" aria-label="Evolução da carteira">
         <PortfolioSummary />
-      </Card>
-      <Card className="overflow-hidden p-3">
+      </section>
+      <section className="min-w-0" aria-label="Portfólio Pessoal">
         <PersonalPortfolio />
-      </Card>
-      <Card className="overflow-hidden p-3 sm:col-span-2">
+      </section>
+      <Card className="overflow-hidden p-3 lg:col-span-2">
         <AssetDistribution />
       </Card>
     </div>

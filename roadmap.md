@@ -1,5 +1,6 @@
 # Roadmap
 
+- [x] Redesenhar Portfólio Pessoal e gráfico da Home com referência Phantom, em iPhone e computador, sem alterar dados ou operações
 - [x] Fixar as pills do cabeçalho em uma linha rolável e remover o subtítulo
 - [x] Levar o chat da Home ao rodapé e mostrar as sugestões ao expandir
 - [x] Manter o fechar visível no chat aberto e alinhar perguntas rápidas em uma faixa rolável
