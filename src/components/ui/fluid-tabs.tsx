@@ -8,7 +8,7 @@ import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 export interface FluidTabItem {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
 }
 
 interface FluidTabsProps {
@@ -69,7 +69,7 @@ export function FluidTabs({ tabs, value, className, label = "Seções" }: FluidT
                 transition={{ type: "spring", stiffness: 300, damping: 15 }}
                 className="flex shrink-0 items-center justify-center"
               >
-                <Icon className="h-4 w-4" />
+                {Icon && <Icon className="h-4 w-4" />}
               </motion.span>
               <span className="min-w-0 whitespace-nowrap text-[10px] font-semibold sm:text-sm">
                 {tab.label}

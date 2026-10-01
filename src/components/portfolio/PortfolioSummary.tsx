@@ -4,6 +4,9 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 
 import { PortfolioChartSection } from "./PortfolioChartSection";
+import { AssetDistribution } from "./AssetDistribution";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { FluidTabs } from "@/components/ui/fluid-tabs";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 import {
@@ -18,6 +21,7 @@ import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 export const PortfolioSummary = () => {
   const [period, setPeriod] = useState<PortfolioHistoryPeriod>(30);
+  const [chartTab, setChartTab] = useState("line");
   const { assets: localAssets } = useWallet();
   // UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected } = useUnifiedWallet();
@@ -94,19 +98,35 @@ export const PortfolioSummary = () => {
   return (
     <div>
       <div className="flex min-h-8 items-center justify-between gap-2">
-        <h2 className="text-xl font-bold text-foreground">Evolução da carteira</h2>
+        <h2 className="text-xl font-bold text-foreground">Gráficos</h2>
         <OnchainBalanceIndicator 
           isLoading={isLoadingOnchain}
           lastUpdated={lastUpdated}
           onRefresh={refreshOnchain}
         />
       </div>
-      <PortfolioChartSection
-        data={chartData}
-        isLoading={isLoading}
-        period={period}
-        onPeriodChange={setPeriod}
-      />
+      <Tabs value={chartTab} onValueChange={setChartTab} className="mt-3 w-full">
+        <FluidTabs
+          label="Tipo de gráfico"
+          className="mb-0"
+          value={chartTab}
+          tabs={[
+            { id: "line", label: "Gráfico de linha" },
+            { id: "distribution", label: "Distribuição de ativos" },
+          ]}
+        />
+        <TabsContent value="line">
+          <PortfolioChartSection
+            data={chartData}
+            isLoading={isLoading}
+            period={period}
+            onPeriodChange={setPeriod}
+          />
+        </TabsContent>
+        <TabsContent value="distribution" className="pt-3">
+          <AssetDistribution hideTitle />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import { useMemo, useState, type PointerEvent } from "react";
 import { curveMonotoneX, line } from "d3-shape";
-import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import NumberTicker from "@/components/ui/number-ticker-02";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
 interface HistoricalDataPoint {
@@ -81,21 +81,11 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     <div className="relative h-full w-full select-none" aria-label="Histórico real da carteira; toque ou mova o mouse para consultar valores">
       {cursor && (
         <div className="pointer-events-none absolute left-2 top-0 z-10 flex items-baseline gap-2" aria-live="off">
-          {rate ? (
-            <AnimateNumber
-              value={cursor.value * rate}
-              locale="pt-BR"
-              format={{ style: "currency", currency: "BRL", maximumFractionDigits: 2 }}
-              className="text-base font-bold text-foreground"
-            />
-          ) : (
-            <AnimateNumber
-              value={cursor.value}
-              locale="pt-BR"
-              format={{ style: "currency", currency: "USD", maximumFractionDigits: 2 }}
-              className="text-base font-bold text-foreground"
-            />
-          )}
+          <NumberTicker
+            value={rate ? cursor.value * rate : cursor.value}
+            currency={rate ? "BRL" : "USD"}
+            className="text-base font-bold text-foreground"
+          />
           <span className="text-xs text-muted-foreground">{date}</span>
         </div>
       )}
@@ -137,8 +127,6 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         />
         {cursor && (
           <g className="pointer-events-none">
-            <line x1={cursor.x} x2={cursor.x} y1={TOP - 10} y2={HEIGHT - 8} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.75" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            <line x1="0" x2={WIDTH} y1={cursor.y} y2={cursor.y} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.45" strokeDasharray="4 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
             <circle cx={cursor.x} cy={cursor.y} r="7" fill="hsl(var(--portfolio-chart-up))" stroke="hsl(var(--background))" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           </g>
         )}
