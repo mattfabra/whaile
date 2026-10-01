@@ -242,6 +242,7 @@ export function KaminoLendingTab() {
         wallet: address,
         token: withdrawModal,
         amount: isAllRequested ? 'all' : amount,
+        recordedAmount: position?.totalDeposited || 0,
         sign: (tx) => signVersionedTx(tx, address),
       });
 
