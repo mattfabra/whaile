@@ -15,7 +15,7 @@ export default function NumberTicker({ value, currency = "BRL", decimals = 2, cl
         value={value}
         locales="pt-BR"
         format={{ style: "currency", currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }}
-        className={className}
+        className={`whitespace-nowrap tabular-nums ${className ?? ""}`}
       />
     </div>
   );
