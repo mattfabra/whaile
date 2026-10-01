@@ -41,7 +41,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function readOnchain(wallet: string, token: string): Promise<number | null> {
   invalidateKaminoObligation(wallet);
-  const ob = await fetchKaminoObligation(wallet);
+  const ob = await fetchKaminoObligation(wallet, true);
   if (!ob.ok) return null;
   return ob.deposits.find((d) => d.token === token)?.amount ?? 0;
 }
@@ -73,14 +73,14 @@ export async function executeKaminoWithdraw(params: {
   /** Tentativas extras de varredura do resto. */
   maxSweeps?: number;
 }): Promise<KaminoWithdrawResult> {
-  const { wallet, token, sign, onSignature, maxSweeps = 3 } = params;
+  const { wallet, token, sign, onSignature, maxSweeps = 0 } = params;
   const recorded = params.recordedAmount ?? 0;
   const signatures: string[] = [];
 
   let before = await readOnchain(wallet, token);
   // Atraso de indexação: relê do zero antes de desistir.
-  if ((before === null || before <= 0) && recorded > 0) {
-    await sleep(1200);
+  for (let i = 0; i < 3 && (before === null || before <= 0) && recorded > 0; i++) {
+    await sleep(1500);
     before = await readOnchain(wallet, token);
   }
   // Posição registrada com saldo: tenta o resgate com o saldo registrado.
@@ -122,7 +122,12 @@ export async function executeKaminoWithdraw(params: {
   }
   if (first.txSignature) signatures.push(first.txSignature);
 
-  if (!isAll) {
+  if (!isAll || maxSweeps <= 0) {
+    if (isAll) {
+      await sleep(2500);
+      const left = await readOnchain(wallet, token);
+      return { success: true, txSignature: first.txSignature, signatures, leftover: left ?? 0, onchainBefore };
+    }
     return { success: true, txSignature: first.txSignature, signatures, leftover: -1, onchainBefore };
   }
 

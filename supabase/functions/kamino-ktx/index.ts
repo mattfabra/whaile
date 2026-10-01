@@ -418,6 +418,22 @@ async function handleMutating(
   // Wallet ownership: any wallet linked to the account (profile or external,
   // e.g. Phantom in-app browser) is accepted.
   if (!auth.wallets?.includes(wallet)) {
+    // Carteira ativa ainda não vinculada: vincula à conta se não pertencer a
+    // outra. A transação só vale com a assinatura da própria carteira.
+    try {
+      const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+      const { data: owner } = await admin.from('user_wallets').select('user_id').eq('wallet_address', wallet).maybeSingle();
+      if (!owner) {
+        const { error } = await admin.from('user_wallets').insert({ user_id: auth.userId, wallet_address: wallet, source: 'external' });
+        if (!error) auth.wallets.push(wallet);
+      } else if ((owner as any).user_id === auth.userId) {
+        auth.wallets.push(wallet);
+      }
+    } catch (e) {
+      console.error('[kamino-ktx] auto-link failed', e);
+    }
+  }
+  if (!auth.wallets?.includes(wallet)) {
     await logAudit(auth.userId, 'kamino_wallet_mismatch', { action, attempted_wallet: wallet }, ip);
     return json(403, { error: 'Wallet does not match authenticated user' }, cors);
   }

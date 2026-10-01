@@ -150,12 +150,13 @@ const OBLIGATION_TTL_MS = 20_000;
 const obligationCache = new Map<string, { at: number; value: KaminoObligation }>();
 const obligationInflight = new Map<string, Promise<KaminoObligation>>();
 
-export async function fetchKaminoObligation(wallet: string): Promise<KaminoObligation> {
-  const cached = obligationCache.get(wallet);
-  if (cached && Date.now() - cached.at < OBLIGATION_TTL_MS) return cached.value;
-
-  const running = obligationInflight.get(wallet);
-  if (running) return running;
+export async function fetchKaminoObligation(wallet: string, forceFresh = false): Promise<KaminoObligation> {
+  if (!forceFresh) {
+    const cached = obligationCache.get(wallet);
+    if (cached && Date.now() - cached.at < OBLIGATION_TTL_MS) return cached.value;
+    const running = obligationInflight.get(wallet);
+    if (running) return running;
+  }
 
   const promise = fetchKaminoObligationRaw(wallet)
     .then((value) => {
@@ -163,7 +164,7 @@ export async function fetchKaminoObligation(wallet: string): Promise<KaminoOblig
       if (value.ok) obligationCache.set(wallet, { at: Date.now(), value });
       return value;
     })
-    .finally(() => { obligationInflight.delete(wallet); });
+    .finally(() => { if (obligationInflight.get(wallet) === promise) obligationInflight.delete(wallet); });
 
   obligationInflight.set(wallet, promise);
   return promise;
@@ -171,8 +172,8 @@ export async function fetchKaminoObligation(wallet: string): Promise<KaminoOblig
 
 /** Descarta o cache após uma operação, para a tela refletir o novo saldo. */
 export function invalidateKaminoObligation(wallet?: string) {
-  if (wallet) obligationCache.delete(wallet);
-  else obligationCache.clear();
+  if (wallet) { obligationCache.delete(wallet); obligationInflight.delete(wallet); }
+  else { obligationCache.clear(); obligationInflight.clear(); }
 }
 
 if (typeof window !== 'undefined') {

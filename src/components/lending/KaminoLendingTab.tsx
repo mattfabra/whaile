@@ -22,7 +22,8 @@ import {
   buildKaminoLendingDepositTx, buildKaminoLendingWithdrawTx, sendKaminoLendingTransaction,
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
-import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { calculateYieldFee, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { invalidateKaminoObligation } from '@/services/solana/kaminoKtx';
 import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
@@ -198,6 +199,7 @@ export function KaminoLendingTab() {
         emitOperationReceipt({ kind: 'emprestar', sent: `${amount} ${depositModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setDepositModal(null);
         setDepositAmount('');
+        invalidateKaminoObligation(address);
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
         loadPositions();
       } else {
@@ -223,21 +225,6 @@ export function KaminoLendingTab() {
       const knownAmount = position?.totalDeposited ?? amount;
       const isAllRequested = withdrawIsAll || amount >= knownAmount * 0.995;
 
-      if (position && address) {
-        const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
-        const yieldEarned = Math.max(0, amount - proportionalInvestment);
-        const fee = calculateYieldFee(yieldEarned);
-        if (fee > 0) {
-          try {
-            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, (tx) => signVersionedTx(tx, address));
-            const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
-            await saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount, feeResult.txHash);
-          } catch (e) {
-            console.warn('[WhaileFee] Lending fee failed, continuing:', e);
-          }
-        }
-      }
-
       const result = await executeKaminoWithdraw({
         wallet: address,
         token: withdrawModal,
@@ -253,6 +240,17 @@ export function KaminoLendingTab() {
         // Ajuste do principal no DB: se resgate total, apaga todas as linhas
         // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
         // manter o somatório coerente com o valor efetivamente resgatado.
+        // Taxa registrada só no banco: o resgate pede UMA única assinatura.
+        if (position) {
+          const withdrawn = isAll ? (result.onchainBefore || amount) : requested;
+          const yieldEarned = Math.max(0, withdrawn - Math.min(withdrawn, position.totalDeposited));
+          const fee = calculateYieldFee(yieldEarned);
+          if (fee > 0) {
+            const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
+            saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount).catch(() => {});
+          }
+        }
+        invalidateKaminoObligation(address);
         clearPendingLending(address, withdrawModal);
         reduceLendingBasis(address, withdrawModal, isAll ? 'all' : requested);
         try {
