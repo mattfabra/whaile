@@ -5,7 +5,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { BRAND_COLORS } from "@/config/tokenLogos";
 
@@ -14,7 +14,8 @@ const DEFAULT_COLOR = "#38BDF8";
 const CRYPTO_COLORS = BRAND_COLORS;
 
 
-export const AssetDistribution = () => {
+export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean } = {}) => {
+  const pointerTypeRef = useRef<string>("mouse");
   const { assets: localAssets } = useWallet();
   const { isConnected } = useUnifiedWallet();
   const { assets: onchainAssets } = useOnchainAssets();
@@ -84,23 +85,31 @@ export const AssetDistribution = () => {
     }
   }, [rawAssets, prices]);
 
+  // Touch devices fire synthetic mouseenter before click; ignore it so one tap selects.
   const onPieEnter = (_: any, index: number) => {
+    if (pointerTypeRef.current !== "mouse") return;
     setActiveIndex(index);
   };
 
   const onPieLeave = () => {
+    if (pointerTypeRef.current !== "mouse") return;
     setActiveIndex(null);
+  };
+
+  const onPieClick = (_: any, index: number) => {
+    if (pointerTypeRef.current === "mouse") setActiveIndex(index);
+    else setActiveIndex((prev) => (prev === index ? null : index));
   };
 
   const centerData = activeIndex !== null ? distributionData[activeIndex] : null;
 
   return (
     <div>
-      <h2 className="mb-3 text-lg font-semibold text-foreground">Distribuição de Ativos</h2>
+      {!hideTitle && <h2 className="mb-3 text-lg font-semibold text-foreground">Distribuição de Ativos</h2>}
       
       {distributionData.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <div className="relative h-[180px] w-full">
+          <div className="relative h-[180px] w-full" onPointerDownCapture={(e) => { pointerTypeRef.current = e.pointerType; }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
                 <Pie
@@ -115,6 +124,7 @@ export const AssetDistribution = () => {
                   endAngle={-270}
                   onMouseEnter={onPieEnter}
                   onMouseLeave={onPieLeave}
+                  onClick={onPieClick}
                   className="cursor-pointer outline-none"
                   isAnimationActive={false}
                 >
@@ -124,9 +134,6 @@ export const AssetDistribution = () => {
                       fill={entry.color}
                       stroke="transparent"
                       strokeWidth={0}
-                      onClick={() =>
-                        setActiveIndex((prev) => (prev === index ? null : index))
-                      }
                       style={{
                         opacity: activeIndex === null || activeIndex === index ? 1 : 0.3,
                         filter: activeIndex === index ? 'brightness(1.12)' : 'brightness(1)',
@@ -169,11 +176,11 @@ export const AssetDistribution = () => {
                 style={{
                   opacity: activeIndex === null || activeIndex === index ? 1 : 0.45,
                 }}
-                onMouseEnter={() => setActiveIndex(index)}
-                onMouseLeave={() => setActiveIndex(null)}
-                onClick={() =>
-                  setActiveIndex((prev) => (prev === index ? null : index))
-                }
+                onPointerEnter={(e) => { if (e.pointerType === "mouse") setActiveIndex(index); }}
+                onPointerLeave={(e) => { if (e.pointerType === "mouse") setActiveIndex(null); }}
+                onPointerDown={(e) => {
+                  if (e.pointerType !== "mouse") setActiveIndex((prev) => (prev === index ? null : index));
+                }}
               >
                 <div className="flex items-center gap-2">
                   <div
