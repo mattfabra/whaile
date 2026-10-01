@@ -20,10 +20,12 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"F37 Zagma"', 'Zagma', 'system-ui', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
+        outline: { DEFAULT: "hsl(var(--outline))", dark: "hsl(var(--outline-dark))" },
+        surface: { DEFAULT: "hsl(var(--card))", elevated: "hsl(var(--surface-elevated))", highest: "hsl(var(--surface-highest))" },
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
