@@ -263,7 +263,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       </div>
 
-      {isExpanded && !hasUserMessages && !privyLoading && !isFloating && (
+      {!hasUserMessages && !privyLoading && (
         <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
           {SUGGESTION_CHIPS.map((chip) => (
             <Button
