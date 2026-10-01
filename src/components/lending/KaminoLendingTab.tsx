@@ -166,12 +166,10 @@ export function KaminoLendingTab() {
           const solBalance = solLamports / LAMPORTS_PER_SOL;
           const hasObligation = positions.some((p) => p.totalDeposited > 0);
           const solNeeded =
-            (hasObligation ? 0.004 : 0.028) + (depositModal === 'SOL' ? amount : 0);
+            depositModal === 'SOL' ? amount + 0.028 : hasObligation ? 0.004 : 0.028;
           if (solBalance < solNeeded) {
             toast.error(
-              hasObligation
-                ? `Você precisa de pelo menos ${solNeeded.toFixed(3)} SOL na carteira para pagar a taxa de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`
-                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL, saldo atual: ${solBalance.toFixed(4)} SOL.`
+              'Saldo insuficiente para depósito e taxas. É necessário manter ao menos 0,03 SOL livre para caução e taxas na rede Solana.'
             );
             setIsDepositing(false);
             return;
@@ -244,6 +242,7 @@ export function KaminoLendingTab() {
         wallet: address,
         token: withdrawModal,
         amount: isAllRequested ? 'all' : amount,
+        recordedAmount: position?.totalDeposited || 0,
         sign: (tx) => signVersionedTx(tx, address),
       });
 
@@ -466,7 +465,11 @@ export function KaminoLendingTab() {
                 <WalletBalanceHint
                   symbol={depositModal}
                   onUseMax={(b) =>
-                    setDepositAmount(String(depositModal === 'SOL' ? Math.max(0, b - 0.01) : b))
+                    setDepositAmount(
+                      depositModal === 'SOL'
+                        ? String(Number(Math.max(0, b - 0.03).toFixed(4)))
+                        : String(Number(b.toFixed(4)))
+                    )
                   }
                 />
               )}

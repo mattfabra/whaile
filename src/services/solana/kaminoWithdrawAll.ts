@@ -68,14 +68,26 @@ export async function executeKaminoWithdraw(params: {
   amount: number | 'all';
   sign: SignFn;
   onSignature?: (sig: string) => void;
+  /** Saldo registrado da posição; usado quando a leitura on-chain atrasa. */
+  recordedAmount?: number;
   /** Tentativas extras de varredura do resto. */
   maxSweeps?: number;
 }): Promise<KaminoWithdrawResult> {
   const { wallet, token, sign, onSignature, maxSweeps = 3 } = params;
+  const recorded = params.recordedAmount ?? 0;
   const signatures: string[] = [];
 
-  const before = await readOnchain(wallet, token);
-  const onchainBefore = before ?? 0;
+  let before = await readOnchain(wallet, token);
+  // Atraso de indexação: relê do zero antes de desistir.
+  if ((before === null || before <= 0) && recorded > 0) {
+    await sleep(1200);
+    before = await readOnchain(wallet, token);
+  }
+  // Posição registrada com saldo: tenta o resgate com o saldo registrado.
+  // Se o protocolo recusar, a transação falha e nada sai da carteira.
+  const fallbackToRecorded = (before === null || before <= 0) && recorded > 0;
+  if (fallbackToRecorded) before = null;
+  const onchainBefore = before ?? (fallbackToRecorded ? recorded : 0);
 
   if (before !== null && before <= 0) {
     return {
@@ -90,7 +102,7 @@ export async function executeKaminoWithdraw(params: {
   const dust = DUST[token] ?? 0.0001;
   const isAll =
     params.amount === 'all' ||
-    (before !== null && typeof params.amount === 'number' && params.amount >= before * 0.995);
+    (typeof params.amount === 'number' && onchainBefore > 0 && params.amount >= onchainBefore * 0.995);
 
   const first = await withdrawOnce(
     wallet,

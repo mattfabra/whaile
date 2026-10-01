@@ -335,8 +335,13 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const gain6m = brlNum * (Math.pow(1 + dailyRate, 182) - 1);
   const gain1y = brlNum * (Math.pow(1 + dailyRate, 365) - 1);
 
-  const belowHardMin = brlNum > 0 && brlNum < LIQUIDITY_MIN_HARD_BRL;
-  const belowRecommended = brlNum >= LIQUIDITY_MIN_HARD_BRL && brlNum < LIQUIDITY_MIN_RECOMMENDED_BRL;
+  // Mínimos por moeda de pagamento (SOL: perna mínima + abertura da conta DLMM;
+  // stables: 10 unidades + 0,04 SOL livres para assinar).
+  const minLabel = source === 'SOL' ? 'Valor mínimo: 0,06 SOL' : `Valor mínimo: 10 ${source}`;
+  const belowHardMin =
+    requestedSourceAmount > 0 &&
+    (source === 'SOL' ? requestedSourceAmount < 0.06 : requestedSourceAmount < 10);
+  void LIQUIDITY_MIN_HARD_BRL; void LIQUIDITY_MIN_RECOMMENDED_BRL;
   const previewErrors = preview?.errors ?? [];
   const hasPreviewErrors = previewErrors.length > 0;
 
@@ -344,12 +349,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const blockReason = (() => {
     if (isExecuting) return null;
     if (brlNum <= 0) return 'Informe quanto quer investir.';
-    if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
     if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
-    if (effectiveBrl > 0 && effectiveBrl < LIQUIDITY_MIN_HARD_BRL)
-      return `Depois da reserva de rede sobrariam ${fmtBrl(effectiveBrl)}, abaixo do mínimo de ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
-    if (!balanceValidation.ok) return balanceMessage;
+    if (belowHardMin) return minLabel;
+    if (source !== 'SOL' && solBalance < 0.04) return 'Mantenha ao menos 0,04 SOL livre na carteira para assinar.';
+    if (!balanceValidation.ok || exceedsWalletBalance) return balanceMessage;
 
     if (hasPreviewErrors) return previewErrors[0];
     if (isPreviewing || !preview) return 'Calculando a operação...';
@@ -398,45 +402,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Faixa de valores */}
-          <p className="text-xs text-muted-foreground">
-            Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}. Recomendado a partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}.
-          </p>
+          {/* Faixa de preço: sempre automática ("Padrão"). */}
 
-
-
-          {/* Faixa de preço da posição */}
-          <div>
-            <Label className="mb-1 block">Faixa de preço</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                { key: 'padrao' as const, title: 'Padrão', sub: 'Rende mais por real' },
-                { key: 'larga' as const, title: 'Larga', sub: 'Sai menos da faixa' },
-              ]).map(opt => {
-                const isActive = rangeWidth === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    disabled={isExecuting}
-                    onClick={() => setRangeWidth(opt.key)}
-                    className={cn(
-                      'rounded-md border px-2 py-2 text-left transition-colors disabled:cursor-not-allowed',
-                      isActive ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground',
-                    )}
-                  >
-                    <span className="block text-sm font-medium">{opt.title}</span>
-                    <span className="block text-[11px]">{opt.sub}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {rangeWidth === 'padrao'
-                ? 'A posição fica concentrada perto do preço atual: ganha mais taxa por real investido, mas sai da faixa (e para de render) com mais facilidade.'
-                : `Espalha o dinheiro por uma faixa de preço bem maior: reduz muito a chance de sair da faixa, em troca de ganhar menos taxa por real investido. Bloqueia cerca de ${LIQUIDITY_RANGE_EXTRA_RENT_SOL.larga.toFixed(2)} SOL a mais de caução, devolvida no resgate.`}
-            </p>
-          </div>
 
           {/* Source selector, inline buttons (no portal) */}
           <div>
@@ -486,90 +453,30 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
 
 
-          {/* Preview card */}
-          {brlNum > 0 && !belowHardMin && !balanceBlocked && (
-            <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
-              {isPreviewing && !preview && (
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Calculando preview...
-                </div>
-              )}
-              {preview && (
-                <>
-                  <p className="text-xs font-medium text-muted-foreground">Como o seu depósito será dividido:</p>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-1">
-                      <ArrowRight className="w-3 h-3" />
-                      {preview.amountAEstimated.toFixed(pool?.tokenA.symbol === 'SOL' ? 4 : 4)} {pool?.tokenA.displayName}
-                    </span>
-                    <span className="text-muted-foreground">+</span>
-                    <span className="flex items-center gap-1">
-                      <ArrowRight className="w-3 h-3" />
-                      {preview.amountBEstimated.toFixed(pool?.tokenB.symbol === 'SOL' ? 4 : 4)} {pool?.tokenB.displayName}
-                    </span>
-                  </div>
-                  {preview.totalPriceImpactPct > 1 && (
-                    <p className="text-xs text-warning flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" />
-                      Impacto de preço: ~{preview.totalPriceImpactPct.toFixed(2)}%
-                    </p>
-                  )}
-                  {preview.warnings.map((w, i) => (
-                    <p key={i} className="text-xs text-warning">{w}</p>
-                  ))}
-                  {previewErrors.map((err, i) => (
-                    <p key={i} className="text-xs text-destructive flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" />
-                      {err}
-                    </p>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Yield simulation */}
-          {brlNum > 0 && !belowHardMin && (
-            <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Rendimento recente</span>
-                <span className="text-right">
-                  {apyMedian > 0 ? `~${apyMedian.toFixed(1)}% ao ano` : 'Sem dados recentes'}
-                </span>
+          {/* Resumo do pedido */}
+          {brlNum > 0 && (
+            <dl className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">Valor a investir</dt>
+                <dd className="font-medium whitespace-nowrap tabular-nums">{fmtBrl(brlNum)}</dd>
               </div>
-              {apyHigh > apyLow && (
-                <p className="text-xs text-muted-foreground -mt-1">
-                  Variou entre {apyLow.toFixed(1)}% e {apyHigh.toFixed(1)}% ao ano nos últimos dias.
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">Pool de destino</dt>
+                <dd className="font-medium">{pool?.tokenA.displayName}/{pool?.tokenB.displayName}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">Rendimento estimado (APY)</dt>
+                <dd className="font-medium whitespace-nowrap tabular-nums">
+                  {apyMedian > 0 ? `~${apyMedian.toFixed(1)}% a.a.` : 'Sem dados recentes'}
+                </dd>
+              </div>
+              {preview && preview.totalPriceImpactPct > 1 && (
+                <p className="text-xs text-warning flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" />
+                  Impacto de preço: ~{preview.totalPriceImpactPct.toFixed(2)}%
                 </p>
               )}
-              {hasApyData ? (
-                <>
-                  <div className="border-t border-border pt-2 space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado (cenário conservador):</p>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Em 1 mês</span>
-                      <span className="text-success font-medium">+{fmtBrl(gain1m)} estimado</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Em 6 meses</span>
-                      <span className="text-success font-medium">+{fmtBrl(gain6m)} estimado</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Em 1 ano</span>
-                      <span className="text-success font-medium">+{fmtBrl(gain1y)} estimado</span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Rendimento passado não garante rendimento futuro. Taxa Whaile de 5% sobre o rendimento é descontada no resgate.
-                  </p>
-                </>
-              ) : (
-                <p className="text-xs text-muted-foreground border-t border-border pt-2">
-                  Este par teve pouca negociação nos últimos dias, então não dá para projetar ganho com honestidade. O rendimento vem das taxas de quem negocia no par.
-                </p>
-              )}
-
-            </div>
+            </dl>
           )}
 
 

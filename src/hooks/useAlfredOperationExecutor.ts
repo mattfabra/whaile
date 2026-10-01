@@ -832,9 +832,9 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: `Token ${token} ainda não suportado para emprestar. Use USDC, USDT ou SOL.` };
     }
 
-    // SOL buffer
-    if (token === 'SOL' && solBalance - amount < SOL_FEE_BUFFER) {
-      return { success: false, error: `Saldo de SOL insuficiente: reserve ao menos ${SOL_FEE_BUFFER} SOL para taxas.` };
+    // SOL: caução da conta Kamino + taxas
+    if (token === 'SOL' && solBalance < amount + 0.028) {
+      return { success: false, error: 'Saldo insuficiente para depósito e taxas. É necessário manter ao menos 0,03 SOL livre para caução e taxas na rede Solana.' };
     }
 
     const userPubkey = new PublicKey(address);
@@ -882,6 +882,7 @@ export function useAlfredOperationExecutor() {
       wallet: address,
       token,
       amount: amt,
+      recordedAmount: kaminoLendingPositions.find((p) => p.token === token)?.amount || 0,
       sign: (tx) => signVersionedTx(tx, address),
       onSignature: (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} },
     });
