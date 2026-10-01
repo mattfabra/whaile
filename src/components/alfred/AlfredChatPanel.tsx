@@ -237,7 +237,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
 
-      <div className="relative shrink-0 rounded-lg border border-input bg-muted/50 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
+      <div className="flex min-w-0 shrink-0 items-end gap-1 rounded-lg border border-input bg-muted/50 p-1 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
         <Textarea
           ref={inputRef}
           value={inputValue}
@@ -253,14 +253,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               : "Fale com o Whaile..."
           }
           rows={1}
-          className="min-h-[48px] max-h-32 resize-none border-0 bg-transparent py-3 pr-14 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+          className="min-h-[48px] min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-2 py-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
           disabled={isLoading || privyLoading}
         />
-        <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
-          <Button size="icon" className="h-8 w-8 shrink-0" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
-            <Send className="h-4 w-4" />
-          </Button>
-        </div>
+        <Button size="icon" className="h-11 w-11 shrink-0" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
+          <Send className="h-4 w-4" />
+        </Button>
       </div>
 
       {!hasUserMessages && !privyLoading && (
