@@ -187,7 +187,7 @@ export function AnimateNumber({
   ].join("");
 
   return (
-    <span {...rest} className={cn("an-root", className)}>
+    <span {...rest} className={cn("an-root whitespace-nowrap tabular-nums", className)}>
       <span className="an-sr">{label}</span>
       {prefix != null ? <span aria-hidden>{prefix}</span> : null}
       {chars.map((ch, i) => (
