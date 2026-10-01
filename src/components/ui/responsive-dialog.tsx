@@ -95,7 +95,7 @@ const DialogContent = React.forwardRef<
       <DrawerContent
         ref={ref}
         className={cn(
-          "z-[9999] !w-full !max-w-none max-h-[92dvh] overflow-hidden rounded-t-[10px] border-border [&>div:last-child]:flex [&>div:last-child]:max-h-[calc(100%-2.5rem)] [&>div:last-child]:flex-col [&>div:last-child]:overflow-y-auto [&>div:last-child]:p-6",
+          "z-[9999] !w-full !max-w-none max-h-[90dvh] overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom)] [&>div:last-child]:overscroll-contain rounded-t-[10px] border-border [&>div:last-child]:flex [&>div:last-child]:max-h-[calc(100%-2.5rem)] [&>div:last-child]:flex-col [&>div:last-child]:overflow-y-auto [&>div:last-child]:p-6",
           className,
         )}
         style={{

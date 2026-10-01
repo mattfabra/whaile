@@ -138,7 +138,7 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-28">
+    <div className="min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <Header />
 
       <main className="px-4 py-4 lg:px-6 lg:py-6">
