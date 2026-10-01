@@ -206,9 +206,9 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       extraPositionsPrevUsd !== undefined ? extraPositionsPrevUsd : extraPositionsUsd || 0;
     const finalPrevious = previousTotalValue + prevPositions;
 
-    // Cotação incompleta: mantém o último saldo válido em vez de mostrar um
-    // total menor calculado sem algumas moedas.
-    if (missingPrice && hasExisting) return;
+    // Quedas momentâneas de cotação já são cobertas pelo último preço real
+    // (até 24h). Moeda sem cotação nenhuma fica fora do total, sem congelar o saldo.
+    void missingPrice;
 
     const percentChange = finalPrevious > 0
       ? ((finalTotal - finalPrevious) / finalPrevious) * 100

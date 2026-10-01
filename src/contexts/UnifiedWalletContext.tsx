@@ -141,7 +141,9 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
     .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof connection.getParsedTokenAccountsByOwner>>> => result.status === 'fulfilled')
     .map((result) => result.value);
 
-  if (solResult?.status === 'rejected' && accountGroups.length === 0) {
+  // Leitura parcial não pode virar saldo zerado: falha inteira preserva o
+  // último saldo válido (estado e cache).
+  if (solResult?.status === 'rejected' || accountGroups.length !== accountResults.length) {
     throw new Error('RPC não respondeu à leitura de saldos.');
   }
 
