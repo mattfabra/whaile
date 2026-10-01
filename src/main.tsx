@@ -6,6 +6,16 @@ import './index.css'
 import 'streamdown/styles.css'
 import { initializeDataCleanup } from './services/crypto/lending/dataValidation';
 
+// O Safari pode ignorar user-scalable=no e touch-action para o gesto de pinça.
+// Bloqueie só o gesto de zoom; a rolagem com um dedo continua normal.
+const stopPageZoom = (event: Event) => event.preventDefault();
+document.addEventListener('gesturestart', stopPageZoom, { passive: false });
+document.addEventListener('gesturechange', stopPageZoom, { passive: false });
+document.addEventListener('gestureend', stopPageZoom, { passive: false });
+document.addEventListener('touchmove', (event) => {
+  if (event.touches.length > 1) event.preventDefault();
+}, { passive: false });
+
 // A Whaile é Solana-only. Extensões EVM (MetaMask) injetam scripts na página e
 // emitem rejeições não tratadas ("Failed to connect to MetaMask") que não vêm
 // do nosso código. Silenciamos apenas essas para não derrubar a tela.

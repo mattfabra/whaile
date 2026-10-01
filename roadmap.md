@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Manter o botão Enviar dentro da caixa do chat em Safari/mobile e impedir o zoom da página por pinça
+
 - [x] Reforçar conferência de contas em BRL/USD/USDC no Whaile e mostrar aviso de IA acima do título do chat
 
 - [x] Redesenhar Portfólio Pessoal e gráfico da Home com referência Phantom, em iPhone e computador, sem alterar dados ou operações
