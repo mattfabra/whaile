@@ -247,7 +247,7 @@ export function KaminoLendingTab() {
           const fee = calculateYieldFee(yieldEarned);
           if (fee > 0) {
             const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
-            saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount, undefined as any).catch(() => {});
+            saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount).catch(() => {});
           }
         }
         invalidateKaminoObligation(address);
