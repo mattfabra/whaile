@@ -132,15 +132,15 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
         Resumo de {symbol} nos últimos 7 dias
       </p>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 w-1/2 flex-col">
+        <div className="flex shrink-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span className="whitespace-nowrap">{symbol} · 7 dias</span>
-            <span className={`flex items-center font-semibold ${changeColorClass}`}>
+            <span className={`flex items-center whitespace-nowrap tabular-nums font-semibold ${changeColorClass}`}>
               {Math.abs(Number(change) || 0).toFixed(2)}%
               {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+          <p className="mt-2 text-2xl font-bold whitespace-nowrap tabular-nums text-foreground sm:text-3xl">
             {(rate ? priceBrl : priceUsd).toLocaleString("pt-BR", {
               style: "currency",
               currency: rate ? "BRL" : "USD",
@@ -150,7 +150,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
           </p>
         </div>
 
-        <div className="h-16 w-1/2">
+        <div className="h-16 min-w-0 flex-1">
           <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="h-full w-full" preserveAspectRatio="none">
             <defs>
               <linearGradient id="tokenStatsUp" x1="0" y1="0" x2="0" y2="1">

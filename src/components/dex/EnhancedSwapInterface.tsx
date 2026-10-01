@@ -235,7 +235,7 @@ export const EnhancedSwapInterface = () => {
 
       {/* Security Check Dialog */}
       <Dialog open={showSecurityCheck} onOpenChange={setShowSecurityCheck}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain">
           <DialogHeader>
             <DialogTitle>Transaction Security Check</DialogTitle>
           </DialogHeader>
