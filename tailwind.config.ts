@@ -20,7 +20,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"F37 Zagma"', 'Zagma', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
