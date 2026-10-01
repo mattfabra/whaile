@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
+import { Send, X, Volume2, Loader2 } from "lucide-react";
+import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -14,25 +15,15 @@ import { ResponseStream } from "@/components/ui/response-stream";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
-import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
 import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
 const SUGGESTION_CHIPS = [
-  { label: "Meu rendimento", message: "Como está meu rendimento?" },
-  { label: "Trocar moedas", message: "Quero trocar moedas" },
-  { label: "Quero investir", message: "Quero investir" },
-  { label: "Fazer staking", message: "Quero fazer staking" },
-  {
-    label: "Aprender sobre DeFi",
-    message:
-      "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto",
-  },
-  {
-    label: "Produtos Whaile",
-    message: "Me explica de forma bem curta e simples quais são os produtos da Whaile",
-  },
+  { label: "Trocar SOL por USDC", message: "Quero trocar SOL por USDC" },
+  { label: "Qual o melhor rendimento hoje?", message: "Qual o melhor rendimento hoje?" },
+  { label: "Resumo do mercado", message: "Me dá um resumo do mercado" },
+  { label: "Notícias do dia", message: "Quais as notícias do dia?" },
 ];
 
 export interface AlfredChatPanelProps {
@@ -149,22 +140,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   // Voz: usuário fala (STT) e pode ouvir a resposta do Whaile (TTS).
   const { speak, speakingId, loadingId } = useAlfredVoice();
-  const voiceInput = useAlfredVoiceInput();
-
-  const handleMicClick = async () => {
-    if (!isExpanded) setIsExpanded(true);
-    if (voiceInput.isRecording) {
-      const text = await voiceInput.stopAndTranscribe();
-      if (text) {
-        sendMessage(text);
-      } else {
-        toast.error("Não consegui entender o áudio. Tente falar novamente.");
-      }
-      return;
-    }
-    await voiceInput.start();
-  };
-
   const runAlfredExecution = useAlfredModalExecution({
     execute,
     confirmOperation,
@@ -219,7 +194,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               >
                 {msg.role === "assistant" ? (
                   <div className="max-w-none">
-                    {msg.isStreaming ? (
+                    {msg.isStreaming && !msg.content ? (
+                      <AITextLoading />
+                    ) : msg.isStreaming ? (
                       <ResponseStream textStream={msg.content || ""}>
                         {(text) => (
                           <MessageResponse
@@ -234,13 +211,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                       <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
                         {msg.content || ""}
                       </MessageResponse>
-                    )}
-                    {msg.isStreaming && (
-                      <span className="inline-flex gap-1 ml-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
-                      </span>
                     )}
                     {!msg.isStreaming && !!msg.content && (
                       <button
@@ -278,25 +248,15 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onKeyDown={handleKeyDown}
           onFocus={() => !isExpanded && setIsExpanded(true)}
           placeholder={
-            voiceInput.isRecording
-              ? "Gravando... toque no quadrado para enviar"
-              : voiceInput.isTranscribing
-              ? "Transcrevendo seu áudio..."
-              : privyLoading
+            privyLoading
               ? "Carregando sua carteira..."
               : "Fale com o Whaile..."
           }
-          rows={3}
-          className="min-h-[96px] max-h-40 resize-none border-0 bg-transparent pb-12 pr-32 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
-          disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
+          rows={1}
+          className="min-h-[48px] max-h-32 resize-none border-0 bg-transparent py-3 pr-14 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+          disabled={isLoading || privyLoading}
         />
         <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
-          <Button size="icon" variant={voiceInput.isRecording ? "destructive" : "ghost"} className="h-8 w-8 shrink-0" onClick={handleMicClick} disabled={isLoading || privyLoading || voiceInput.isTranscribing} aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Whaile"}>
-            {voiceInput.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : voiceInput.isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-          </Button>
-          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))} aria-label="Conversar por voz com o Whaile" title="Conversar por voz">
-            <AudioLines className="h-4 w-4" />
-          </Button>
           <Button size="icon" className="h-8 w-8 shrink-0" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
             <Send className="h-4 w-4" />
           </Button>
