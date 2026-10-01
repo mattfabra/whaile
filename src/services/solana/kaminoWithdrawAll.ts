@@ -102,7 +102,7 @@ export async function executeKaminoWithdraw(params: {
   const dust = DUST[token] ?? 0.0001;
   const isAll =
     params.amount === 'all' ||
-    (before !== null && typeof params.amount === 'number' && params.amount >= before * 0.995);
+    (typeof params.amount === 'number' && onchainBefore > 0 && params.amount >= onchainBefore * 0.995);
 
   const first = await withdrawOnce(
     wallet,
