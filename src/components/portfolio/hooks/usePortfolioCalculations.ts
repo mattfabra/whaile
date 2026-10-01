@@ -32,6 +32,16 @@ interface UsePortfolioCalculationsOptions {
   extraPositionsReady?: boolean;
 }
 
+const LAST_PRICES_KEY = 'whaile:lastPrices:v1';
+const LAST_PRICE_TTL_MS = 24 * 60 * 60 * 1000;
+type LastPrices = Record<string, { price: number; at: number }>;
+const readLastPrices = (): LastPrices => {
+  try { return JSON.parse(localStorage.getItem(LAST_PRICES_KEY) || '{}'); } catch { return {}; }
+};
+const writeLastPrices = (v: LastPrices) => {
+  try { localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(v)); } catch { /* ignore */ }
+};
+
 export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
   const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0, extraPositionsPrevUsd, assetsReady = true, extraPositionsReady = true } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
@@ -89,9 +99,23 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   // Fallback mock inflava o Portfolio Value no primeiro render e depois "caía"
   // ao chegarem os preços reais. Preferimos esperar (isReady=false) a mostrar
   // um número errado.
+  // Último preço válido de cada moeda, guardado no aparelho. Se a cotação
+  // falhar por um instante (429, timeout), usamos esse valor real em vez de
+  // tirar a moeda do total e derrubar o saldo.
   const getRealPrice = (symbol: string): number | undefined => {
-    const priceData = getPriceBySymbol(symbol);
-    return priceData?.price;
+    const key = symbol.toUpperCase();
+    const live = getPriceBySymbol(symbol)?.price;
+    const store = readLastPrices();
+    if (typeof live === 'number' && Number.isFinite(live) && live > 0) {
+      if (store[key]?.price !== live) {
+        store[key] = { price: live, at: Date.now() };
+        writeLastPrices(store);
+      }
+      return live;
+    }
+    const cached = store[key];
+    if (cached && Date.now() - cached.at < LAST_PRICE_TTL_MS) return cached.price;
+    return undefined;
   };
 
   // Enhanced calculation for portfolio value including staking and lending positions
@@ -108,6 +132,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       return;
     }
 
+    let missingPrice = false;
     let totalValue = 0;
     let totalAvailableValue = 0;
     let previousTotalValue = 0;
@@ -119,6 +144,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       const currentPrice = getRealPrice(asset.symbol);
 
       if (currentPrice === undefined) {
+        missingPrice = true;
         // Uma moeda sem cotação não pode prender todo o saldo. Ela continua
         // visível com a quantidade real e entra no total assim que for cotada.
         return;
@@ -179,6 +205,10 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     const prevPositions =
       extraPositionsPrevUsd !== undefined ? extraPositionsPrevUsd : extraPositionsUsd || 0;
     const finalPrevious = previousTotalValue + prevPositions;
+
+    // Cotação incompleta: mantém o último saldo válido em vez de mostrar um
+    // total menor calculado sem algumas moedas.
+    if (missingPrice && hasExisting) return;
 
     const percentChange = finalPrevious > 0
       ? ((finalTotal - finalPrevious) / finalPrevious) * 100

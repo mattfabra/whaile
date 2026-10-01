@@ -29,7 +29,7 @@
     --popover: 0 0% 12%;
     --popover-foreground: 43 100% 99%;
     
-    --primary: 223 100% 33%;
+    --primary: 228 100% 57%;
     --primary-foreground: 43 100% 99%;
     
     --secondary: 0 0% 8%;
@@ -55,7 +55,7 @@
     
     --border: 0 0% 24%;
     --input: 0 0% 24%;
-    --ring: 223 100% 33%;
+    --ring: 228 100% 57%;
     
     --radius: 0.75rem;
   }

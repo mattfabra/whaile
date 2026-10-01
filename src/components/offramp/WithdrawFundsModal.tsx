@@ -49,11 +49,11 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />
-            Sacar em reais
+            {available === false ? 'Saque em Reais (PIX) em implementação' : 'Sacar em reais'}
           </DialogTitle>
           <DialogDescription className="text-xs">
             {available === false
-              ? 'O saque direto em reais está em implantação. Enquanto isso, veja o caminho seguro para receber no seu banco.'
+              ? 'O saque direto via PIX está nas etapas finais de integração. Para sacar seu saldo agora, transfira seus ativos para uma carteira externa ou corretora de sua confiança (como Mercado Bitcoin, Binance, etc.) e faça a conversão por lá.'
               : 'Venda cripto e receba em reais na sua conta bancária pela MoonPay. Você assina o envio na sua carteira.'}
           </DialogDescription>
         </DialogHeader>
