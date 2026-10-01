@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/responsive-dialog';
 import { Button } from '@/components/ui/button';
-import { Loader2, Banknote, ExternalLink, Info } from 'lucide-react';
+import { Loader2, Banknote, ExternalLink, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useMoonPayOfframp, OfframpToken } from '@/hooks/useMoonPayOfframp';
 
@@ -43,40 +43,30 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
     onOpenChange(false);
   };
 
+  const showPixNotice = true;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />
-            {available === false ? 'Saque em Reais (PIX) em implementação' : 'Sacar em reais'}
+            {showPixNotice ? 'Saque em Reais (PIX) em Breve' : 'Sacar em reais'}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {available === false
-              ? 'O saque direto via PIX está nas etapas finais de integração. Para sacar seu saldo agora, transfira seus ativos para uma carteira externa ou corretora de sua confiança (como Mercado Bitcoin, Binance, etc.) e faça a conversão por lá.'
+            {showPixNotice
+              ? 'O saque direto via PIX está em fase final de implementação. Por enquanto, para transformar seus fundos em reais, você pode transferir seus ativos (como USDC ou SOL) para uma corretora da sua confiança (Binance, Mercado Bitcoin, Phantom etc.) e realizar o saque por lá.'
               : 'Venda cripto e receba em reais na sua conta bancária pela MoonPay. Você assina o envio na sua carteira.'}
           </DialogDescription>
         </DialogHeader>
 
-        {available === false ? (
+        {showPixNotice ? (
           <div className="space-y-3">
-            <div className="flex gap-2 rounded-md border border-border p-3">
-              <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            <div className="flex gap-2 rounded-md bg-muted p-3">
+              <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <p className="text-xs text-muted-foreground">
-                O saque em reais dentro da Whaile chega em breve. Seu dinheiro continua seu e disponível na sua carteira a
-                qualquer momento.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <p className="text-xs font-medium">Como sacar hoje, em três passos</p>
-              <ol className="space-y-1.5 text-xs text-muted-foreground list-decimal pl-4">
-                <li>Abra uma conta em uma corretora brasileira que aceite Solana, como Mercado Bitcoin, Binance ou Bitso.</li>
-                <li>Na corretora, copie o endereço de depósito na rede Solana e envie seu USDT, USDC ou SOL para lá.</li>
-                <li>Venda o valor por reais na corretora e transfira por Pix para a sua conta bancária.</li>
-              </ol>
-              <p className="text-[11px] text-muted-foreground">
-                Sempre confira a rede Solana antes de enviar e faça um valor pequeno de teste na primeira vez. Se preferir,
-                peça ajuda ao Whaile no chat que ele acompanha você passo a passo.
+                <strong className="text-foreground">Atenção à rede:</strong> certifique-se de selecionar a{' '}
+                <strong className="text-foreground">Rede Solana</strong> no endereço de depósito da corretora para não perder seus ativos.
               </p>
             </div>
             <DialogFooter>

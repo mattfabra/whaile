@@ -66,6 +66,10 @@
     @apply border-border;
   }
   
+  html, body {
+    touch-action: manipulation;
+  }
+
   html {
     overflow-x: hidden;
   }
