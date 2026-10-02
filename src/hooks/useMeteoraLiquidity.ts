@@ -518,6 +518,20 @@ export const useMeteoraLiquidity = () => {
     return subscribeToPortfolioUpdate(() => { void refreshData(); });
   }, [address, refreshData]);
 
+  // Resgate confirmado em outra instância: esconde o card aqui também.
+  useEffect(() => {
+    if (!address) return;
+    const onWithdrawn = (e: Event) => {
+      const d = (e as CustomEvent<{ wallet: string; pool: string }>).detail;
+      if (!d || d.wallet !== address) return;
+      recentlyWithdrawnRef.current.set(d.pool as any, Date.now());
+      setOnChainPositions((prev) => ({ ...prev, [d.pool]: null }));
+      setUserDeposits((prev) => prev.filter((x) => x.pool !== d.pool));
+    };
+    window.addEventListener('liquidity-withdrawn', onWithdrawn);
+    return () => window.removeEventListener('liquidity-withdrawn', onWithdrawn);
+  }, [address]);
+
   useEffect(() => {
     if (!address) return;
 
@@ -606,6 +620,9 @@ export const useMeteoraLiquidity = () => {
       // 1. UI update IMMEDIATELY — no awaits before this so the modal/cards refresh fast.
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
       setUserDeposits((prev) => prev.filter((d) => d.pool !== poolKey));
+      // Avisa as outras telas (Home, Posições) para sumirem com o card na hora.
+      window.dispatchEvent(new CustomEvent('liquidity-withdrawn', { detail: { wallet: address, pool: poolKey } }));
+      window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'liquidity-withdraw' } }));
 
       // 2. Clear last-valid caches for this pool so the position truly disappears.
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);

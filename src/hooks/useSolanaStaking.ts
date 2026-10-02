@@ -46,6 +46,14 @@ interface StakingBalances {
 type DepositInfo = { total: number | null; firstDepositAt: string | null; investedBrl: number | null };
 const depositInfoCache: Record<string, DepositInfo> = {};
 
+// Marcas de "resgatado agora" compartilhadas por carteira entre instâncias.
+const sharedWithdrawFlags: Record<string, { classic?: number; premium?: number }> = {};
+const getSharedWithdrawFlags = (wallet: string | null) => {
+  const k = wallet || '';
+  if (!sharedWithdrawFlags[k]) sharedWithdrawFlags[k] = {};
+  return sharedWithdrawFlags[k];
+};
+
 // Supabase helpers for deposit tracking
 const getStoredDepositInfo = async (
   walletAddress: string,
@@ -187,8 +195,30 @@ export const useSolanaStaking = (
   const withdrawingTypeRef = useRef<StakingType | null>(null);
   // Suppress context/fallback balances briefly after a withdraw so stale token-list
   // values don't keep the position visible. TTL 60s; cleared on confirmed zero RPC reads.
-  const recentlyWithdrawnRef = useRef<{ classic?: number; premium?: number }>({});
+  // Compartilhado entre todas as instâncias do hook (Home, Investir, Posições),
+  // para que o card some em todas as telas ao mesmo tempo.
+  const recentlyWithdrawnRef = useMemo(
+    () => ({ current: getSharedWithdrawFlags(walletAddress) }),
+    [walletAddress],
+  );
   const RECENT_WITHDRAW_TTL_MS = 60_000;
+
+  // Outra instância confirmou um resgate total: zera o card aqui também.
+  useEffect(() => {
+    if (!walletAddress) return;
+    const onWithdrawn = (e: Event) => {
+      const d = (e as CustomEvent<{ wallet: string; type: StakingType }>).detail;
+      if (!d || d.wallet !== walletAddress) return;
+      setBalances(p => ({
+        ...p,
+        ...(d.type === 'classic'
+          ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0, classicFirstDepositAt: null, classicInvestedBrl: null }
+          : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0, premiumFirstDepositAt: null, premiumInvestedBrl: null }),
+      }));
+    };
+    window.addEventListener('staking-withdrawn', onWithdrawn);
+    return () => window.removeEventListener('staking-withdrawn', onWithdrawn);
+  }, [walletAddress]);
   const isRecentlyWithdrawn = useCallback((type: StakingType) => {
     const ts = recentlyWithdrawnRef.current[type];
     if (!ts) return false;
@@ -485,6 +515,13 @@ export const useSolanaStaking = (
         forceMax === true
       );
       await subtractStoredDeposit(walletAddress, type, amount);
+      // Resgate confirmado: descarta a base guardada e avisa as outras telas.
+      delete depositInfoCache[`${walletAddress}:${type}`];
+      if (forceMax) {
+        window.dispatchEvent(new CustomEvent('staking-withdrawn', { detail: { wallet: walletAddress, type } }));
+      }
+      window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'staking-withdraw' } }));
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-withdraw' } }));
       toast({ title: 'Resgate realizado!', description: forceMax ? 'Posição resgatada por completo.' : `${amount} SOL resgatados com sucesso.` });
       // Only refresh the type that was withdrawn
       await refreshType(type);

@@ -310,6 +310,8 @@ export const useMeteoraFarming = () => {
       }
 
       toast.success('Resgate realizado com sucesso!');
+      setUserDeposits((prev) => prev.filter((d: any) => d.pool !== poolKey));
+      window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'farming-withdraw' } }));
       await loadUserDeposits();
       return true;
     } catch (err) {
