@@ -606,6 +606,9 @@ export const useMeteoraLiquidity = () => {
       // 1. UI update IMMEDIATELY — no awaits before this so the modal/cards refresh fast.
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
       setUserDeposits((prev) => prev.filter((d) => d.pool !== poolKey));
+      // Avisa as outras telas (Home, Posições) para sumirem com o card na hora.
+      window.dispatchEvent(new CustomEvent('liquidity-withdrawn', { detail: { wallet: address, pool: poolKey } }));
+      window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'liquidity-withdraw' } }));
 
       // 2. Clear last-valid caches for this pool so the position truly disappears.
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
