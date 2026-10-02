@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HandCoins, ChevronRight, Wallet } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useKaminoLendingPositions, LENDING_DUST_USD } from "@/hooks/lending/useKaminoLendingPositions";
+import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";

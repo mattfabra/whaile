@@ -13,7 +13,6 @@ import { getLendingBasisByToken } from '@/lib/lending/lendingBasisLedger';
 
 /** Posição de lending com dados de rendimento real. */
 /** Abaixo disso (em US$) a posição é poeira e conta como zerada. */
-export const LENDING_DUST_USD = 0.1;
 
 /** Resgates totais recentes: escondidos na hora, sem esperar a rede. */
 const recentlyClosed = new Map<string, number>();
