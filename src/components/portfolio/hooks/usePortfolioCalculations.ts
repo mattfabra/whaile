@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -88,6 +88,29 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   useEffect(() => {
     if (seedIsStale && walletAddress) clearPortfolioCache(walletAddress);
   }, [seedIsStale, walletAddress]);
+
+  // Neutralidade patrimonial em remanejamentos internos (aporte/resgate/troca).
+  // Logo após a operação, carteira e posições atualizam em momentos diferentes:
+  // o total chegava a cair (moeda saiu, posição ainda não apareceu) ou inflar
+  // (moeda voltou, posição ainda no card). Durante uma janela curta, mantemos o
+  // último total estável e só aceitamos um novo valor quando ele fica próximo
+  // do anterior (diferença de taxas/preço) ou quando a janela termina.
+  const HOLD_MS = 15_000;
+  const HOLD_TOLERANCE = 0.03;
+  const holdRef = useRef<{ until: number; value: number; available: number; change: number } | null>(null);
+  const lastShownRef = useRef<{ value: number; available: number; change: number } | null>(null);
+  const [holdTick, setHoldTick] = useState(0);
+  useEffect(() => {
+    const start = () => {
+      const last = lastShownRef.current;
+      if (!last || last.value <= 0) return;
+      holdRef.current = { until: Date.now() + HOLD_MS, ...last };
+      window.setTimeout(() => setHoldTick((t) => t + 1), HOLD_MS + 50);
+    };
+    const events = ['portfolio-updated', 'positions-updated', 'swap-completed', 'dex-swap-success', 'staking-updated'];
+    events.forEach((e) => window.addEventListener(e, start));
+    return () => events.forEach((e) => window.removeEventListener(e, start));
+  }, []);
 
   // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
   const assets = useMemo(
