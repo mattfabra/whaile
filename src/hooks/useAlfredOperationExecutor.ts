@@ -889,6 +889,12 @@ export function useAlfredOperationExecutor() {
     if (!result.success) return { success: false, error: result.error || 'Resgate Kamino falhou' };
 
     try { reduceLendingBasis(address, token, amt === 'all' ? 'all' : Number(amt)); } catch (_) {}
+    if (result.alreadyClosed || amt === 'all') {
+      try {
+        const { markLendingPositionClosed } = await import('@/hooks/lending/useKaminoLendingPositions');
+        markLendingPositionClosed(address, token);
+      } catch (_) {}
+    }
 
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending-resgate' } }));
