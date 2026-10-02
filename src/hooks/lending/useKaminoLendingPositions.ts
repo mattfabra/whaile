@@ -13,7 +13,6 @@ import { getLendingBasisByToken } from '@/lib/lending/lendingBasisLedger';
 
 /** Posição de lending com dados de rendimento real. */
 /** Abaixo disso (em US$) a posição é poeira e conta como zerada. */
-export const LENDING_DUST_USD = 0.1;
 
 /** Resgates totais recentes: escondidos na hora, sem esperar a rede. */
 const recentlyClosed = new Map<string, number>();
@@ -110,8 +109,6 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
         // Resgatada há pouco: fica oculta, sem piso de banco ou base local.
         if (isRecentlyClosed(wallet, token)) continue;
         if (onchainAmount <= 0 && !hasPendingDeposit) continue;
-        // Poeira (< US$ 0,10) conta como posição zerada.
-        if (!hasPendingDeposit && onchain && onchain.valueUsd > 0 && onchain.valueUsd < LENDING_DUST_USD) continue;
 
         // A verdade é a rede. Registro sem posição on-chain só é exibido
         // enquanto houver depósito recém confirmado aguardando indexação —
