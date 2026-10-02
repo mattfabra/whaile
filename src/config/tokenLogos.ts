@@ -65,7 +65,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   AEPX: "https://assets.parqet.com/logos/symbol/AEP",
   XLEX: "https://assets.parqet.com/logos/symbol/XLE",
   JPMX: "https://assets.parqet.com/logos/symbol/JPM",
-  BRK.BX: "https://assets.parqet.com/logos/symbol/BRK-B",
+  "BRK.BX": "https://assets.parqet.com/logos/symbol/BRK-B",
   VX: "https://assets.parqet.com/logos/symbol/V",
   MAX: "https://assets.parqet.com/logos/symbol/MA",
   QQQX: "https://assets.parqet.com/logos/symbol/QQQ",
