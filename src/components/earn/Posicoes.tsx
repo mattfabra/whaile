@@ -122,7 +122,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const liveApy = useLiveApyRates();
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
-  const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
+  const { signVersionedTx } = useSolanaSign();
 
   const signForStaking = useCallback(
     async (tx: VersionedTransaction) => signVersionedTx(tx, address ?? undefined),

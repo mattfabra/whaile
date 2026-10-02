@@ -21,7 +21,7 @@ interface EarnStakingProps {
 
 export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
-  const { signLegacyTx, signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
+  const { signLegacyTx, signVersionedTx } = useSolanaSign();
 
   // Wrap signVersionedTx to match the signature expected by useSolanaStaking
   const signTransactionForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
