@@ -350,9 +350,22 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
       const mint = reserveToMint.get(reserve);
       if (!mint) continue;
       const decimals = TOKENS[MINT_TO_SYMBOL[mint]]?.decimals ?? 6;
+      // depositedAmount são cotas (cTokens), que valem MAIS que 1 token por
+      // causa do rendimento acumulado. Convertemos para tokens reais usando o
+      // valor de mercado da posição (marketValueSf, escala 2^60) ÷ preço.
       const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
-      if (Number.isFinite(raw) && raw > 0) {
-        depTotals.set(mint, (depTotals.get(mint) || 0) + raw / 10 ** decimals);
+      const shares = Number.isFinite(raw) && raw > 0 ? raw / 10 ** decimals : 0;
+      let tokens = shares;
+      const mvSf = d?.marketValueSf ?? d?.marketValue?.sf ?? null;
+      const price = reserveCache.get(mint)?.meta?.priceUsd ?? 0;
+      if (mvSf != null && price > 0) {
+        const usd = Number(mvSf) / Math.pow(2, 60);
+        const fromValue = usd / price;
+        // Só aceitamos a conversão dentro de uma faixa plausível de cotação.
+        if (Number.isFinite(fromValue) && fromValue >= shares && fromValue <= shares * 3) tokens = fromValue;
+      }
+      if (tokens > 0) {
+        depTotals.set(mint, (depTotals.get(mint) || 0) + tokens);
       }
     }
     const borrows = ob?.state?.borrows || ob?.borrows || [];
@@ -468,7 +481,9 @@ async function handleMutating(
     const factor = 10 ** info.decimals;
     // Sobre-solicita levemente para cobrir juros acumulados entre a leitura e a
     // execução — evita sobrar poeira na posição após "Máximo".
-    const value = match.amount * (symbol === 'USDT' || symbol === 'USDC' ? 1.002 : 1.001);
+    // match.amount já está em tokens reais (cotas × rendimento acumulado).
+    // Folga de 0,5% cobre juros de bloco; o protocolo limita ao saldo real.
+    const value = match.amount * 1.005;
     const rounded = Math.ceil(value * factor) / factor;
     // Só removemos zeros DEPOIS do ponto. O replace antigo (/0+$/) comia os
     // zeros do inteiro também: "10.000000" virava "1" e o resgate saía 10x

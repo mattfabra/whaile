@@ -27,6 +27,8 @@ export interface KaminoWithdrawResult {
   /** Quanto havia na posição antes do resgate (leitura on-chain). */
   onchainBefore: number;
   error?: string;
+  /** true quando a posição já estava 100% liquidada no protocolo. */
+  alreadyClosed?: boolean;
 }
 
 /**
@@ -90,13 +92,9 @@ export async function executeKaminoWithdraw(params: {
   const onchainBefore = before ?? (fallbackToRecorded ? recorded : 0);
 
   if (before !== null && before <= 0) {
-    return {
-      success: false,
-      signatures,
-      leftover: 0,
-      onchainBefore: 0,
-      error: 'Não encontramos esta posição no protocolo para resgatar. Atualize a tela e tente de novo.',
-    };
+    // Posição já zerada no protocolo: resgate anterior concluiu 100%.
+    invalidateKaminoObligation(wallet);
+    return { success: true, signatures, leftover: 0, onchainBefore: 0, alreadyClosed: true };
   }
 
   const dust = DUST[token] ?? 0.0001;
@@ -104,13 +102,22 @@ export async function executeKaminoWithdraw(params: {
     params.amount === 'all' ||
     (typeof params.amount === 'number' && onchainBefore > 0 && params.amount >= onchainBefore * 0.995);
 
-  const first = await withdrawOnce(
-    wallet,
-    token,
-    isAll ? 'all' : Math.min(params.amount as number, before ?? (params.amount as number)),
-    sign,
-    onSignature,
-  );
+  let first: { success: boolean; txSignature?: string; error?: string };
+  try {
+    first = await withdrawOnce(
+      wallet,
+      token,
+      isAll ? 'all' : Math.min(params.amount as number, before ?? (params.amount as number)),
+      sign,
+      onSignature,
+    );
+  } catch (e: any) {
+    if (/No deposited/i.test(String(e?.message || ''))) {
+      invalidateKaminoObligation(wallet);
+      return { success: true, signatures, leftover: 0, onchainBefore, alreadyClosed: true };
+    }
+    throw e;
+  }
   if (!first.success) {
     return {
       success: false,
