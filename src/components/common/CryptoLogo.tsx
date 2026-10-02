@@ -1,8 +1,9 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Coins } from "lucide-react";
 import { getLogoForSymbol } from "@/config/tokenLogos";
+import { XSTOCKS } from "@/config/xstocks";
 
 interface CryptoLogoProps {
   symbol: string;
@@ -20,26 +21,32 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   size = "md",
   className = "",
 }) => {
-  // Fallback para logos conhecidos (cripto + ações tokenizadas) quando
-  // a API de preços não devolve o campo `image`.
-  const image = imageProp || getLogoForSymbol(symbol);
-  const [loading, setLoading] = useState(!imageCache[image || ""]);
-  const [error, setError] = useState(!image || imageCache[image] === false);
+  // Ordem de tentativa: para xStocks, a imagem oficial cadastrada no
+  // catálogo vem primeiro (a lista da Jupiter traz links quebrados para
+  // várias ações). Depois a imagem recebida e o mapa de logos conhecidos.
+  const candidates = useMemo(() => {
+    const up = (symbol || "").toUpperCase();
+    const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
+    const list = [xstockLogo, imageProp, getLogoForSymbol(symbol)].filter(
+      (u): u is string => !!u,
+    );
+    return Array.from(new Set(list)).filter((u) => imageCache[u] !== false);
+  }, [symbol, imageProp]);
 
-  // Cada troca de moeda precisa reavaliar a imagem. Sem isso, um erro da
-  // moeda anterior permanecia no componente e escondia o logo seguinte.
+  const [index, setIndex] = useState(0);
+  const image = candidates[index];
+  const [loading, setLoading] = useState(!imageCache[image || ""]);
+  const error = !image;
+
+  // Cada troca de moeda reinicia a busca pela primeira imagem disponível.
   useEffect(() => {
-    if (!image) {
-      setLoading(false);
-      setError(true);
-      return;
-    }
-    const cached = imageCache[image];
-    setLoading(cached !== true);
-    setError(cached === false);
+    setIndex(0);
+  }, [candidates]);
+
+  useEffect(() => {
+    setLoading(!!image && imageCache[image] !== true);
   }, [image]);
 
-  // Determinar tamanhos com base no prop size
   const getSize = () => {
     switch (size) {
       case "sm": return "w-5 h-5";
@@ -49,67 +56,49 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
     }
   };
 
-  // Função para lidar com o carregamento bem-sucedido da imagem
   const handleLoad = () => {
     setLoading(false);
-    if (image) {
-      imageCache[image] = true;
-    }
+    if (image) imageCache[image] = true;
   };
 
-  // Função para lidar com erros de carregamento da imagem
+  // Em caso de falha, passa para a próxima imagem da lista.
   const handleError = () => {
-    setLoading(false);
-    setError(true);
-    if (image) {
-      imageCache[image] = false;
-    }
+    if (image) imageCache[image] = false;
+    setIndex((i) => i + 1);
   };
 
-  // Verificar cache ao montar + timeout de 5s
+  // Timeout de 8s por imagem: se não carregar, tenta a próxima.
   useEffect(() => {
-    if (image && imageCache[image] === true) {
-      setLoading(false);
-      setError(false);
-      return;
-    }
-    if (!image) return;
-    const timer = setTimeout(() => {
-      if (loading) {
-        setLoading(false);
-        setError(true);
-        imageCache[image] = false;
-      }
-    }, 5000);
+    if (!image || !loading) return;
+    const timer = setTimeout(() => setIndex((i) => i + 1), 8000);
     return () => clearTimeout(timer);
   }, [image, loading]);
 
   const sizeClasses = getSize();
-  
+
   return (
     <div className={`relative ${sizeClasses} ${className}`}>
-      {loading && (
+      {loading && !error && (
         <div className="absolute inset-0">
           <Skeleton className={`${sizeClasses} rounded-full`} />
         </div>
       )}
-      
+
       {error ? (
         <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold`}>
           <Coins className="w-3/5 h-3/5 text-muted-foreground" />
         </div>
       ) : (
-        image && (
-          <img
-            src={image}
-            alt={symbol}
-            className={`${sizeClasses} rounded-full object-contain`}
-            style={{ opacity: loading ? 0 : 1 }}
-            onLoad={handleLoad}
-            onError={handleError}
-            loading="lazy"
-          />
-        )
+        <img
+          key={image}
+          src={image}
+          alt={symbol}
+          className={`${sizeClasses} rounded-full object-contain`}
+          style={{ opacity: loading ? 0 : 1 }}
+          onLoad={handleLoad}
+          onError={handleError}
+          loading="lazy"
+        />
       )}
     </div>
   );
