@@ -239,7 +239,23 @@ export function KaminoLendingTab() {
       const isAll = isAllRequested;
       const requested = Math.min(amount, result.onchainBefore || amount);
 
-      if (result.success) {
+      if (result.success && result.alreadyClosed) {
+        // Posição já liquidada no protocolo: só limpamos o estado local.
+        invalidateKaminoObligation(address);
+        markLendingPositionClosed(address, withdrawModal);
+        clearPendingLending(address, withdrawModal);
+        reduceLendingBasis(address, withdrawModal, 'all');
+        try {
+          await supabase.from('rwa_investments' as any).delete()
+            .eq('wallet_address', address).eq('asset', `KAMINO-LENDING-${withdrawModal}`);
+        } catch (_) { /* ignore */ }
+        toast.success('Posição já resgatada por completo', { description: 'Não há mais saldo desta posição no protocolo.' });
+        setWithdrawModal(null);
+        setWithdrawAmount('');
+        setWithdrawIsAll(false);
+        window.dispatchEvent(new CustomEvent('portfolio-updated'));
+        loadPositions();
+      } else if (result.success) {
         // Ajuste do principal no DB: se resgate total, apaga todas as linhas
         // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
         // manter o somatório coerente com o valor efetivamente resgatado.
