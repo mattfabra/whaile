@@ -24,7 +24,7 @@ import {
 } from '@/services/solana/kaminoLendingService';
 import { calculateYieldFee, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { invalidateKaminoObligation } from '@/services/solana/kaminoKtx';
-import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
+import { useKaminoLendingPositions, markLendingPositionClosed } from '@/hooks/lending/useKaminoLendingPositions';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
@@ -251,6 +251,7 @@ export function KaminoLendingTab() {
           }
         }
         invalidateKaminoObligation(address);
+        if (isAll) markLendingPositionClosed(address, withdrawModal);
         clearPendingLending(address, withdrawModal);
         reduceLendingBasis(address, withdrawModal, isAll ? 'all' : requested);
         try {
