@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Coins } from "lucide-react";
 import { getLogoForSymbol } from "@/config/tokenLogos";
-import { getXStockBySymbol } from "@/config/xstocks";
+import { XSTOCKS } from "@/config/xstocks";
 
 interface CryptoLogoProps {
   symbol: string;
@@ -25,7 +25,8 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   // catálogo vem primeiro (a lista da Jupiter traz links quebrados para
   // várias ações). Depois a imagem recebida e o mapa de logos conhecidos.
   const candidates = useMemo(() => {
-    const xstockLogo = getXStockBySymbol(symbol)?.logoURI;
+    const up = (symbol || "").toUpperCase();
+    const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
     const list = [xstockLogo, imageProp, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );
