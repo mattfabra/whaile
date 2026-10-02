@@ -131,8 +131,15 @@ export async function executeKaminoWithdraw(params: {
 
   if (!isAll || maxSweeps <= 0) {
     if (isAll) {
-      await sleep(2500);
-      const left = await readOnchain(wallet, token);
+      // Leitura on-chain direta: espera a rede refletir o resgate (saldo
+      // menor que antes) e devolve o resto real, para o card continuar
+      // aparecendo se sobrar qualquer valor.
+      let left: number | null = null;
+      for (let i = 0; i < 5; i++) {
+        await sleep(i === 0 ? 1500 : 2000);
+        left = await readOnchain(wallet, token);
+        if (left !== null && (left <= dust || left < onchainBefore * 0.999)) break;
+      }
       return { success: true, txSignature: first.txSignature, signatures, leftover: left ?? 0, onchainBefore };
     }
     return { success: true, txSignature: first.txSignature, signatures, leftover: -1, onchainBefore };
