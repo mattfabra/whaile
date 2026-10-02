@@ -58,7 +58,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   CRWDX: "https://assets.parqet.com/logos/symbol/CRWD",
   HOODX: "https://assets.parqet.com/logos/symbol/HOOD",
   RKLBX: "https://assets.parqet.com/logos/symbol/RKLB",
-  SPCXX: "https://assets.parqet.com/logos/symbol/SPCX",
+  SPCXX: "https://commons.wikimedia.org/wiki/Special:Redirect/file/SpaceX-Logo-Xonly.svg",
   XOMX: "https://assets.parqet.com/logos/symbol/XOM",
   CVXX: "https://assets.parqet.com/logos/symbol/CVX",
   NEEX: "https://assets.parqet.com/logos/symbol/NEE",
