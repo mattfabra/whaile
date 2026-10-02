@@ -28,9 +28,9 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     return await signVersionedTx(tx, walletAddress ?? undefined);
   }, [signVersionedTx, walletAddress]);
 
-  const signAndSendForStaking = useCallback(async (tx: VersionedTransaction): Promise<string> => {
-    return await signAndSendVersionedTx(tx, walletAddress ?? undefined);
-  }, [signAndSendVersionedTx, walletAddress]);
+  // Privy sign-only: o site envia e confirma via RPC HTTP (Evita falso erro do modal do Privy
+  // que tenta confirmar via websocket indisponível no proxy RPC).
+  const signAndSendForStaking = null;
 
   const {
     classicBalance,
