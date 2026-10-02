@@ -421,10 +421,14 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
   const [data, onchain] = await Promise.all([
     callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations?t=${Date.now()}`).catch((e) => {
       console.warn('[kamino-ktx] REST obligations falhou:', e?.message);
-      return [];
+      return { __failed: e };
     }),
     getOnchainDeposits(wallet),
   ]);
+  if ((data as any)?.__failed) {
+    // Sem nenhuma das duas fontes não podemos afirmar "sem posição".
+    if (!onchain) throw (data as any).__failed;
+  }
   const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
 
   for (const sym of Object.keys(TOKENS)) {
@@ -478,6 +482,12 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
         borTotals.set(mint, (borTotals.get(mint) || 0) + raw);
       }
     }
+  }
+
+  // On-chain é a verdade dos depósitos: substitui a API (cacheada) por completo.
+  if (onchain) {
+    depTotals.clear();
+    for (const [mint, amount] of onchain) if (amount > 0) depTotals.set(mint, amount);
   }
 
   const deposits: ObRow[] = [];
@@ -577,6 +587,7 @@ async function handleMutating(
     // depositado (withdraw_pct=1.0000). Então pedimos o dobro da posição
     // estimada: a transação resgata 100% das cotas, sem sobras, e nunca paga
     // mais do que existe. Estimativas de cotação deixavam restos antes.
+    // match.amount agora vem da leitura on-chain no mesmo instante.
     const value = match.amount * 2 + 1 / factor;
     const rounded = Math.ceil(value * factor) / factor;
     numericFallback = rounded
