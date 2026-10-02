@@ -470,7 +470,7 @@ export function KaminoLendingTab() {
                     setDepositAmount(
                       depositModal === 'SOL'
                         ? String(Number(Math.max(0, b - 0.03).toFixed(4)))
-                        : String(Number(b.toFixed(4)))
+                        : String(Math.floor(b * 1e6 + 1e-6) / 1e6)
                     )
                   }
                 />
