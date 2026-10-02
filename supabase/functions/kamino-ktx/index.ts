@@ -330,8 +330,101 @@ interface ObligationData {
   healthFactor: number | null;
 }
 
+// ---------------------------------------------------------------------------
+// Leitura on-chain direta (Helius). A API REST da Kamino serve as obrigações
+// com cache de 60s (CDN + origem), o que fazia resgates totais saírem
+// menores que a posição e a tela mostrar "já resgatada" com sobra real.
+// Aqui lemos as contas do programa klend no mesmo instante.
+// ---------------------------------------------------------------------------
+const KLEND_PROGRAM = 'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD';
+const HELIUS_API_KEY = Deno.env.get('HELIUS_API_KEY') ?? '';
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function b58encode(bytes: Uint8Array): string {
+  let n = 0n;
+  for (const b of bytes) n = n * 256n + BigInt(b);
+  let s = '';
+  while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  for (const b of bytes) { if (b === 0) s = '1' + s; else break; }
+  return s;
+}
+function b64bytes(s: string): Uint8Array {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const u64 = (d: Uint8Array, o: number) => new DataView(d.buffer, d.byteOffset).getBigUint64(o, true);
+function u128sf(d: Uint8Array, o: number): number {
+  const lo = u64(d, o), hi = u64(d, o + 8);
+  return Number((hi << 64n) + lo) / 2 ** 60;
+}
+async function rpc(method: string, params: unknown[]): Promise<any> {
+  const res = await fetchWithTimeout(`https://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const j = await res.json();
+  if (j?.error) throw new Error(`rpc ${method}: ${j.error.message}`);
+  return j.result;
+}
+
+/** mint -> tokens depositados (lidos on-chain, com a cotação atual da reserva). null = falha. */
+async function getOnchainDeposits(wallet: string): Promise<Map<string, number> | null> {
+  if (!HELIUS_API_KEY) return null;
+  try {
+    const accs = await rpc('getProgramAccounts', [KLEND_PROGRAM, {
+      encoding: 'base64',
+      commitment: 'confirmed',
+      filters: [
+        { dataSize: 3344 },
+        { memcmp: { offset: 32, bytes: MAIN_MARKET } },
+        { memcmp: { offset: 64, bytes: wallet } },
+      ],
+    }]);
+    const sharesByReserve = new Map<string, bigint>();
+    for (const a of Array.isArray(accs) ? accs : []) {
+      const d = b64bytes(a.account.data[0]);
+      for (let i = 0; i < 8; i++) {
+        const o = 96 + i * 136;
+        const shares = u64(d, o + 32);
+        if (shares === 0n) continue;
+        const reserve = b58encode(d.slice(o, o + 32));
+        sharesByReserve.set(reserve, (sharesByReserve.get(reserve) ?? 0n) + shares);
+      }
+    }
+    const out = new Map<string, number>();
+    if (sharesByReserve.size === 0) return out;
+    const reserves = [...sharesByReserve.keys()];
+    const info = await rpc('getMultipleAccounts', [reserves, { encoding: 'base64', commitment: 'confirmed' }]);
+    reserves.forEach((reserve, idx) => {
+      const v = info?.value?.[idx];
+      if (!v) return;
+      const d = b64bytes(v.data[0]);
+      const mint = b58encode(d.slice(128, 160));
+      if (!MINT_TO_SYMBOL[mint]) return;
+      const decimals = Number(u64(d, 272));
+      const totalLiq = Number(u64(d, 224)) + u128sf(d, 232) - u128sf(d, 344) - u128sf(d, 360) - u128sf(d, 376);
+      const supply = Number(u64(d, 2592));
+      const rate = supply > 0 && totalLiq > 0 ? totalLiq / supply : 1;
+      const tokens = (Number(sharesByReserve.get(reserve)) * rate) / 10 ** decimals;
+      out.set(mint, (out.get(mint) || 0) + tokens);
+    });
+    return out;
+  } catch (e) {
+    console.warn('[kamino-ktx] leitura on-chain falhou, usando API:', (e as Error)?.message);
+    return null;
+  }
+}
+
 async function getObligationData(wallet: string): Promise<ObligationData> {
-  const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`);
+  const [data, onchain] = await Promise.all([
+    callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations?t=${Date.now()}`).catch((e) => {
+      console.warn('[kamino-ktx] REST obligations falhou:', e?.message);
+      return [];
+    }),
+    getOnchainDeposits(wallet),
+  ]);
   const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
 
   for (const sym of Object.keys(TOKENS)) {
