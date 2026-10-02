@@ -107,11 +107,9 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
 
         const hasPendingDeposit = pending.has(token);
 
-        // Poeira on-chain conta como zerada; bases do banco/aparelho são ignoradas.
-        const onchainUsd = onchain?.valueUsd ?? 0;
-        const isDust = onchainAmount > 0 && onchainUsd > 0 && onchainUsd < LENDING_DUST_USD;
-        if ((isDust || onchainAmount <= 0) && !hasPendingDeposit) continue;
-        if (isRecentlyClosed(wallet, token) && (onchainAmount <= 0 || isDust || onchainUsd === 0)) continue;
+        // Qualquer saldo on-chain > 0 mantém o card (sobras precisam poder ser resgatadas).
+        if (onchainAmount <= 0 && !hasPendingDeposit) continue;
+        if (isRecentlyClosed(wallet, token) && onchainAmount <= 0) continue;
 
         // A verdade é a rede. Registro sem posição on-chain só é exibido
         // enquanto houver depósito recém confirmado aguardando indexação —

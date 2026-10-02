@@ -37,9 +37,7 @@ export const MyLoansBlock: React.FC = () => {
     return amount;
   };
 
-  const deposits = lendingPositions.filter(
-    (d) => usdValue(d.token, d.amount, d.valueUsd) >= LENDING_DUST_USD,
-  );
+  const deposits = lendingPositions.filter((d) => d.amount > 0);
 
   if (deposits.length === 0 && borrows.length === 0) return null;
 
