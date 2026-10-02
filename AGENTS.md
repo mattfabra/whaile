@@ -4,3 +4,4 @@ Block Safari page pinch with native non-passive gesture/touch listeners at the a
 - Transições de página não podem deixar filter/transform persistente no wrapper de rota: vira containing-block e faz elementos fixed (chat do rodapé, header) rolarem com a página.
 Keep the Home portfolio chart on real wallet snapshots and snap the interactive cursor to actual samples; visual interactions must not imply fabricated financial history.
 - alfred-chat usa Claude (Anthropic: claude-haiku-4-5 em texto e voz, com prompt caching da parte fixa das instruções) como motor único, sem fallback; o stream é normalizado para o protocolo antigo para preservar contratos de operação no site e WhatsApp.
+- Kamino full withdraw requests 2x the estimated position as a decimal amount: the KTX API rejects "all" and klend caps withdrawals at the deposited collateral, so this empties the position in one transaction.
