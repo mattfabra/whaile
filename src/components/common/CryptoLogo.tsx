@@ -26,6 +26,19 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   const [loading, setLoading] = useState(!imageCache[image || ""]);
   const [error, setError] = useState(!image || imageCache[image] === false);
 
+  // Cada troca de moeda precisa reavaliar a imagem. Sem isso, um erro da
+  // moeda anterior permanecia no componente e escondia o logo seguinte.
+  useEffect(() => {
+    if (!image) {
+      setLoading(false);
+      setError(true);
+      return;
+    }
+    const cached = imageCache[image];
+    setLoading(cached !== true);
+    setError(cached === false);
+  }, [image]);
+
   // Determinar tamanhos com base no prop size
   const getSize = () => {
     switch (size) {

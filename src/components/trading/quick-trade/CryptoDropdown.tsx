@@ -99,7 +99,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const selectedToken = useMemo(() => getTokenBySymbol(value), [getTokenBySymbol, value]);
+  const selectedToken = useMemo(() => {
+    const custom = customTokens?.find(
+      (token) => token.symbol.toUpperCase() === value.toUpperCase(),
+    );
+    return custom || getTokenBySymbol(value);
+  }, [customTokens, getTokenBySymbol, value]);
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
