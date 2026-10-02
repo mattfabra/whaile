@@ -369,6 +369,7 @@ async function rpc(method: string, params: unknown[]): Promise<any> {
   return j.result;
 }
 
+const onchainPriceByMint = new Map<string, number>();
 /** mint -> tokens depositados (lidos on-chain, com a cotação atual da reserva). null = falha. */
 async function getOnchainDeposits(wallet: string): Promise<Map<string, number> | null> {
   if (!HELIUS_API_KEY) return null;
@@ -408,6 +409,8 @@ async function getOnchainDeposits(wallet: string): Promise<Map<string, number> |
       const supply = Number(u64(d, 2592));
       const rate = supply > 0 && totalLiq > 0 ? totalLiq / supply : 1;
       const tokens = (Number(sharesByReserve.get(reserve)) * rate) / 10 ** decimals;
+      const px = u128sf(d, 248);
+      if (px > 0) onchainPriceByMint.set(mint, px);
       out.set(mint, (out.get(mint) || 0) + tokens);
     });
     return out;
@@ -495,7 +498,7 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
   let weightedLiq = 0;
   for (const [mint, amount] of depTotals.entries()) {
     const meta = reserveCache.get(mint)?.meta;
-    const price = meta?.priceUsd ?? 0;
+    const price = (meta?.priceUsd || 0) || (onchainPriceByMint.get(mint) ?? 0);
     const liq = meta?.liqLtv ?? (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75);
     const valueUsd = amount * price;
     collateralValueUsd += valueUsd;
