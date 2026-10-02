@@ -12,6 +12,23 @@ import { getPendingLendingByToken, clearPendingLending } from '@/lib/lending/pen
 import { getLendingBasisByToken } from '@/lib/lending/lendingBasisLedger';
 
 /** Posição de lending com dados de rendimento real. */
+/** Abaixo disso (em US$) a posição é poeira e conta como zerada. */
+export const LENDING_DUST_USD = 0.1;
+
+/** Resgates totais recentes: escondidos na hora, sem esperar a rede. */
+const recentlyClosed = new Map<string, number>();
+const CLOSED_HIDE_MS = 60_000;
+export function markLendingPositionClosed(wallet: string, token: string) {
+  recentlyClosed.set(`${wallet}:${token}`, Date.now());
+  window.dispatchEvent(new CustomEvent('kamino-lending-closed'));
+}
+function isRecentlyClosed(wallet: string, token: string) {
+  const ts = recentlyClosed.get(`${wallet}:${token}`);
+  if (!ts) return false;
+  if (Date.now() - ts > CLOSED_HIDE_MS) { recentlyClosed.delete(`${wallet}:${token}`); return false; }
+  return true;
+}
+
 export interface KaminoLendingPosition extends KaminoObRow {
   /** Principal registrado (banco ou base local do aparelho). */
   principal: number;
@@ -90,6 +107,12 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
 
         const hasPendingDeposit = pending.has(token);
 
+        // Poeira on-chain conta como zerada; bases do banco/aparelho são ignoradas.
+        const onchainUsd = onchain?.valueUsd ?? 0;
+        const isDust = onchainAmount > 0 && onchainUsd > 0 && onchainUsd < LENDING_DUST_USD;
+        if ((isDust || onchainAmount <= 0) && !hasPendingDeposit) continue;
+        if (isRecentlyClosed(wallet, token) && (onchainAmount <= 0 || isDust || onchainUsd === 0)) continue;
+
         // A verdade é a rede. Registro sem posição on-chain só é exibido
         // enquanto houver depósito recém confirmado aguardando indexação —
         // fora disso é resíduo e não pode inflar o patrimônio.
@@ -133,10 +156,18 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
   useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
-    const h = () => { setTimeout(() => void refresh(), 2500); };
+    const h = () => { void refresh(); };
+    const hide = () => {
+      if (!wallet) return;
+      setPositions((prev) => prev.filter((p) => !isRecentlyClosed(wallet, p.token)));
+    };
     window.addEventListener('portfolio-updated', h);
-    return () => window.removeEventListener('portfolio-updated', h);
-  }, [refresh]);
+    window.addEventListener('kamino-lending-closed', hide);
+    return () => {
+      window.removeEventListener('portfolio-updated', h);
+      window.removeEventListener('kamino-lending-closed', hide);
+    };
+  }, [refresh, wallet]);
 
   return { positions, loading, refresh, isReady: hasLoaded && !loading };
 }

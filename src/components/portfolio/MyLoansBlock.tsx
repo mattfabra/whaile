@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HandCoins, ChevronRight, Wallet } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
+import { useKaminoLendingPositions, LENDING_DUST_USD } from "@/hooks/lending/useKaminoLendingPositions";
 import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
@@ -30,16 +30,18 @@ export const MyLoansBlock: React.FC = () => {
   const liveApy = useLiveApyRates();
 
   const borrows = snapshot.borrows.filter((b) => b.amount > 0);
-  const deposits = lendingPositions;
-
-  if (deposits.length === 0 && borrows.length === 0) return null;
-
   const usdValue = (token: string, amount: number, fallbackUsd?: number) => {
     const price = Number(getPriceBySymbol(token)?.price) || (token === "USDC" || token === "USDT" ? 1 : 0);
     if (price && price > 0) return amount * price;
     if (fallbackUsd && fallbackUsd > 0) return fallbackUsd;
     return amount;
   };
+
+  const deposits = lendingPositions.filter(
+    (d) => usdValue(d.token, d.amount, d.valueUsd) >= LENDING_DUST_USD,
+  );
+
+  if (deposits.length === 0 && borrows.length === 0) return null;
 
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate)}` : `$ ${fmt(usd)}`;

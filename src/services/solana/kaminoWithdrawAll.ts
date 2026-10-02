@@ -79,8 +79,8 @@ export async function executeKaminoWithdraw(params: {
 
   let before = await readOnchain(wallet, token);
   // Atraso de indexação: relê do zero antes de desistir.
-  for (let i = 0; i < 3 && (before === null || before <= 0) && recorded > 0; i++) {
-    await sleep(1500);
+  for (let i = 0; i < 3 && (before === null || before <= 0); i++) {
+    await sleep(1000);
     before = await readOnchain(wallet, token);
   }
   // Posição registrada com saldo: tenta o resgate com o saldo registrado.

@@ -468,7 +468,7 @@ async function handleMutating(
     const factor = 10 ** info.decimals;
     // Sobre-solicita levemente para cobrir juros acumulados entre a leitura e a
     // execução — evita sobrar poeira na posição após "Máximo".
-    const value = match.amount * 1.001;
+    const value = match.amount * (symbol === 'USDT' || symbol === 'USDC' ? 1.002 : 1.001);
     const rounded = Math.ceil(value * factor) / factor;
     // Só removemos zeros DEPOIS do ponto. O replace antigo (/0+$/) comia os
     // zeros do inteiro também: "10.000000" virava "1" e o resgate saía 10x
