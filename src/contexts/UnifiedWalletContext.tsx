@@ -500,9 +500,19 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       if (!document.hidden) fetchBalances();
     };
     document.addEventListener('visibilitychange', onVisible);
+    // Após qualquer operação (resgate, depósito, troca), relê os saldos na
+    // hora e mais algumas vezes enquanto a rede assenta o novo saldo.
+    let opTimers: ReturnType<typeof setTimeout>[] = [];
+    const onPortfolioUpdated = () => {
+      opTimers.forEach(clearTimeout);
+      opTimers = [0, 2000, 5000, 10000].map((ms) => setTimeout(() => { void fetchBalances(); }, ms));
+    };
+    window.addEventListener('portfolio-updated', onPortfolioUpdated);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('portfolio-updated', onPortfolioUpdated);
+      opTimers.forEach(clearTimeout);
     };
   }, [fetchBalances]);
 
