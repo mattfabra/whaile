@@ -25,7 +25,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Apple',
     mint: 'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/AAPL',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png',
   },
   {
     symbol: 'TSLAx',
@@ -33,7 +33,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Tesla',
     mint: 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/TSLA',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/TSLAx.png',
   },
   {
     symbol: 'NVDAx',
@@ -41,7 +41,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Nvidia',
     mint: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/NVDA',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/NVDAx.png',
   },
   {
     symbol: 'MSFTx',
@@ -49,7 +49,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Microsoft',
     mint: 'XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/MSFT',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/MSFTx.png',
   },
   {
     symbol: 'GOOGLx',
@@ -57,7 +57,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Google (Alphabet)',
     mint: 'XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/GOOGL',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/GOOGLx.png',
   },
   {
     symbol: 'METAx',
@@ -65,7 +65,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Meta (Facebook)',
     mint: 'Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/META',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/METAx.png',
   },
   {
     symbol: 'AMZNx',
@@ -73,7 +73,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Amazon',
     mint: 'Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/AMZN',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/AMZNx.png',
   },
   {
     symbol: 'COINx',
@@ -81,7 +81,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Coinbase',
     mint: 'Xs7ZdzSHLU9ftNJsii5fCeJhoRWSC32SQGzGQtePxNu',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/COIN',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/COINx.png',
   },
   {
     symbol: 'MSTRx',
@@ -89,7 +89,7 @@ export const XSTOCKS: XStock[] = [
     name: 'MicroStrategy',
     mint: 'XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/MSTR',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/MSTRx.png',
   },
   {
     symbol: 'SPYx',
@@ -97,7 +97,7 @@ export const XSTOCKS: XStock[] = [
     name: 'S&P 500 (SPY ETF)',
     mint: 'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/SPY',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/SPYx.png',
   },
   {
     symbol: 'MRVLx',
@@ -105,7 +105,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Marvell Technology',
     mint: 'XsuxRGDzbLjnJ72v74b7p9VY6N66uYgTCyfwwRjVCJA',
     decimals: 8,
-    logoURI: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Marvell%20Logo.svg',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/MRVLx.png',
   },
   {
     symbol: 'AVGOx',
@@ -113,7 +113,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Broadcom',
     mint: 'XsgSaSvNSqLTtFuyWPBhK9196Xb9Bbdyjj4fH3cPJGo',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/AVGO',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/AVGOx.png',
   },
   {
     symbol: 'AMDx',
@@ -121,7 +121,7 @@ export const XSTOCKS: XStock[] = [
     name: 'AMD',
     mint: 'XsXcJ6GZ9kVnjqGsjBnktRcuwMBmvKWh8S93RefZ1rF',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/AMD',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/AMDx.png',
   },
   {
     symbol: 'PLTRx',
@@ -129,7 +129,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Palantir',
     mint: 'XsoBhf2ufR8fTyNSjqfU71DYGaE6Z3SUGAidpzriAA4',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/PLTR',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/PLTRx.png',
   },
   {
     symbol: 'NFLXx',
@@ -137,7 +137,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Netflix',
     mint: 'XsEH7wWfJJu2ZT3UCFeVfALnVA6CP5ur7Ee11KmzVpL',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/NFLX',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/NFLXx.png',
   },
   {
     symbol: 'ADBEx',
@@ -145,7 +145,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Adobe',
     mint: 'XsDZMGEU8zadWFCkTtPBoPWYcUX3JHVmghnwf2Mve2q',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/ADBE',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/ADBEx.png',
   },
   {
     symbol: 'CRWDx',
@@ -153,7 +153,7 @@ export const XSTOCKS: XStock[] = [
     name: 'CrowdStrike',
     mint: 'Xs7xXqkcK7K8urEqGg52SECi79dRp2cEKKuYjUePYDw',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/CRWD',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/CRWDx.png',
   },
   {
     symbol: 'HOODx',
@@ -161,7 +161,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Robinhood',
     mint: 'XsvNBAYkrDRNhA7wPHQfX3ZUXZyZLdnCQDfHZ56bzpg',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/HOOD',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/HOODx.png',
   },
   {
     symbol: 'RKLBx',
@@ -169,7 +169,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Rocket Lab',
     mint: 'XsKSh3QDynp6oms9yHjZXbZo3pKzUBoqUFKPHS2g9Bh',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/RKLB',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/RKLBx.png',
   },
   {
     symbol: 'SPCXx',
@@ -177,7 +177,7 @@ export const XSTOCKS: XStock[] = [
     name: 'SpaceX',
     mint: 'Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8',
     decimals: 8,
-    logoURI: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/SpaceX-Logo-Xonly.svg',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/SPCXx.png',
   },
   {
     symbol: 'XOMx',
@@ -185,7 +185,7 @@ export const XSTOCKS: XStock[] = [
     name: 'ExxonMobil',
     mint: 'XsaHND8sHyfMfsWPj6kSdd5VwvCayZvjYgKmmcNL5qh',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/XOM',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/XOMx.png',
   },
   {
     symbol: 'CVXx',
@@ -193,7 +193,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Chevron',
     mint: 'XsNNMt7WTNA2sV3jrb1NNfNgapxRF5i4i6GcnTRRHts',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/CVX',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/CVXx.png',
   },
   {
     symbol: 'NEEx',
@@ -201,7 +201,7 @@ export const XSTOCKS: XStock[] = [
     name: 'NextEra Energy',
     mint: 'Xs4f5EbxL1bB89N7ADF7smF8fXxifJa3t6SexZufBWA',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/NEE',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/NEEx.png',
   },
   {
     symbol: 'AEPx',
@@ -209,7 +209,7 @@ export const XSTOCKS: XStock[] = [
     name: 'American Electric Power',
     mint: 'XsP8GpS93XjmDg5oVVCVqZsffkWadVCqZYp4BFFJnJm',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/AEP',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/AEPx.png',
   },
   {
     symbol: 'XLEx',
@@ -225,7 +225,7 @@ export const XSTOCKS: XStock[] = [
     name: 'JPMorgan Chase',
     mint: 'XsMAqkcKsUewDrzVkait4e5u4y8REgtyS7jWgCpLV2C',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/JPM',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/JPMx.png',
   },
   {
     symbol: 'BRK.Bx',
@@ -233,7 +233,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Berkshire Hathaway',
     mint: 'Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/BRK-B',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/BRK.Bx.png',
   },
   {
     symbol: 'Vx',
@@ -241,7 +241,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Visa',
     mint: 'XsqgsbXwWogGJsNcVZ3TyVouy2MbTkfCFhCGGGcQZ2p',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/V',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/Vx.png',
   },
   {
     symbol: 'MAx',
@@ -249,7 +249,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Mastercard',
     mint: 'XsApJFV9MAktqnAc6jqzsHVujxkGm9xcSUffaBoYLKC',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/MA',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/MAx.png',
   },
   {
     symbol: 'QQQx',
@@ -257,7 +257,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Nasdaq 100 (QQQ ETF)',
     mint: 'Xs8S1uUs1zvS2p7iwtsG3b6fkhpvmwz4GYU3gWAmWHZ',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/QQQ',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/QQQx.png',
   },
 ];
 
