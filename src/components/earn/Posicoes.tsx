@@ -122,18 +122,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const liveApy = useLiveApyRates();
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
-  const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
+  const { signVersionedTx } = useSolanaSign();
 
   const signForStaking = useCallback(
     async (tx: VersionedTransaction) => signVersionedTx(tx, address ?? undefined),
     [signVersionedTx, address],
   );
-  const sendForStaking = useCallback(
-    async (tx: VersionedTransaction) => signAndSendVersionedTx(tx, address ?? undefined),
-    [signAndSendVersionedTx, address],
-  );
-
-  const staking = useSolanaStaking(address, signForStaking, sendForStaking);
+  // Privy sign-only: o site envia e confirma via RPC HTTP (evita o falso erro do modal do Privy).
+  const staking = useSolanaStaking(address, signForStaking, null);
   const liquidity = useMeteoraLiquidity();
   const farming = useMeteoraFarming();
   const kamino = useKaminoUsdc();

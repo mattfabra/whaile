@@ -21,16 +21,16 @@ interface EarnStakingProps {
 
 export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
-  const { signLegacyTx, signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
+  const { signLegacyTx, signVersionedTx } = useSolanaSign();
 
   // Wrap signVersionedTx to match the signature expected by useSolanaStaking
   const signTransactionForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
     return await signVersionedTx(tx, walletAddress ?? undefined);
   }, [signVersionedTx, walletAddress]);
 
-  const signAndSendForStaking = useCallback(async (tx: VersionedTransaction): Promise<string> => {
-    return await signAndSendVersionedTx(tx, walletAddress ?? undefined);
-  }, [signAndSendVersionedTx, walletAddress]);
+  // Privy sign-only: o site envia e confirma via RPC HTTP (Evita falso erro do modal do Privy
+  // que tenta confirmar via websocket indisponível no proxy RPC).
+  const signAndSendForStaking = null;
 
   const {
     classicBalance,
