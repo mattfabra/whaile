@@ -22,7 +22,7 @@ export const WalletBalanceHint: React.FC<WalletBalanceHintProps> = ({
 
   const formatted = balance.toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
-    maximumFractionDigits: balance > 0 && balance < 1 ? 6 : 4,
+    maximumFractionDigits: 6,
   });
 
   return (
