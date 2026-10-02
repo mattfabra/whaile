@@ -237,6 +237,23 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       ? ((finalTotal - finalPrevious) / finalPrevious) * 100
       : 0;
 
+    // Janela de remanejamento interno: segura o total até carteira e posições
+    // convergirem, evitando quedas ou inflações momentâneas.
+    const hold = holdRef.current;
+    if (hold) {
+      const expired = Date.now() >= hold.until;
+      const close = Math.abs(finalTotal - hold.value) <= hold.value * HOLD_TOLERANCE;
+      if (!expired && !close) {
+        setPortfolioValue(hold.value);
+        setAvailableValue(hold.available);
+        setPortfolioChange(hold.change);
+        setIsReady(true);
+        return;
+      }
+      holdRef.current = null;
+    }
+
+    lastShownRef.current = { value: finalTotal, available: finalAvailable, change: percentChange };
     setPortfolioValue(finalTotal);
     setAvailableValue(finalAvailable);
     setPortfolioChange(percentChange);
@@ -252,7 +269,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         savedAt: Date.now(),
       });
     }
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, extraPositionsPrevUsd, assetsReady, extraPositionsReady, walletAddress]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, extraPositionsPrevUsd, assetsReady, extraPositionsReady, walletAddress, holdTick]);
 
   return {
     // Numeric fallbacks for existing consumers that expect a number.
