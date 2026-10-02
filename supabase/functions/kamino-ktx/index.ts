@@ -479,23 +479,20 @@ async function handleMutating(
       return json(400, { error: `No ${action === 'withdraw' ? 'deposited' : 'borrowed'} ${symbol} found` }, cors);
     }
     const factor = 10 ** info.decimals;
-    // Sobre-solicita levemente para cobrir juros acumulados entre a leitura e a
-    // execução — evita sobrar poeira na posição após "Máximo".
-    // match.amount já está em tokens reais (cotas × rendimento acumulado).
-    // Folga de 0,5% cobre juros de bloco; o protocolo limita ao saldo real.
-    const value = match.amount * 1.005;
+    // A API KTX NÃO aceita o literal "all" (exige decimal positivo). Testado em
+    // simulação on-chain: o programa Kamino (klend) LIMITA o pedido ao saldo
+    // depositado (withdraw_pct=1.0000). Então pedimos o dobro da posição
+    // estimada: a transação resgata 100% das cotas, sem sobras, e nunca paga
+    // mais do que existe. Estimativas de cotação deixavam restos antes.
+    const value = match.amount * 2 + 1 / factor;
     const rounded = Math.ceil(value * factor) / factor;
-    // Só removemos zeros DEPOIS do ponto. O replace antigo (/0+$/) comia os
-    // zeros do inteiro também: "10.000000" virava "1" e o resgate saía 10x
-    // menor do que o pedido.
     numericFallback = rounded
       .toFixed(info.decimals)
       .replace(/(\.\d*?)0+$/, '$1')
       .replace(/\.$/, '');
-    // Mantém "all" como valor primário: o Kamino KTX resolve o saldo exato
-    // no momento da montagem da transação.
-    amount = 'all';
+    amount = numericFallback;
   }
+
 
   let chosenReserve: string | null = null;
   let tx: string | null = null;
