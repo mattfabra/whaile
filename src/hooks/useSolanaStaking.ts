@@ -515,6 +515,13 @@ export const useSolanaStaking = (
         forceMax === true
       );
       await subtractStoredDeposit(walletAddress, type, amount);
+      // Resgate confirmado: descarta a base guardada e avisa as outras telas.
+      delete depositInfoCache[`${walletAddress}:${type}`];
+      if (forceMax) {
+        window.dispatchEvent(new CustomEvent('staking-withdrawn', { detail: { wallet: walletAddress, type } }));
+      }
+      window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'staking-withdraw' } }));
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-withdraw' } }));
       toast({ title: 'Resgate realizado!', description: forceMax ? 'Posição resgatada por completo.' : `${amount} SOL resgatados com sucesso.` });
       // Only refresh the type that was withdrawn
       await refreshType(type);
