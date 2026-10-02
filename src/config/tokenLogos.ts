@@ -63,7 +63,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   CVXX: "https://assets.parqet.com/logos/symbol/CVX",
   NEEX: "https://assets.parqet.com/logos/symbol/NEE",
   AEPX: "https://assets.parqet.com/logos/symbol/AEP",
-  XLEX: "https://assets.parqet.com/logos/symbol/XLE",
+  XLEX: "https://xstocks-metadata.backed.fi/logos/tokens/XLEx.png",
   JPMX: "https://assets.parqet.com/logos/symbol/JPM",
   "BRK.BX": "https://assets.parqet.com/logos/symbol/BRK-B",
   VX: "https://assets.parqet.com/logos/symbol/V",

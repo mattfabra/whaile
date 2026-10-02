@@ -217,7 +217,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Energia EUA (XLE ETF)',
     mint: 'Xs54CrhmpVp6uxZXwgSTegrRH2kShh88XFPzgf4BExu',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/XLE',
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/XLEx.png',
   },
   {
     symbol: 'JPMx',
