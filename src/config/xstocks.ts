@@ -177,7 +177,7 @@ export const XSTOCKS: XStock[] = [
     name: 'SpaceX',
     mint: 'Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/SPCX',
+    logoURI: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/SpaceX-Logo-Xonly.svg',
   },
   {
     symbol: 'XOMx',
