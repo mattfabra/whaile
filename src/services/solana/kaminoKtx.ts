@@ -119,10 +119,18 @@ export interface KaminoObligation {
 async function waitForOnchainConfirmation(
   signature: string,
   timeoutMs: number,
+  rebroadcast?: () => Promise<unknown>,
 ): Promise<'confirmed' | 'failed' | 'missing'> {
   const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
   const deadline = Date.now() + timeoutMs;
+  let lastSend = Date.now();
   while (Date.now() < deadline) {
+    // Reenvio contínuo a cada 1,5s até confirmar: a mesma transação assinada,
+    // então não há risco de duplicidade (a rede aceita só uma vez).
+    if (rebroadcast && Date.now() - lastSend >= 1500) {
+      lastSend = Date.now();
+      rebroadcast().catch(() => {});
+    }
     try {
       const { value } = await connection.getSignatureStatuses([signature], {
         searchTransactionHistory: true,
@@ -133,7 +141,7 @@ async function waitForOnchainConfirmation(
         return 'confirmed';
       }
     } catch (_) { /* tenta de novo */ }
-    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, rebroadcast ? 750 : 1200));
   }
   return 'missing';
 }
@@ -269,7 +277,8 @@ export async function sendSignedTx(
     try { onSignature?.(sig); } catch (_) { /* ignore */ }
     // Confirmação por consulta direta ao status: responde assim que a rede
     // confirma (normalmente poucos segundos), em vez de esperar websocket.
-    const status = await waitForOnchainConfirmation(sig, 40_000);
+    const resend = () => connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 });
+    const status = await waitForOnchainConfirmation(sig, 45_000, resend);
     if (status === 'confirmed') return { success: true, txSignature: sig };
     if (status === 'failed') {
       return { success: false, error: 'A transação foi rejeitada pela rede. Nada saiu da sua carteira.', txSignature: sig };

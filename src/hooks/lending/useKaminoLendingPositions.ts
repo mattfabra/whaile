@@ -106,8 +106,12 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
 
         const hasPendingDeposit = pending.has(token);
 
-        // Resgatada há pouco: fica oculta, sem piso de banco ou base local.
-        if (isRecentlyClosed(wallet, token)) continue;
+        // Resgatada há pouco: só fica oculta se a rede mostrar posição
+        // estritamente zerada. Com resto, o card aparece com o valor exato.
+        // Um depósito novo (pendente) cancela a ocultação na hora.
+        if (hasPendingDeposit) recentlyClosed.delete(`${wallet}:${token}`);
+        const zeroEps = token === 'SOL' ? 1e-9 : 1e-6;
+        if (!hasPendingDeposit && isRecentlyClosed(wallet, token) && onchainAmount < zeroEps) continue;
         if (onchainAmount <= 0 && !hasPendingDeposit) continue;
 
         // A verdade é a rede. Registro sem posição on-chain só é exibido
@@ -156,7 +160,9 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
     const h = () => { void refresh(); };
     const hide = () => {
       if (!wallet) return;
-      setPositions((prev) => prev.filter((p) => !isRecentlyClosed(wallet, p.token)));
+      // Esconde só o que já está zerado; o resto é confirmado pela leitura nova.
+      setPositions((prev) => prev.filter((p) => !(isRecentlyClosed(wallet, p.token) && p.amount < (p.token === 'SOL' ? 1e-9 : 1e-6))));
+      void refresh();
     };
     window.addEventListener('portfolio-updated', h);
     window.addEventListener('kamino-lending-closed', hide);
