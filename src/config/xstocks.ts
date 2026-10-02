@@ -105,7 +105,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Marvell Technology',
     mint: 'XsuxRGDzbLjnJ72v74b7p9VY6N66uYgTCyfwwRjVCJA',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/MRVL',
+    logoURI: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Marvell%20Logo.svg',
   },
   {
     symbol: 'AVGOx',
@@ -233,7 +233,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Berkshire Hathaway',
     mint: 'Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x',
     decimals: 8,
-    logoURI: 'https://assets.parqet.com/logos/symbol/BRK.B',
+    logoURI: 'https://assets.parqet.com/logos/symbol/BRK-B',
   },
   {
     symbol: 'Vx',
