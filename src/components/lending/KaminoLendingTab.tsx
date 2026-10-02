@@ -153,7 +153,10 @@ export function KaminoLendingTab() {
               available = 0;
             }
           }
-          if (available < amount) {
+          // Compara em unidades mínimas: uiAmount do RPC pode vir como
+          // 8.270582999999 e bloquear quem usa o saldo exato.
+          const unit = 10 ** (tokenInfo.decimals || 6);
+          if (Math.round(available * unit) < Math.round(amount * unit)) {
             toast.error(
               `Saldo de ${tokenInfo.label} insuficiente. Você tem ${available.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${tokenInfo.label} disponível.`
             );
