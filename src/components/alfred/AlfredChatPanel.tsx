@@ -331,7 +331,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               layoutId={layoutId}
               onClick={() => setIsExpanded(true)}
               transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
-              className="w-full cursor-text rounded-full border border-border bg-card px-4 h-12 flex items-center gap-2 hover:border-primary/40 transition-colors"
+              className="w-full cursor-text rounded-2xl border border-input bg-muted/50 pl-4 pr-2 h-12 flex items-center gap-2 hover:border-primary/40 transition-colors"
             >
               <motion.span
                 layoutId={`${layoutId}-placeholder`}
@@ -339,7 +339,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               >
                 Fale com o Whaile...
               </motion.span>
-              <Send className="h-4 w-4 text-primary shrink-0" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUp className="h-4 w-4" /></span>
             </motion.div>
           </BorderBeam>
 
