@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, Volume2, Loader2 } from "lucide-react";
+import { ArrowUp, X, Volume2, Loader2 } from "lucide-react";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -161,11 +161,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <div className="mb-2 border-b border-border pb-2">
           <p className="mb-1 text-center text-xs leading-snug text-muted-foreground">O Whaile é uma IA e pode cometer erros. Confira as respostas e os valores antes de confirmar.</p>
           <div className="flex items-center justify-between">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center">
               <WhaileAvatar size={72} busy={isLoading} activityKey={inputValue} />
-              <span className="text-base font-semibold leading-tight text-foreground">
-                Whaile, seu co-piloto financeiro
-              </span>
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
               <X className="h-4 w-4" />
@@ -237,7 +234,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
 
-      <div className="flex min-w-0 shrink-0 items-end gap-1 rounded-lg border border-input bg-muted/50 p-1 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
+      <div className="flex min-w-0 shrink-0 items-end gap-1 rounded-2xl border border-input bg-muted/50 p-1 transition-shadow focus-within:ring-2 focus-within:ring-primary">
         <Textarea
           ref={inputRef}
           value={inputValue}
@@ -253,11 +250,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               : "Fale com o Whaile..."
           }
           rows={1}
-          className="min-h-[48px] min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-2 py-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+          className="min-h-[48px] min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
           disabled={isLoading || privyLoading}
         />
-        <Button size="icon" className="h-11 w-11 shrink-0" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
-          <Send className="h-4 w-4" />
+        <Button size="icon" className="mb-1 mr-1 h-8 w-8 shrink-0 rounded-full" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
+          <ArrowUp className="h-4 w-4" />
         </Button>
       </div>
 
@@ -334,7 +331,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               layoutId={layoutId}
               onClick={() => setIsExpanded(true)}
               transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
-              className="w-full cursor-text rounded-full border border-border bg-card px-4 h-12 flex items-center gap-2 hover:border-primary/40 transition-colors"
+              className="w-full cursor-text rounded-2xl border border-input bg-muted/50 pl-4 pr-2 h-12 flex items-center gap-2 hover:border-primary/40 transition-colors"
             >
               <motion.span
                 layoutId={`${layoutId}-placeholder`}
@@ -342,7 +339,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               >
                 Fale com o Whaile...
               </motion.span>
-              <Send className="h-4 w-4 text-primary shrink-0" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUp className="h-4 w-4" /></span>
             </motion.div>
           </BorderBeam>
 
