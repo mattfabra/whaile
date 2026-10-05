@@ -128,7 +128,7 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
       <Blobatar
         ref={ref}
         name="fishhhhhhhhhhhhhhhhhhhhhhhhgggggggggggggggg"
-        hue={228}
+        hue={208}
         animate="always"
         expression={busy ? thinking : reaction}
         size={size}

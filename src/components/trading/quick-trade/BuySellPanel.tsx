@@ -150,14 +150,14 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       <CardContent className="p-4 space-y-4">
         <div className="flex justify-center space-x-2 mb-4">
           <button
-            className={`w-1/2 px-4 py-2 rounded ${isBuying ? "bg-primary text-white" : "bg-background border"}`}
+            className={`w-1/2 px-4 py-2 rounded ${isBuying ? "bg-primary text-primary-foreground" : "bg-background border"}`}
             onClick={() => setIsBuying(true)}
             type="button"
           >
             Comprar
           </button>
           <button
-            className={`w-1/2 px-4 py-2 rounded ${!isBuying ? "bg-primary text-white" : "bg-background border"}`}
+            className={`w-1/2 px-4 py-2 rounded ${!isBuying ? "bg-primary text-primary-foreground" : "bg-background border"}`}
             onClick={() => setIsBuying(false)}
             type="button"
           >
