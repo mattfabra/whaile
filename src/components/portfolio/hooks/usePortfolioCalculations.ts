@@ -101,7 +101,15 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   const lastShownRef = useRef<{ value: number; available: number; change: number } | null>(null);
   const [holdTick, setHoldTick] = useState(0);
   useEffect(() => {
-    const start = () => {
+    // Só remanejamentos internos seguram o total. Recarregar, transferências,
+    // sincronização de conta e eventos sem origem mostram o valor real na hora.
+    const NON_NEUTRAL = /manual-refresh|transfer|sell-operation|data-cleanup|system-cleanup|chart-cache/;
+    const start = (event: Event) => {
+      const source = (event as CustomEvent)?.detail?.source;
+      if (event.type === 'portfolio-updated' && (typeof source !== 'string' || NON_NEUTRAL.test(source))) {
+        holdRef.current = null;
+        return;
+      }
       const last = lastShownRef.current;
       if (!last || last.value <= 0) return;
       holdRef.current = { until: Date.now() + HOLD_MS, ...last };
