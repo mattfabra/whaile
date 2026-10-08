@@ -427,7 +427,7 @@ const Settings: React.FC = () => {
               Política de Privacidade
             </button>
             <p className="text-xs text-muted-foreground text-center pt-2">
-              Whaile · Solana Mainnet · contato@whaile.com.br
+              Whaile · Solana Mainnet · whailecripto@gmail.com
             </p>
           </CardContent>
         </Card>
