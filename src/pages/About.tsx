@@ -112,7 +112,7 @@ const About: React.FC = () => {
               Leia também nossos <a href="/terms" className="text-primary hover:underline">Termos de Uso</a> e a
               <a href="/privacy" className="text-primary hover:underline"> Política de Privacidade</a>.
             </p>
-            <p className="pt-2">Contato: <a href="mailto:contato@whaile.com.br" className="text-primary hover:underline">contato@whaile.com.br</a></p>
+            <p className="pt-2">Contato: <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a></p>
           </CardContent>
         </Card>
       </div>

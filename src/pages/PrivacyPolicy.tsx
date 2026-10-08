@@ -36,7 +36,7 @@ const PrivacyPolicy: React.FC = () => {
             <Section title="1. Quem somos">
               <p>
                 A Whaile é a controladora dos dados pessoais tratados nesta plataforma. Para contato sobre privacidade
-                e dados, escreva para <a href="mailto:privacidade@whaile.com.br" className="text-primary hover:underline">privacidade@whaile.com.br</a>.
+                e dados, escreva para <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a>.
               </p>
             </Section>
 
@@ -109,7 +109,7 @@ const PrivacyPolicy: React.FC = () => {
                 <li>Portabilidade dos dados.</li>
                 <li>Revogação do consentimento (por ex., desconectar WhatsApp em Configurações).</li>
               </ul>
-              <p>Envie sua solicitação para <a href="mailto:privacidade@whaile.com.br" className="text-primary hover:underline">privacidade@whaile.com.br</a>.</p>
+              <p>Envie sua solicitação para <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a>.</p>
             </Section>
 
             <Section title="9. Segurança">

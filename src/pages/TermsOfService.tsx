@@ -141,7 +141,7 @@ const TermsOfService: React.FC = () => {
 
             <Section title="12. Contato">
               <p>
-                Dúvidas ou solicitações: <a href="mailto:contato@whaile.com.br" className="text-primary hover:underline">contato@whaile.com.br</a>.
+                Dúvidas ou solicitações: <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a>.
               </p>
             </Section>
           </CardContent>
