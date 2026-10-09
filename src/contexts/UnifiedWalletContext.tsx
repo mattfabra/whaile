@@ -7,7 +7,6 @@ import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { withTimeout } from '@/utils/asyncTimeout';
-import { toast } from 'sonner';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -238,7 +237,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [isLoadingBalance, setIsLoadingBalance] = useState(false);
   // Controle de falhas seguidas na leitura de saldos (evita tela girando).
   const balanceFailures = useRef(0);
-  const balanceWarned = useRef(false);
   const [lastFetchedBalanceAddress, setLastFetchedBalanceAddress] = useState<string | null>(null);
   const lastFetchedBalanceAddressRef = useRef<string | null>(null);
   useEffect(() => { lastFetchedBalanceAddressRef.current = lastFetchedBalanceAddress; }, [lastFetchedBalanceAddress]);
@@ -427,7 +425,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       setLastFetchedBalanceAddress(activeAddress);
       writeBalanceCache(activeAddress, nextSolBalance, finalTokens);
       balanceFailures.current = 0;
-      balanceWarned.current = false;
       return { solBalance: nextSolBalance, tokens: finalTokens };
     };
 
@@ -475,12 +472,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       // visível e a atualização automática tenta novamente em segundo plano.
       balanceFailures.current += 1;
       setLastFetchedBalanceAddress(activeAddress);
-      if (!balanceWarned.current) {
-        balanceWarned.current = true;
-        toast.error('Não conseguimos atualizar seus saldos agora', {
-          description: 'Mostrando o último valor disponível enquanto a rede normaliza.',
-        });
-      }
       return null;
     } finally {
       setIsLoadingBalance(false);

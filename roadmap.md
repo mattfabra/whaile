@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Investigar disponibilidade de Pix no fluxo Privy/MoonPay, sem alterar operações
+- [x] Impedir hifenização automática dos textos em toda a plataforma
+- [x] Remover o aviso de falha de atualização dos saldos, preservando cache e atualização
+
 - [x] Manter o botão Enviar dentro da caixa do chat em Safari/mobile e impedir o zoom da página por pinça
 
 - [x] Reforçar conferência de contas em BRL/USD/USDC no Whaile e mostrar aviso de IA acima do título do chat
