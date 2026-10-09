@@ -475,12 +475,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       // visível e a atualização automática tenta novamente em segundo plano.
       balanceFailures.current += 1;
       setLastFetchedBalanceAddress(activeAddress);
-      if (!balanceWarned.current) {
-        balanceWarned.current = true;
-        toast.error('Não conseguimos atualizar seus saldos agora', {
-          description: 'Mostrando o último valor disponível enquanto a rede normaliza.',
-        });
-      }
       return null;
     } finally {
       setIsLoadingBalance(false);
