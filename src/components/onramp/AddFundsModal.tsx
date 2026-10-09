@@ -69,7 +69,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     </span>
   );
 
-  const description = "Compre SOL ou USDC via Privy (cartão, Pix, Apple Pay, Google Pay). Os fundos vão direto para a sua carteira.";
+  const description = "Compre SOL ou USDC via Privy. Os métodos de pagamento disponíveis são apresentados na compra, e os fundos vão direto para a sua carteira.";
 
   const content = (
     <div className="space-y-3 px-4 sm:px-0">
