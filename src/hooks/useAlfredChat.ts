@@ -138,6 +138,8 @@ function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string
  * If the user expressed the value in BRL, the source token amount is
  * recomputed via Jupiter's own SOL/USDC rate × USD-BRL.
  */
+class SwapSanityError extends Error {}
+
 async function enrichSwapConfirmation(
   conf: ConfirmationData,
   userText: string,
@@ -161,6 +163,11 @@ async function enrichSwapConfirmation(
     ? conf.amount
     : parseNum(d.fromAmount || d.amount || d.de || d.from || d.valor);
 
+  if (brlAmount > 0 && !(brlRate > 0)) {
+    throw new SwapSanityError('Não consegui a cotação do dólar agora.');
+  }
+  let derivedFromBrl = false;
+
   // If user spoke in BRL, re-derive fromAmount from a real Jupiter price
   if (brlAmount > 0 && brlRate > 0) {
     try {
@@ -173,11 +180,12 @@ async function enrichSwapConfirmation(
       }
       if (usdPerFrom > 0) {
         const brlPerFrom = usdPerFrom * brlRate;
-        if (brlPerFrom > 0) fromAmount = brlAmount / brlPerFrom;
+        if (brlPerFrom > 0) { fromAmount = brlAmount / brlPerFrom; derivedFromBrl = true; }
       }
     } catch (e) {
       console.warn('[Whaile] enrich price probe failed', e);
     }
+    if (!derivedFromBrl) throw new SwapSanityError('Não consegui a cotação ao vivo dessa moeda agora.');
   }
 
   if (!fromAmount || fromAmount <= 0) return conf;
@@ -190,7 +198,10 @@ async function enrichSwapConfirmation(
     console.warn('[Whaile] enrich quote failed', e);
     return conf;
   }
-  if (!quote || !quote.outputAmount) return conf;
+  if (!quote || !quote.outputAmount) {
+    if (brlAmount > 0) throw new SwapSanityError('A Jupiter não devolveu cotação para essa troca agora.');
+    return conf;
+  }
 
   const outAmount = quote.outputAmount;
 
@@ -206,6 +217,13 @@ async function enrichSwapConfirmation(
         const p = await jupiterService.getQuote(fromTok, 'USDC', fromAmount);
         usdValue = p?.outputAmount || 0;
       } catch { /* ignore */ }
+    }
+    // Sanity: o valor em reais da troca precisa bater com o que o usuário pediu.
+    if (brlAmount > 0) {
+      const gotBrl = usdValue * brlRate;
+      if (!(gotBrl > 0) || Math.abs(gotBrl - brlAmount) / brlAmount > 0.15) {
+        throw new SwapSanityError('A estimativa da troca não bateu com o valor pedido.');
+      }
     }
     if (usdValue > 0) {
       totalBRL = `R$ ${(usdValue * brlRate).toFixed(2).replace('.', ',')}`;
@@ -840,6 +858,14 @@ export function useAlfredChat() {
                     presentConfirmation(enriched);
                   })
                   .catch((err) => {
+                    if (err instanceof SwapSanityError) {
+                      // Nunca abre o modal com números suspeitos.
+                      const warn = `${err.message} Por segurança não abri a confirmação. Tente de novo em instantes.`;
+                      setMessages((prev) =>
+                        prev.map((m) => (m.id === assistantId ? { ...m, content: warn } : m))
+                      );
+                      return;
+                    }
                     console.warn('[Whaile] enrichSwap failed, using LLM proposal:', err);
                     presentConfirmation(confirmation);
                   });
