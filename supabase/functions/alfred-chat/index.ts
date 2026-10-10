@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
+import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
@@ -873,7 +874,7 @@ Liste a partir do bloco POSIÇÕES ATIVAS (linhas começando com "- Liquidez"). 
 
 CÁLCULO DE VALORES EM REAIS (OBRIGATÓRIO):
 - Cotação USD/BRL: usar SEMPRE a cotação real informada no contexto desta conversa. NUNCA invente nem use um valor de referência de memória.
-- Preços dos tokens: SOL ~$170, ETH ~$1900, BTC ~$85000, USDC/USDT ~$1 (usar como referência)
+- Preços dos tokens: use SOMENTE o bloco PREÇOS ATUAIS desta conversa. Nunca use preço de memória. Se houver o bloco "CÁLCULO DO SWAP EM REAIS", copie os números dele sem recalcular.
 - Para liquidez quando o usuário informou reais: totalBRL = o valor EXATO pedido pelo usuário; amountBRL = número puro exato; NÃO recalcule.
 - Para swap: whaileFeeBRL = quantidade × preço_token_USD × 0.001 × cotação_BRL
 - Para staking/farming/etc: whaileFeeBRL = quantidade × preço_token_USD × rendimento_anual × 0.05 × cotação_BRL
@@ -1084,7 +1085,7 @@ async function fetchXStockPrices(usdBrlRate?: number): Promise<string> {
         ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
         : "";
       const brlPart = usdBrlRate && usdBrlRate > 0
-        ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+        ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         : "";
       lines.push(`${ref.symbol} (${ref.company}): $${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })}${brlPart}${change}`);
     }
@@ -1440,7 +1441,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
           ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
           : "";
         const brlPart = usdBrlRate && usdBrlRate > 0
-          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : "";
         lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
       }
@@ -1471,7 +1472,7 @@ async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
         const usd = Number(data.usd);
         const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
         const brlPart = usdBrlRate && usdBrlRate > 0
-          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : "";
         lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
       }
@@ -2430,6 +2431,15 @@ serve(async (req: Request) => {
 
     // Add WhatsApp channel instructions if needed
     let finalSystemPrompt = systemPrompt;
+
+    // Swap com valor em reais: números resolvidos pelo servidor (preço + quote Jupiter ao vivo).
+    if (!smallTalk && typeof message === "string") {
+      try {
+        finalSystemPrompt += precalcPromptBlock(await timed("swapPrecalc", precalcBrlSwap(message, usdBrlRate)));
+      } catch (e) {
+        console.error("[alfred-chat] swap precalc:", e);
+      }
+    }
 
     // Consciência de página: o usuário está navegando em uma tela específica da Whaile
     if (pageContext?.name) {
