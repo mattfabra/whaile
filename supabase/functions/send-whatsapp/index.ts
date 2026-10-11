@@ -121,7 +121,10 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    await supabaseAdmin.from("whatsapp_messages").insert({
+    if ((type || "verification") === "verification") {
+      await supabaseAdmin.from("whatsapp_messages").update({ status })
+        .eq("phone", formattedPhone).eq("type", "verification").eq("status", "sending");
+    } else await supabaseAdmin.from("whatsapp_messages").insert({
       user_id: userId || null,
       wallet_address: walletAddress || null,
       phone: formattedPhone,
