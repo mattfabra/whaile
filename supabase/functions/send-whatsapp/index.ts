@@ -60,6 +60,39 @@ serve(async (req: Request) => {
     }
 
     const formattedPhone = formatPhone(phone);
+
+    // Welcome/verification message must go out only once per number:
+    // skip if one was already sent (or is being sent) in the last 24h.
+    if ((type || "verification") === "verification") {
+      const dedupeAdmin = createClient(
+        Deno.env.get("SUPABASE_URL") || "",
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+      );
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data: recent } = await dedupeAdmin
+        .from("whatsapp_messages")
+        .select("id")
+        .eq("phone", formattedPhone)
+        .eq("type", "verification")
+        .in("status", ["sent", "sending"])
+        .gte("created_at", since)
+        .limit(1);
+      if (recent && recent.length > 0) {
+        return new Response(
+          JSON.stringify({ success: true, status: "skipped_duplicate" }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      // Claim the slot before sending so concurrent calls don't double-send.
+      await dedupeAdmin.from("whatsapp_messages").insert({
+        user_id: userId || null,
+        wallet_address: walletAddress || null,
+        phone: formattedPhone,
+        message,
+        type: "verification",
+        status: "sending",
+      });
+    }
     
     // Send via Z-API
     const zapiUrl = `https://api.z-api.io/instances/${ZAPI_INSTANCE_ID}/token/${ZAPI_TOKEN}/send-text`;
