@@ -7,6 +7,11 @@ import { useFundWallet } from '@privy-io/react-auth/solana';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from 'sonner';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+
+const SOL_MINT = 'So11111111111111111111111111111111111111112';
+const fmtBrl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+const MIN_BRL = 20;
 
 interface AddFundsModalProps {
   open: boolean;
@@ -19,7 +24,7 @@ const TOKENS: { value: 'SOL' | 'USDC'; asset: 'native-currency' | 'USDC'; label:
   { value: 'USDC', asset: 'USDC', label: 'USDC', sub: 'Stablecoin USD' },
 ];
 
-const AMOUNT_PRESETS = [50, 100, 250, 500];
+const AMOUNT_PRESETS = [50, 100, 250, 500]; // em reais
 
 export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange, defaultToken = 'SOL' }) => {
   const { walletAddress } = useUnifiedWallet();
@@ -29,6 +34,24 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
   const [amount, setAmount] = useState<number>(100);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [custom, setCustom] = useState('');
+  const [solUsd, setSolUsd] = useState<number | null>(null);
+  const { rate } = useUsdBrlRate();
+
+  React.useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    fetch(`https://lite-api.jup.ag/price/v3?ids=${SOL_MINT}`)
+      .then((r) => r.json())
+      .then((j) => { const p = Number(j?.[SOL_MINT]?.usdPrice); if (alive && p > 0) setSolUsd(p); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [open]);
+
+  const brlAmount = custom ? Number(custom.replace(/\./g, '').replace(',', '.')) || 0 : amount;
+  const usdAmount = rate && rate > 0 ? brlAmount / rate : 0;
+  const tokenAmount = token === 'USDC' ? usdAmount : solUsd ? usdAmount / solUsd : 0;
+  const amountValid = brlAmount >= MIN_BRL && tokenAmount > 0;
 
   const selectedToken = TOKENS.find((t) => t.value === token)!;
 
@@ -44,13 +67,21 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
       toast.error('Endereço da carteira indisponível');
       return;
     }
+    if (!amountValid) {
+      toast.error(`Informe um valor a partir de ${fmtBrl(MIN_BRL)}`);
+      return;
+    }
     try {
       setLoading(true);
       await fundWallet({
         address: walletAddress,
         options: {
-          amount: String(amount),
+          amount: tokenAmount.toFixed(token === 'USDC' ? 2 : 6),
           asset: selectedToken.asset,
+          defaultFundingMethod: 'card',
+          card: { preferredProvider: 'moonpay' },
+          currencyCode: 'BRL',
+          fiatCurrency: 'BRL',
         } as any,
       });
       onOpenChange(false);
@@ -69,7 +100,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     </span>
   );
 
-  const description = "Compre SOL ou USDC via Privy. Os métodos de pagamento disponíveis são apresentados na compra, e os fundos vão direto para a sua carteira.";
+  const description = "Compre SOL ou USDC em reais via MoonPay. Os fundos vão direto para a sua carteira.";
 
   const content = (
     <div className="space-y-3 px-4 sm:px-0">
@@ -92,24 +123,41 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground mb-1.5 block">Valor sugerido (USD)</label>
+        <label className="text-xs text-muted-foreground mb-1.5 block">Valor em reais</label>
         <div className="grid grid-cols-4 gap-2">
           {AMOUNT_PRESETS.map((v) => (
             <button
               key={v}
-              onClick={() => setAmount(v)}
-              className={`px-2 py-2 rounded-md border text-xs transition-colors ${
-                amount === v ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
+              onClick={() => { setAmount(v); setCustom(''); }}
+              className={`px-2 py-2 rounded-md border text-xs whitespace-nowrap tabular-nums transition-colors ${
+                !custom && amount === v ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
               }`}
             >
-              ${v}
+              R$ {v}
             </button>
           ))}
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1.5">
-          Você poderá ajustar o valor final e escolher o método de pagamento na tela do Privy.
+        <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 focus-within:border-primary">
+          <span className="text-xs text-muted-foreground">R$</span>
+          <input
+            inputMode="decimal"
+            placeholder="Outro valor"
+            value={custom}
+            onChange={(e) => setCustom(e.target.value.replace(/[^0-9.,]/g, ''))}
+            className="w-full bg-transparent py-2 text-base sm:text-xs tabular-nums outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+        <p className="text-[10px] text-muted-foreground mt-1.5 tabular-nums">
+          {tokenAmount > 0
+            ? `Você recebe aproximadamente ${tokenAmount.toLocaleString('pt-BR', { maximumFractionDigits: token === 'USDC' ? 2 : 4 })} ${token}. O valor final é confirmado na MoonPay.`
+            : 'Carregando cotação...'}
+          {brlAmount > 0 && brlAmount < MIN_BRL ? ` Valor mínimo: ${fmtBrl(MIN_BRL)}.` : ''}
         </p>
       </div>
+
+      <p className="rounded-md bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+        Pagando com Pix, o CPF informado na MoonPay precisa ser o mesmo do titular da conta bancária.
+      </p>
 
       <div>
         <label className="text-xs text-muted-foreground mb-1.5 block">Carteira de destino</label>
@@ -131,7 +179,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
       </Button>
       <Button
         onClick={handleFund}
-        disabled={loading || !walletAddress}
+        disabled={loading || !walletAddress || !amountValid}
         className="sm:flex-1 gap-2 bg-primary"
       >
         {loading ? (
