@@ -2505,7 +2505,7 @@ serve(async (req: Request) => {
         let waNumber: string | null = null;
         if (!isWhatsApp && userId) {
           const { data: prof } = await supabaseAdmin
-            .from("profiles").select("whatsapp_number").eq("id", userId).maybeSingle();
+            .from("profiles").select("whatsapp_number").eq("user_id", userId).maybeSingle();
           waNumber = (prof as any)?.whatsapp_number || null;
         }
         const hasWa = isWhatsApp || !!waNumber;
