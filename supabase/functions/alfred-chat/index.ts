@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
+import { pickClaudeModel } from "./modelRouter.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
