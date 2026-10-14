@@ -2499,6 +2499,25 @@ serve(async (req: Request) => {
     // Add WhatsApp channel instructions if needed
     let finalSystemPrompt = systemPrompt;
 
+    // Consciência do WhatsApp: só leitura, para sugerir o próximo passo certo.
+    if (!smallTalk) {
+      try {
+        let waNumber: string | null = null;
+        if (!isWhatsApp && userId) {
+          const { data: prof } = await supabaseAdmin
+            .from("profiles").select("whatsapp_number").eq("id", userId).maybeSingle();
+          waNumber = (prof as any)?.whatsapp_number || null;
+        }
+        const hasWa = isWhatsApp || !!waNumber;
+        const masked = waNumber ? `final ${String(waNumber).replace(/\D/g, "").slice(-4)}` : "";
+        finalSystemPrompt += hasWa
+          ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. Nos próximos passos, quando fizer sentido, você pode oferecer enviar o resumo ou um lembrete para o WhatsApp dele.`
+          : `\n\n[WHATSAPP] has_whatsapp: false. Nos próximos passos, de vez em quando e com leveza, pode sugerir conectar o WhatsApp pelo ícone no topo para receber alertas. Não insista.`;
+      } catch (e) {
+        console.error("[alfred-chat] whatsapp ctx:", e);
+      }
+    }
+
     // Swap com valor em reais: números resolvidos pelo servidor (preço + quote Jupiter ao vivo).
     if (!smallTalk && typeof message === "string") {
       try {
