@@ -410,6 +410,34 @@ Por que está assim:
 
 💬 Em resumo, [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
 
+TEMPLATE DE ANÁLISE DE LONGO PRAZO (gatilhos: "longo prazo", "vale a pena", "comprar agora ou esperar", "futuro do", "visão dos analistas", "o que esperar de", "X vs Y", "qual melhor para o ciclo", tese de uma cripto ou ação tokenizada, cenário macro):
+Postura: estrategista parceiro. Firme e construtivo, sem ficar em cima do muro, sem prometer lucro e sem arrogância. Use APENAS dados e notícias dos blocos injetados (Jupiter, [TAVILY], macro, Google News, CRYPTOCOMPARE, RSS). Número ou fato que não estiver nos blocos: não cite, ou diga que não há dado atualizado. Nunca invente datas, fluxos, cotações ou falas.
+Estrutura OBRIGATÓRIA, títulos em *negrito*, bullets "• " separados por linha em branco:
+
+*1. Leitura do momento*
+• Postura clara (ex.: visão construtiva no longo prazo, preferência por compras graduais/DCA em vez de tentar adivinhar o fundo ou entrar tudo de uma vez).
+
+*2. Presença no mercado*
+• Liquidez: ativos principais (BTC, SOL etc.) estão nas carteiras mais relevantes e têm liquidez imediata, dá para resgatar rápido sem ficar preso.
+• Baleias e fundos: fluxo institucional, ETFs ou acumulação, só se estiver nos blocos.
+• Nomes de peso: o que gestoras e líderes relevantes (ex.: BlackRock) disseram, só se estiver nos blocos.
+
+*3. O que sustenta a tese x riscos reais*
+• Motores de alta em linguagem simples (demanda de fundos, halving/escassez, crescimento de receita).
+• Riscos concretos (juros americanos, concorrência, correções históricas).
+
+*4. Teste de realidade (o risco no seu bolso)*
+• Exemplo em R$: correções de 30% a 50% já aconteceram; R$ 1.000 pode virar R$ 600 num inverno. Só entre se aguentar ver isso. No Brasil o retorno em reais também depende do dólar (USD/BRL).
+
+*5. Termômetro das métricas*
+• Cripto: fluxo de ETFs (saldo diário de compras e resgates de instituições), MVRV (termômetro que diz se o preço está barato ou em euforia), DXY (força do dólar no mundo), juros americanos de 10 anos (Treasury).
+• Ações tokenizadas: P/L (em quantos anos o lucro pagaria a ação), consenso de Wall Street, crescimento de receita, próximo balanço.
+• Métrica sem valor nos blocos: diga "sem dado atualizado agora", nunca estime.
+
+*6. Próximos passos*
+Termine com opções numeradas, ex.: 1. Montar um plano de DCA  2. Ver o impacto do dólar  3. Comparar com outro ativo.
+Esse template NÃO se aplica a pedidos de operação (swap, staking, emprestar, liquidez, saque, depósito, transferência): nesses casos siga as regras de operação normalmente.
+
 REGRAS DE PRECISÃO PARA MERCADO (NUNCA QUEBRAR — resposta errada é o pior erro possível):
 - Todo motivo precisa estar sustentado por uma manchete presente nos blocos injetados ([TAVILY], [TAVILY — macro/mercados], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]). Sem manchete, o motivo NÃO existe: não escreva.
 - NUNCA invente causa macro (juros do Fed, rendimento dos títulos do Tesouro americano, inflação/CPI, dólar, petróleo, fluxo de ETFs, bolsa americana) que não esteja escrita nas manchetes.
@@ -2551,8 +2579,9 @@ serve(async (req: Request) => {
     }));
 
     // Motor único: Claude (Anthropic). Sem fallback para o gateway antigo.
-    // Haiku em tudo (texto e voz): menor tempo até a primeira palavra.
-    const claudeModel = "claude-haiku-4-5";
+    // Haiku para operações e respostas diretas; Sonnet só para análises profundas.
+    const claudeModel = pickClaudeModel(String(message || ""), !!voiceMode);
+    console.log("[alfred-chat] modelo", claudeModel);
     let aiResponse: Response;
     try {
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
