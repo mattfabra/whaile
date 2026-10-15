@@ -8,6 +8,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from 'sonner';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { PixBridgePanel } from './PixBridgePanel';
 
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const fmtBrl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
@@ -37,6 +38,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
   const [custom, setCustom] = useState('');
   const [solUsd, setSolUsd] = useState<number | null>(null);
   const { rate } = useUsdBrlRate();
+  const [method, setMethod] = useState<'pix' | 'card'>('pix');
 
   React.useEffect(() => {
     if (!open) return;
@@ -100,9 +102,22 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     </span>
   );
 
-  const description = "Compre SOL ou USDC em reais via MoonPay. Os fundos vão direto para a sua carteira.";
+  const description = method === 'pix'
+    ? 'Pague com Pix e receba USDC direto na sua carteira.'
+    : 'Compre SOL ou USDC em reais via MoonPay. Os fundos vão direto para a sua carteira.';
 
-  const content = (
+  const methodTabs = (
+    <div className="mx-4 sm:mx-0 mb-3 grid grid-cols-2 gap-1 rounded-lg bg-muted/40 p-1">
+      {(['pix', 'card'] as const).map((m) => (
+        <button key={m} onClick={() => setMethod(m)}
+          className={`rounded-md py-1.5 text-xs font-medium transition-colors ${method === m ? 'bg-background text-foreground' : 'text-muted-foreground'}`}>
+          {m === 'pix' ? 'Pix' : 'Cartão (MoonPay)'}
+        </button>
+      ))}
+    </div>
+  );
+
+  const cardContent = (
     <div className="space-y-3 px-4 sm:px-0">
       <div>
         <label className="text-xs text-muted-foreground mb-1.5 block">Token a receber</label>
@@ -172,7 +187,14 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     </div>
   );
 
-  const footer = (
+  const content = (
+    <>
+      {methodTabs}
+      {method === 'pix' ? <PixBridgePanel walletAddress={walletAddress} mode="onramp" /> : cardContent}
+    </>
+  );
+
+  const footer = method === 'pix' ? null : (
     <div className="flex flex-col sm:flex-row gap-2 w-full">
       <Button variant="outline" onClick={() => onOpenChange(false)} className="sm:flex-1">
         Cancelar
@@ -208,9 +230,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
           <div className="py-2">
             {content}
           </div>
-          <DrawerFooter>
-            {footer}
-          </DrawerFooter>
+          {footer && <DrawerFooter>{footer}</DrawerFooter>}
         </DrawerContent>
       </Drawer>
     );
@@ -224,9 +244,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
           <DialogDescription className="text-xs">{description}</DialogDescription>
         </DialogHeader>
         {content}
-        <DialogFooter className="mt-4">
-          {footer}
-        </DialogFooter>
+        {footer && <DialogFooter className="mt-4">{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   );

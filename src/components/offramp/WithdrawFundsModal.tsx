@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Banknote, ExternalLink, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useMoonPayOfframp, OfframpToken } from '@/hooks/useMoonPayOfframp';
+import { PixBridgePanel } from '@/components/onramp/PixBridgePanel';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 
 interface WithdrawFundsModalProps {
   open: boolean;
@@ -21,6 +23,7 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
   const [token, setToken] = useState<OfframpToken>(defaultToken);
   const [available, setAvailable] = useState<boolean | null>(null);
   const { start, isOpening } = useMoonPayOfframp();
+  const { walletAddress } = useUnifiedWallet();
 
   useEffect(() => {
     if (!open) return;
@@ -51,30 +54,17 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />
-            {showPixNotice ? 'Saque em Reais (PIX) em Breve' : 'Sacar em reais'}
+            Sacar em reais (Pix)
           </DialogTitle>
           <DialogDescription className="text-xs">
             {showPixNotice
-              ? 'O saque direto via PIX está em fase final de implementação. Por enquanto, para transformar seus fundos em reais, você pode transferir seus ativos (como USDC ou SOL) para uma corretora da sua confiança (Binance, Mercado Bitcoin, Phantom etc.) e realizar o saque por lá.'
+              ? 'Informe o valor em USDC e a chave Pix de destino. O valor chega em reais na sua conta.'
               : 'Venda cripto e receba em reais na sua conta bancária pela MoonPay. Você assina o envio na sua carteira.'}
           </DialogDescription>
         </DialogHeader>
 
         {showPixNotice ? (
-          <div className="space-y-3">
-            <div className="flex gap-2 rounded-md bg-muted p-3">
-              <AlertTriangle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-              <p className="text-xs text-muted-foreground">
-                <strong className="text-foreground">Atenção à rede:</strong> certifique-se de selecionar a{' '}
-                <strong className="text-foreground">Rede Solana</strong> no endereço de depósito da corretora para não perder seus ativos.
-              </p>
-            </div>
-            <DialogFooter>
-              <Button onClick={() => onOpenChange(false)} className="w-full">
-                Entendi
-              </Button>
-            </DialogFooter>
-          </div>
+          <PixBridgePanel walletAddress={walletAddress} mode="offramp" />
         ) : (
           <>
             <div className="space-y-3">
