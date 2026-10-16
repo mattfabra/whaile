@@ -489,6 +489,13 @@ export async function handleInbound(params: {
   const { admin, provider, inbound, profile } = params;
   const channel = params.channel || "whatsapp";
 
+  // A carteira (RPC/preços) é o passo mais lento: começa já, em paralelo
+  // com sessão, limite, áudio e histórico.
+  const snapshotPromise = buildServerSnapshot(admin, profile.wallet_address).catch((e: unknown) => {
+    console.error("[handleInbound] snapshot erro:", e);
+    return undefined;
+  });
+
   const sessionId = await getOrCreateSession(admin, profile.user_id, channel, profile.wallet_address);
   if (!sessionId) {
     await provider.sendText(inbound.phone, "Tive um problema por aqui. Pode repetir em instantes?");
@@ -529,8 +536,9 @@ export async function handleInbound(params: {
   // uma reserva atômica. Só uma entrega do webhook pode criar a operação/link.
   if (!reserved) return;
 
-  const history = await loadHistory(admin, sessionId);
-  const snapshot = await buildServerSnapshot(admin, profile.wallet_address);
+  const t0 = Date.now();
+  const [history, snapshot] = await Promise.all([loadHistory(admin, sessionId), snapshotPromise]);
+  console.log("[handleInbound] contexto pronto em", Date.now() - t0, "ms");
 
   let reply = await callAlfred({
     message: userText,
