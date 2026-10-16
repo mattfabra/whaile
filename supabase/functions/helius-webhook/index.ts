@@ -174,14 +174,22 @@ async function handleTransactions(body: unknown) {
   }
 }
 
+let lastPublicSync = 0;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const action = new URL(req.url).searchParams.get("action");
   if (action === "sync") {
+    // Máquina (cron/interno) sempre; demais chamadas (gatilho do banco ao
+    // cadastrar carteira) no máximo 1x por minuto. O sync só reenvia à Helius
+    // a lista de carteiras do próprio banco, então não expõe dados.
     const denied = requireMachineCaller(req, cors);
-    if (denied) return denied;
+    if (denied) {
+      if (Date.now() - lastPublicSync < 60_000) return json({ ok: true, throttled: true });
+      lastPublicSync = Date.now();
+    }
     try { return await syncWebhook(); } catch (e) {
       console.error("[helius-webhook] sync erro", e);
       return json({ error: "Erro interno" }, 500);
