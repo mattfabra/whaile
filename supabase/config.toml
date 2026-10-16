@@ -149,3 +149,6 @@ verify_jwt = false
 
 [functions.whatsapp-diagnose]
 verify_jwt = false
+
+[functions.helius-webhook]
+verify_jwt = false
