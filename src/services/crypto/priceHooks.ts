@@ -10,6 +10,7 @@ import { XSTOCKS } from '@/config/xstocks';
 import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
 import { useSharedPoll } from '@/utils/sharedPoll';
 import { useMintPrices } from '@/hooks/useMintPrices';
+import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 
 const STABLE_PRICE_SYMBOLS = new Set(['USDC', 'USDT', 'DAI', 'PYUSD']);
 
@@ -239,6 +240,7 @@ export const useCryptoPrice = (symbol: string, mint?: string) => {
     [prices, symbol]
   );
   
-  const resolvedPrice = mintPrice ? { symbol, name: symbol, price: mintPrice.price, change24h: mintPrice.change24h ?? 0, volume24h: 0, marketCap: 0, lastUpdated: new Date(mintPrice.updatedAt).toISOString() } : price;
+  const knownMint = mint && (SOLANA_KNOWN_TOKENS.some(t => t.address === mint && t.symbol.toUpperCase() === symbol.toUpperCase()) || XSTOCKS.some(t => t.mint === mint && t.symbol.toUpperCase() === symbol.toUpperCase()));
+  const resolvedPrice = mintPrice ? { symbol, name: symbol, price: mintPrice.price, change24h: mintPrice.change24h ?? 0, volume24h: 0, marketCap: 0, lastUpdated: new Date(mintPrice.updatedAt).toISOString() } : (!mint || knownMint ? price : undefined);
   return { price: resolvedPrice, isLoading, error, refreshPrices };
 };
