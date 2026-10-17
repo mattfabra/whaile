@@ -4,6 +4,10 @@ export interface Asset {
   name: string;
   amount: number;
   value: number;
+  address?: string;
+  logoURI?: string;
+  priceUsd?: number;
+  marketChange24h?: number;
 }
 
 export interface StakingPosition {

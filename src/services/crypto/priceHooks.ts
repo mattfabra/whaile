@@ -9,6 +9,7 @@ import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 import { XSTOCKS } from '@/config/xstocks';
 import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
 import { useSharedPoll } from '@/utils/sharedPoll';
+import { useMintPrices } from '@/hooks/useMintPrices';
 
 const STABLE_PRICE_SYMBOLS = new Set(['USDC', 'USDT', 'DAI', 'PYUSD']);
 
@@ -228,13 +229,16 @@ export const useCryptoPrices = () => {
 };
 
 // Hook for a single crypto price
-export const useCryptoPrice = (symbol: string) => {
+export const useCryptoPrice = (symbol: string, mint?: string) => {
   const { prices, isLoading, error, refreshPrices } = useCryptoPrices();
+  const { getPriceByMint } = useMintPrices(mint ? [mint] : []);
+  const mintPrice = mint ? getPriceByMint(mint) : undefined;
   
   const price = useMemo(() => 
     prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase()),
     [prices, symbol]
   );
   
-  return { price, isLoading, error, refreshPrices };
+  const resolvedPrice = mintPrice ? { symbol, name: symbol, price: mintPrice.price, change24h: mintPrice.change24h ?? 0, volume24h: 0, marketCap: 0, lastUpdated: new Date(mintPrice.updatedAt).toISOString() } : price;
+  return { price: resolvedPrice, isLoading, error, refreshPrices };
 };

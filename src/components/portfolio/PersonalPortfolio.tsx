@@ -33,7 +33,7 @@ export const PersonalPortfolio: React.FC = () => {
     balancesReady,
     lastUpdated,
     refresh: refreshOnchain 
-  } = useOnchainAssets();
+  } = useOnchainAssets({ mintPricing: true });
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [forceRender, setForceRender] = useState(0);
@@ -48,7 +48,7 @@ export const PersonalPortfolio: React.FC = () => {
 
   // REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const assets = isConnected ? onchainAssets : localAssets;
-  const onchainDisplayReady = !isConnected || (balancesReady && pricesReady);
+  const onchainDisplayReady = !isConnected || balancesReady;
   
   // Filter assets: on-chain shows ANY > 0; local mode hides dust under LOCAL_DUST
   const positiveBalanceAssets = React.useMemo(() => {
