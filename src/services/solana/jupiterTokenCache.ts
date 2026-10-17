@@ -12,6 +12,7 @@
 
 import { getSolanaRpcUrl } from './rpc';
 import { registerTokenMint } from './jupiterService';
+import { XSTOCKS } from '@/config/xstocks';
 
 export interface CachedTokenInfo {
   symbol: string;
@@ -98,9 +99,60 @@ for (const [mint, info] of Object.entries(HARDCODED)) {
 }
 readPersisted();
 
+export function getCachedTokens(): Array<CachedTokenInfo & { address: string }> {
+  return Array.from(tokenMap, ([address, info]) => ({ ...info, address }));
+}
+
+function cacheJupiterTokens(list: any[]): Array<CachedTokenInfo & { address: string }> {
+  const result: Array<CachedTokenInfo & { address: string }> = [];
+  for (const t of list) {
+    const address = t.address || t.id || t.mint;
+    if (!address || !t.symbol || !Number.isInteger(t.decimals)) continue;
+    const existing = tokenMap.get(address);
+    const xstock = XSTOCKS.find(stock => stock.mint === address);
+    const info = {
+      symbol: xstock?.symbol || HARDCODED[address]?.symbol || t.symbol,
+      name: xstock?.name || HARDCODED[address]?.name || t.name || t.symbol,
+      decimals: t.decimals,
+      logoURI: xstock?.logoURI || t.logoURI || t.icon || existing?.logoURI,
+    };
+    tokenMap.set(address, info);
+    registerTokenMint(info.symbol, address);
+    result.push({ ...info, address });
+  }
+  if (result.length) notifyCacheUpdate();
+  return result;
+}
+
+const pendingSearches = new Map<string, Promise<Array<CachedTokenInfo & { address: string }>>>();
+const searchCache = new Map<string, Array<CachedTokenInfo & { address: string }>>();
+export async function searchJupiterTokens(query: string): Promise<Array<CachedTokenInfo & { address: string }>> {
+  const key = query.trim();
+  if (!key) return [];
+  const cached = searchCache.get(key);
+  if (cached) return cached;
+  const pending = pendingSearches.get(key);
+  if (pending) return pending;
+  const request = (async () => {
+    try {
+      const response = await fetch(`https://lite-api.jup.ag/tokens/v2/search?query=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(10_000) });
+      if (!response.ok) return [];
+      const data = await response.json();
+      if (!Array.isArray(data)) return [];
+      const tokens = cacheJupiterTokens(data);
+      tokens.forEach(token => persistToken(token.address, token));
+      searchCache.set(key, tokens);
+      return tokens;
+    } catch { return []; }
+    finally { pendingSearches.delete(key); }
+  })();
+  pendingSearches.set(key, request);
+  return request;
+}
+
 const TOKEN_LIST_URLS = [
-  'https://tokens.jup.ag/tokens?tags=verified',
   'https://lite-api.jup.ag/tokens/v2/tag?query=verified',
+  'https://tokens.jup.ag/tokens?tags=verified',
   'https://token.jup.ag/strict',
 ];
 
@@ -118,24 +170,8 @@ export async function loadJupiterTokenList(): Promise<void> {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const list: Array<{ address?: string; id?: string; mint?: string; symbol: string; name: string; decimals: number; logoURI?: string; icon?: string }> = await res.json();
         if (!Array.isArray(list) || list.length === 0) throw new Error('Lista vazia');
-        let added = 0;
-        for (const t of list) {
-          const address = t.address || t.id || t.mint;
-          if (!address || !t.symbol) continue;
-          if (!tokenMap.has(address)) {
-            tokenMap.set(address, {
-              symbol: t.symbol,
-              name: t.name || t.symbol,
-              decimals: t.decimals ?? 6,
-              logoURI: t.logoURI || t.icon,
-            });
-            added += 1;
-          }
-          registerTokenMint(t.symbol, address);
-        }
+        cacheJupiterTokens(list);
         isLoaded = true;
-        console.log(`✅ [JupiterCache] Loaded ${list.length} tokens (${added} novos) via ${url}`);
-        if (added > 0) notifyCacheUpdate();
         return;
       } catch (err: any) {
         console.warn(`[JupiterCache] ${url} falhou: ${err.message}`);
@@ -168,7 +204,7 @@ async function fetchAssetFromHelius(mint: string): Promise<CachedTokenInfo | nul
   if (!asset) return null;
 
   const metadata = asset?.content?.metadata;
-  const symbol: string | undefined = metadata?.symbol?.trim() || undefined;
+  const symbol: string | undefined = asset?.token_info?.symbol?.trim() || metadata?.symbol?.trim() || undefined;
   const name: string | undefined = metadata?.name?.trim() || undefined;
   const decimals: number | undefined = asset?.token_info?.decimals;
   const logoURI: string | undefined =
@@ -198,6 +234,9 @@ export function resolveTokenAsync(mint: string): Promise<CachedTokenInfo | null>
 
   const promise = (async () => {
     try {
+      const matches = await searchJupiterTokens(mint);
+      const exact = matches.find(token => token.address === mint);
+      if (exact) return exact;
       const info = await fetchAssetFromHelius(mint);
       if (!info) {
         failedResolutions.add(mint);
