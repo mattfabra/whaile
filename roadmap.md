@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Manter a experiência do celular na vertical, com proteção onde o navegador não permite travar orientação
+- [ ] Auditar e corrigir a variação abaixo do saldo total, sem alterar transações
+
 - [x] Investigar disponibilidade de Pix no fluxo Privy/MoonPay, sem alterar operações
 - [x] Impedir hifenização automática dos textos em toda a plataforma
 - [x] Remover o aviso de falha de atualização dos saldos, preservando cache e atualização
