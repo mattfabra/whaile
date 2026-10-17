@@ -14,6 +14,8 @@ serve(async (req: Request) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  let requestPhone = "";
+
   try {
     // Auth: end-user JWT or internal server-to-server secret.
     const caller = await requireCaller(req);
@@ -33,6 +35,7 @@ serve(async (req: Request) => {
 
     const body = await req.json().catch(() => null);
     const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    requestPhone = phone;
     const message = typeof body?.message === "string" ? body.message : "";
     const type = typeof body?.type === "string" ? body.type.slice(0, 40) : undefined;
     const walletAddress = typeof body?.walletAddress === "string" ? body.walletAddress.slice(0, 64) : null;
@@ -141,8 +144,7 @@ serve(async (req: Request) => {
     console.error("send-whatsapp error:", e);
     // Release any verification slot stuck in "sending" so the user can retry.
     try {
-      const body = await req.clone().json().catch(() => null);
-      const phone = typeof body?.phone === "string" ? body.phone.replace(/[^0-9]/g, "") : "";
+      const phone = requestPhone.replace(/[^0-9]/g, "");
       if (phone) {
         const admin = createClient(
           Deno.env.get("SUPABASE_URL") || "",
