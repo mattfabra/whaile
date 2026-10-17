@@ -38,7 +38,7 @@ export const AssetListItem = ({
     >
       <div className="flex min-w-0 items-center gap-3">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted/70">
-          <CryptoLogo symbol={asset.symbol} image={cryptoInfo?.image} size="lg" />
+          <CryptoLogo symbol={asset.symbol} image={cryptoInfo?.image} logoURI={(asset as any).logoURI} mint={(asset as any).address} size="lg" />
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-base font-bold text-foreground" title={asset.name}>{asset.symbol}</span>

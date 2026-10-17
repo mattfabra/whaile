@@ -269,7 +269,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                       }}
                       className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3 text-left transition-colors hover:border-border hover:bg-muted/50"
                     >
-                      <CryptoLogo symbol={token.symbol} image={token.logoURI} size="sm" />
+                      <CryptoLogo symbol={token.symbol} logoURI={token.logoURI} mint={token.address} size="sm" />
                       <div className="min-w-0 flex-1">
                         <span className="font-semibold text-foreground">{token.symbol}</span>
                         <p className="truncate text-xs text-muted-foreground">{token.name}</p>
