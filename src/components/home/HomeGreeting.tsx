@@ -77,7 +77,6 @@ export const HomeGreeting: React.FC = () => {
             ) : (
               <span className="text-sm text-muted-foreground">Variação indisponível</span>
             )}
-            <span className="text-xs text-muted-foreground">Mercado · 24h estimado</span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Sobre a variação de mercado">
