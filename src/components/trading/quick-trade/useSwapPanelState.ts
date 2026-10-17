@@ -128,7 +128,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
 
   const handleMaxClick = useCallback(() => {
     if (fromCrypto && fromCryptoBalance > 0) {
-      const isNativeToken = fromCrypto.toUpperCase() === 'SOL';
+      const isNativeToken = fromToken?.address === 'So11111111111111111111111111111111111111112' || (!fromToken && fromCrypto.toUpperCase() === 'SOL');
       const maxAmount = isNativeToken 
         ? Math.max(0, fromCryptoBalance - 0.01)
         : fromCryptoBalance;
@@ -136,7 +136,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       setParsedAmount(maxAmount);
       console.log(`🎯 [SWAP] Max clicked: ${maxAmount} ${fromCrypto}`);
     }
-  }, [fromCryptoBalance, fromCrypto]);
+  }, [fromCryptoBalance, fromCrypto, fromToken?.address]);
 
   //
   // handleConfirm — NO CoinGecko dependency. Only Jupiter quote matters.
