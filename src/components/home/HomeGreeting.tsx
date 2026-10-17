@@ -7,9 +7,6 @@ import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfo
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Button } from "@/components/ui/button";
-import { Info } from "lucide-react";
 
 const greetingByHour = () => {
   const h = new Date().getHours();
@@ -77,16 +74,6 @@ export const HomeGreeting: React.FC = () => {
             ) : (
               <span className="text-sm text-muted-foreground">Variação indisponível</span>
             )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Sobre a variação de mercado">
-                  <Info className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-72">
-                Compara os ativos que você possui agora com os preços de 24h atrás, usando o dólar atual. Não é lucro realizado do dia: não inclui a oscilação do dólar, aportes, retiradas ou rendimento estimado por APY.
-              </TooltipContent>
-            </Tooltip>
           </div>
         </>
       ) : (
