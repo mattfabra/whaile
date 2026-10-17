@@ -98,6 +98,19 @@ for (const s of XSTOCKS) {
 }
 
 /**
+ * Registra symbol → mint para tokens resolvidos dinamicamente (cache Jupiter,
+ * Helius DAS, seletor de swap). Não sobrescreve um símbolo já mapeado para
+ * outro mint — o primeiro registro (geralmente o verificado) vence.
+ */
+export function registerTokenMint(symbol: string, mint: string): void {
+  const key = symbol.toUpperCase();
+  if (!key || !mint) return;
+  if (!TOKEN_MINTS[key]) {
+    TOKEN_MINTS[key] = mint;
+  }
+}
+
+/**
  * Call jupiter-proxy edge function using direct fetch (not supabase SDK).
  * This gives us full control over error extraction.
  */
