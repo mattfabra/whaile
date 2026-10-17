@@ -1,13 +1,15 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Coins } from "lucide-react";
 import { getLogoForSymbol } from "@/config/tokenLogos";
 import { XSTOCKS } from "@/config/xstocks";
+import { resolveToken } from "@/services/solana/jupiterTokenCache";
 
 interface CryptoLogoProps {
   symbol: string;
   image?: string;
+  logoURI?: string;
+  mint?: string;
   size?: "sm" | "md" | "lg";
   className?: string;
 }
@@ -18,6 +20,8 @@ const imageCache: Record<string, boolean> = {};
 export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   symbol,
   image: imageProp,
+  logoURI,
+  mint,
   size = "md",
   className = "",
 }) => {
@@ -27,11 +31,12 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   const candidates = useMemo(() => {
     const up = (symbol || "").toUpperCase();
     const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
-    const list = [xstockLogo, imageProp, getLogoForSymbol(symbol)].filter(
+    const mintLogo = mint ? resolveToken(mint).logoURI : undefined;
+    const list = [xstockLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );
     return Array.from(new Set(list)).filter((u) => imageCache[u] !== false);
-  }, [symbol, imageProp]);
+  }, [symbol, imageProp, logoURI, mint]);
 
   const [index, setIndex] = useState(0);
   const image = candidates[index];
@@ -85,8 +90,8 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
       )}
 
       {error ? (
-        <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold`}>
-          <Coins className="w-3/5 h-3/5 text-muted-foreground" />
+        <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-bold`}>
+          <span className="text-[0.55rem] leading-none text-primary">{(symbol || "?").replace(/^\$/, "").charAt(0).toUpperCase()}</span>
         </div>
       ) : (
         <img

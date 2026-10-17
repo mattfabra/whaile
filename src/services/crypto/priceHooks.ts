@@ -1,5 +1,6 @@
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { subscribeMintPrices, getMintPriceEntries } from '@/services/solana/mintPriceCache';
 import { CryptoPrice } from './types';
 import { fetchCryptoData } from './coingeckoApi';
 import { priceStore } from './price/priceStore';
@@ -93,6 +94,7 @@ export const useCryptoPrices = () => {
   const [lastUpdate, setLastUpdate] = useState<Date>(priceStore.lastUpdate);
   const [xstockPrices, setXstockPrices] = useState<CryptoPrice[]>([]);
 
+  const mintPrices = useSyncExternalStore(subscribeMintPrices, getMintPriceEntries);
   const { updatePrices, hasSignificantChange, refreshPrices, cleanup } = usePriceUpdateService();
 
   // Preços das xStocks via Jupiter: UM fetch e UM timer para todo o app
@@ -131,8 +133,15 @@ export const useCryptoPrices = () => {
       else result.push(xs);
     }
 
+    // Cotação por mint (Jupiter Price) só entra quando o símbolo não tem preço.
+    for (const mp of mintPrices) {
+      const idx = result.findIndex(p => p.symbol.toUpperCase() === mp.symbol.toUpperCase());
+      if (idx < 0) result.push(mp);
+      else if (!(result[idx].price > 0)) result[idx] = { ...result[idx], price: mp.price };
+    }
+
     return result;
-  }, [prices, xstockPrices]);
+  }, [prices, xstockPrices, mintPrices]);
   
   // Sync local state with global store when it changes
   useEffect(() => {
