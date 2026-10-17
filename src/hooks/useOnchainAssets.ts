@@ -15,6 +15,7 @@ export interface OnchainAsset extends Asset {
   isNative: boolean;
   address?: string;
   decimals: number;
+  logoURI?: string;
 }
 
 export interface UseOnchainAssetsResult {
@@ -106,6 +107,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
           isNative: false,
           address: token.mint,
           decimals,
+          logoURI: (known as any)?.logoURI || cached.logoURI,
         });
       }
     }
