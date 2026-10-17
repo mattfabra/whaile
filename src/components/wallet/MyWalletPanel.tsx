@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { QRCodeSVG } from 'qrcode.react';
 import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
-import { resolveToken } from '@/services/solana/jupiterTokenCache';
+import { resolveToken, subscribeTokenCache, getTokenCacheVersion } from '@/services/solana/jupiterTokenCache';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
@@ -113,6 +113,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
   const { prices } = useCryptoPrices();
+  useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
   const { getPriceByMint } = useMintPrices(tokens.filter(t => t.amount > 0).map(t => t.mint));
   const { getUsdPrice: getRwaUsdPrice, isRwaToken } = useRwaTokenPrices();
 
