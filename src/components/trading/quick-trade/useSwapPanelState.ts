@@ -26,7 +26,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   const [isCalculating, setIsCalculating] = useState(false);
 
   // Saldos on-chain reais
-  const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets({ mintPricing: true });
+  const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets({ mintPricing: true, includeInvestmentTokens: true });
   const { prices, isLoading: isPricesLoading } = useCryptoPrices();
   const fromToken = selectedFrom?.symbol === fromCrypto ? selectedFrom : jupiterService.findTokenBySymbol(fromCrypto) || undefined;
   const toToken = selectedTo?.symbol === toCrypto ? selectedTo : jupiterService.findTokenBySymbol(toCrypto) || undefined;

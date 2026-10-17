@@ -85,7 +85,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const query = useDebounce(search, 250);
 
   const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(query, excludeSymbols);
-  const { assets, getAssetBalance } = useOnchainAssets({ mintPricing: true });
+  const { assets } = useOnchainAssets({ mintPricing: true, includeInvestmentTokens: true });
   // Re-renderiza quando o cache resolver metadados de um mint (Helius DAS).
   useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
 

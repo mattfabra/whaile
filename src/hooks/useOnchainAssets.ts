@@ -40,7 +40,7 @@ export interface UseOnchainAssetsResult {
   refresh: () => Promise<void>;
 }
 
-export function useOnchainAssets(options: { mintPricing?: boolean } = {}): UseOnchainAssetsResult {
+export function useOnchainAssets(options: { mintPricing?: boolean; includeInvestmentTokens?: boolean } = {}): UseOnchainAssetsResult {
   const { 
     isConnected, walletAddress, solBalance, tokens, 
     isLoadingBalance, refreshBalance, refreshKey, isBalanceReady
@@ -94,7 +94,7 @@ export function useOnchainAssets(options: { mintPricing?: boolean } = {}): UseOn
     for (const token of tokens) {
       const known = SOLANA_KNOWN_TOKENS.find(k => k.address === token.mint);
       if (known && known.isWrappedNative) continue;
-      if (known?.isInvestmentToken) continue;
+      if (known?.isInvestmentToken && !options.includeInvestmentTokens) continue;
 
       const cached = resolveToken(token.mint);
       const symbol = known?.symbol || (cached.name !== 'Unknown Token' ? cached.symbol : token.symbol || cached.symbol);
@@ -123,7 +123,7 @@ export function useOnchainAssets(options: { mintPricing?: boolean } = {}): UseOn
     return result;
     // tokenCacheVersion: recalcula símbolos/nomes quando o cache resolve um mint.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion, options.mintPricing, getPriceByMint, priceVersion]);
+  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion, options.mintPricing, options.includeInvestmentTokens, getPriceByMint, priceVersion]);
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {

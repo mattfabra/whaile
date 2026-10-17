@@ -82,7 +82,7 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
 }
 
 const MAX_DISPLAY = 20;
-const DEFAULT_DISPLAY = 10;
+const DEFAULT_DISPLAY = 20;
 
 export const useJupiterTokenList = (search: string = '', excludeSymbols: string[] = []) => {
   const version = useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);

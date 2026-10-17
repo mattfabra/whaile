@@ -32,7 +32,7 @@ export const PortfolioSummary = () => {
     balancesReady,
     lastUpdated,
     refresh: refreshOnchain 
-  } = useOnchainAssets();
+  } = useOnchainAssets({ mintPricing: true });
   const { transactions } = useTransactionHistory();
   const { summary, isReady: positionsReady } = usePositionsSnapshot();
 
