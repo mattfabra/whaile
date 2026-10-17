@@ -137,7 +137,30 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const options = useMemo<TokenOption[]>(() => {
     const excludeSet = new Set(excludeSymbols.map((s) => s.toUpperCase()));
     const bySymbol = new Map<string, TokenOption>();
-    for (const t of tokens) bySymbol.set(t.symbol.toUpperCase(), t);
+
+    // 1. Moedas que o usuário tem na carteira vêm primeiro (qualquer token
+    // com saldo pode pagar ou receber no swap).
+    const walletTokens = [...tokenAssets]
+      .filter((a) => a.amount > 0 && a.address)
+      .sort((a, b) => b.amount - a.amount);
+    for (const a of walletTokens) {
+      const key = a.symbol.toUpperCase();
+      if (excludeSet.has(key)) continue;
+      const cached = a.address ? resolveToken(a.address) : undefined;
+      bySymbol.set(key, {
+        symbol: a.symbol,
+        name: a.name,
+        address: a.address!,
+        decimals: a.decimals,
+        logoURI: a.logoURI || cached?.logoURI,
+      });
+    }
+
+    // 2. Lista verificada da Jupiter (não sobrescreve os tokens da carteira).
+    for (const t of tokens) {
+      const key = t.symbol.toUpperCase();
+      if (!bySymbol.has(key)) bySymbol.set(key, t);
+    }
 
     for (const s of XSTOCKS) {
       const key = s.symbol.toUpperCase();
@@ -153,12 +176,22 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
     }
 
     const q = query.trim().toLowerCase();
-    return Array.from(bySymbol.values()).filter(
+    const filtered = Array.from(bySymbol.values()).filter(
       (t) =>
         !excludeSet.has(t.symbol.toUpperCase()) &&
         (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)),
     );
-  }, [tokens, tradable, excludeSymbols, query]);
+
+    // 3. Mint colado na busca e resolvido via Helius: opção clicável no topo.
+    if (mintOption && !excludeSet.has(mintOption.symbol.toUpperCase())) {
+      const alreadyListed = filtered.some(
+        (t) => t.address === mintOption.address || t.symbol.toUpperCase() === mintOption.symbol.toUpperCase(),
+      );
+      if (!alreadyListed) filtered.unshift(mintOption);
+    }
+
+    return filtered;
+  }, [tokens, tokenAssets, tradable, excludeSymbols, query, mintOption]);
 
   const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 
