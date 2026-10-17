@@ -100,7 +100,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     try {
       let quote;
       try {
-        quote = await jupiterService.getQuote(tradeDetails.fromCrypto, tradeDetails.toCrypto, tradeDetails.fromAmount);
+        quote = await jupiterService.getQuote(tradeDetails.fromCrypto, tradeDetails.toCrypto, tradeDetails.fromAmount, 50, { inputToken: tradeDetails.fromToken, outputToken: tradeDetails.toToken });
       } catch (quoteErr: any) {
         toast.error(quoteErr.message || "Não foi possível obter cotação. Tente novamente.");
         return;

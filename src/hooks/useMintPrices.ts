@@ -4,7 +4,7 @@ import { ensureMintPrices, getMintPrice, getMintPriceVersion, subscribeMintPrice
 /** Opt-in display-only pricing; unrelated chat and DeFi hooks remain unchanged. */
 export function useMintPrices(mints: string[]) {
   const key = [...new Set(mints)].sort().join(',');
-  useSyncExternalStore(subscribeMintPrices, getMintPriceVersion);
+  const version = useSyncExternalStore(subscribeMintPrices, getMintPriceVersion);
   useEffect(() => {
     if (!key) return;
     const ids = key.split(',');
@@ -14,5 +14,5 @@ export function useMintPrices(mints: string[]) {
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [key]);
-  return { getPriceByMint: getMintPrice };
+  return { getPriceByMint: getMintPrice, version };
 }

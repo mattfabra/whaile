@@ -46,7 +46,7 @@ export function useOnchainAssets(options: { mintPricing?: boolean } = {}): UseOn
     isLoadingBalance, refreshBalance, refreshKey, isBalanceReady
   } = useUnifiedWallet();
   const { prices } = useCryptoPrices();
-  const { getPriceByMint } = useMintPrices(options.mintPricing ? ['So11111111111111111111111111111111111111112', ...tokens.map(t => t.mint)] : []);
+  const { getPriceByMint, version: priceVersion } = useMintPrices(options.mintPricing ? ['So11111111111111111111111111111111111111112', ...tokens.map(t => t.mint)] : []);
 
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -85,7 +85,7 @@ export function useOnchainAssets(options: { mintPricing?: boolean } = {}): UseOn
       name: 'Solana',
       amount: solBalance,
       value: (nativePrice?.price || solPriceReal || 0) * solBalance,
-      ...(options.mintPricing ? { address: 'So11111111111111111111111111111111111111112', priceUsd: nativePrice?.price, marketChange24h: nativePrice?.change24h } : {}),
+      ...(options.mintPricing ? { address: 'So11111111111111111111111111111111111111112', priceUsd: nativePrice?.price || solPriceReal, marketChange24h: nativePrice?.change24h } : {}),
       isNative: true,
       decimals: 9,
     });
@@ -123,7 +123,7 @@ export function useOnchainAssets(options: { mintPricing?: boolean } = {}): UseOn
     return result;
     // tokenCacheVersion: recalcula símbolos/nomes quando o cache resolve um mint.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion, options.mintPricing, getPriceByMint, getPriceByMint('So11111111111111111111111111111111111111112'), ...tokens.map(t => getPriceByMint(t.mint))]);
+  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion, options.mintPricing, getPriceByMint, priceVersion]);
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {
