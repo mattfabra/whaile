@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Ajustar os modais de fundos com depósito direto, avisos do beta Pix, saldos e guia de saque externo, preservando integrações
+
 - [x] Manter a experiência do celular na vertical, com proteção onde o navegador não permite travar orientação
 - [x] Auditar e corrigir a variação abaixo do saldo total, sem alterar transações (estimativa de mercado em 24h, não lucro diário)
 

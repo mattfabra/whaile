@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/responsive-dialog';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
-import { Loader2, CreditCard, Copy, Check, ExternalLink } from 'lucide-react';
+import { Loader2, CreditCard, Copy, Check, ExternalLink, Info, Wallet } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useFundWallet } from '@privy-io/react-auth/solana';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -55,13 +56,17 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
   const tokenAmount = token === 'USDC' ? usdAmount : solUsd ? usdAmount / solUsd : 0;
   const amountValid = brlAmount >= MIN_BRL && tokenAmount > 0;
 
-  const selectedToken = TOKENS.find((t) => t.value === token)!;
+  const selectedToken = TOKENS.find((t) => t.value === token) ?? TOKENS[0];
 
   const copyAddress = async () => {
     if (!walletAddress) return;
-    await navigator.clipboard.writeText(walletAddress);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(walletAddress);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Não foi possível copiar o endereço. Tente novamente.');
+    }
   };
 
   const handleFund = async () => {
@@ -107,12 +112,12 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     : 'Compre SOL ou USDC em reais via MoonPay. Os fundos vão direto para a sua carteira.';
 
   const methodTabs = (
-    <div className="mx-4 sm:mx-0 mb-3 grid grid-cols-2 gap-1 rounded-lg bg-muted/40 p-1">
+    <div className="mx-4 sm:mx-0 mb-3 grid grid-cols-2 gap-1 rounded-lg bg-muted/40 p-1" role="tablist" aria-label="Outras formas de adicionar fundos">
       {(['pix', 'card'] as const).map((m) => (
-        <button key={m} onClick={() => setMethod(m)}
-          className={`rounded-md py-1.5 text-xs font-medium transition-colors ${method === m ? 'bg-background text-foreground' : 'text-muted-foreground'}`}>
-          {m === 'pix' ? 'Pix' : 'Cartão (MoonPay)'}
-        </button>
+        <Button key={m} variant="ghost" role="tab" aria-selected={method === m} onClick={() => setMethod(m)}
+          className={`h-auto min-h-12 whitespace-normal rounded-md px-2 py-2 text-xs font-medium transition-colors ${method === m ? 'bg-background text-foreground' : 'text-muted-foreground'}`}>
+          {m === 'pix' ? <span>Pix <span className="block text-[10px] text-muted-foreground">(Em breve / Beta)</span></span> : 'Cartão (MoonPay)'}
+        </Button>
       ))}
     </div>
   );
@@ -189,6 +194,29 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
 
   const content = (
     <>
+      <div className="mx-4 space-y-5 pb-5 sm:mx-0">
+        <div role="note" className="flex items-start gap-2 rounded-md bg-muted/40 p-3">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <p className="text-xs leading-relaxed text-muted-foreground">Pix em fase final de homologação. No momento, a forma mais rápida e recomendada é depositar SOL ou USDC diretamente no endereço da sua carteira Solana abaixo.</p>
+        </div>
+        <section aria-label="Depósito Cripto direto" className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4 text-primary" />Depósito Cripto direto</h3>
+          <p className="text-xs text-muted-foreground">Receba SOL, USDC e USDT na rede Solana. Envie apenas pela rede Solana.</p>
+          {walletAddress ? (
+            <div className="mx-auto w-fit rounded-md bg-foreground p-4">
+              <QRCodeSVG value={walletAddress} size={176} level="M" bgColor="hsl(var(--foreground))" fgColor="hsl(var(--background-deep))" title="QR Code da sua carteira Solana" />
+            </div>
+          ) : <p className="py-4 text-center text-xs text-muted-foreground">Conecte sua carteira para ver o endereço e o QR Code.</p>}
+          <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 p-2">
+            <span className="min-w-0 flex-1 truncate px-1 font-mono text-xs" title={walletAddress ?? undefined}>{walletAddress ?? 'Carteira não conectada'}</span>
+            <Button variant="secondary" onClick={copyAddress} disabled={!walletAddress} className="min-h-12 shrink-0 gap-2 px-4" aria-label="Copiar endereço da carteira Solana">
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              <span aria-live="polite">{copied ? 'Copiado!' : 'Copiar'}</span>
+            </Button>
+          </div>
+        </section>
+        <h3 className="border-t border-border pt-4 text-xs font-medium text-muted-foreground">Outras formas de adicionar fundos</h3>
+      </div>
       {methodTabs}
       {method === 'pix' ? <PixBridgePanel walletAddress={walletAddress} mode="onramp" /> : cardContent}
     </>
@@ -222,7 +250,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent>
+        <DrawerContent className="[&>div:last-child]:max-h-[calc(90dvh-2.5rem)] [&>div:last-child]:overscroll-contain [&>div:last-child]:pb-4">
           <DrawerHeader className="text-left">
             <DrawerTitle>{title}</DrawerTitle>
             <DrawerDescription className="text-xs">{description}</DrawerDescription>
@@ -238,7 +266,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="text-xs">{description}</DialogDescription>
