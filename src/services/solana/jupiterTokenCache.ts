@@ -1,7 +1,17 @@
 /**
- * Jupiter Token Cache — resolves mint addresses to symbol/name/decimals
- * Fetches from Jupiter strict list and caches in memory.
+ * Jupiter Token Cache — resolves mint addresses to symbol/name/decimals/logo.
+ *
+ * Fontes, em ordem:
+ * 1. Cache em memória + localStorage (persistente entre sessões)
+ * 2. API atual da Jupiter (tokens.jup.ag / lite-api) — lista verificada
+ * 3. Helius DAS (getAsset) via solana-rpc-proxy — qualquer mint desconhecido
+ *
+ * Tokens resolvidos são registrados no jupiterService (symbol → mint) para
+ * que o swap aceite qualquer moeda resolvida, não só as pré-cadastradas.
  */
+
+import { getSolanaRpcUrl } from './rpc';
+import { registerTokenMint } from './jupiterService';
 
 export interface CachedTokenInfo {
   symbol: string;
@@ -13,6 +23,56 @@ export interface CachedTokenInfo {
 const tokenMap = new Map<string, CachedTokenInfo>();
 let isLoading = false;
 let isLoaded = false;
+
+// ---- Reatividade: hooks/components se inscrevem para re-renderizar quando
+// um mint desconhecido é resolvido em segundo plano.
+let cacheVersion = 0;
+const listeners = new Set<() => void>();
+
+export function subscribeTokenCache(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function getTokenCacheVersion(): number {
+  return cacheVersion;
+}
+
+function notifyCacheUpdate(): void {
+  cacheVersion += 1;
+  listeners.forEach((fn) => {
+    try { fn(); } catch { /* listener quebrado não derruba os demais */ }
+  });
+}
+
+// ---- Persistência em localStorage (metadados resolvidos via DAS/Jupiter)
+const LS_KEY = 'whaile_token_meta_v1';
+const LS_MAX_ENTRIES = 500;
+
+function readPersisted(): void {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const entries: Record<string, CachedTokenInfo> = JSON.parse(raw);
+    for (const [mint, info] of Object.entries(entries)) {
+      if (info?.symbol && !tokenMap.has(mint)) tokenMap.set(mint, info);
+    }
+  } catch { /* storage corrompido/indisponível: segue só em memória */ }
+}
+
+function persistToken(mint: string, info: CachedTokenInfo): void {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    const entries: Record<string, CachedTokenInfo> = raw ? JSON.parse(raw) : {};
+    entries[mint] = info;
+    const keys = Object.keys(entries);
+    if (keys.length > LS_MAX_ENTRIES) {
+      // Remove os mais antigos (início do objeto) para não crescer sem fim.
+      for (const k of keys.slice(0, keys.length - LS_MAX_ENTRIES)) delete entries[k];
+    }
+    localStorage.setItem(LS_KEY, JSON.stringify(entries));
+  } catch { /* quota excedida: cache em memória já cobre a sessão */ }
+}
 
 // Hardcoded fallbacks for instant resolution before fetch completes
 const HARDCODED: Record<string, CachedTokenInfo> = {
@@ -36,35 +96,129 @@ const HARDCODED: Record<string, CachedTokenInfo> = {
 for (const [mint, info] of Object.entries(HARDCODED)) {
   tokenMap.set(mint, info);
 }
+readPersisted();
+
+const TOKEN_LIST_URLS = [
+  'https://tokens.jup.ag/tokens?tags=verified',
+  'https://lite-api.jup.ag/tokens/v2/tag?query=verified',
+  'https://token.jup.ag/strict',
+];
 
 /**
- * Fetch and cache the full Jupiter strict token list.
+ * Fetch and cache the full Jupiter verified token list.
  * Called once on app init; non-blocking.
  */
 export async function loadJupiterTokenList(): Promise<void> {
   if (isLoaded || isLoading) return;
   isLoading = true;
   try {
-    const res = await fetch('https://token.jup.ag/strict', { signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const list: Array<{ address: string; symbol: string; name: string; decimals: number; logoURI?: string }> = await res.json();
-    for (const t of list) {
-      if (!tokenMap.has(t.address)) {
-        tokenMap.set(t.address, {
-          symbol: t.symbol,
-          name: t.name,
-          decimals: t.decimals,
-          logoURI: t.logoURI,
-        });
+    for (const url of TOKEN_LIST_URLS) {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const list: Array<{ address?: string; id?: string; mint?: string; symbol: string; name: string; decimals: number; logoURI?: string; icon?: string }> = await res.json();
+        if (!Array.isArray(list) || list.length === 0) throw new Error('Lista vazia');
+        let added = 0;
+        for (const t of list) {
+          const address = t.address || t.id || t.mint;
+          if (!address || !t.symbol) continue;
+          if (!tokenMap.has(address)) {
+            tokenMap.set(address, {
+              symbol: t.symbol,
+              name: t.name || t.symbol,
+              decimals: t.decimals ?? 6,
+              logoURI: t.logoURI || t.icon,
+            });
+            added += 1;
+          }
+          registerTokenMint(t.symbol, address);
+        }
+        isLoaded = true;
+        console.log(`✅ [JupiterCache] Loaded ${list.length} tokens (${added} novos) via ${url}`);
+        if (added > 0) notifyCacheUpdate();
+        return;
+      } catch (err: any) {
+        console.warn(`[JupiterCache] ${url} falhou: ${err.message}`);
       }
     }
-    isLoaded = true;
-    console.log(`✅ [JupiterCache] Loaded ${list.length} tokens`);
-  } catch (err: any) {
-    console.warn(`[JupiterCache] Failed to load: ${err.message}`);
   } finally {
     isLoading = false;
   }
+}
+
+// ---- Resolução assíncrona via Helius DAS (getAsset) para mints desconhecidos
+const pendingResolutions = new Map<string, Promise<CachedTokenInfo | null>>();
+const failedResolutions = new Set<string>();
+
+async function fetchAssetFromHelius(mint: string): Promise<CachedTokenInfo | null> {
+  const res = await fetch(getSolanaRpcUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: `das-${mint.slice(0, 8)}`,
+      method: 'getAsset',
+      params: { id: mint },
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const asset = data?.result;
+  if (!asset) return null;
+
+  const metadata = asset?.content?.metadata;
+  const symbol: string | undefined = metadata?.symbol?.trim() || undefined;
+  const name: string | undefined = metadata?.name?.trim() || undefined;
+  const decimals: number | undefined = asset?.token_info?.decimals;
+  const logoURI: string | undefined =
+    asset?.content?.links?.image || asset?.content?.files?.[0]?.uri || undefined;
+
+  if (!symbol && !name) return null;
+  return {
+    symbol: symbol || (name ? name.slice(0, 10).toUpperCase() : `${mint.slice(0, 4)}...`),
+    name: name || symbol || 'Unknown Token',
+    decimals: Number.isFinite(decimals) ? Number(decimals) : 9,
+    logoURI,
+  };
+}
+
+/**
+ * Resolve um mint desconhecido de forma assíncrona.
+ * Cache/localStorage → Helius DAS. Persiste o resultado e notifica
+ * os inscritos (listas de ativos, seletor de swap) para re-renderizar.
+ */
+export function resolveTokenAsync(mint: string): Promise<CachedTokenInfo | null> {
+  const cached = tokenMap.get(mint);
+  if (cached && cached.name !== 'Unknown Token') return Promise.resolve(cached);
+  if (failedResolutions.has(mint)) return Promise.resolve(null);
+
+  const pending = pendingResolutions.get(mint);
+  if (pending) return pending;
+
+  const promise = (async () => {
+    try {
+      const info = await fetchAssetFromHelius(mint);
+      if (!info) {
+        failedResolutions.add(mint);
+        return null;
+      }
+      tokenMap.set(mint, info);
+      persistToken(mint, info);
+      registerTokenMint(info.symbol, mint);
+      notifyCacheUpdate();
+      return info;
+    } catch (err: any) {
+      console.warn(`[JupiterCache] DAS getAsset falhou para ${mint.slice(0, 8)}…: ${err.message}`);
+      // Não marca como falha permanente: erro de rede pode ser temporário.
+      return null;
+    } finally {
+      pendingResolutions.delete(mint);
+    }
+  })();
+
+  pendingResolutions.set(mint, promise);
+  return promise;
 }
 
 /**
