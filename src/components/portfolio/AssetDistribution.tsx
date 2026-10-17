@@ -18,7 +18,7 @@ export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean }
   const pointerTypeRef = useRef<string>("mouse");
   const { assets: localAssets } = useWallet();
   const { isConnected } = useUnifiedWallet();
-  const { assets: onchainAssets } = useOnchainAssets({ mintPricing: true });
+  const { assets: onchainAssets } = useOnchainAssets();
   const { prices } = useCryptoPrices();
   
   // Use on-chain assets when connected, fallback to local
@@ -41,7 +41,7 @@ export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean }
       const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
       const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
       const availableAmount = Math.max(0, asset.amount - lockedAmount);
-      const value = availableAmount * (asset.address ? asset.priceUsd || 0 : priceData?.price || 0);
+      const value = priceData ? availableAmount * priceData.price : 0;
       totalAvailableValue += value;
     });
     // Calculate percentage for each asset using available balance
@@ -49,7 +49,7 @@ export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean }
       const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
       const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
       const availableAmount = Math.max(0, asset.amount - lockedAmount);
-      const value = availableAmount * (asset.address ? asset.priceUsd || 0 : priceData?.price || 0);
+      const value = priceData ? availableAmount * priceData.price : 0;
       const percentage = totalAvailableValue > 0 ? (value / totalAvailableValue) * 100 : 0;
 
       return {

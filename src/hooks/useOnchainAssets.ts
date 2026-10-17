@@ -10,7 +10,6 @@ import { SOLANA_KNOWN_TOKENS } from "@/config/knownTokens";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { resolveToken, resolveTokenAsync, subscribeTokenCache, getTokenCacheVersion } from "@/services/solana/jupiterTokenCache";
 import { Asset } from "@/types/wallet";
-import { useMintPrices } from '@/hooks/useMintPrices';
 
 export interface OnchainAsset extends Asset {
   isNative: boolean;
@@ -40,13 +39,12 @@ export interface UseOnchainAssetsResult {
   refresh: () => Promise<void>;
 }
 
-export function useOnchainAssets(options: { mintPricing?: boolean; includeInvestmentTokens?: boolean } = {}): UseOnchainAssetsResult {
+export function useOnchainAssets(): UseOnchainAssetsResult {
   const { 
     isConnected, walletAddress, solBalance, tokens, 
     isLoadingBalance, refreshBalance, refreshKey, isBalanceReady
   } = useUnifiedWallet();
   const { prices } = useCryptoPrices();
-  const { getPriceByMint, version: priceVersion } = useMintPrices(options.mintPricing ? ['So11111111111111111111111111111111111111112', ...tokens.map(t => t.mint)] : []);
 
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -79,13 +77,11 @@ export function useOnchainAssets(options: { mintPricing?: boolean; includeInvest
 
     // 1. SOL (native) — only use real price; no mock fallback for displayed value
     const solPriceReal = prices.find(p => p.symbol === 'SOL')?.price;
-    const nativePrice = options.mintPricing ? getPriceByMint('So11111111111111111111111111111111111111112') : undefined;
     result.push({
       symbol: 'SOL',
       name: 'Solana',
       amount: solBalance,
-      value: (nativePrice?.price || solPriceReal || 0) * solBalance,
-      ...(options.mintPricing ? { address: 'So11111111111111111111111111111111111111112', priceUsd: nativePrice?.price || solPriceReal, marketChange24h: nativePrice?.change24h } : {}),
+      value: solPriceReal ? solBalance * solPriceReal : 0,
       isNative: true,
       decimals: 9,
     });
@@ -94,28 +90,24 @@ export function useOnchainAssets(options: { mintPricing?: boolean; includeInvest
     for (const token of tokens) {
       const known = SOLANA_KNOWN_TOKENS.find(k => k.address === token.mint);
       if (known && known.isWrappedNative) continue;
-      if (known?.isInvestmentToken && !options.includeInvestmentTokens) continue;
+      if (known?.isInvestmentToken) continue;
 
       const cached = resolveToken(token.mint);
-      const symbol = known?.symbol || (cached.name !== 'Unknown Token' ? cached.symbol : token.symbol || cached.symbol);
+      const symbol = known?.symbol || token.symbol || cached.symbol;
       const name = known?.name || (cached.name !== 'Unknown Token' ? cached.name : symbol);
-      const decimals = known?.decimals ?? token.decimals ?? cached.decimals;
+      const decimals = known?.decimals || token.decimals;
       const realPrice = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price;
-      const mintPrice = options.mintPricing ? getPriceByMint(token.mint) : undefined;
-      // A familiar symbol on an unknown contract is not a pricing identity.
-      const priceUsd = options.mintPricing ? (mintPrice?.price ?? (known ? realPrice : undefined)) : realPrice;
 
       if (token.amount > 0) {
         result.push({
           symbol,
           name,
           amount: token.amount,
-          value: priceUsd ? token.amount * priceUsd : 0,
-          ...(options.mintPricing ? { priceUsd, marketChange24h: mintPrice?.change24h } : {}),
+          value: realPrice ? token.amount * realPrice : 0,
           isNative: false,
           address: token.mint,
           decimals,
-          logoURI: known?.logoUrl || cached.logoURI,
+          logoURI: (known as any)?.logoURI || cached.logoURI,
         });
       }
     }
@@ -123,7 +115,7 @@ export function useOnchainAssets(options: { mintPricing?: boolean; includeInvest
     return result;
     // tokenCacheVersion: recalcula símbolos/nomes quando o cache resolve um mint.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion, options.mintPricing, options.includeInvestmentTokens, getPriceByMint, priceVersion]);
+  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion]);
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {
@@ -137,10 +129,10 @@ export function useOnchainAssets(options: { mintPricing?: boolean; includeInvest
     if (solBalance > 0 && !hasReal('SOL')) return false;
     for (const asset of assets) {
       if (asset.isNative) continue;
-      if (asset.amount > 0 && !(options.mintPricing ? asset.priceUsd : hasReal(asset.symbol))) return false;
+      if (asset.amount > 0 && !hasReal(asset.symbol)) return false;
     }
     return true;
-  }, [isConnected, isBalanceReady, prices, solBalance, assets, options.mintPricing]);
+  }, [isConnected, isBalanceReady, prices, solBalance, assets]);
 
   useEffect(() => {
     if (assets.length > 0) setLastUpdated(new Date());

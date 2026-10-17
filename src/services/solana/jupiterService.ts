@@ -280,10 +280,10 @@ class JupiterService {
     outputSymbol: string,
     amountIn: number,
     slippageBps: number = 50,
-    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number; inputToken?: JupiterTokenInfo; outputToken?: JupiterTokenInfo }
+    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number }
   ): Promise<QuoteResult | null> {
-    const inputToken = extra?.inputToken || this.findTokenBySymbol(inputSymbol);
-    const outputToken = extra?.outputToken || this.findTokenBySymbol(outputSymbol);
+    const inputToken = this.findTokenBySymbol(inputSymbol);
+    const outputToken = this.findTokenBySymbol(outputSymbol);
 
     if (!inputToken || !outputToken) {
       throw new Error(`Token não encontrado: ${!inputToken ? inputSymbol : outputSymbol}`);

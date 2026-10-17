@@ -1,6 +1,5 @@
 
 import { CryptoPrice } from "@/services/crypto/types";
-import type { JupiterTokenInfo } from '@/services/solana/jupiterService';
 
 export type TradeType = "BUY" | "SELL" | "SWAP";
 
@@ -15,8 +14,6 @@ export interface TradeDetails {
   availableBalance: number;
   fromCryptoName?: string;
   toCryptoName?: string;
-  fromToken?: JupiterTokenInfo;
-  toToken?: JupiterTokenInfo;
 }
 
 export interface TradeResult {

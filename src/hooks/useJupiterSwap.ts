@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { jupiterService, QuoteResult, JupiterTokenInfo } from '@/services/solana/jupiterService';
+import { jupiterService, QuoteResult } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -14,14 +14,13 @@ import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 
 const QUOTE_REFRESH_INTERVAL = 30_000;
-type SelectedTokens = { inputToken?: JupiterTokenInfo; outputToken?: JupiterTokenInfo };
 
 interface UseJupiterSwapReturn {
   quote: QuoteResult | null;
   isLoadingQuote: boolean;
   isExecuting: boolean;
   quoteError: string | null;
-  fetchQuote: (inputSymbol: string, outputSymbol: string, amount: number, tokens?: SelectedTokens) => void;
+  fetchQuote: (inputSymbol: string, outputSymbol: string, amount: number) => void;
   executeSwap: () => Promise<{ success: boolean; txSignature?: string; error?: string }>;
   clearQuote: () => void;
   isJupiterAvailable: boolean;
@@ -35,7 +34,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const [isJupiterAvailable, setIsJupiterAvailable] = useState(false);
   const latestRequestRef = useRef(0);
   const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastParamsRef = useRef<{ input: string; output: string; amount: number; tokens?: SelectedTokens } | null>(null);
+  const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
   const { address } = useUnifiedWallet();
   const { signVersionedTx, validateSignReady } = useSolanaSign();
@@ -52,12 +51,12 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
 
   // Internal fetch
   const fetchQuoteInternal = useCallback(async (
-    inputSymbol: string, outputSymbol: string, amount: number, requestId: number, tokens?: SelectedTokens
+    inputSymbol: string, outputSymbol: string, amount: number, requestId: number
   ) => {
     try {
       setIsLoadingQuote(true);
       setQuoteError(null);
-      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount, 50, tokens);
+      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
       if (latestRequestRef.current !== requestId) return;
       if (result) {
         setQuote(result);
@@ -86,8 +85,8 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   }, []);
 
   const debouncedFetch = useCallback(
-    debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number, tokens?: SelectedTokens) => {
-      fetchQuoteInternal(inputSymbol, outputSymbol, amount, requestId, tokens);
+    debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
+      fetchQuoteInternal(inputSymbol, outputSymbol, amount, requestId);
     }, 500),
     [fetchQuoteInternal]
   );
@@ -103,22 +102,22 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         if (!params) return;
         const requestId = Date.now();
         latestRequestRef.current = requestId;
-        fetchQuoteInternal(params.input, params.output, params.amount, requestId, params.tokens);
+        fetchQuoteInternal(params.input, params.output, params.amount, requestId);
       }, QUOTE_REFRESH_INTERVAL);
     }
     return () => { if (refreshIntervalRef.current) clearInterval(refreshIntervalRef.current); };
   }, [quote, fetchQuoteInternal]);
 
   const fetchQuote = useCallback(
-    (inputSymbol: string, outputSymbol: string, amount: number, tokens?: SelectedTokens) => {
+    (inputSymbol: string, outputSymbol: string, amount: number) => {
       if (!inputSymbol || !outputSymbol || amount <= 0) {
         setQuote(null); setQuoteError(null); lastParamsRef.current = null; return;
       }
-      lastParamsRef.current = { input: inputSymbol, output: outputSymbol, amount, tokens };
+      lastParamsRef.current = { input: inputSymbol, output: outputSymbol, amount };
       const requestId = Date.now();
       latestRequestRef.current = requestId;
       setIsLoadingQuote(true);
-      debouncedFetch(inputSymbol, outputSymbol, amount, requestId, tokens);
+      debouncedFetch(inputSymbol, outputSymbol, amount, requestId);
     },
     [debouncedFetch]
   );

@@ -6,7 +6,6 @@ import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { TokenPickerDrawer } from "./TokenPickerDrawer";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { TokenStatsWidget } from "@/components/trading/market/TokenStatsWidget";
-import type { JupiterTokenInfo } from '@/services/solana/jupiterService';
 
 interface SwapInputsAaveProps {
   fromCrypto: string;
@@ -15,14 +14,11 @@ interface SwapInputsAaveProps {
   fromCryptoBalance: number;
   usdValue: number;
   outputAmount: number;
-  outputUsdValue?: number;
-  selectedFromToken?: JupiterTokenInfo;
-  selectedToToken?: JupiterTokenInfo;
   onAmountChange: (value: string) => void;
   onMaxClick: () => void;
   onSwitch: () => void;
-  onFromCryptoChange: (symbol: string, token: JupiterTokenInfo) => void;
-  onToCryptoChange: (symbol: string, token: JupiterTokenInfo) => void;
+  onFromCryptoChange: (symbol: string) => void;
+  onToCryptoChange: (symbol: string) => void;
 }
 
 const MAX_LENGTH = 12;
@@ -37,9 +33,6 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
   fromCryptoBalance,
   usdValue,
   outputAmount,
-  outputUsdValue = 0,
-  selectedFromToken,
-  selectedToToken,
   onAmountChange,
   onMaxClick,
   onSwitch,
@@ -56,8 +49,8 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
   }, [ensureLoaded]);
   const { rate: usdBrlRate } = useUsdBrlRate();
 
-  const fromToken = selectedFromToken || getTokenBySymbol(fromCrypto);
-  const toToken = selectedToToken || getTokenBySymbol(toCrypto);
+  const fromToken = getTokenBySymbol(fromCrypto);
+  const toToken = getTokenBySymbol(toCrypto);
 
   const numericInput = useMemo(() => {
     const parsed = parseFloat(amount.replace(",", "."));
@@ -90,7 +83,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               onClick={() => setPicking("from")}
               className="flex min-w-0 items-center gap-3 rounded-2xl text-left transition-opacity hover:opacity-80"
             >
-              <CryptoLogo symbol={fromCrypto || "?"} logoURI={fromToken?.logoURI} mint={fromToken?.address} size="md" />
+              <CryptoLogo symbol={fromCrypto || "?"} image={fromToken?.logoURI} size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
                   <span className="truncate">{fromToken?.name || fromCrypto || "Selecionar moeda/ação"}</span>
@@ -182,13 +175,13 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
                     className="flex items-center gap-1 text-sm font-medium text-muted-foreground sm:text-base"
                   >
                     <span>≈</span>
-                    <span className="whitespace-nowrap tabular-nums">
-                      {usdValue > 0 && usdBrlRate ? (usdValue * usdBrlRate).toLocaleString("pt-BR", {
+                    <span className="tabular-nums">
+                      {(usdValue * (usdBrlRate || 0)).toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
-                      }) : 'Cotação indisponível'}
+                      })}
                     </span>
-                    {usdValue > 0 && <span className="whitespace-nowrap tabular-nums text-xs">{usdValue.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</span>}
+                    <ArrowUpDown size={14} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -213,7 +206,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             onClick={() => setPicking("to")}
             className="flex min-w-0 items-center gap-3 text-left transition-opacity hover:opacity-80"
           >
-            <CryptoLogo symbol={toCrypto || "?"} logoURI={toToken?.logoURI} mint={toToken?.address} size="md" />
+            <CryptoLogo symbol={toCrypto || "?"} image={toToken?.logoURI} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
                 <span className="truncate">{toToken?.name || toCrypto || "Selecionar moeda/ação"}</span>
@@ -227,7 +220,6 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
 
           <div className="truncate text-right text-lg font-medium tabular-nums text-foreground sm:text-2xl">
             {outputAmount.toLocaleString("pt-BR", { maximumFractionDigits: 6 })}
-            {outputUsdValue > 0 && <div className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">{usdBrlRate ? (outputUsdValue * usdBrlRate).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''} · {outputUsdValue.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</div>}
           </div>
         </div>
 
@@ -237,8 +229,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
           open={picking !== null}
           side={picking ?? "from"}
           selectedSymbol={picking === "to" ? toCrypto : fromCrypto}
-          selectedMint={picking === 'to' ? toToken?.address : fromToken?.address}
-          excludeMints={(picking === 'to' ? [fromToken?.address] : [toToken?.address]).filter((mint): mint is string => !!mint)}
+          excludeSymbols={picking === "to" ? [fromCrypto] : [toCrypto]}
           onSelect={picking === "to" ? onToCryptoChange : onFromCryptoChange}
           onClose={() => setPicking(null)}
         />

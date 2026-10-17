@@ -21,7 +21,7 @@ const formatBRL = (v: number) =>
 export const HomeGreeting: React.FC = () => {
   const { profile } = useAuth();
   const { isConnected } = useUnifiedWallet();
-  const { assets: onchainAssets, balancesReady } = useOnchainAssets({ mintPricing: true });
+  const { assets: onchainAssets, balancesReady } = useOnchainAssets();
   const { rate: brlRate } = useUsdBrlRate();
   const { summary, isReady: positionsReady } = usePositionsSnapshot();
 

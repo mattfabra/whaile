@@ -1,15 +1,13 @@
 
-import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { resolveToken, resolveTokenAsync, subscribeTokenCache, getTokenCacheVersion } from '@/services/solana/jupiterTokenCache';
+import { Coins } from "lucide-react";
 import { getLogoForSymbol } from "@/config/tokenLogos";
 import { XSTOCKS } from "@/config/xstocks";
 
 interface CryptoLogoProps {
   symbol: string;
   image?: string;
-  logoURI?: string;
-  mint?: string;
   size?: "sm" | "md" | "lg";
   className?: string;
 }
@@ -20,25 +18,20 @@ const imageCache: Record<string, boolean> = {};
 export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   symbol,
   image: imageProp,
-  logoURI,
-  mint,
   size = "md",
   className = "",
 }) => {
-  const version = useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
-  useEffect(() => { if (mint) void resolveTokenAsync(mint); }, [mint]);
   // Ordem de tentativa: para xStocks, a imagem oficial cadastrada no
   // catálogo vem primeiro (a lista da Jupiter traz links quebrados para
   // várias ações). Depois a imagem recebida e o mapa de logos conhecidos.
   const candidates = useMemo(() => {
     const up = (symbol || "").toUpperCase();
     const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
-    const cachedLogo = mint ? resolveToken(mint).logoURI : undefined;
-    const list = [logoURI, cachedLogo, xstockLogo, imageProp, getLogoForSymbol(symbol)].filter(
-      (u): u is string => !!u && /^(https?:\/\/|\/)/i.test(u),
+    const list = [xstockLogo, imageProp, getLogoForSymbol(symbol)].filter(
+      (u): u is string => !!u,
     );
-    return Array.from(new Set(list));
-  }, [symbol, imageProp, logoURI, mint, version]);
+    return Array.from(new Set(list)).filter((u) => imageCache[u] !== false);
+  }, [symbol, imageProp]);
 
   const [index, setIndex] = useState(0);
   const image = candidates[index];
@@ -47,7 +40,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
 
   // Cada troca de moeda reinicia a busca pela primeira imagem disponível.
   useEffect(() => {
-    setIndex(Math.max(0, candidates.findIndex(url => imageCache[url] !== false)));
+    setIndex(0);
   }, [candidates]);
 
   useEffect(() => {
@@ -77,7 +70,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   // Timeout de 8s por imagem: se não carregar, tenta a próxima.
   useEffect(() => {
     if (!image || !loading) return;
-    const timer = setTimeout(handleError, 8000);
+    const timer = setTimeout(() => setIndex((i) => i + 1), 8000);
     return () => clearTimeout(timer);
   }, [image, loading]);
 
@@ -93,7 +86,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
 
       {error ? (
         <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold`}>
-          <span className="text-foreground">{(symbol || '?').slice(0, 1).toUpperCase()}</span>
+          <Coins className="w-3/5 h-3/5 text-muted-foreground" />
         </div>
       ) : (
         <img

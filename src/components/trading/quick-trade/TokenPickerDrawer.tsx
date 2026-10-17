@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from '@/components/ui/button';
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -24,7 +23,7 @@ const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
 // Lista longa renderizada aos poucos: a rolagem fica leve em celulares.
 const PAGE_SIZE = 40;
 
-export interface TokenOption {
+interface TokenOption {
   symbol: string;
   name: string;
   address: string;
@@ -36,10 +35,8 @@ interface TokenPickerDrawerProps {
   open: boolean;
   side: "from" | "to";
   selectedSymbol: string;
-  selectedMint?: string;
-  excludeMints?: string[];
   excludeSymbols?: string[];
-  onSelect: (symbol: string, token: TokenOption) => void;
+  onSelect: (symbol: string) => void;
   onClose: () => void;
 }
 
@@ -54,8 +51,6 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   open,
   side,
   selectedSymbol,
-  selectedMint,
-  excludeMints = [],
   excludeSymbols = [],
   onSelect,
   onClose,
@@ -85,7 +80,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const query = useDebounce(search, 250);
 
   const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(query, excludeSymbols);
-  const { assets } = useOnchainAssets({ mintPricing: true, includeInvestmentTokens: true });
+  const { getAssetBalance, tokenAssets } = useOnchainAssets();
   // Re-renderiza quando o cache resolver metadados de um mint (Helius DAS).
   useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
 
@@ -145,17 +140,17 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 
     // 1. Moedas que o usuário tem na carteira vêm primeiro (qualquer token
     // com saldo pode pagar ou receber no swap).
-    const walletTokens = [...assets]
+    const walletTokens = [...tokenAssets]
       .filter((a) => a.amount > 0 && a.address)
       .sort((a, b) => b.amount - a.amount);
     for (const a of walletTokens) {
-      const key = a.address;
-      if (!key || excludeMints.includes(key)) continue;
+      const key = a.symbol.toUpperCase();
+      if (excludeSet.has(key)) continue;
       const cached = a.address ? resolveToken(a.address) : undefined;
       bySymbol.set(key, {
         symbol: a.symbol,
         name: a.name,
-        address: key,
+        address: a.address!,
         decimals: a.decimals,
         logoURI: a.logoURI || cached?.logoURI,
       });
@@ -163,13 +158,13 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 
     // 2. Lista verificada da Jupiter (não sobrescreve os tokens da carteira).
     for (const t of tokens) {
-      const key = t.address;
+      const key = t.symbol.toUpperCase();
       if (!bySymbol.has(key)) bySymbol.set(key, t);
     }
 
     for (const s of XSTOCKS) {
-      const key = s.mint;
-      if (!tradable.has(s.symbol.toUpperCase()) || excludeSet.has(s.symbol.toUpperCase())) continue;
+      const key = s.symbol.toUpperCase();
+      if (!tradable.has(key) || excludeSet.has(key)) continue;
       const existing = bySymbol.get(key);
       bySymbol.set(key, {
         symbol: s.symbol,
@@ -183,20 +178,20 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
     const q = query.trim().toLowerCase();
     const filtered = Array.from(bySymbol.values()).filter(
       (t) =>
-        !excludeMints.includes(t.address) && !excludeSet.has(t.symbol.toUpperCase()) &&
-        (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || t.address.toLowerCase() === q),
+        !excludeSet.has(t.symbol.toUpperCase()) &&
+        (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)),
     );
 
     // 3. Mint colado na busca e resolvido via Helius: opção clicável no topo.
     if (mintOption && !excludeSet.has(mintOption.symbol.toUpperCase())) {
       const alreadyListed = filtered.some(
-        (t) => t.address === mintOption.address,
+        (t) => t.address === mintOption.address || t.symbol.toUpperCase() === mintOption.symbol.toUpperCase(),
       );
       if (!alreadyListed) filtered.unshift(mintOption);
     }
 
     return filtered;
-  }, [tokens, assets, tradable, excludeSymbols, excludeMints, query, mintOption]);
+  }, [tokens, tokenAssets, tradable, excludeSymbols, query, mintOption]);
 
   const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 
@@ -229,13 +224,13 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                   {side === "from" ? "Moeda para pagar" : "Moeda para receber"}
                 </p>
               </div>
-              <Button variant="ghost" size="icon"
+              <button
                 type="button"
                 onClick={onClose}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-4 w-4" />
-              </Button>
+              </button>
             </div>
 
             <div className="relative mb-3">
@@ -262,19 +257,19 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                 </p>
               ) : (
                 visibleOptions.map((token) => {
-                  const selected = selectedMint ? token.address === selectedMint : token.symbol.toUpperCase() === selectedSymbol.toUpperCase();
-                  const balance = assets.find(a => a.address === token.address)?.amount || 0;
+                  const selected = token.symbol.toUpperCase() === selectedSymbol.toUpperCase();
+                  const balance = getAssetBalance(token.symbol);
                   return (
-                    <Button variant="ghost"
+                    <button
                       key={token.address}
                       type="button"
                       onClick={() => {
-                        onSelect(token.symbol, token);
+                        onSelect(token.symbol);
                         onClose();
                       }}
-                      className="flex h-auto w-full items-center gap-3 rounded-2xl border border-transparent p-3 text-left transition-colors hover:border-border hover:bg-muted/50"
+                      className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3 text-left transition-colors hover:border-border hover:bg-muted/50"
                     >
-                      <CryptoLogo symbol={token.symbol} logoURI={token.logoURI} mint={token.address} size="sm" />
+                      <CryptoLogo symbol={token.symbol} image={token.logoURI} size="sm" />
                       <div className="min-w-0 flex-1">
                         <span className="font-semibold text-foreground">{token.symbol}</span>
                         <p className="truncate text-xs text-muted-foreground">{token.name}</p>
@@ -283,19 +278,19 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                         <span className="text-sm text-muted-foreground">{formatAmount(balance)}</span>
                       )}
                       {selected && <Check className="h-4 w-4 text-foreground" />}
-                    </Button>
+                    </button>
                   );
                 })
               )}
 
               {options.length > visibleOptions.length && (
-                <Button variant="ghost"
+                <button
                   type="button"
                   onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
                   className="w-full rounded-2xl border border-border p-3 text-sm text-muted-foreground hover:bg-muted/50"
                 >
                   Mostrar mais moedas
-                </Button>
+                </button>
               )}
             </div>
           </motion.div>

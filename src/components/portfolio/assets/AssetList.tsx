@@ -34,17 +34,16 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
   }
 
   // Helper para obter preço real; sem fallback mock para evitar valores provisórios.
-  const getPrice = (asset: Asset): number => {
-    if (asset.address) return asset.priceUsd || 0;
-    const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+  const getPrice = (symbol: string): number => {
+    const priceData = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
     if (priceData) return priceData.price;
     return 0;
   };
 
   // Sort assets by value (descending) - using consistent calculation
   const sortedAssets = [...assets].sort((a, b) => {
-    const priceA = getPrice(a);
-    const priceB = getPrice(b);
+    const priceA = getPrice(a.symbol);
+    const priceB = getPrice(b.symbol);
     
     // Use consistent calculation: amount × current_price for ALL assets including USDT
     const valueA = a.amount * priceA;
@@ -59,9 +58,9 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
     <div className="divide-y divide-border/50" key={refreshKey}>
       {sortedAssets.map((asset, index) => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-        const change = asset.address ? asset.marketChange24h : priceData?.change24h;
+        const change = priceData ? priceData.change24h || 0 : 0;
         // Use helper com fallback para mock
-        const currentPrice = getPrice(asset);
+        const currentPrice = getPrice(asset.symbol);
         
         // Calculate available balance (excluding locked collateral)
         const availableBalance = collateralManagementService.getAvailableBalance(asset.symbol, asset.amount);
