@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,12 @@ import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
+import {
+  resolveToken,
+  resolveTokenAsync,
+  subscribeTokenCache,
+  getTokenCacheVersion,
+} from "@/services/solana/jupiterTokenCache";
 import {
   getTradableXStockSymbols,
   getXStockUsdPrice,
@@ -74,7 +80,38 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const query = useDebounce(search, 250);
 
   const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(query, excludeSymbols);
-  const { getAssetBalance } = useOnchainAssets();
+  const { getAssetBalance, tokenAssets } = useOnchainAssets();
+  // Re-renderiza quando o cache resolver metadados de um mint (Helius DAS).
+  useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
+
+  // Busca por endereço de mint colado/digitado: resolve via cache/Helius.
+  const [mintOption, setMintOption] = useState<TokenOption | null>(null);
+  const isMintQuery = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(query.trim());
+  useEffect(() => {
+    if (!isMintQuery) {
+      setMintOption(null);
+      return;
+    }
+    const mint = query.trim();
+    let cancelled = false;
+    void resolveTokenAsync(mint).then((info) => {
+      if (cancelled) return;
+      if (info && info.name !== "Unknown Token") {
+        setMintOption({
+          symbol: info.symbol,
+          name: info.name,
+          address: mint,
+          decimals: info.decimals,
+          logoURI: info.logoURI,
+        });
+      } else {
+        setMintOption(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [query, isMintQuery]);
 
   useEffect(() => {
     if (!open) return;
