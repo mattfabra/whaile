@@ -13,11 +13,8 @@ export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfir
   const swapState = useSwapPanelState(onConfirm, initialFromCrypto);
 
   const usdValue = useMemo(() => {
-    const p = swapState.prices.find(
-      (x) => x.symbol.toUpperCase() === swapState.fromCrypto.toUpperCase(),
-    );
-    return (p?.price || 0) * swapState.parsedAmount;
-  }, [swapState.prices, swapState.fromCrypto, swapState.parsedAmount]);
+    return swapState.fromPriceUsd * swapState.parsedAmount;
+  }, [swapState.fromPriceUsd, swapState.parsedAmount]);
 
   return (
     <div className="w-full">
@@ -25,6 +22,9 @@ export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfir
         <SwapInputsAave
           fromCrypto={swapState.fromCrypto}
           toCrypto={swapState.toCrypto}
+          selectedFromToken={swapState.fromToken}
+          selectedToToken={swapState.toToken}
+          outputUsdValue={swapState.toPriceUsd * (swapState.jupiterQuote?.outputAmount || 0)}
           amount={swapState.amount}
           fromCryptoBalance={swapState.fromCryptoBalance}
           usdValue={usdValue}
@@ -32,8 +32,8 @@ export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfir
           onAmountChange={swapState.handleAmountChange}
           onMaxClick={swapState.handleMaxClick}
           onSwitch={swapState.handleSwapCryptos}
-          onFromCryptoChange={swapState.setFromCrypto}
-          onToCryptoChange={swapState.setToCrypto}
+          onFromCryptoChange={swapState.selectFromToken}
+          onToCryptoChange={swapState.selectToToken}
         />
         <SwapActionSection
           parsedAmount={swapState.parsedAmount}

@@ -179,7 +179,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
 
     nonZeroAssets.forEach(asset => {
       const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-      const currentPrice = getRealPrice(asset.symbol);
+      const currentPrice = 'priceUsd' in asset ? asset.priceUsd : getRealPrice(asset.symbol);
 
       if (currentPrice === undefined) {
         missingPrice = true;
@@ -195,7 +195,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       const availableAmount = Math.max(0, asset.amount - lockedAmount);
       totalAvailableValue += availableAmount * currentPrice;
 
-      const previous = previousMarketValue(assetValue, priceData?.change24h);
+      const previous = previousMarketValue(assetValue, 'priceUsd' in asset ? asset.marketChange24h : priceData?.change24h);
       if (previous === null) changeComplete = false;
       else previousTotalValue += previous;
     });

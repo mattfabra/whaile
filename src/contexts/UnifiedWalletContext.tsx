@@ -434,7 +434,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       // Mint sem metadados: resolve em segundo plano via Jupiter/Helius DAS.
       // Quando resolver, o efeito inscrito no cache atualiza o símbolo no estado.
       for (const token of finalTokens) {
-        if (!token.symbol || token.symbol.includes('...')) {
+        if (resolveToken(token.mint).name === 'Unknown Token') {
           void resolveTokenAsync(token.mint);
         }
       }

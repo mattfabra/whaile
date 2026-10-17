@@ -6,8 +6,9 @@
  * Pins priority tokens to the top.
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react';
 import { jupiterService, JupiterTokenInfo } from '@/services/solana/jupiterService';
+import { getCachedTokens, loadJupiterTokenList, searchJupiterTokens, subscribeTokenCache, getTokenCacheVersion } from '@/services/solana/jupiterTokenCache';
 
 export interface JupiterDisplayToken {
   symbol: string;
@@ -18,7 +19,7 @@ export interface JupiterDisplayToken {
 }
 
 // Priority tokens pinned to top
-const PRIORITY_SYMBOLS = ['SOL', 'USDT', 'USDC', 'BTC', 'ETH', 'BONK', 'JUP', 'RAY', 'PYTH', 'RNDR'];
+export const PRIORITY_SYMBOLS = ['SOL', 'USDC', 'USDT', 'BTC', 'ETH', 'WXRP', 'HYPE', 'ZEC', 'JUP', 'BONK', 'RAY', 'PYTH', 'RNDR'];
 
 // Display name overrides
 const NAME_OVERRIDES: Record<string, string> = {
@@ -81,12 +82,29 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
 }
 
 const MAX_DISPLAY = 20;
-const DEFAULT_DISPLAY = 10;
+const DEFAULT_DISPLAY = 20;
 
 export const useJupiterTokenList = (search: string = '', excludeSymbols: string[] = []) => {
+  const version = useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
+  const [searchResults, setSearchResults] = useState<JupiterDisplayToken[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
   const [allTokens, setAllTokens] = useState<JupiterDisplayToken[]>(cachedTokens || []);
   const [isLoading, setIsLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(!!cachedTokens);
+
+  useEffect(() => {
+    if (!hasLoaded) return;
+    setAllTokens(getCachedTokens().map(t => ({ ...t, name: sanitizeName(t.name, t.symbol) })));
+  }, [version, hasLoaded]);
+  useEffect(() => {
+    if (!search.trim()) { setSearchResults([]); setIsSearching(false); return; }
+    let cancelled = false;
+    setIsSearching(true);
+    void searchJupiterTokens(search).then(results => {
+      if (!cancelled) { setSearchResults(results); setIsSearching(false); }
+    });
+    return () => { cancelled = true; };
+  }, [search]);
 
   // Lazy load: only call this when dropdown opens
   const ensureLoaded = useCallback(() => {
@@ -97,6 +115,8 @@ export const useJupiterTokenList = (search: string = '', excludeSymbols: string[
       return;
     }
     setIsLoading(true);
+    void loadJupiterTokenList();
+    void Promise.all(PRIORITY_SYMBOLS.map(symbol => searchJupiterTokens(symbol)));
     loadTokens().then((tokens) => {
       setAllTokens(tokens);
       setHasLoaded(true);
@@ -109,12 +129,13 @@ export const useJupiterTokenList = (search: string = '', excludeSymbols: string[
     const lowerSearch = search.toLowerCase();
 
     // Filter
-    let filtered = allTokens.filter((t) => {
+    const merged = new Map([...searchResults, ...allTokens].map(t => [t.address, t]));
+    let filtered = Array.from(merged.values()).filter((t) => {
       if (excludeSet.has(t.symbol.toUpperCase())) return false;
       if (!lowerSearch) return true;
       return (
         t.symbol.toLowerCase().includes(lowerSearch) ||
-        t.name.toLowerCase().includes(lowerSearch)
+        t.name.toLowerCase().includes(lowerSearch) || t.address === search.trim()
       );
     });
 
@@ -134,11 +155,11 @@ export const useJupiterTokenList = (search: string = '', excludeSymbols: string[
     // Limit results: 10 default, 20 when searching
     const limit = lowerSearch ? MAX_DISPLAY : DEFAULT_DISPLAY;
     return filtered.slice(0, limit);
-  }, [allTokens, search, excludeSymbols]);
+  }, [allTokens, searchResults, search, excludeSymbols]);
 
   const getTokenBySymbol = useCallback((symbol: string): JupiterDisplayToken | undefined => {
     return allTokens.find(t => t.symbol.toUpperCase() === symbol.toUpperCase());
   }, [allTokens]);
 
-  return { tokens: filteredTokens, isLoading, getTokenBySymbol, ensureLoaded };
+  return { tokens: filteredTokens, isLoading: isLoading || isSearching, getTokenBySymbol, ensureLoaded };
 };

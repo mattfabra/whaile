@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { QRCodeSVG } from 'qrcode.react';
 import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
-import { resolveToken } from '@/services/solana/jupiterTokenCache';
+import { resolveToken, subscribeTokenCache, getTokenCacheVersion } from '@/services/solana/jupiterTokenCache';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
@@ -20,6 +20,8 @@ import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { useRwaTokenPrices } from '@/hooks/rwa/useRwaTokenPrices';
 import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
 import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
+import { CryptoLogo } from '@/components/common/CryptoLogo';
+import { useMintPrices } from '@/hooks/useMintPrices';
 
 const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
   const [failed, setFailed] = useState(false);
@@ -111,6 +113,8 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
   const { prices } = useCryptoPrices();
+  useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
+  const { getPriceByMint } = useMintPrices(tokens.filter(t => t.amount > 0).map(t => t.mint));
   const { getUsdPrice: getRwaUsdPrice, isRwaToken } = useRwaTokenPrices();
 
   const [view, setView] = useState<PanelView>('main');
@@ -379,14 +383,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               <div className="space-y-2">
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
-                  const displaySymbol = token.symbol || resolved.symbol;
+                  const displaySymbol = resolved.name !== 'Unknown Token' ? resolved.symbol : token.symbol || resolved.symbol;
                   const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
                   const sym = (displaySymbol || '').toUpperCase();
                   const isStable = STABLE_SYMBOLS.has(sym);
                   const rwaPrice = getRwaUsdPrice(sym);
-                  const usdPrice = isStable
-                    ? 1
-                    : (rwaPrice ?? prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
+                  const canonicalStable = token.mint === 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' || token.mint === 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
+                  const usdPrice = getPriceByMint(token.mint)?.price ?? (canonicalStable ? 1 : rwaPrice ?? 0);
                   // Token de investimento sem cotação carregada: não mostrar
                   // valor errado (ex.: tratar USDY como US$ 1,00).
                   const pricePending = isRwaToken(sym) && rwaPrice === null;
@@ -395,7 +398,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   return (
                     <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
                       <div className="flex items-center gap-3 min-w-0">
-                        <TokenLogo symbol={displaySymbol} />
+                        <CryptoLogo symbol={displaySymbol} mint={token.mint} logoURI={resolved.logoURI} size="lg" />
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
                           <p className="text-xs text-muted-foreground truncate">{displayName}</p>

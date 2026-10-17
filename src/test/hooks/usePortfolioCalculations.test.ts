@@ -33,6 +33,22 @@ describe("portfolio valuation and market variation", () => {
     expect(result.current.previousPortfolioValue).toBeCloseTo(200);
     expect(result.current.portfolioChange).toBeCloseTo(10);
   });
+  it("values a mint using its own USD price, never a colliding symbol", async () => {
+    const { result } = renderHook(() => usePortfolioCalculations({ onchainAssets: [
+      { symbol: 'SOL', name: 'Different mint', address: 'another-mint', priceUsd: 2.5, marketChange24h: 0, amount: 3, value: 7.5 },
+    ], useOnchainOnly: true }));
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    expect(result.current.portfolioValue).toBe(7.5);
+    expect(result.current.previousPortfolioValue).toBe(7.5);
+  });
+  it("does not borrow a symbol price for a mint with unavailable pricing", async () => {
+    const { result } = renderHook(() => usePortfolioCalculations({ onchainAssets: [
+      { symbol: 'SOL', name: 'Unpriced mint', address: 'another-mint', priceUsd: undefined, amount: 3, value: 0 },
+    ], useOnchainOnly: true }));
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    expect(result.current.portfolioValue).toBe(0);
+    expect(result.current.isChangeReady).toBe(false);
+  });
   it("suppresses variation but still shows priced assets when a price is missing", async () => {
     const { result } = renderHook(() => usePortfolioCalculations({
       onchainAssets: [...assets, { symbol: "UNKNOWN", name: "Unknown", amount: 1, value: 0 }], useOnchainOnly: true,
