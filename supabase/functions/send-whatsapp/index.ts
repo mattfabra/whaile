@@ -139,6 +139,21 @@ serve(async (req: Request) => {
     );
   } catch (e) {
     console.error("send-whatsapp error:", e);
+    // Release any verification slot stuck in "sending" so the user can retry.
+    try {
+      const body = await req.clone().json().catch(() => null);
+      const phone = typeof body?.phone === "string" ? body.phone.replace(/[^0-9]/g, "") : "";
+      if (phone) {
+        const admin = createClient(
+          Deno.env.get("SUPABASE_URL") || "",
+          Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+        );
+        await admin.from("whatsapp_messages").update({ status: "failed" })
+          .eq("phone", phone).eq("type", "verification").eq("status", "sending");
+      }
+    } catch (cleanupErr) {
+      console.error("send-whatsapp cleanup error:", cleanupErr);
+    }
     return new Response(
       JSON.stringify({ error: (e as Error).message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
