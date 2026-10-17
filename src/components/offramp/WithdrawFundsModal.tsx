@@ -55,7 +55,7 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md sm:max-h-[90dvh] sm:overflow-y-auto overscroll-contain">
+      <DialogContent className="max-w-md sm:max-h-[90dvh] sm:overflow-y-auto overscroll-contain [&>div:last-child]:gap-4">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />

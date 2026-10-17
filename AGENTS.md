@@ -9,3 +9,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Kamino full withdraw requests 2x the estimated position as a decimal amount: the KTX API rejects "all" and klend caps withdrawals at the deposited collateral, so this empties the position in one transaction.
 - Kamino lending deposits are read on-chain (klend obligation + reserve exchange rate via Helius), never from the Kamino REST obligations endpoint alone: it is cached ~60s, which caused partial full-withdrawals and false 'already closed' states.
 - Pix on/off-ramp goes through the bridge-pix edge function (Bridge.xyz); the Bridge customer id lives in the user's auth app_metadata so no extra table is needed and the API key never reaches the browser.
+- Funds-modal balance displays read the unified wallet context and identify SPL assets by mint, while guides and deposit QR codes stay presentation-only; this avoids spoofed symbols and preserves existing funding operations.
