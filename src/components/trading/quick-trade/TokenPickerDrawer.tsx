@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,12 @@ import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
+import {
+  resolveToken,
+  resolveTokenAsync,
+  subscribeTokenCache,
+  getTokenCacheVersion,
+} from "@/services/solana/jupiterTokenCache";
 import {
   getTradableXStockSymbols,
   getXStockUsdPrice,
@@ -74,7 +80,38 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const query = useDebounce(search, 250);
 
   const { tokens, isLoading, ensureLoaded } = useJupiterTokenList(query, excludeSymbols);
-  const { getAssetBalance } = useOnchainAssets();
+  const { getAssetBalance, tokenAssets } = useOnchainAssets();
+  // Re-renderiza quando o cache resolver metadados de um mint (Helius DAS).
+  useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
+
+  // Busca por endereço de mint colado/digitado: resolve via cache/Helius.
+  const [mintOption, setMintOption] = useState<TokenOption | null>(null);
+  const isMintQuery = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(query.trim());
+  useEffect(() => {
+    if (!isMintQuery) {
+      setMintOption(null);
+      return;
+    }
+    const mint = query.trim();
+    let cancelled = false;
+    void resolveTokenAsync(mint).then((info) => {
+      if (cancelled) return;
+      if (info && info.name !== "Unknown Token") {
+        setMintOption({
+          symbol: info.symbol,
+          name: info.name,
+          address: mint,
+          decimals: info.decimals,
+          logoURI: info.logoURI,
+        });
+      } else {
+        setMintOption(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [query, isMintQuery]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,7 +137,30 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   const options = useMemo<TokenOption[]>(() => {
     const excludeSet = new Set(excludeSymbols.map((s) => s.toUpperCase()));
     const bySymbol = new Map<string, TokenOption>();
-    for (const t of tokens) bySymbol.set(t.symbol.toUpperCase(), t);
+
+    // 1. Moedas que o usuário tem na carteira vêm primeiro (qualquer token
+    // com saldo pode pagar ou receber no swap).
+    const walletTokens = [...tokenAssets]
+      .filter((a) => a.amount > 0 && a.address)
+      .sort((a, b) => b.amount - a.amount);
+    for (const a of walletTokens) {
+      const key = a.symbol.toUpperCase();
+      if (excludeSet.has(key)) continue;
+      const cached = a.address ? resolveToken(a.address) : undefined;
+      bySymbol.set(key, {
+        symbol: a.symbol,
+        name: a.name,
+        address: a.address!,
+        decimals: a.decimals,
+        logoURI: a.logoURI || cached?.logoURI,
+      });
+    }
+
+    // 2. Lista verificada da Jupiter (não sobrescreve os tokens da carteira).
+    for (const t of tokens) {
+      const key = t.symbol.toUpperCase();
+      if (!bySymbol.has(key)) bySymbol.set(key, t);
+    }
 
     for (const s of XSTOCKS) {
       const key = s.symbol.toUpperCase();
@@ -116,12 +176,22 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
     }
 
     const q = query.trim().toLowerCase();
-    return Array.from(bySymbol.values()).filter(
+    const filtered = Array.from(bySymbol.values()).filter(
       (t) =>
         !excludeSet.has(t.symbol.toUpperCase()) &&
         (!q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)),
     );
-  }, [tokens, tradable, excludeSymbols, query]);
+
+    // 3. Mint colado na busca e resolvido via Helius: opção clicável no topo.
+    if (mintOption && !excludeSet.has(mintOption.symbol.toUpperCase())) {
+      const alreadyListed = filtered.some(
+        (t) => t.address === mintOption.address || t.symbol.toUpperCase() === mintOption.symbol.toUpperCase(),
+      );
+      if (!alreadyListed) filtered.unshift(mintOption);
+    }
+
+    return filtered;
+  }, [tokens, tokenAssets, tradable, excludeSymbols, query, mintOption]);
 
   const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 

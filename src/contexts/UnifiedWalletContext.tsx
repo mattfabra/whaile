@@ -4,7 +4,7 @@ import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/we
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
-import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
+import { resolveToken, resolveTokenAsync, loadJupiterTokenList, subscribeTokenCache } from '@/services/solana/jupiterTokenCache';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { withTimeout } from '@/utils/asyncTimeout';
 
@@ -373,6 +373,24 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   // Load Jupiter token cache on mount
   useEffect(() => { loadJupiterTokenList(); }, []);
 
+  // Quando o cache resolver metadados de um mint desconhecido (Helius DAS),
+  // atualiza o símbolo dos tokens já carregados no estado.
+  useEffect(() => {
+    return subscribeTokenCache(() => {
+      setTokens((prev) => {
+        let changed = false;
+        const next = prev.map((t) => {
+          if (t.symbol && !t.symbol.includes('...')) return t;
+          const info = resolveToken(t.mint);
+          if (info.name === 'Unknown Token') return t;
+          changed = true;
+          return { ...t, symbol: info.symbol, decimals: t.decimals ?? info.decimals };
+        });
+        return changed ? next : prev;
+      });
+    });
+  }, []);
+
   const fetchBalances = useCallback(async (): Promise<{ solBalance: number; tokens: TokenInfo[] } | null> => {
     if (!activeAddress) {
       setSolBalance(0);
@@ -413,6 +431,13 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       }
 
       const finalTokens = Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount);
+      // Mint sem metadados: resolve em segundo plano via Jupiter/Helius DAS.
+      // Quando resolver, o efeito inscrito no cache atualiza o símbolo no estado.
+      for (const token of finalTokens) {
+        if (!token.symbol || token.symbol.includes('...')) {
+          void resolveTokenAsync(token.mint);
+        }
+      }
       // Só troca o estado quando algo realmente mudou — assim as leituras de
       // rotina não fazem a tela recalcular/piscar sem motivo.
       setSolBalance((prev) => (prev === nextSolBalance ? prev : nextSolBalance));

@@ -4,17 +4,18 @@
  * ÚNICA FONTE DE VERDADE para saldos on-chain na Whaile DEX.
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { SOLANA_KNOWN_TOKENS } from "@/config/knownTokens";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { resolveToken } from "@/services/solana/jupiterTokenCache";
+import { resolveToken, resolveTokenAsync, subscribeTokenCache, getTokenCacheVersion } from "@/services/solana/jupiterTokenCache";
 import { Asset } from "@/types/wallet";
 
 export interface OnchainAsset extends Asset {
   isNative: boolean;
   address?: string;
   decimals: number;
+  logoURI?: string;
 }
 
 export interface UseOnchainAssetsResult {
@@ -56,6 +57,18 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
   useEffect(() => { solBalanceRef.current = solBalance; }, [solBalance]);
   useEffect(() => { tokensRef.current = tokens; }, [tokens]);
 
+  // Re-renderiza quando o cache resolver metadados de um mint desconhecido
+  // (Helius DAS em segundo plano), trocando "So111..." pelo símbolo real.
+  const tokenCacheVersion = useSyncExternalStore(subscribeTokenCache, getTokenCacheVersion);
+
+  // Dispara a resolução assíncrona de metadados para mints desconhecidos.
+  useEffect(() => {
+    for (const token of tokens) {
+      const cached = resolveToken(token.mint);
+      if (cached.name === 'Unknown Token') void resolveTokenAsync(token.mint);
+    }
+  }, [tokens]);
+
   // Build assets from UnifiedWalletContext data
   const assets = useMemo<OnchainAsset[]>(() => {
     if (!isConnected || !walletAddress || !isBalanceReady) return [];
@@ -94,12 +107,15 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
           isNative: false,
           address: token.mint,
           decimals,
+          logoURI: (known as any)?.logoURI || cached.logoURI,
         });
       }
     }
 
     return result;
-  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices]);
+    // tokenCacheVersion: recalcula símbolos/nomes quando o cache resolve um mint.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion]);
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {
