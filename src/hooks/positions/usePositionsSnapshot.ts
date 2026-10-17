@@ -26,6 +26,7 @@ import { getOrSetFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl } from "@/utils/investedBasis";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 import { useLiquidityRangeAlerts } from "@/hooks/positions/useLiquidityRangeAlerts";
+import { previousMarketValue } from "@/utils/portfolioMarketChange";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -124,13 +125,11 @@ export interface PositionsSnapshot {
     lendingCurrentUsd: number;
     /** Rendimento estimado gerado pelas posições nas últimas 24h (USD). */
     dailyYieldUsd: number;
-    /** Valor das posições 24h atrás (USD) = atual − rendimento do dia. */
+    /** Current positions repriced at 24h-ago prices. No APY earnings added. */
     prevTotalUsd: number;
+    marketChangeReady: boolean;
   };
 }
-
-const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
-  sym === "SOL" ? (solPrice == null ? 0 : amt * solPrice) : amt;
 
 export const usePositionsSnapshot = (): PositionsSnapshot => {
   const { isAuthenticated, address } = useUnifiedWallet();
@@ -138,8 +137,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const solPrice = useSolUsdPrice();
   // Variação de 24h dos ativos que oscilam dentro das posições.
   const { getPriceBySymbol } = useCryptoPrices();
-  const solChange24h = getPriceBySymbol("SOL")?.change24h ?? 0;
-  const goldChange24h = getPriceBySymbol("PAXG")?.change24h ?? 0;
+  const tokenUsd = (sym: string, amt: number, px: number | null) =>
+    amt * (sym === "SOL" ? px ?? 0 : getPriceBySymbol(sym)?.price ?? 0);
 
 
   // Pass nulls for staking sign fns — read-only consumers don't withdraw.
@@ -160,6 +159,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       solPrice !== null &&
       !staking.isLoading &&
       !liquidity.isDiscovering &&
+      !farming.isLoading &&
       kamino.isReady !== false &&
       ondoDR.isReady !== false &&
       maple.isReady !== false &&
@@ -266,7 +266,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
     return items;
 
-  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools, address, rate, solPrice]);
+  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools, address, rate, solPrice, getPriceBySymbol]);
 
   // Avisa no WhatsApp quando alguma posição sai da faixa (dedupe de 24h).
   useLiquidityRangeAlerts(address ?? null, liquidityPositions);
@@ -526,39 +526,30 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     const totalCurrentUsd =
       liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd;
 
-    // Quanto das posições está exposto ao preço do SOL (staking, SOL dentro de
-    // pools e do empréstimo). Essa parte também sobe ou desce com o mercado,
-    // então precisa entrar na variação do dia — não só o rendimento.
-    const solPart = (sym: string, amt: number) => (sym === "SOL" ? amt * (solPrice ?? 0) : 0);
-    const solExposureUsd =
-      stakingCurrentUsd +
-      liquidityPositions.reduce(
-        (sum, p) =>
-          sum +
-          solPart(p.tokenASymbol, p.currentA + p.earningsA) +
-          solPart(p.tokenBSymbol, p.currentB + p.earningsB),
-        0,
-      ) +
-      farmingPositions.reduce(
-        (sum, p) =>
-          sum +
-          solPart(p.tokenASymbol, p.depositedA + p.earningsA) +
-          solPart(p.tokenBSymbol, p.depositedB + p.earningsB),
-        0,
-      ) +
-      lendingPositions.reduce((sum, l) => sum + solPart(l.token, l.amount), 0);
-
-    // Ouro digital (PAXG) também oscila com o mercado.
-    const goldUsd = rwaPositions
-      .filter((r) => r.productKey === "gold")
-      .reduce((sum, r) => sum + r.currentValueUsd, 0);
-
-    const prevOf = (usd: number, change24h: number) =>
-      usd > 0 ? usd / (1 + (change24h || 0) / 100) : 0;
-
-    const stableUsd = Math.max(0, totalCurrentUsd - solExposureUsd - goldUsd);
-    const prevMarketUsd =
-      prevOf(solExposureUsd, solChange24h) + prevOf(goldUsd, goldChange24h) + stableUsd;
+    // Every pool token gets its market price; BTC/ETH are never valued at $1.
+    // This is market movement of current holdings, not historical account P&L.
+    let marketChangeReady = true;
+    const prevOf = (usd: number, symbol: string) => {
+      const quote = getPriceBySymbol(symbol);
+      const previous = previousMarketValue(usd, quote?.change24h);
+      if (usd > 0 && (!quote || quote.price <= 0 || previous === null)) marketChangeReady = false;
+      return previous ?? 0;
+    };
+    const prevTokens = (symbol: string, amount: number) => {
+      const usd = tokenUsd(symbol, amount, solPrice);
+      if (amount > 0 && usd <= 0) marketChangeReady = false;
+      return prevOf(usd, symbol);
+    };
+    const prevMarketUsd = prevOf(stakingCurrentUsd, "SOL") +
+      liquidityPositions.reduce((sum, p) => sum +
+        prevTokens(p.tokenASymbol, p.currentA + p.earningsA) +
+        prevTokens(p.tokenBSymbol, p.currentB + p.earningsB), 0) +
+      farmingPositions.reduce((sum, p) => sum +
+        prevTokens(p.tokenASymbol, p.depositedA + p.earningsA) +
+        prevTokens(p.tokenBSymbol, p.depositedB + p.earningsB), 0) +
+      lendingPositions.reduce((sum, p) => sum + prevTokens(p.token, p.amount), 0) +
+      rwaPositions.reduce((sum, p) => sum + prevOf(p.currentValueUsd,
+        p.productKey === "gold" ? "PAXG" : "USDC"), 0);
 
     return {
       totalCurrentUsd,
@@ -570,10 +561,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       rwaCurrentUsd,
       lendingCurrentUsd,
       dailyYieldUsd,
-      // Valor das posições 24h atrás: preços de ontem, sem o rendimento do dia.
-      prevTotalUsd: Math.max(0, prevMarketUsd - dailyYieldUsd),
+      prevTotalUsd: prevMarketUsd,
+      marketChangeReady,
     };
-  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice, liquidity.pools, solChange24h, goldChange24h]);
+  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice, liquidity.pools, getPriceBySymbol]);
 
   return {
     isAuthenticated,

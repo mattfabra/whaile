@@ -12,6 +12,7 @@ import {
 } from "@/utils/portfolioCache";
 
 import { Asset } from "@/types/wallet";
+import { previousMarketValue } from "@/utils/portfolioMarketChange";
 
 interface UsePortfolioCalculationsOptions {
   onchainAssets?: Asset[];
@@ -30,6 +31,7 @@ interface UsePortfolioCalculationsOptions {
   extraPositionsPrevUsd?: number;
   assetsReady?: boolean;
   extraPositionsReady?: boolean;
+  extraPositionsChangeReady?: boolean;
 }
 
 const LAST_PRICES_KEY = 'whaile:lastPrices:v1';
@@ -43,7 +45,7 @@ const writeLastPrices = (v: LastPrices) => {
 };
 
 export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
-  const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0, extraPositionsPrevUsd, assetsReady = true, extraPositionsReady = true } = options;
+  const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0, extraPositionsPrevUsd, assetsReady = true, extraPositionsReady = true, extraPositionsChangeReady = true } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
   const { walletAddress } = useUnifiedWallet();
   const { prices, getPriceBySymbol } = useCryptoPrices();
@@ -63,6 +65,8 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   const [portfolioValue, setPortfolioValue] = useState<number | null>(seed?.portfolioValue ?? null);
   const [availableValue, setAvailableValue] = useState<number | null>(seed?.availableValue ?? null);
   const [portfolioChange, setPortfolioChange] = useState(seed?.portfolioChange ?? 0);
+  const [previousPortfolioValue, setPreviousPortfolioValue] = useState(0);
+  const [isChangeReady, setIsChangeReady] = useState(false);
   const [isReady, setIsReady] = useState<boolean>(!!seed);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
@@ -154,11 +158,13 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     // Don't flash back to skeleton if we already have a value (fresh or cached).
     const hasExisting = portfolioValue !== null;
     if (!assetsReady || !extraPositionsReady) {
+      setIsChangeReady(false);
       if (!hasExisting) setIsReady(false);
       return;
     }
 
     if (!Array.isArray(prices) || prices.length === 0) {
+      setIsChangeReady(false);
       if (!hasExisting) setIsReady(false);
       return;
     }
@@ -167,6 +173,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     let totalValue = 0;
     let totalAvailableValue = 0;
     let previousTotalValue = 0;
+    let changeComplete = extraPositionsChangeReady;
 
     const nonZeroAssets = assets.filter(asset => asset.amount > 0);
 
@@ -188,9 +195,9 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       const availableAmount = Math.max(0, asset.amount - lockedAmount);
       totalAvailableValue += availableAmount * currentPrice;
 
-      const change24h = priceData?.change24h || 0;
-      const previousPrice = currentPrice / (1 + (change24h / 100));
-      previousTotalValue += asset.amount * previousPrice;
+      const previous = previousMarketValue(assetValue, priceData?.change24h);
+      if (previous === null) changeComplete = false;
+      else previousTotalValue += previous;
     });
 
     if (!useOnchainOnly && stakingPositions && stakingPositions.length > 0) {
@@ -201,11 +208,9 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
           return;
         }
         totalValue += position.amount * currentPrice;
-        if (priceData) {
-          const change24h = priceData.change24h || 0;
-          const previousPrice = currentPrice / (1 + (change24h / 100));
-          previousTotalValue += position.amount * previousPrice;
-        }
+        const previous = previousMarketValue(position.amount * currentPrice, priceData?.change24h);
+        if (previous === null) changeComplete = false;
+        else previousTotalValue += previous;
       });
     }
 
@@ -220,26 +225,23 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         const currentInterest = calculateAccumulatedInterest(position);
         const totalPositionAmount = position.amount + currentInterest;
         totalValue += totalPositionAmount * currentPrice;
-        if (priceData) {
-          const change24h = priceData.change24h || 0;
-          const previousPrice = currentPrice / (1 + (change24h / 100));
-          previousTotalValue += totalPositionAmount * previousPrice;
-        }
+        const previous = previousMarketValue(totalPositionAmount * currentPrice, priceData?.change24h);
+        if (previous === null) changeComplete = false;
+        else previousTotalValue += previous;
       });
     }
 
     const finalTotal = totalValue + (extraPositionsUsd || 0);
     const finalAvailable = totalAvailableValue + (extraPositionsUsd || 0);
 
-    // Baseline de 24h atrás inclui as posições (valor de ontem = hoje − rendimento
-    // do dia), então o "hoje" passa a somar o rendimento gerado pelas posições.
+    // Reprice current holdings only. APY is not evidence of earned daily yield.
     const prevPositions =
       extraPositionsPrevUsd !== undefined ? extraPositionsPrevUsd : extraPositionsUsd || 0;
     const finalPrevious = previousTotalValue + prevPositions;
 
     // Quedas momentâneas de cotação já são cobertas pelo último preço real
     // (até 24h). Moeda sem cotação nenhuma fica fora do total, sem congelar o saldo.
-    void missingPrice;
+    changeComplete = changeComplete && !missingPrice;
 
     const percentChange = finalPrevious > 0
       ? ((finalTotal - finalPrevious) / finalPrevious) * 100
@@ -255,6 +257,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         setPortfolioValue(hold.value);
         setAvailableValue(hold.available);
         setPortfolioChange(hold.change);
+        setIsChangeReady(false);
         setIsReady(true);
         return;
       }
@@ -265,6 +268,8 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     setPortfolioValue(finalTotal);
     setAvailableValue(finalAvailable);
     setPortfolioChange(percentChange);
+    setPreviousPortfolioValue(finalPrevious);
+    setIsChangeReady(changeComplete && finalPrevious > 0);
     setIsReady(true);
 
     // Persist fresh value for optimistic seeding on next mount.
@@ -277,7 +282,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         savedAt: Date.now(),
       });
     }
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, extraPositionsPrevUsd, assetsReady, extraPositionsReady, walletAddress, holdTick]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, extraPositionsPrevUsd, assetsReady, extraPositionsReady, extraPositionsChangeReady, walletAddress, holdTick]);
 
   return {
     // Numeric fallbacks for existing consumers that expect a number.
@@ -285,6 +290,8 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     portfolioValue: portfolioValue ?? 0,
     availableValue: availableValue ?? 0,
     portfolioChange,
+    previousPortfolioValue,
+    isChangeReady,
     isReady,
     refreshTrigger,
     setRefreshTrigger,
