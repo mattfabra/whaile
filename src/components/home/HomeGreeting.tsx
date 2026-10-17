@@ -2,11 +2,14 @@ import React from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
-import { useWallet } from "@/contexts/WalletContext";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
+import { Info } from "lucide-react";
 
 const greetingByHour = () => {
   const h = new Date().getHours();
@@ -22,9 +25,8 @@ export const HomeGreeting: React.FC = () => {
   const { profile } = useAuth();
   const { isConnected } = useUnifiedWallet();
   const { assets: onchainAssets, balancesReady } = useOnchainAssets();
-  const { assets: localAssets } = useWallet();
   const { rate: brlRate } = useUsdBrlRate();
-  const { summary } = usePositionsSnapshot();
+  const { summary, isReady: positionsReady } = usePositionsSnapshot();
 
   const extraPositionsUsd =
     (summary?.stakingCurrentUsd || 0) +
@@ -32,11 +34,8 @@ export const HomeGreeting: React.FC = () => {
     (summary?.farmingCurrentUsd || 0) +
     (summary?.rwaCurrentUsd || 0) +
     (summary?.lendingCurrentUsd || 0);
-  // Valor dessas mesmas posições 24h atrás: preços de ontem (SOL e ouro) sem o
-  // rendimento do dia. Assim a variação mostra valorização + rendimento.
-  const extraPositionsPrevUsd =
-    summary?.prevTotalUsd ?? Math.max(0, extraPositionsUsd - (summary?.dailyYieldUsd || 0));
-  const { portfolioValue, portfolioChange, isReady } = usePortfolioCalculations({
+  const extraPositionsPrevUsd = summary.prevTotalUsd;
+  const { portfolioValue, previousPortfolioValue, isChangeReady, isReady } = usePortfolioCalculations({
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
     extraPositionsUsd,
@@ -45,14 +44,17 @@ export const HomeGreeting: React.FC = () => {
     // Mostra o saldo líquido assim que estiver disponível; as posições são
     // incorporadas incrementalmente quando cada leitura terminar.
     extraPositionsReady: true,
+    extraPositionsChangeReady: positionsReady && summary.marketChangeReady,
   });
 
   const name = profile?.display_name || profile?.username || "Investidor";
 
   const showValue = isReady && !!brlRate;
   const valueBrl = portfolioValue * (brlRate || 0);
-  const dayChangeBrl = (valueBrl * (portfolioChange || 0)) / 100;
-  const isPositive = (portfolioChange || 0) >= 0;
+  const marketChange = isChangeReady && brlRate
+    ? portfolioMarketChange(portfolioValue, previousPortfolioValue, brlRate)
+    : null;
+  const isPositive = (marketChange?.amountBrl ?? 0) >= 0;
 
   return (
     <div className="text-center mb-6 mt-4 space-y-2 lg:mb-8 lg:mt-2 lg:text-left">
@@ -67,8 +69,25 @@ export const HomeGreeting: React.FC = () => {
             format={{ style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
             className="text-4xl font-semibold text-foreground tracking-tight justify-center lg:justify-start lg:text-5xl"
           />
-          <div className={`text-sm font-bold mt-1 ${isPositive ? "text-success" : "text-destructive"}`}>
-            {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
+          <div className="flex flex-wrap items-center justify-center gap-1 lg:justify-start">
+            {marketChange ? (
+              <span className={`text-sm font-bold num ${isPositive ? "text-success" : "text-destructive"}`}>
+                {isPositive ? "+" : ""}{formatBRL(marketChange.amountBrl)} ({isPositive ? "+" : ""}{marketChange.percent.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)
+              </span>
+            ) : (
+              <span className="text-sm text-muted-foreground">Variação indisponível</span>
+            )}
+            <span className="text-xs text-muted-foreground">Mercado · 24h estimado</span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Sobre a variação de mercado">
+                  <Info className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-72">
+                Compara os ativos que você possui agora com os preços de 24h atrás, usando o dólar atual. Não é lucro realizado do dia: não inclui a oscilação do dólar, aportes, retiradas ou rendimento estimado por APY.
+              </TooltipContent>
+            </Tooltip>
           </div>
         </>
       ) : (

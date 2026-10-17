@@ -310,6 +310,7 @@
 }
 
 @layer utilities {
+  .portrait-guard { z-index: 2147483647; }
   /* Money/number values never break their decimals onto a new line. */
   .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 }

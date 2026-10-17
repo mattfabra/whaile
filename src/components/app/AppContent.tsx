@@ -15,6 +15,7 @@ import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
 import { WithdrawFundsListener } from "@/components/offramp/WithdrawFundsListener";
 import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPublisher";
 import { AccountSync } from "@/components/app/AccountSync";
+import { PortraitGuard } from "@/components/app/PortraitGuard";
 
 export const AppContent = () => {
   const navigate = useNavigate();
@@ -36,6 +37,7 @@ export const AppContent = () => {
 
   return (
     <ErrorBoundary>
+      <PortraitGuard />
       <ThemeManager />
       <RouteLogger />
       
