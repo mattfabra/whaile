@@ -12,26 +12,37 @@ import { useJupiterSwap } from "@/hooks/useJupiterSwap";
 import { formatCurrency, parseFormattedNumber } from "../utils/formatters";
 import { TradeFormProps } from "../types";
 import debounce from 'lodash/debounce';
+import { JupiterTokenInfo, jupiterService } from '@/services/solana/jupiterService';
+import { useCryptoPrice } from '@/hooks/useCryptoPrice';
 
 export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initialFromCrypto?: string) => {
   const [fromCrypto, setFromCrypto] = useState<string>(initialFromCrypto || "");
   const [toCrypto, setToCrypto] = useState<string>("");
+  const [selectedFrom, setSelectedFrom] = useState<JupiterTokenInfo>();
+  const [selectedTo, setSelectedTo] = useState<JupiterTokenInfo>();
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);
   const [isSufficientBalance, setIsSufficientBalance] = useState(true);
   const [isCalculating, setIsCalculating] = useState(false);
 
   // Saldos on-chain reais
-  const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets();
+  const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets({ mintPricing: true });
   const { prices, isLoading: isPricesLoading } = useCryptoPrices();
+  const fromToken = selectedFrom?.symbol === fromCrypto ? selectedFrom : jupiterService.findTokenBySymbol(fromCrypto) || undefined;
+  const toToken = selectedTo?.symbol === toCrypto ? selectedTo : jupiterService.findTokenBySymbol(toCrypto) || undefined;
+  const { price: fromUsdPrice } = useCryptoPrice(fromCrypto, fromToken?.address);
+  const { price: toUsdPrice } = useCryptoPrice(toCrypto, toToken?.address);
+  const selectFromToken = useCallback((symbol: string, token: JupiterTokenInfo) => { setSelectedFrom(token); setFromCrypto(symbol); }, []);
+  const selectToToken = useCallback((symbol: string, token: JupiterTokenInfo) => { setSelectedTo(token); setToCrypto(symbol); }, []);
 
   // Jupiter — cotações reais
   const { quote: jupiterQuote, isLoadingQuote, fetchQuote, clearQuote, quoteError, isJupiterAvailable } = useJupiterSwap();
 
   const fromCryptoBalance = useMemo(() => {
     if (!fromCrypto) return 0;
+    if (fromToken?.address) return onchainAssets.find(a => a.address === fromToken.address)?.amount || 0;
     return getAssetBalance(fromCrypto);
-  }, [fromCrypto, getAssetBalance]);
+  }, [fromCrypto, getAssetBalance, fromToken?.address, onchainAssets]);
 
   useEffect(() => {
     if (fromCrypto) {
@@ -60,11 +71,11 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   // Fetch Jupiter quote when tokens and amount change
   useEffect(() => {
     if (fromCrypto && toCrypto && parsedAmount > 0) {
-      fetchQuote(fromCrypto, toCrypto, parsedAmount);
+      fetchQuote(fromCrypto, toCrypto, parsedAmount, { inputToken: fromToken, outputToken: toToken });
     } else {
       clearQuote();
     }
-  }, [fromCrypto, toCrypto, parsedAmount, fetchQuote, clearQuote]);
+  }, [fromCrypto, toCrypto, parsedAmount, fetchQuote, clearQuote, selectedFrom, selectedTo]);
 
   const debouncedAmountChange = useCallback(
     debounce((value: string) => {
@@ -107,11 +118,13 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     if (fromCrypto && toCrypto) {
       setFromCrypto(toCrypto);
       setToCrypto(fromCrypto);
+      setSelectedFrom(toToken);
+      setSelectedTo(fromToken);
       setAmount("");
       setParsedAmount(0);
       clearQuote();
     }
-  }, [fromCrypto, toCrypto, clearQuote]);
+  }, [fromCrypto, toCrypto, clearQuote, fromToken, toToken]);
 
   const handleMaxClick = useCallback(() => {
     if (fromCrypto && fromCryptoBalance > 0) {
@@ -168,17 +181,22 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       availableBalance: fromCryptoBalance,
       fromCryptoName,
       toCryptoName,
+      fromToken,
+      toToken,
     });
   }, [
     parsedAmount, isSufficientBalance, fromCrypto, toCrypto,
     prices, fromCryptoBalance, onchainAssets, onConfirm,
-    isAssetsLoading, jupiterQuote,
+    isAssetsLoading, jupiterQuote, fromToken, toToken,
   ]);
 
   const isLoading = isPricesLoading || isCalculating || isAssetsLoading || isLoadingQuote;
   const canCalculate = Boolean(fromCrypto && toCrypto && parsedAmount > 0);
 
   return {
+    fromToken, toToken, selectFromToken, selectToToken,
+    fromPriceUsd: fromUsdPrice?.price || 0,
+    toPriceUsd: toUsdPrice?.price || 0,
     fromCrypto, setFromCrypto,
     toCrypto, setToCrypto,
     amount, setAmount,
