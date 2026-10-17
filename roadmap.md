@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Integrar metadados, logos, busca e cotações por mint em Carteira, Portfólio e Swap, sem alterar Kamino ou operações do chat
+- [x] Integrar metadados, logos, busca e cotações por mint em Carteira, Portfólio e Swap, sem alterar Kamino ou operações do chat
+- [ ] Conferir visualmente Carteira, Portfólio e seleção do Swap com carteira conectada: sessão autenticada indisponível neste projeto externo; busca e preço reais da Jupiter verificados no navegador
 
 - [x] Ajustar os modais de fundos com depósito direto, avisos do beta Pix, saldos e guia de saque externo, preservando integrações
 
