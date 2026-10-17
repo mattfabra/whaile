@@ -44,19 +44,19 @@ describe('funds modal wallet data', () => {
 
   it('shows all nine SOL decimal places from the actual free balance', () => {
     render(<WithdrawFundsModal open onOpenChange={vi.fn()} />);
-    expect(screen.getByTestId('funds-sol-balance')).toHaveTextContent('1,234567891');
+    expect(screen.getByTestId('funds-sol-balance').textContent).toBe('1,234567891');
   });
 
   it('uses canonical USDC mint and preserves six decimal places, excluding spoofed symbols', () => {
     render(<WithdrawFundsModal open onOpenChange={vi.fn()} />);
-    expect(screen.getByTestId('funds-usdc-balance')).toHaveTextContent('8,270583');
+    expect(screen.getByTestId('funds-usdc-balance').textContent).toBe('8,270583');
   });
 
   it('does not represent unread balances as available funds', () => {
     mocks.wallet.isBalanceReady = false;
     render(<WithdrawFundsModal open onOpenChange={vi.fn()} />);
-    expect(screen.getByTestId('funds-sol-balance')).not.toHaveTextContent('1,234567891');
-    expect(screen.getByTestId('funds-usdc-balance')).not.toHaveTextContent('8,270583');
+    expect(screen.getByTestId('funds-sol-balance').textContent).not.toBe('1,234567891');
+    expect(screen.getByTestId('funds-usdc-balance').textContent).not.toBe('8,270583');
   });
 
   it('never starts a withdrawal merely by choosing the MoonPay alternative', () => {
