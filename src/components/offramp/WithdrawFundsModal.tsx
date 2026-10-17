@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/responsive-dialog';
 import { Button } from '@/components/ui/button';
-import { Loader2, Banknote, ExternalLink, AlertTriangle } from 'lucide-react';
+import { Loader2, Banknote, ExternalLink, Info } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useMoonPayOfframp, OfframpToken } from '@/hooks/useMoonPayOfframp';
 import { PixBridgePanel } from '@/components/onramp/PixBridgePanel';
@@ -23,7 +23,12 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
   const [token, setToken] = useState<OfframpToken>(defaultToken);
   const [available, setAvailable] = useState<boolean | null>(null);
   const { start, isOpening } = useMoonPayOfframp();
-  const { walletAddress } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, isBalanceReady } = useUnifiedWallet();
+  const [method, setMethod] = useState<'pix' | 'moonpay'>('pix');
+  const usdcBalance = tokens.reduce((sum, asset) => asset.mint === 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' ? sum + asset.amount : sum, 0);
+  const balanceLabel = (amount: number, decimals: number) => !walletAddress
+    ? 'Carteira não conectada'
+    : !isBalanceReady ? 'Carregando...' : amount.toLocaleString('pt-BR', { maximumFractionDigits: decimals });
 
   useEffect(() => {
     if (!open) return;
@@ -46,11 +51,11 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
     onOpenChange(false);
   };
 
-  const showPixNotice = true;
+  const showPixNotice = method === 'pix';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md sm:max-h-[90dvh] sm:overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />
@@ -62,6 +67,36 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
               : 'Venda cripto e receba em reais na sua conta bancária pela MoonPay. Você assina o envio na sua carteira.'}
           </DialogDescription>
         </DialogHeader>
+
+        <div role="note" className="flex items-start gap-2 rounded-md bg-muted/40 p-3">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <p className="text-xs leading-relaxed text-muted-foreground">Saques diretos via Pix estão em homologação final e sendo liberados gradualmente durante o beta.</p>
+        </div>
+
+        <section aria-label="Saldo disponível" className="space-y-2 py-3">
+          <h3 className="text-sm font-semibold">Saldo disponível na carteira</h3>
+          <dl className="divide-y divide-border text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3"><dt className="text-muted-foreground">SOL</dt><dd className="whitespace-nowrap tabular-nums" data-testid="funds-sol-balance">{balanceLabel(solBalance, 9)}</dd></div>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3"><dt className="text-muted-foreground">USDC</dt><dd className="whitespace-nowrap tabular-nums" data-testid="funds-usdc-balance">{balanceLabel(usdcBalance, 6)}</dd></div>
+          </dl>
+          <p className="text-xs leading-relaxed text-muted-foreground">São os ativos livres na carteira, sem valores investidos. Reserve 0,01 SOL para as taxas de rede.</p>
+        </section>
+
+        <section aria-label="Alternativa de saque" className="space-y-3 border-t border-border py-4">
+          <h3 className="text-sm font-semibold">Converter em reais fora do Whaile</h3>
+          <p className="text-xs leading-relaxed text-muted-foreground">Você pode enviar cripto para Binance, Mercado Bitcoin ou uma carteira pessoal. Em uma corretora, a conversão em reais e o saque via Pix dependem dos ativos, redes, limites e serviços disponíveis na sua conta.</p>
+          <ol className="list-decimal space-y-2 pl-4 text-xs leading-relaxed text-muted-foreground">
+            <li>Na corretora ou carteira de destino, escolha um ativo aceito e copie o endereço de depósito na <strong className="text-foreground">rede Solana</strong>.</li>
+            <li>No Whaile, abra Minha carteira e use Enviar. Confira o endereço, a rede e o valor antes de confirmar.</li>
+            <li>Após o depósito chegar à corretora, converta para reais e solicite o Pix, se disponível.</li>
+          </ol>
+          <p className="text-xs leading-relaxed text-muted-foreground">Nunca envie para uma rede diferente. Confira taxas e depósito mínimo no destino; transferir para uma carteira pessoal não converte o valor em reais.</p>
+        </section>
+
+        <div role="tablist" aria-label="Formas de saque" className="grid grid-cols-2 gap-1 rounded-lg bg-muted/40 p-1">
+          <Button variant="ghost" role="tab" aria-selected={showPixNotice} onClick={() => setMethod('pix')} className={`h-auto min-h-12 whitespace-normal px-2 py-2 text-xs ${showPixNotice ? 'bg-background text-foreground' : 'text-muted-foreground'}`}><span>Pix <span className="block text-[10px] text-muted-foreground">(Em breve / Beta)</span></span></Button>
+          <Button variant="ghost" role="tab" aria-selected={!showPixNotice} onClick={() => setMethod('moonpay')} className={`min-h-12 text-xs ${!showPixNotice ? 'bg-background text-foreground' : 'text-muted-foreground'}`}>MoonPay</Button>
+        </div>
 
         {showPixNotice ? (
           <PixBridgePanel walletAddress={walletAddress} mode="offramp" />
