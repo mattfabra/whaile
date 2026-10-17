@@ -22,7 +22,7 @@ describe("phone portrait policy", () => {
   it("blocks horizontal phone use and restores the same mounted page on rotation", () => {
     orient("landscape-primary", 844, 390);
     render(<PortraitGuard />);
-    expect(ui.getByRole("alertdialog")).toBeInTheDocument();
+    expect(ui.getByRole("alertdialog")).not.toBeNull();
     act(() => {
       orient("portrait-primary", 390, 844);
       window.dispatchEvent(new Event("orientationchange"));

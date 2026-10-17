@@ -1,7 +1,7 @@
 # Roadmap
 
-- [ ] Manter a experiência do celular na vertical, com proteção onde o navegador não permite travar orientação
-- [ ] Auditar e corrigir a variação abaixo do saldo total, sem alterar transações
+- [x] Manter a experiência do celular na vertical, com proteção onde o navegador não permite travar orientação
+- [x] Auditar e corrigir a variação abaixo do saldo total, sem alterar transações (estimativa de mercado em 24h, não lucro diário)
 
 - [x] Investigar disponibilidade de Pix no fluxo Privy/MoonPay, sem alterar operações
 - [x] Impedir hifenização automática dos textos em toda a plataforma
