@@ -1,3 +1,5 @@
+import { requestMintPrices } from '@/services/solana/mintPriceCache';
+import { jupiterService } from '@/services/solana/jupiterService';
 /**
  * HOOK: useSwapPanelState (v2 — rewritten)
  * 
@@ -38,6 +40,19 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       console.log(`💰 [SWAP] ${fromCrypto} balance: ${fromCryptoBalance} (on-chain: ${isOnChain})`);
     }
   }, [fromCrypto, fromCryptoBalance, isOnChain]);
+
+  // Moeda selecionada sem preço por símbolo: cota pelo mint para a estimativa.
+  useEffect(() => {
+    const want = [fromCrypto, toCrypto].filter(Boolean).filter(
+      (sym) => !prices.some(p => p.symbol.toUpperCase() === sym.toUpperCase() && p.price > 0),
+    );
+    const mints: string[] = []; const hints: Record<string, string> = {};
+    for (const sym of want) {
+      const m = jupiterService.getTokenMint(sym);
+      if (m) { mints.push(m); hints[m] = sym; }
+    }
+    if (mints.length) void requestMintPrices(mints, hints);
+  }, [fromCrypto, toCrypto, prices]);
 
   // Prices from Jupiter quote (NOT CoinGecko)
   const fromCryptoPrice = useMemo(() => {

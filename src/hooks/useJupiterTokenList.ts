@@ -18,7 +18,7 @@ export interface JupiterDisplayToken {
 }
 
 // Priority tokens pinned to top
-const PRIORITY_SYMBOLS = ['SOL', 'USDT', 'USDC', 'BTC', 'ETH', 'BONK', 'JUP', 'RAY', 'PYTH', 'RNDR'];
+const PRIORITY_SYMBOLS = ['SOL', 'USDC', 'USDT', 'BTC', 'ETH', 'WXRP', 'XRP', 'HYPE', 'ZEC', 'JUP', 'BONK', 'RAY', 'JTO', 'PYTH', 'WIF', 'RENDER', 'TRUMP', 'PENGU'];
 
 // Display name overrides
 const NAME_OVERRIDES: Record<string, string> = {
@@ -80,8 +80,8 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
   return cachePromise;
 }
 
-const MAX_DISPLAY = 20;
-const DEFAULT_DISPLAY = 10;
+const MAX_DISPLAY = 200;
+const DEFAULT_DISPLAY = 40;
 
 export const useJupiterTokenList = (search: string = '', excludeSymbols: string[] = []) => {
   const [allTokens, setAllTokens] = useState<JupiterDisplayToken[]>(cachedTokens || []);

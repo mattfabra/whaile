@@ -8,6 +8,7 @@ export interface CryptoPrice {
   marketCap: number;
   lastUpdated: string;
   image?: string;
+  mint?: string;
 }
 
 export interface MarketNews {
