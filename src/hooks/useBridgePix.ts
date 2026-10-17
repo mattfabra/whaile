@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface BridgeStatus {
@@ -23,17 +23,20 @@ async function call<T = any>(body: Record<string, unknown>): Promise<T> {
 }
 
 export function useBridgePix() {
-  return {
-    status: useCallback(() => call<BridgeStatus>({ action: 'status' }), []),
-    startKyc: useCallback((fullName: string, email: string) => call({ action: 'kyc_start', fullName, email }), []),
-    createOnramp: useCallback(
-      (amountBrl: number, walletAddress: string) => call({ action: 'onramp', amountBrl, walletAddress }),
-      [],
-    ),
-    createOfframp: useCallback(
-      (p: { amountUsdc: number; walletAddress: string; pixKey: string; ownerName: string }) => call({ action: 'offramp', ...p }),
-      [],
-    ),
-    transferStatus: useCallback((transferId: string) => call({ action: 'transfer_status', transferId }), []),
-  };
+  const status = useCallback(() => call<BridgeStatus>({ action: 'status' }), []);
+  const startKyc = useCallback((fullName: string, email: string) => call({ action: 'kyc_start', fullName, email }), []);
+  const createOnramp = useCallback(
+    (amountBrl: number, walletAddress: string) => call({ action: 'onramp', amountBrl, walletAddress }),
+    [],
+  );
+  const createOfframp = useCallback(
+    (p: { amountUsdc: number; walletAddress: string; pixKey: string; ownerName: string }) => call({ action: 'offramp', ...p }),
+    [],
+  );
+  const transferStatus = useCallback((transferId: string) => call({ action: 'transfer_status', transferId }), []);
+
+  return useMemo(
+    () => ({ status, startKyc, createOnramp, createOfframp, transferStatus }),
+    [status, startKyc, createOnramp, createOfframp, transferStatus],
+  );
 }
