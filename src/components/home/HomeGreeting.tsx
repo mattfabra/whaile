@@ -32,7 +32,7 @@ export const HomeGreeting: React.FC = () => {
     (summary?.rwaCurrentUsd || 0) +
     (summary?.lendingCurrentUsd || 0);
   const extraPositionsPrevUsd = summary.prevTotalUsd;
-  const { portfolioValue, previousPortfolioValue, isChangeReady, isReady } = usePortfolioCalculations({
+  const { portfolioValue, previousPortfolioValue, changeCurrentValue, isChangeReady, isReady } = usePortfolioCalculations({
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
     extraPositionsUsd,
@@ -49,7 +49,7 @@ export const HomeGreeting: React.FC = () => {
   const showValue = isReady && !!brlRate;
   const valueBrl = portfolioValue * (brlRate || 0);
   const marketChange = isChangeReady && brlRate
-    ? portfolioMarketChange(portfolioValue, previousPortfolioValue, brlRate)
+    ? portfolioMarketChange(changeCurrentValue, previousPortfolioValue, brlRate)
     : null;
   const isPositive = (marketChange?.amountBrl ?? 0) >= 0;
 
