@@ -9,6 +9,9 @@ import type { CryptoPrice } from '@/services/crypto/types';
 import { resolveToken } from './jupiterTokenCache';
 
 const TTL_MS = 60_000;
+/** Jupiter que não responde em 3s: moeda fica como não cotada, sem prender a fila. */
+export const PRICE_TIMEOUT_MS = 3_000;
+const UNPRICED_RETRY_MS = 30_000;
 const entries = new Map<string, { price: number; at: number; symbol: string; name: string; logoURI?: string }>();
 const inflight = new Set<string>();
 const listeners = new Set<() => void>();
@@ -48,8 +51,10 @@ async function fetchPrices(mints: string[]): Promise<Record<string, number>> {
     `https://api.jup.ag/price/v2?ids=${ids}`,
   ];
   for (const url of urls) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), PRICE_TIMEOUT_MS);
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: ctrl.signal });
       if (!res.ok) continue;
       const json = await res.json();
       const data = json?.data ?? json;
@@ -61,7 +66,9 @@ async function fetchPrices(mints: string[]): Promise<Record<string, number>> {
       }
       if (Object.keys(out).length) return out;
     } catch {
-      /* tenta a próxima */
+      /* tempo esgotado ou falha: tenta a próxima */
+    } finally {
+      clearTimeout(timer);
     }
   }
   return {};
@@ -71,7 +78,7 @@ async function fetchPrices(mints: string[]): Promise<Record<string, number>> {
 export async function requestMintPrices(mints: string[], symbolHint?: Record<string, string>) {
   const now = Date.now();
   const pending = Array.from(new Set(mints)).filter(
-    (m) => m && !inflight.has(m) && !(entries.get(m) && now - entries.get(m)!.at < TTL_MS),
+    (m) => m && !inflight.has(m) && !(entries.get(m) && now - entries.get(m)!.at < (entries.get(m)!.price > 0 ? TTL_MS : UNPRICED_RETRY_MS)),
   );
   if (!pending.length) return;
   pending.forEach((m) => inflight.add(m));
@@ -90,8 +97,8 @@ export async function requestMintPrices(mints: string[], symbolHint?: Record<str
           logoURI: meta.logoURI,
         });
       }
+      emit();
     }
-    emit();
   } finally {
     pending.forEach((m) => inflight.delete(m));
   }

@@ -33,13 +33,25 @@ describe("portfolio valuation and market variation", () => {
     expect(result.current.previousPortfolioValue).toBeCloseTo(200);
     expect(result.current.portfolioChange).toBeCloseTo(10);
   });
-  it("suppresses variation but still shows priced assets when a price is missing", async () => {
+  it("computes variation over known assets when a secondary coin has no price", async () => {
     const { result } = renderHook(() => usePortfolioCalculations({
       onchainAssets: [...assets, { symbol: "UNKNOWN", name: "Unknown", amount: 1, value: 0 }], useOnchainOnly: true,
     }));
-    await waitFor(() => expect(result.current.isReady).toBe(true));
+    await waitFor(() => expect(result.current.isChangeReady).toBe(true));
     expect(result.current.portfolioValue).toBe(110);
-    expect(result.current.isChangeReady).toBe(false);
+    expect(result.current.portfolioChange).toBeCloseTo(10);
+  });
+  it("ignores a priced coin without 24h history instead of blocking the variation", async () => {
+    state.prices = [...state.prices, { symbol: "NEW", price: 50, change24h: undefined as unknown as number }];
+    const { result } = renderHook(() => usePortfolioCalculations({
+      onchainAssets: [...assets, { symbol: "NEW", name: "New", amount: 1, value: 50 }], useOnchainOnly: true,
+    }));
+    await waitFor(() => expect(result.current.isChangeReady).toBe(true));
+    expect(result.current.portfolioValue).toBe(160);
+    expect(result.current.changeCurrentValue).toBe(110);
+    const change = portfolioMarketChange(result.current.changeCurrentValue, result.current.previousPortfolioValue, 5);
+    expect(change?.amountBrl).toBeCloseTo(50);
+    expect(change?.percent).toBeCloseTo(10);
   });
   it("does not show definitive variation while positions are loading", async () => {
     const { result } = renderHook(() => usePortfolioCalculations({

@@ -135,21 +135,15 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, tokenCacheVersion]);
 
-  // pricesReady: every asset with amount > 0 has a real price available
+  // pricesReady: libera a tela assim que os saldos e a lista de preços chegam.
+  // Cada moeda mostra seu valor quando a cotação dela existir; uma moeda
+  // secundária sem cotação não segura as outras.
   const pricesReady = useMemo(() => {
     if (!isConnected) return true;
     if (!isBalanceReady) return false;
     const hasPricedBalance = solBalance > 0 || assets.some(asset => !asset.isNative && asset.amount > 0);
     if (!hasPricedBalance) return true;
-    if (!Array.isArray(prices) || prices.length === 0) return false;
-    const hasReal = (sym: string) =>
-      prices.some(p => p.symbol.toUpperCase() === sym.toUpperCase());
-    if (solBalance > 0 && !hasReal('SOL')) return false;
-    for (const asset of assets) {
-      if (asset.isNative) continue;
-      if (asset.amount > 0 && !hasReal(asset.symbol)) return false;
-    }
-    return true;
+    return Array.isArray(prices) && prices.length > 0;
   }, [isConnected, isBalanceReady, prices, solBalance, assets]);
 
   useEffect(() => {

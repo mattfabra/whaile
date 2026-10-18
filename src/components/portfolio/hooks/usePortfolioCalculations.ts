@@ -66,6 +66,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   const [availableValue, setAvailableValue] = useState<number | null>(seed?.availableValue ?? null);
   const [portfolioChange, setPortfolioChange] = useState(seed?.portfolioChange ?? 0);
   const [previousPortfolioValue, setPreviousPortfolioValue] = useState(0);
+  const [changeCurrentValue, setChangeCurrentValue] = useState(0);
   const [isChangeReady, setIsChangeReady] = useState(false);
   const [isReady, setIsReady] = useState<boolean>(!!seed);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -173,7 +174,10 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     let totalValue = 0;
     let totalAvailableValue = 0;
     let previousTotalValue = 0;
-    let changeComplete = extraPositionsChangeReady;
+    // Valor atual só dos ativos com variação de 24h conhecida: a variação é
+    // calculada sobre eles, sem travar por moedas secundárias sem histórico.
+    let changeCurrentTotal = 0;
+    const changeComplete = extraPositionsChangeReady;
 
     const nonZeroAssets = assets.filter(asset => asset.amount > 0);
 
@@ -196,8 +200,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       totalAvailableValue += availableAmount * currentPrice;
 
       const previous = previousMarketValue(assetValue, priceData?.change24h);
-      if (previous === null) changeComplete = false;
-      else previousTotalValue += previous;
+      if (previous !== null) { previousTotalValue += previous; changeCurrentTotal += assetValue; }
     });
 
     if (!useOnchainOnly && stakingPositions && stakingPositions.length > 0) {
@@ -209,8 +212,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         }
         totalValue += position.amount * currentPrice;
         const previous = previousMarketValue(position.amount * currentPrice, priceData?.change24h);
-        if (previous === null) changeComplete = false;
-        else previousTotalValue += previous;
+        if (previous !== null) { previousTotalValue += previous; changeCurrentTotal += position.amount * currentPrice; }
       });
     }
 
@@ -226,8 +228,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         const totalPositionAmount = position.amount + currentInterest;
         totalValue += totalPositionAmount * currentPrice;
         const previous = previousMarketValue(totalPositionAmount * currentPrice, priceData?.change24h);
-        if (previous === null) changeComplete = false;
-        else previousTotalValue += previous;
+        if (previous !== null) { previousTotalValue += previous; changeCurrentTotal += totalPositionAmount * currentPrice; }
       });
     }
 
@@ -238,13 +239,14 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     const prevPositions =
       extraPositionsPrevUsd !== undefined ? extraPositionsPrevUsd : extraPositionsUsd || 0;
     const finalPrevious = previousTotalValue + prevPositions;
+    const finalChangeCurrent = changeCurrentTotal + (extraPositionsUsd || 0);
 
-    // Quedas momentâneas de cotação já são cobertas pelo último preço real
-    // (até 24h). Moeda sem cotação nenhuma fica fora do total, sem congelar o saldo.
-    changeComplete = changeComplete && !missingPrice;
+    // Moeda sem cotação ou sem histórico de 24h fica fora da variação, que
+    // segue calculada sobre os ativos conhecidos.
+    void missingPrice;
 
     const percentChange = finalPrevious > 0
-      ? ((finalTotal - finalPrevious) / finalPrevious) * 100
+      ? ((finalChangeCurrent - finalPrevious) / finalPrevious) * 100
       : 0;
 
     // Janela de remanejamento interno: segura o total até carteira e posições
@@ -269,6 +271,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     setAvailableValue(finalAvailable);
     setPortfolioChange(percentChange);
     setPreviousPortfolioValue(finalPrevious);
+    setChangeCurrentValue(finalChangeCurrent);
     setIsChangeReady(changeComplete && finalPrevious > 0);
     setIsReady(true);
 
@@ -291,6 +294,8 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     availableValue: availableValue ?? 0,
     portfolioChange,
     previousPortfolioValue,
+    /** Valor atual dos ativos com variação conhecida (base da variação). */
+    changeCurrentValue,
     isChangeReady,
     isReady,
     refreshTrigger,
