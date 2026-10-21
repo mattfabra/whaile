@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor, validando mints, decimais e cotações sem executar transações
+- [x] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor; conferir mints/decimais na Jupiter e testar parâmetros de cotação sem enviar transações
+- [ ] Confirmar rotas reais para LINK e AAVE: Jupiter retorna "not tradable" para os mints fornecidos; depende de suporte/liquidez na Jupiter ou de novos mints aprovados pelo usuário
 
 - [x] Ajustar os modais de fundos com depósito direto, avisos do beta Pix, saldos e guia de saque externo, preservando integrações
 
