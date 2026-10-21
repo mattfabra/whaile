@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Restaurar ícone de moeda no Swap vazio e corrigir variações reais de 24h de todas as xStocks, sem alterar operações; 45 testes aprovados, ícones e dados reais de Tesla/SpaceX conferidos, carteira conectada indisponível para verificação
+
 - [x] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor; conferir mints/decimais na Jupiter e testar parâmetros de cotação sem enviar transações
 - [ ] Confirmar rotas reais para LINK e AAVE: Jupiter retorna "not tradable" para os mints fornecidos; depende de suporte/liquidez na Jupiter ou de novos mints aprovados pelo usuário
 

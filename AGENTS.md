@@ -12,3 +12,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Funds-modal balance displays read the unified wallet context and identify SPL assets by mint, while guides and deposit QR codes stay presentation-only; this avoids spoofed symbols and preserves existing funding operations.
 - Curated manual-swap token identities come from swapTokenCatalog and seed known tokens, metadata cache and Jupiter resolution by mint; shared definitions prevent decimal and routing drift without changing transaction execution.
 - Market-history provider IDs are resolved in crypto-price-proxy/symbolIds.ts independently of Solana swap availability; a supported price chart does not imply a tradable mint.
+- xStock wallet changes use Jupiter 24h token-market data by catalog mint through xstockMarketData, while existing quote valuation stays unchanged; missing baselines are non-finite and must not render as zero or enter portfolio movement.

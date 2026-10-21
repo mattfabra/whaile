@@ -7,31 +7,10 @@ import { priceStore } from './price/priceStore';
 import { usePriceUpdateService } from './price/priceUpdateService';
 import { PRICE_CONFIG } from './price/priceConfig';
 import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
-import { XSTOCKS } from '@/config/xstocks';
-import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
+import { fetchXStockPrices } from '@/services/solana/xstockMarketData';
 import { useSharedPoll } from '@/utils/sharedPoll';
 
 const STABLE_PRICE_SYMBOLS = new Set(['USDC', 'USDT', 'DAI', 'PYUSD']);
-
-const fetchXStockPrices = async (): Promise<CryptoPrice[] | null> => {
-  const results = await Promise.all(
-    XSTOCKS.map(async (s) => {
-      const price = await getXStockUsdPrice(s.symbol);
-      return {
-        symbol: s.symbol,
-        name: s.name,
-        price,
-        change24h: 0,
-        volume24h: 0,
-        marketCap: 0,
-        lastUpdated: new Date().toISOString(),
-        image: s.logoURI,
-      } as CryptoPrice;
-    }),
-  );
-  const valid = results.filter((p) => p.price > 0);
-  return valid.length ? valid : null;
-};
 
 // Tokens com preço determinístico/administrado. Não inclui SOL/BTC/ETH:
 // saldos reais não podem começar com preço mockado e depois corrigir.

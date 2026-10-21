@@ -10,7 +10,7 @@ import { Lock } from "lucide-react";
 interface AssetListItemProps {
   asset: Asset;
   currentPrice: number;
-  change: number;
+  change: number | undefined;
   currentValue: number;
   availableBalance: number;
   lockedAmount: number;
@@ -60,9 +60,11 @@ export const AssetListItem = ({
       <div className="min-w-0 shrink-0 text-right tabular-nums">
         <MoneyDisplay value={currentValue} symbol={asset.symbol} size="md" hideSecondary primaryClassName="font-semibold" />
         <div className="mt-0.5 flex items-center justify-end gap-1 text-sm">
-          <span className={change >= 0 ? "text-success" : "text-destructive"}>
-            {change > 0 ? "+" : ""}{change.toFixed(2)}%
-          </span>
+          {change !== undefined && Number.isFinite(change) && (
+            <span className={change >= 0 ? "text-success" : "text-destructive"}>
+              {change > 0 ? "+" : ""}{change.toFixed(2)}%
+            </span>
+          )}
         </div>
       </div>
     </div>
