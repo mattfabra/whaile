@@ -1,0 +1,23 @@
+/** CoinGecko market-history IDs, independent of Solana swap liquidity. */
+const SYMBOL_TO_ID: Record<string, string> = {
+  BTC: 'bitcoin',
+  ETH: 'ethereum',
+  USDT: 'tether',
+  BNB: 'binancecoin',
+  XRP: 'ripple',
+  WXRP: 'ripple',
+  SOL: 'solana',
+  ADA: 'cardano',
+  DOGE: 'dogecoin',
+  TRX: 'tron',
+  LINK: 'chainlink',
+  AVAX: 'avalanche-2',
+  XLM: 'stellar',
+  AAVE: 'aave',
+  ONDO: 'ondo-finance',
+  UNI: 'uniswap',
+};
+
+export function getMarketHistoryId(symbol: string): string | undefined {
+  return SYMBOL_TO_ID[symbol.trim().toUpperCase()];
+}

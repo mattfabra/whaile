@@ -11,3 +11,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Pix on/off-ramp goes through the bridge-pix edge function (Bridge.xyz); the Bridge customer id lives in the user's auth app_metadata so no extra table is needed and the API key never reaches the browser.
 - Funds-modal balance displays read the unified wallet context and identify SPL assets by mint, while guides and deposit QR codes stay presentation-only; this avoids spoofed symbols and preserves existing funding operations.
 - Curated manual-swap token identities come from swapTokenCatalog and seed known tokens, metadata cache and Jupiter resolution by mint; shared definitions prevent decimal and routing drift without changing transaction execution.
+- Market-history provider IDs are resolved in crypto-price-proxy/symbolIds.ts independently of Solana swap availability; a supported price chart does not imply a tradable mint.
