@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getLogoForSymbol } from "@/config/tokenLogos";
 import { XSTOCKS } from "@/config/xstocks";
 import { resolveToken } from "@/services/solana/jupiterTokenCache";
+import { Coins } from "lucide-react";
 
 interface CryptoLogoProps {
   symbol: string;
@@ -91,7 +92,11 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
 
       {error ? (
         <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-bold`}>
-          <span className="text-[0.55rem] leading-none text-primary">{(symbol || "?").replace(/^\$/, "").charAt(0).toUpperCase()}</span>
+          {symbol ? (
+            <span className="text-[0.55rem] leading-none text-primary">{symbol.replace(/^\$/, "").charAt(0).toUpperCase()}</span>
+          ) : (
+            <Coins className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          )}
         </div>
       ) : (
         <img
