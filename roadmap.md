@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor, validando mints, decimais e cotações sem executar transações
+
 - [x] Ajustar os modais de fundos com depósito direto, avisos do beta Pix, saldos e guia de saque externo, preservando integrações
 
 - [x] Manter a experiência do celular na vertical, com proteção onde o navegador não permite travar orientação
