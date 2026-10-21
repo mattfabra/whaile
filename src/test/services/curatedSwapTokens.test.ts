@@ -1,0 +1,49 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
+import { getLogoForSymbol } from '@/config/tokenLogos';
+import { jupiterService, registerTokenMint } from '@/services/solana/jupiterService';
+import { resolveToken } from '@/services/solana/jupiterTokenCache';
+import { useJupiterTokenList } from '@/hooks/useJupiterTokenList';
+
+vi.mock('@/services/solana/rpc', () => ({ getSolanaRpcUrl: () => 'http://localhost:8899' }));
+
+const EXPECTED = [
+  ['XRP', '6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2', 6],
+  ['ONDO', 'ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW', 8],
+  ['LINK', '2wpTofQ8SkACrkZWrZDjXPitYa8AwWgX8AfxdeBRRVLX', 8],
+  ['AVAX', 'KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE', 8],
+  ['AAVE', '3vAs4D1WE6Na4tCgt4BApgFfENbm8WY7q4cSPD1yM4Cg', 8],
+  ['UNI', '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36', 8],
+] as const;
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Curated manual swap tokens', () => {
+  it.each(EXPECTED)('%s keeps its specified mint and decimals across wallet and quote resolution', async (symbol, mint, decimals) => {
+    expect(SOLANA_KNOWN_TOKENS.find(t => t.address === mint)).toMatchObject({ symbol, decimals, logoUrl: getLogoForSymbol(symbol) });
+    expect(resolveToken(mint)).toMatchObject({ symbol, decimals });
+    expect(jupiterService.getTokenMint(symbol)).toBe(mint);
+    registerTokenMint(symbol, 'wrong-mint');
+    expect(jupiterService.getTokenMint(symbol)).toBe(mint);
+    const fetchMock = vi.fn(async (_url, options) => {
+      const { params } = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ inputMint: params.inputMint, outputMint: params.outputMint, inAmount: params.amount, outAmount: '1000000', otherAmountThreshold: '990000', priceImpactPct: '0', routePlan: [] }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const paying = await jupiterService.getQuote(symbol, 'USDC', 1);
+    expect(paying?.rawQuote.inputMint).toBe(mint);
+    expect(paying?.rawQuote.inAmount).toBe(String(10 ** decimals));
+    const receiving = await jupiterService.getQuote('USDC', symbol, 1);
+    expect(receiving?.rawQuote.outputMint).toBe(mint);
+    expect(receiving?.outputAmount).toBe(1000000 / 10 ** decimals);
+  });
+
+  it('WXRP resolves to the XRP mint and remains searchable under its alias', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
+    expect(jupiterService.findTokenBySymbol('WXRP')).toMatchObject({ symbol: 'XRP', address: '6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2', decimals: 6 });
+    const { result } = renderHook(() => useJupiterTokenList('wxrp'));
+    act(() => result.current.ensureLoaded());
+    await waitFor(() => expect(result.current.tokens.map(t => t.address)).toContain('6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2'));
+  });
+});

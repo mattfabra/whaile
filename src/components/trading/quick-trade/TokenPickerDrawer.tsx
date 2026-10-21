@@ -175,7 +175,8 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       });
     }
 
-    const q = query.trim().toLowerCase();
+    const rawQuery = query.trim().toLowerCase();
+    const q = rawQuery === 'wxrp' ? 'xrp' : rawQuery;
     const filtered = Array.from(bySymbol.values()).filter(
       (t) =>
         !excludeSet.has(t.symbol.toUpperCase()) &&

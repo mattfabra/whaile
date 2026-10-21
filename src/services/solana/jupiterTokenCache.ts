@@ -12,6 +12,7 @@
 
 import { getSolanaRpcUrl } from './rpc';
 import { registerTokenMint } from './jupiterService';
+import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 
 export interface CachedTokenInfo {
   symbol: string;
@@ -97,6 +98,11 @@ for (const [mint, info] of Object.entries(HARDCODED)) {
   tokenMap.set(mint, info);
 }
 readPersisted();
+
+// Curated identities take precedence over stale persisted or remote metadata.
+for (const { address, ...info } of SWAP_TOKEN_CATALOG) {
+  tokenMap.set(address, info);
+}
 
 const TOKEN_LIST_URLS = [
   'https://tokens.jup.ag/tokens?tags=verified',

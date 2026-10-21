@@ -9,6 +9,8 @@
  * 3. Endereços usam formato base58 (Solana mint addresses)
  */
 
+import { SWAP_TOKEN_CATALOG } from './swapTokenCatalog';
+
 export interface KnownToken {
   address: string; // Solana mint address (base58)
   symbol: string;
@@ -144,6 +146,10 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     isInvestmentToken: true,
   },
 ];
+
+for (const token of SWAP_TOKEN_CATALOG) {
+  SOLANA_KNOWN_TOKENS.push({ ...token, logoUrl: token.logoURI });
+}
 
 // xStocks (Backed Finance) — ações tokenizadas. Registradas aqui para que
 // apareçam no Personal Portfolio com nome, símbolo e ícone corretos.

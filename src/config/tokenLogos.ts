@@ -18,6 +18,8 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   USDT: "https://assets.coingecko.com/coins/images/325/small/Tether.png",
   BNB: "https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png",
   XRP: "https://assets.coingecko.com/coins/images/44/small/xrp-symbol-white-128.png",
+  WXRP: "https://assets.coingecko.com/coins/images/44/small/xrp-symbol-white-128.png",
+  ONDO: "https://assets.coingecko.com/coins/images/28876/small/ondo.png",
   ADA: "https://assets.coingecko.com/coins/images/975/small/cardano.png",
   DOGE: "https://assets.coingecko.com/coins/images/5/small/dogecoin.png",
   DOT: "https://assets.coingecko.com/coins/images/12171/small/polkadot.png",

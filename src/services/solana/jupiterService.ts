@@ -7,6 +7,7 @@
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getSolanaRpcUrl } from './rpc';
 import { XSTOCKS } from '@/config/xstocks';
+import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 
 const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
@@ -91,6 +92,11 @@ const TOKEN_MINTS: Record<string, string> = {
 };
 
 // Backed Finance xStocks — sempre derivados de src/config/xstocks.ts
+for (const token of SWAP_TOKEN_CATALOG) {
+  TOKEN_MINTS[token.symbol] = token.address;
+}
+TOKEN_MINTS.WXRP = TOKEN_MINTS.XRP;
+
 // (fonte única da verdade; evita mints divergentes/não negociáveis).
 for (const s of XSTOCKS) {
   TOKEN_MINTS[s.symbol.toUpperCase()] = s.mint;
@@ -223,6 +229,7 @@ class JupiterService {
 
   private getFallbackTokens(): JupiterTokenInfo[] {
     return [
+      ...SWAP_TOKEN_CATALOG,
       { address: 'So11111111111111111111111111111111111111112', symbol: 'SOL', name: 'Solana', decimals: 9, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png' },
       { address: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', symbol: 'USDT', name: 'Tether USD', decimals: 6, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB/logo.svg' },
       { address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC', name: 'USD Coin', decimals: 6, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/logo.png' },
@@ -241,6 +248,8 @@ class JupiterService {
     
     const knownMint = TOKEN_MINTS[upperSymbol];
     if (knownMint) {
+      const curated = SWAP_TOKEN_CATALOG.find(t => t.address === knownMint);
+      if (curated) return curated;
       const fromList = this.tokenList.find(t => t.address === knownMint);
       if (fromList) return fromList;
       
