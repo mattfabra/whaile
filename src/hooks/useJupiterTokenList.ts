@@ -18,7 +18,7 @@ export interface JupiterDisplayToken {
 }
 
 // Priority tokens pinned to top
-const PRIORITY_SYMBOLS = ['SOL', 'USDC', 'USDT', 'BTC', 'ETH', 'WXRP', 'XRP', 'HYPE', 'ZEC', 'JUP', 'BONK', 'RAY', 'JTO', 'PYTH', 'WIF', 'RENDER', 'TRUMP', 'PENGU'];
+const PRIORITY_SYMBOLS = ['SOL', 'USDC', 'USDT', 'BTC', 'ETH', 'XRP', 'ONDO', 'LINK', 'AVAX', 'AAVE', 'UNI', 'HYPE', 'ZEC', 'JUP', 'BONK', 'RAY', 'JTO', 'PYTH', 'WIF', 'RENDER', 'TRUMP', 'PENGU'];
 
 // Display name overrides
 const NAME_OVERRIDES: Record<string, string> = {
@@ -26,12 +26,20 @@ const NAME_OVERRIDES: Record<string, string> = {
   'wBTC': 'Bitcoin',
   'WETH': 'Ethereum',
   'wETH': 'Ethereum',
+  'WXRP': 'XRP',
+  'XRP': 'XRP',
+  'ONDO': 'Ondo',
+  'LINK': 'Chainlink',
+  'AVAX': 'Avalanche',
+  'AAVE': 'Aave',
+  'UNI': 'Uniswap',
 };
 
 // Symbol display overrides
 const SYMBOL_DISPLAY: Record<string, string> = {
   'WBTC': 'BTC',
   'WETH': 'ETH',
+  'WXRP': 'XRP',
 };
 
 function sanitizeName(name: string, symbol: string): string {
@@ -114,7 +122,9 @@ export const useJupiterTokenList = (search: string = '', excludeSymbols: string[
       if (!lowerSearch) return true;
       return (
         t.symbol.toLowerCase().includes(lowerSearch) ||
-        t.name.toLowerCase().includes(lowerSearch)
+        t.name.toLowerCase().includes(lowerSearch) ||
+        t.address === search.trim() ||
+        (lowerSearch === 'wxrp' && t.symbol.toUpperCase() === 'XRP')
       );
     });
 
