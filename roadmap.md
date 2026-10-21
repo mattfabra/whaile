@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] Auditar arquitetura e documentação oficial dos dois produtos; contratos Jupiter conferidos via Helius e instruções construídas sem envio
+- [ ] Integrar Jupiter Lend em Renda Real com posição, confirmação, saldo, histórico e chat; falta implementação e validação dos fluxos
+- [ ] Adicionar Kamino Lending USDC em Empréstimos com identidade on-chain separada; bloqueado até identificar obrigações legadas e validar builders oficiais scoped, pois KTX atual não suporta essa separação
+- [ ] Validar novos fluxos com testes locais e simulações sem fundos reais; construções Jupiter verificadas, retiradas completas/parciais e fluxos manual/chat ainda não validados
+
 - [x] Restaurar ícone de moeda no Swap vazio e corrigir variações reais de 24h de todas as xStocks, sem alterar operações; 45 testes aprovados, ícones e dados reais de Tesla/SpaceX conferidos, carteira conectada indisponível para verificação
 
 - [x] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor; conferir mints/decimais na Jupiter e testar parâmetros de cotação sem enviar transações
