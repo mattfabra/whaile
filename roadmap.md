@@ -1,5 +1,9 @@
 # Roadmap
 
+- [ ] Auditar e integrar Jupiter Lend em Renda Real com posição, confirmação, saldo, histórico e chat, usando somente interfaces oficiais verificadas
+- [ ] Adicionar Kamino Lending USDC em Empréstimos com identidade on-chain separada do Kamino USDC legado, sem migração ou dupla contagem
+- [ ] Validar novos fluxos com testes locais e simulações, sem movimentar fundos reais, e registrar dependências não verificadas
+
 - [x] Restaurar ícone de moeda no Swap vazio e corrigir variações reais de 24h de todas as xStocks, sem alterar operações; 45 testes aprovados, ícones e dados reais de Tesla/SpaceX conferidos, carteira conectada indisponível para verificação
 
 - [x] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor; conferir mints/decimais na Jupiter e testar parâmetros de cotação sem enviar transações
