@@ -58,7 +58,7 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
     <div className="divide-y divide-border/50" key={refreshKey}>
       {sortedAssets.map((asset, index) => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-        const change = priceData ? priceData.change24h || 0 : 0;
+        const change = priceData?.change24h;
         // Use helper com fallback para mock
         const currentPrice = getPrice(asset.symbol);
         

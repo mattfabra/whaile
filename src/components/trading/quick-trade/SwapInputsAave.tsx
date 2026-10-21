@@ -83,7 +83,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               onClick={() => setPicking("from")}
               className="flex min-w-0 items-center gap-3 rounded-2xl text-left transition-opacity hover:opacity-80"
             >
-              <CryptoLogo symbol={fromCrypto || "?"} image={fromToken?.logoURI} size="md" />
+              <CryptoLogo symbol={fromCrypto} image={fromToken?.logoURI} size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
                   <span className="truncate">{fromToken?.name || fromCrypto || "Selecionar moeda/ação"}</span>
@@ -206,7 +206,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             onClick={() => setPicking("to")}
             className="flex min-w-0 items-center gap-3 text-left transition-opacity hover:opacity-80"
           >
-            <CryptoLogo symbol={toCrypto || "?"} image={toToken?.logoURI} size="md" />
+            <CryptoLogo symbol={toCrypto} image={toToken?.logoURI} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
                 <span className="truncate">{toToken?.name || toCrypto || "Selecionar moeda/ação"}</span>
