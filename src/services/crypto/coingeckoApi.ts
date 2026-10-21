@@ -163,6 +163,10 @@ export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+      // Also tolerate older deployed proxies that reject unknown wallet tokens.
+      if (response.status === 400 && errorData.error === 'Unsupported cryptocurrency symbol') {
+        return { prices: [], market_caps: [], total_volumes: [], unavailable: true };
+      }
       throw new Error(`API Error ${response.status}: ${errorData.error || 'Failed to fetch'}`);
     }
 

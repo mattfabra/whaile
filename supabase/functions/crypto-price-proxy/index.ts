@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { jsonResponse } from "../_shared/jsonResponse.ts"
 import { rateLimit } from "../_shared/guard.ts";
+import { getMarketHistoryId } from "./symbolIds.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -31,32 +32,14 @@ serve(async (req) => {
       );
     }
 
-    // Symbol to CoinGecko ID mapping
-    const SYMBOL_TO_ID: Record<string, string> = {
-      'BTC': 'bitcoin',
-      'ETH': 'ethereum',
-      'USDT': 'tether',
-      'BNB': 'binancecoin',
-      'XRP': 'ripple',
-      'SOL': 'solana',
-      'ADA': 'cardano',
-      'DOGE': 'dogecoin',
-      'TRX': 'tron',
-      'LINK': 'chainlink',
-      'AVAX': 'avalanche-2',
-      'XLM': 'stellar'
-    };
-
-    const coinId = SYMBOL_TO_ID[symbol.toUpperCase()];
+    const coinId = getMarketHistoryId(symbol);
     
     if (!coinId) {
-      return new Response(
-        JSON.stringify({ error: 'Unsupported cryptocurrency symbol' }),
-        { 
-          status: 400, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
+      // A wallet may contain any SPL token. Missing market history is an
+      // expected empty result, not a failed request or fabricated price series.
+      return await jsonResponse(req, {
+        prices: [], market_caps: [], total_volumes: [], unavailable: true,
+      }, { headers: corsHeaders, cacheSeconds: 30 });
     }
 
     // Determine interval based on days
