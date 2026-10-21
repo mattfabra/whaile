@@ -35,13 +35,11 @@ serve(async (req) => {
     const coinId = getMarketHistoryId(symbol);
     
     if (!coinId) {
-      return new Response(
-        JSON.stringify({ error: 'Unsupported cryptocurrency symbol' }),
-        { 
-          status: 400, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
+      // A wallet may contain any SPL token. Missing market history is an
+      // expected empty result, not a failed request or fabricated price series.
+      return await jsonResponse(req, {
+        prices: [], market_caps: [], total_volumes: [], unavailable: true,
+      }, { headers: corsHeaders, cacheSeconds: 30 });
     }
 
     // Determine interval based on days

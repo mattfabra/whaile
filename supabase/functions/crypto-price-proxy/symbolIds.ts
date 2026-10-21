@@ -16,6 +16,13 @@ const SYMBOL_TO_ID: Record<string, string> = {
   AAVE: 'aave',
   ONDO: 'ondo-finance',
   UNI: 'uniswap',
+  WBTC: 'wrapped-bitcoin',
+  CBBTC: 'coinbase-wrapped-btc',
+  DOT: 'polkadot',
+  MATIC: 'matic-network',
+  LTC: 'litecoin',
+  XMR: 'monero',
+  ATOM: 'cosmos',
 };
 
 export function getMarketHistoryId(symbol: string): string | undefined {
