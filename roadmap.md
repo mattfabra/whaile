@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Conferir Kamino USDC JLP: leitura pública on-chain confirma depósitos habilitados; entrada da revisão liberada sem remover bloqueios de assinatura por falha de consulta. Jupiter em Empréstimos, ambos no padrão existente; 49 testes aprovados e cartões conferidos no computador/celular
+- [x] Ampliar orçamento de memória da compilação para o SDK Kamino; log posterior informa build OK
+
 - [x] Conferir pedido de 22/10: Empréstimos atual oferece USDT e SOL; há USDC legado em Renda Real, agregado pelo KTX no mercado principal
 - [x] Implementar Kamino USDC separado no mercado JLP aprovado, revisão dos riscos, assinatura e confirmação; nenhum fundo real nos testes
 - [x] Auditar arquitetura e documentação oficial dos dois produtos; contratos Jupiter conferidos via Helius e instruções construídas sem envio

@@ -37,7 +37,7 @@ const PAGES: PageDef[] = [
     match: /^\/lending/,
     name: "Emprestar",
     description:
-      "Emprestar cripto e ver posições de empréstimo. A aba de pegar emprestado está como 'Disponível em breve'.",
+      "Emprestar via Kamino Lend (USDT, SOL e USDC no mercado JLP) ou Jupiter Lend (USDC), com posições separadas e revisão antes da assinatura.",
   },
   {
     match: /^\/comprar-tokens/,

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import BN from 'bn.js';
-import { JUPITER_EARN, confirmationState, lendingIntent, usdcUnits } from '@/services/solana/jupiterEarnRules';
+import { JUPITER_EARN, confirmationState, lendingIntent, jupiterLendingAction, usdcUnits } from '@/services/solana/jupiterEarnRules';
 
 const mock = vi.hoisted(() => ({
   connection: { getAccountInfo: vi.fn(), getBalance: vi.fn(), getLatestBlockhash: vi.fn(), simulateTransaction: vi.fn(), sendRawTransaction: vi.fn(), getSignatureStatuses: vi.fn(), getBlockHeight: vi.fn() },
@@ -34,6 +34,14 @@ beforeEach(() => {
 });
 
 describe('Jupiter Earn safety rules', () => {
+  it('accepts explicit Jupiter lending operations without changing old confirmation links', () => {
+    expect(jupiterLendingAction('emprestar')).toBe('deposit');
+    expect(jupiterLendingAction('emprestar_resgate')).toBe('withdraw');
+    expect(jupiterLendingAction('renda_real')).toBe('deposit');
+    expect(jupiterLendingAction('renda_real_resgate')).toBe('withdraw');
+    expect(jupiterLendingAction('swap')).toBeNull();
+    expect(jupiterLendingAction('pegar_emprestado')).toBeNull();
+  });
   it('keeps official distinct USDC, receipt and program identities with six decimals', () => {
     expect(JUPITER_EARN.asset).toBe('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
     expect(JUPITER_EARN.receipt).toBe('9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D');
