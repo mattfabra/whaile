@@ -29,7 +29,6 @@
     "@hookform/resolvers": "^5.2.2",
     "@jup-ag/api": "^6.0.48",
     "@jup-ag/lend": "0.4.0",
-    "@kamino-finance/klend-sdk": "^13.0.5",
     "@meteora-ag/dlmm": "^1.9.4",
     "@moonpay/moonpay-js": "^0.7.6",
     "@nomicfoundation/hardhat-ethers": "^4.0.2",
