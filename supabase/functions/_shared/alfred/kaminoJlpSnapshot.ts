@@ -1,3 +1,4 @@
+// @ts-ignore Deno resolves npm specifiers; Vite tests use the configured alias.
 import { PublicKey } from 'npm:@solana/web3.js@1.98.4';
 
 export const JLP_IDENTITY = { key: 'kamino-lending-usdc-jlp', market: 'DxXdAyU3kCjnyggvHmY5nAwg5cRbbmdyX3npfDMjjMek', reserve: 'Ga4rZytCpq1unD4DbEJ5bkHeUz9g3oh9AAFEi6vSauXp', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', program: 'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD', tag: 2, id: 201 };
@@ -22,7 +23,7 @@ export function jlpAssetsFromAccounts(obligation: Uint8Array | null, reserve: Ui
 }
 
 export async function kaminoJlpSnapshot(wallet: string, usdBrl: number, usdcPrice: number) {
-  const helius = Deno.env.get('HELIUS_API_KEY');
+  const helius = (globalThis as unknown as { Deno?: { env: { get(key: string): string | undefined } } }).Deno?.env.get('HELIUS_API_KEY');
   if (!helius) return { unavailable: true };
   try {
     const id = JLP_IDENTITY;
