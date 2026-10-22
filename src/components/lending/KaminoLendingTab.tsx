@@ -29,6 +29,7 @@ import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { KaminoJlpCard } from './KaminoJlpCard';
+import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -361,6 +362,7 @@ export function KaminoLendingTab() {
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <KaminoJlpCard />
+      <JupiterEarnCard />
       {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];

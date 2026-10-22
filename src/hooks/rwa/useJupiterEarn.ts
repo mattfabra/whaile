@@ -89,5 +89,5 @@ export function useJupiterEarn() {
     } finally { setPending(pendingEarn(wallet)); setBusy(false); }
   }, [address, walletsReady, wallets, signVersionedTx, settle]);
 
-  return { position: query.data, loading: query.isLoading, readError: query.error, stale: query.isError, busy, pending, error, refresh, reconcile, execute };
+  return { address, position: query.data, loading: query.isLoading, readError: query.error, stale: query.isError, busy, pending, error, refresh, reconcile, execute };
 }
