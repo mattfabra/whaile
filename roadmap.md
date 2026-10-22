@@ -1,5 +1,6 @@
 # Roadmap
 
+- [ ] Atender pedido de 22/10: habilitar Kamino USDC separado e conferir quais ativos o Kamino atual já oferece, preservando posições e resgates existentes
 - [x] Auditar arquitetura e documentação oficial dos dois produtos; contratos Jupiter conferidos via Helius e instruções construídas sem envio
 - [x] Implementar Jupiter Lend em Renda Real com leitura, revisão, assinatura, confirmação, histórico idempotente, posições e roteamento do chat; testes locais aprovados sem envio de transações
 - [ ] Adicionar Kamino Lending USDC em Empréstimos com identidade on-chain separada; bloqueado até identificar obrigações legadas e validar builders oficiais scoped, pois KTX atual não suporta essa separação
