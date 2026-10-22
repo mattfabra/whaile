@@ -3,12 +3,13 @@ import { getAccount, getAssociatedTokenAddressSync, getMint } from '@solana/spl-
 import { address, createSolanaRpc, createNoopSigner, isSignerRole, isWritableRole } from 'solana-kit-kamino';
 import BN from 'bn.js';
 import bs58 from 'bs58';
+import Decimal from 'decimal.js';
 import { getSolanaConnection, getSolanaRpcUrl } from './rpc';
 import { confirmationState, usdcUnits } from './jupiterEarnRules';
 import { KAMINO_JLP, validateJlpPosition } from './kaminoJlpRules';
 
 export type JlpAction = 'deposit' | 'withdraw' | 'redeem';
-export interface JlpPosition { assets: string; walletAssets: string; annualRate: number | null; obligation: string; depositCapacity: string; liquidity: string; depositEnabled: boolean }
+export interface JlpPosition { assets: string; shares: string; exchangeRate: string; walletAssets: string; annualRate: number | null; obligation: string; depositCapacity: string; liquidity: string; depositEnabled: boolean }
 export interface PendingJlp { signature: string; lastValidBlockHeight: number; action: JlpAction; amount: string; obligation: string }
 const storageKey = (wallet: string) => `whaile:${KAMINO_JLP.key}:pending:${wallet}`;
 const active = new Set<string>();
@@ -51,7 +52,7 @@ export async function readKaminoJlp(wallet: string): Promise<JlpPosition> {
   const capacity = c.reserve.getTotalSupply().neg().add(c.reserve.state.config.depositLimit.toString());
   const depositCapacity = capacity.gt(0) ? capacity.floor().toFixed(0) : '0';
   const depositEnabled = c.market.state.emergencyMode === 0 && c.reserve.state.config.emergencyMode === 0 && c.reserve.state.config.status === 0 && c.market.state.permissionedOps.toString() === '0' && c.reserve.state.config.permissionedOps.toString() === '0';
-  return { assets, walletAssets, annualRate, obligation: c.pda, depositCapacity, liquidity: c.reserve.getLiquidityAvailableAmount().floor().toFixed(0), depositEnabled };
+  return { assets, shares: shares?.toString() ?? '0', exchangeRate: c.reserve.getEstimatedCollateralExchangeRate(c.instant, c.market.state.referralFeeBps).toString(), walletAssets, annualRate, obligation: c.pda, depositCapacity, liquidity: c.reserve.getLiquidityAvailableAmount().floor().toFixed(0), depositEnabled };
 }
 
 export async function reconcileJlp(wallet: string) {
@@ -80,7 +81,14 @@ export async function executeKaminoJlp(wallet: string, action: JlpAction, amount
     if (c.pda !== position.obligation) throw new Error('Identidade da posição mudou.');
     const props = { kaminoMarket: c.market, amount: new BN(action === 'redeem' ? '18446744073709551615' : units.toString()), reserveAddress: address(KAMINO_JLP.reserve), owner: createNoopSigner(address(wallet)), obligation: c.obligation ?? c.type, useV2Ixs: true, scopeRefreshConfig: undefined, includeAtaIxs: true, requestElevationGroup: false, initUserMetadata: { skipInitialization: false, skipLutCreation: true }, currentLedgerInstant: c.instant, extraComputeBudget: 1000000 };
     const built = action === 'deposit' ? await c.sdk.KaminoAction.buildDepositTxns(props) : await c.sdk.KaminoAction.buildWithdrawTxns(props);
-    if (built.refreshFarmsCleanupTxnIxs.length) throw new Error('Esta posição exige etapas adicionais não suportadas. Nada foi enviado.');
+    const exchangeRate = c.reserve.getEstimatedCollateralExchangeRate(c.instant, c.market.state.referralFeeBps);
+    const collateralAmount = action === 'redeem' ? '18446744073709551615' : new Decimal(units.toString()).mul(exchangeRate.toString()).ceil().toFixed(0);
+    if (action === 'withdraw' && BigInt(collateralAmount) > BigInt(position.shares)) throw new Error('Quantia excede as cotas disponíveis. Revise um valor menor ou resgate tudo.');
+    const discriminator = action === 'deposit' ? [216,224,191,27,204,151,102,175] : [235,52,119,152,149,197,20,7];
+    const mainIx = built.lendingIxs.filter(ix => ix.programAddress === KAMINO_JLP.program && discriminator.every((v, i) => ix.data?.[i] === v));
+    const expectedAccounts = [wallet, c.pda, KAMINO_JLP.market, null, KAMINO_JLP.reserve, KAMINO_JLP.asset];
+    const userAta = getAssociatedTokenAddressSync(new PublicKey(KAMINO_JLP.asset), new PublicKey(wallet)).toBase58();
+    if (mainIx.length !== 1 || expectedAccounts.some((key, i) => key !== null && mainIx[0]?.accounts?.[i]?.address !== key) || mainIx[0]?.accounts?.[9]?.address !== userAta || !mainIx[0]?.data || mainIx[0].data.length !== 16 || new DataView(mainIx[0].data.buffer, mainIx[0].data.byteOffset).getBigUint64(8, true).toString() !== (action === 'deposit' ? units.toString() : collateralAmount)) throw new Error('Instrução Kamino difere da posição, ativo ou quantia revisada. Nada foi enviado.');
     const rawIxs = [...built.computeBudgetIxs, ...built.setupIxs, ...built.inBetweenIxs, ...built.lendingIxs, ...built.postLendingIxs, ...built.cleanupIxs];
     const instructions = rawIxs.map(ix => new TransactionInstruction({ programId: new PublicKey(ix.programAddress), data: Buffer.from(ix.data ?? []), keys: (ix.accounts ?? []).map(a => ({ pubkey: new PublicKey(a.address), isSigner: isSignerRole(a.role), isWritable: isWritableRole(a.role) })) }));
     if (!instructions.some(ix => ix.programId.toBase58() === KAMINO_JLP.program && ix.keys.some(k => k.pubkey.toBase58() === c.pda)) || instructions.some(ix => ix.keys.some(k => k.isSigner && k.pubkey.toBase58() !== wallet) || ix.keys.some(k => k.pubkey.toBase58() === '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF'))) throw new Error('Instruções fora do produto revisado.');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -11,6 +11,8 @@ import { emitOperationReceipt } from '@/utils/operationReceipt';
 const finalizing = new Set<string>();
 export function useKaminoJlp() {
   const { address, refreshBalance } = useUnifiedWallet();
+  const currentWallet = useRef(address);
+  currentWallet.current = address;
   const { signVersionedTx, wallets, walletsReady } = useSolanaSign();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -54,9 +56,9 @@ export function useKaminoJlp() {
   const execute = useCallback(async (action: JlpAction, amount: string) => {
     if (!address || !walletsReady || !wallets.some(w => w.address === address)) return { success: false, error: 'Conecte a carteira desta posição.' };
     const wallet = address; setBusy(true); setError(null);
-    try { const result = await executeKaminoJlp(wallet, action, amount, tx => signVersionedTx(tx, wallet)); const success = await settle(result, wallet); return { success, pending: !success, txSignature: result.pending?.signature }; }
+    try { const result = await executeKaminoJlp(wallet, action, amount, tx => { if (currentWallet.current !== wallet) throw new Error('Carteira mudou. Revise novamente antes de assinar.'); return signVersionedTx(tx, wallet); }); const success = await settle(result, wallet); return { success, pending: !success, txSignature: result.pending?.signature }; }
     catch (e) { const message = e instanceof Error ? e.message : 'Falha na operação Kamino JLP.'; setError(message); return { success: false, pending: Boolean(pendingJlp(wallet)), error: message }; }
     finally { setPending(pendingJlp(wallet)); setBusy(false); }
   }, [address, walletsReady, wallets, signVersionedTx, settle]);
-  return { position: query.data, loading: query.isLoading, readError: query.error, stale: query.isError, busy, pending, error, refresh, reconcile, execute };
+  return { address, position: query.data, loading: query.isLoading, readError: query.error, stale: query.isError, busy, pending, error, refresh, reconcile, execute };
 }
