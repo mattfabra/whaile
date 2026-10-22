@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Corrigir bloqueio do Kamino USDC JLP com causa verificável, mover Jupiter Lend para Empréstimos e alinhar ambos aos cartões e botões existentes; preservar assinaturas, posições e resgates
+- [ ] Resolver falha de memória na compilação decorrente do SDK Kamino
+
 - [x] Conferir pedido de 22/10: Empréstimos atual oferece USDT e SOL; há USDC legado em Renda Real, agregado pelo KTX no mercado principal
 - [x] Implementar Kamino USDC separado no mercado JLP aprovado, revisão dos riscos, assinatura e confirmação; nenhum fundo real nos testes
 - [x] Auditar arquitetura e documentação oficial dos dois produtos; contratos Jupiter conferidos via Helius e instruções construídas sem envio
