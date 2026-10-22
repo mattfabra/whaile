@@ -26,6 +26,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      'npm:@solana/web3.js@1.98.4': '@solana/web3.js',
     },
   },
 });

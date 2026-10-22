@@ -9,7 +9,7 @@ import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 import { emitOperationReceipt } from '@/utils/operationReceipt';
 
 const finalizing = new Set<string>();
-export function useKaminoJlp() {
+export function useKaminoJlp({ receipt = true }: { receipt?: boolean } = {}) {
   const { address, refreshBalance } = useUnifiedWallet();
   const currentWallet = useRef(address);
   currentWallet.current = address;
@@ -39,10 +39,10 @@ export function useKaminoJlp() {
       window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { source: KAMINO_JLP.key } }));
       if (result.state !== 'confirmed') throw new Error(result.state === 'failed' ? 'Transação falhou na rede. Posição conferida novamente.' : 'Transação expirou sem confirmação. Posição conferida novamente.');
       // One receipt owner: the hook handles manual, chat handoff and later reconciliation alike.
-      emitOperationReceipt({ kind: result.pending.action === 'deposit' ? 'emprestar' : 'resgatar', detail: 'Kamino USDC, mercado JLP', txSignature: result.pending.signature });
+      if (receipt) emitOperationReceipt({ kind: result.pending.action === 'deposit' ? 'emprestar' : 'resgatar', detail: 'Kamino USDC, mercado JLP', txSignature: result.pending.signature });
       return true;
     } finally { finalizing.delete(result.pending.signature); }
-  }, [refresh, refreshBalance]);
+  }, [receipt, refresh, refreshBalance]);
   useEffect(() => {
     const sync = () => setPending(address ? pendingJlp(address) : null);
     sync(); setError(null); window.addEventListener('kamino-jlp-pending', sync); window.addEventListener('storage', sync);

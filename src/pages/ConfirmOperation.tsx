@@ -203,7 +203,7 @@ export default function ConfirmOperation() {
           <div className="space-y-2"><Button onClick={login} className="w-full"><Wallet className="h-4 w-4 mr-2" />Conectar Whaile Wallet</Button><Button variant="outline" onClick={connectExternalWallet} className="w-full">Conectar carteira externa</Button></div>
         )}
         {errorMessage && <p role="alert" className="text-sm text-destructive text-center">{errorMessage}</p>}
-        {isJlp && jlpValid && <KaminoJlpCard disabled={!isConnected || address !== operation?.wallet_address} request={{ action: jlpWithdraw ? String(details.fullWithdraw) === 'true' ? 'redeem' : 'withdraw' : 'deposit', amount: String(details.amount ?? '') }} onConfirmed={signature => complete(signature)} />}
+        {isJlp && jlpValid && <KaminoJlpCard disabled={!isConnected || address !== operation?.wallet_address || minutesLeft === 0} request={{ action: jlpWithdraw ? String(details.fullWithdraw) === 'true' ? 'redeem' : 'withdraw' : 'deposit', amount: String(details.amount ?? '') }} onConfirmed={signature => complete(signature)} />}
         <div className="flex gap-3">
           <Button variant="outline" onClick={handleCancel} disabled={status === "executing" || isExecuting} className="flex-1"><X className="h-4 w-4 mr-1" />Cancelar</Button>
           {!isJlp && <Button onClick={handleConfirm} disabled={!isConnected || status === "executing" || isExecuting} className="flex-1">{status === "executing" || isExecuting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}Assinar e confirmar</Button>}
