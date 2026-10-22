@@ -14,3 +14,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Market-history provider IDs are resolved in crypto-price-proxy/symbolIds.ts independently of Solana swap availability; a supported price chart does not imply a tradable mint.
 - xStock wallet changes use Jupiter 24h token-market data by catalog mint through xstockMarketData, while existing quote valuation stays unchanged; missing baselines are non-finite and must not render as zero or enter portfolio movement.
 - New lending-product integrations must use official, explicitly scoped SDK builders and full on-chain position identities; legacy KTX mint aggregation cannot distinguish separate same-wallet Kamino USDC products.
+- Kamino JLP supply uses a dedicated service, hook and full obligation identity outside the legacy main market, with an isolated Solana Kit v2 alias for the official SDK; this preserves legacy aggregation, signing and withdrawals without dependency-version drift.

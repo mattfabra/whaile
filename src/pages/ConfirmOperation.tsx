@@ -7,6 +7,8 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
 import { watchSignature } from "@/utils/solanaConfirm";
 import { Check, X, Clock, AlertTriangle, Loader2, Wallet, ArrowRight } from "lucide-react";
+import { KaminoJlpCard } from '@/components/lending/KaminoJlpCard';
+import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 
 interface PendingOperation {
   id: string;
@@ -179,6 +181,9 @@ export default function ConfirmOperation() {
 
   const label = operationLabels[operation?.operation_type || ""] || operation?.operation_type || "operação";
   const details = confirmationData?.details || {};
+  const isJlp = (details.product || details.productKey) === KAMINO_JLP.key;
+  const jlpWithdraw = ['emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar'].includes(confirmationData?.operation || '');
+  const jlpValid = ['emprestar', 'lending', 'lending_deposit', 'emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar'].includes(confirmationData?.operation || '') && String(details.token).toUpperCase() === 'USDC';
   const minutesLeft = operation ? Math.max(0, Math.ceil((new Date(operation.expires_at).getTime() - Date.now()) / 60000)) : 0;
 
   return (
@@ -198,9 +203,10 @@ export default function ConfirmOperation() {
           <div className="space-y-2"><Button onClick={login} className="w-full"><Wallet className="h-4 w-4 mr-2" />Conectar Whaile Wallet</Button><Button variant="outline" onClick={connectExternalWallet} className="w-full">Conectar carteira externa</Button></div>
         )}
         {errorMessage && <p role="alert" className="text-sm text-destructive text-center">{errorMessage}</p>}
+        {isJlp && jlpValid && <KaminoJlpCard disabled={!isConnected || address !== operation?.wallet_address} request={{ action: jlpWithdraw ? String(details.fullWithdraw) === 'true' ? 'redeem' : 'withdraw' : 'deposit', amount: String(details.amount ?? '') }} onConfirmed={signature => complete(signature)} />}
         <div className="flex gap-3">
           <Button variant="outline" onClick={handleCancel} disabled={status === "executing" || isExecuting} className="flex-1"><X className="h-4 w-4 mr-1" />Cancelar</Button>
-          <Button onClick={handleConfirm} disabled={!isConnected || status === "executing" || isExecuting} className="flex-1">{status === "executing" || isExecuting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}Assinar e confirmar</Button>
+          {!isJlp && <Button onClick={handleConfirm} disabled={!isConnected || status === "executing" || isExecuting} className="flex-1">{status === "executing" || isExecuting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}Assinar e confirmar</Button>}
         </div>
       </section>
       {showLiquidity && confirmationData && (

@@ -87,6 +87,8 @@ export interface UserAssetsSnapshot {
       yieldBrl?: number;
     }>;
     lending?: Array<{
+      productKey?: string;
+      obligation?: string;
       token: string;
       amount: number;
       valueUsd?: number;
@@ -97,6 +99,7 @@ export interface UserAssetsSnapshot {
       earningsUsd?: number;
       earningsBrl?: number;
     }>;
+    kaminoJlpReadUnavailable?: boolean;
     borrow?: Array<{
       token: string;
       amount: number;

@@ -1,10 +1,10 @@
 # Roadmap
 
 - [x] Conferir pedido de 22/10: Empréstimos atual oferece USDT e SOL; há USDC legado em Renda Real, agregado pelo KTX no mercado principal
-- [ ] Habilitar Kamino USDC separado: aguarda escolha do usuário entre mercado JLP (oficial, separado do legado, riscos próprios) e mercado principal (exige validar separação sem alterar o legado); nenhuma transação enviada
+- [ ] Habilitar Kamino USDC separado no mercado JLP aprovado pelo usuário, com revisão dos riscos, assinatura e confirmação; nenhuma transação real nos testes
 - [x] Auditar arquitetura e documentação oficial dos dois produtos; contratos Jupiter conferidos via Helius e instruções construídas sem envio
 - [x] Implementar Jupiter Lend em Renda Real com leitura, revisão, assinatura, confirmação, histórico idempotente, posições e roteamento do chat; testes locais aprovados sem envio de transações
-- [ ] Adicionar Kamino Lending USDC em Empréstimos com identidade on-chain separada; bloqueado até identificar obrigações legadas e validar builders oficiais scoped, pois KTX atual não suporta essa separação
+- [ ] Validar Kamino USDC JLP: identidade completa fora do mercado principal legado, builders oficiais scoped, leitura, resgate parcial/total, histórico e totais sem duplicidade
 - [x] Validar builders e regras Jupiter com testes locais, incluindo resgate parcial/total, precisão, falhas de leitura, simulação, assinatura rejeitada e bloqueio de repetição; sem fundos reais
 - [ ] Verificar Jupiter na conta conectada e no WhatsApp de ponta a ponta: autenticação de navegador externa não gerenciável neste ambiente; nenhuma transação real autorizada ou enviada
 
