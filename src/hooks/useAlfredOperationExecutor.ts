@@ -28,6 +28,8 @@ import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
+import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
+import { JUPITER_EARN, lendingIntent } from '@/services/solana/jupiterEarnRules';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
@@ -128,6 +130,7 @@ export function useAlfredOperationExecutor() {
   const mapleProduct = useMapleSyrup();
   const protectedProduct = useProtectedRwa();
   const goldProduct = usePaxgGold();
+  const jupiterProduct = useJupiterEarn();
   const liquidityHook = useMeteoraLiquidity();
   const { positions: kaminoLendingPositions } = useKaminoLendingPositions(address);
 
@@ -737,6 +740,10 @@ export function useAlfredOperationExecutor() {
     const productKey = String(d.product || d.productKey || '').toLowerCase();
     const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
 
+    if (productKey === JUPITER_EARN.key) {
+      return jupiterProduct.execute('deposit', String(d.amount ?? ''), cb?.onSignatureSent);
+    }
+
     const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
     const isGold = !isProtected && (
       productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
@@ -780,7 +787,7 @@ export function useAlfredOperationExecutor() {
         : target === 'gold' ? 'Ouro Digital (PAXG)'
         : 'Protegido 70/30',
     };
-  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct, tokens]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct, jupiterProduct, tokens]);
 
   // RENDA REAL — resgate
   // Executa o resgate on-chain diretamente via os hooks dos produtos.
@@ -790,6 +797,11 @@ export function useAlfredOperationExecutor() {
     const d: any = data.details || {};
     const productKey = String(d.product || d.productKey || '').toLowerCase();
     const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
+
+    if (productKey === JUPITER_EARN.key) {
+      if (d.fullWithdraw !== true && !d.amount) return { success: false, error: 'Informe a quantia em USDC ou confirme explicitamente retirar tudo do Jupiter Lend.' };
+      return jupiterProduct.execute(d.fullWithdraw === true ? 'redeem' : 'withdraw', String(d.amount ?? ''), cb?.onSignatureSent);
+    }
 
     const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
     const isGold = !isProtected && (
@@ -815,7 +827,7 @@ export function useAlfredOperationExecutor() {
     if (!res.success) return { success: false, error: res.error || 'Falha no resgate de Renda Real' };
 
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
-  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct, jupiterProduct]);
 
   // EMPRESTAR (lending deposit) — multi-token
   const executeEmprestar = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
@@ -828,6 +840,10 @@ export function useAlfredOperationExecutor() {
     const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
+    const intent = lendingIntent(String(d.product || d.productKey || ''), token);
+    if (intent === 'jupiter') return { success: false, error: 'Jupiter Lend deve usar sua revisão própria em Renda Real, nunca uma transação Kamino.' };
+    if (intent === 'blocked') return { success: false, error: 'Kamino Lending USDC ainda não está habilitado: falta validar a separação das posições antigas.' };
+    if (intent === 'clarify') return { success: false, error: 'Qual produto de USDC você deseja? Jupiter Lend, Kamino USDC legado ou novo Kamino Lending USDC (ainda não habilitado)?' };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
       return { success: false, error: `Token ${token} ainda não suportado para emprestar. Use USDC, USDT ou SOL.` };
     }
@@ -865,6 +881,7 @@ export function useAlfredOperationExecutor() {
     const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
+    if (token === 'USDC' && String(d.product || d.productKey || '') !== 'kamino-usdc-legacy') return { success: false, error: 'Identifique a posição USDC. O novo Kamino Lending USDC ainda não está habilitado; confirme explicitamente Kamino USDC legado para resgatar a posição original.' };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
       return { success: false, error: `Token ${token} ainda não suportado. Use USDC, USDT ou SOL.` };
     }
@@ -1074,6 +1091,9 @@ export function useAlfredOperationExecutor() {
     };
 
     try {
+      const explicitProduct = String(data.details?.product || data.details?.productKey || '');
+      if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: 'Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.' };
+      if (explicitProduct === JUPITER_EARN.key && !['renda_real', 'renda_real_resgate', 'rwa_resgate', 'resgate_renda_real'].includes(data.operation)) return { success: false, error: 'Revise Jupiter Lend em Renda Real. Não é uma troca, envio, garantia ou operação Kamino.' };
       switch (data.operation) {
         case 'swap': return await executeSwap(data, wrappedCb);
         case 'staking': return await executeStaking(data, wrappedCb);

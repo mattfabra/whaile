@@ -7,6 +7,7 @@
  */
 import type { UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { getLiveApyRates } from "@/hooks/useLiveApyRates";
+import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 
 export interface BuildUserAssetsInput {
   walletStatus: UserAssetsSnapshot["walletStatus"];
@@ -119,11 +120,11 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     amountBrl: r.balance * brlRate,
     currentValueUsd: r.currentValueUsd,
     currentValueBrl: r.currentValueUsd * brlRate,
-    apy: r.apy,
+    apy: Number.isFinite(r.apy) ? r.apy : undefined,
     firstDepositAt: r.firstDepositAt,
-    daysActive: r.daysActive,
-    yieldUsd: r.yieldUsd,
-    yieldBrl: r.yieldUsd * brlRate,
+    daysActive: r.productKey === JUPITER_EARN.key ? undefined : r.daysActive,
+    yieldUsd: Number.isFinite(r.yieldUsd) ? r.yieldUsd : undefined,
+    yieldBrl: Number.isFinite(r.yieldUsd) ? r.yieldUsd * brlRate : undefined,
   }));
 
   const lendingEnriched = (lendingPositions || [])
@@ -161,7 +162,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     });
 
   const walletUsd = isReady
-    ? solBalance * solPrice + tokens.reduce((s, t) => s + tokenUsd(t.symbol || "", t.amount), 0)
+    ? solBalance * solPrice + tokens.filter(t => t.mint !== JUPITER_EARN.receipt).reduce((s, t) => s + tokenUsd(t.symbol || "", t.amount), 0)
     : 0;
   const positionsUsd = earn.summary?.totalCurrentUsd || 0;
 
@@ -169,9 +170,10 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     walletStatus,
     solBalance: isReady ? solBalance : 0,
     tokens: isReady
-      ? tokens.map((t) => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
+      ? tokens.filter(t => t.mint !== JUPITER_EARN.receipt).map((t) => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
       : [],
     positions: {
+      jupiterEarnReadUnavailable: Boolean(earn.jupiterEarnReadUnavailable),
       staking: stakingEnriched,
       farming: farmingEnriched,
       liquidity: liquidityEnriched,

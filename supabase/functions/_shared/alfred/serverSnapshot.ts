@@ -1,4 +1,5 @@
 import { fetchUsdBrlRate } from "../fx.ts";
+import { jupiterEarnSnapshot } from './jupiterEarnSnapshot.ts';
 
 // Monta o snapshot de ativos do usuário no SERVIDOR, para canais que não são
 // o site (WhatsApp, Telegram). Assim o Whaile enxerga saldo e posições em
@@ -11,6 +12,7 @@ const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 // mas continua fazendo parte do patrimônio e volta no resgate.
 const LIQUIDITY_RENT_DEPOSIT_SOL = 0.06;
 const INVESTMENT_TOKENS: Record<string, { symbol: string; product: string }> = {
+  '9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D': { symbol: 'jlUSDC', product: 'jupiter-earn-usdc-main' },
   "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", product: "staking-classic" },
   "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", product: "staking-premium" },
   "A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6": { symbol: "USDY", product: "ondo-dr" },
@@ -428,6 +430,11 @@ async function fetchPositions(
     }));
   }
 
+  const jupiter = await jupiterEarnSnapshot(wallet, usdBrl);
+  if (jupiter.position) {
+    positions.rwa = [...(Array.isArray(positions.rwa) ? positions.rwa : []), jupiter.position];
+  }
+  if (jupiter.unavailable) positions.jupiterEarnReadUnavailable = true;
   return Object.keys(positions).length ? positions : undefined;
 }
 
@@ -465,6 +472,12 @@ async function lastActivityAt(admin: any, wallet: string): Promise<number> {
     latest("farming_deposits", "created_at"),
     latest("borrow_positions", "created_at"),
   ]);
+  try {
+    const { data } = await admin.from('transactions').select('created_at')
+      .contains('metadata', { wallet_address: wallet, productKey: 'jupiter-earn-usdc-main' })
+      .eq('status', 'confirmed').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (data?.created_at) stamps.push(new Date(data.created_at).getTime());
+  } catch { /* Legacy activity checks remain unchanged. */ }
   return Math.max(0, ...stamps.filter((n) => Number.isFinite(n)));
 }
 

@@ -75,7 +75,7 @@ export interface UserAssetsSnapshot {
 
     rwa?: Array<{
       asset: string;
-      productKey?: "kamino" | "ondo-dr" | "maple" | "protected" | "gold";
+      productKey?: "kamino" | "ondo-dr" | "maple" | "protected" | "gold" | "jupiter-earn-usdc-main";
       amountUsdc: number;
       amountBrl?: number;
       currentValueUsd?: number;
@@ -110,6 +110,7 @@ export interface UserAssetsSnapshot {
       healthFactor?: number | null;
       liquidationRisk?: "none" | "safe" | "warn" | "danger";
     };
+    jupiterEarnReadUnavailable?: boolean;
   };
   portfolioTotals?: {
     walletUsd?: number;

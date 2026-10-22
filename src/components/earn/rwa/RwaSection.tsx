@@ -8,6 +8,7 @@ import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 import { RwaCard } from './RwaCard';
 import { Card } from '@/components/ui/card';
 import { Landmark } from 'lucide-react';
+import { JupiterEarnCard } from './JupiterEarnCard';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
 type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
@@ -31,7 +32,7 @@ export const RwaSection = () => {
     const h = (e: Event) => {
       const ce = e as AlfredRwaEvent;
       const { product, action, amountUsdc } = ce.detail || ({} as any);
-      if (!product) return;
+      if (!product || !['kamino', 'maple', 'protected', 'gold'].includes(product)) return;
       setOpenState((s) => ({
         ...s,
         [product]: {
@@ -68,13 +69,15 @@ export const RwaSection = () => {
         <div className="p-5 flex items-start gap-3">
           <Landmark className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Aqui seu dinheiro fica aplicado em ativos do mundo real, títulos do Tesouro americano,
-            crédito privado em dólar e ouro físico, tudo em versão digital. Você investe em dólar (USDC),
-            acompanha o rendimento todos os dias e resgata quando quiser.
+            Encontre títulos do Tesouro americano, crédito privado em dólar e ouro digital,
+            além de fornecimento de USDC para rendimento DeFi no Jupiter Lend.
+            Cada produto tem riscos próprios. Retiradas dependem das condições e da liquidez do protocolo.
           </p>
         </div>
       </Card>
 
+
+      <JupiterEarnCard />
 
       <RwaCard
         title="Dólar Rendendo"
