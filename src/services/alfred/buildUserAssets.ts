@@ -176,6 +176,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
       : [],
     positions: {
       jupiterEarnReadUnavailable: Boolean(earn.jupiterEarnReadUnavailable),
+      kaminoJlpReadUnavailable: Boolean(earn.kaminoJlpReadUnavailable),
       staking: stakingEnriched,
       farming: farmingEnriched,
       liquidity: liquidityEnriched,

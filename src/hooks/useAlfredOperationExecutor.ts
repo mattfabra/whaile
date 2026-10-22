@@ -1097,9 +1097,10 @@ export function useAlfredOperationExecutor() {
         const deposit = ['emprestar', 'lending', 'lending_deposit'].includes(data.operation);
         const withdraw = ['emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar'].includes(data.operation);
         if ((!deposit && !withdraw) || String(data.details?.token || '').toUpperCase() !== 'USDC') return { success: false, error: 'Kamino JLP aceita apenas emprestar ou resgatar USDC na revisão própria de Empréstimos.' };
-        const params = new URLSearchParams({ product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amount: String(data.details?.amount ?? ''), all: String(data.details?.fullWithdraw === true) });
+        const fullWithdraw = String(data.details?.fullWithdraw) === 'true';
+        const params = new URLSearchParams({ product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amount: String(data.details?.amount ?? ''), all: String(fullWithdraw) });
         navigate(`/lending?${params}`);
-        window.dispatchEvent(new CustomEvent('alfred-open-lending', { detail: { product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amountUsdc: data.details?.amount, fullWithdraw: data.details?.fullWithdraw === true } }));
+        window.dispatchEvent(new CustomEvent('alfred-open-lending', { detail: { product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amountUsdc: data.details?.amount, fullWithdraw } }));
         return { success: false, error: 'Revise Kamino USDC, mercado JLP, em Empréstimos e confirme os riscos antes de assinar. Nenhuma transação foi enviada.' };
       }
       if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: 'Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.' };
@@ -1162,7 +1163,7 @@ export function useAlfredOperationExecutor() {
     } finally {
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeRendaRealResgate, executeEmprestar, executeEmprestarResgate, executePegarEmprestado, executePagarEmprestimo, executeAdicionarGarantia, executeTransfer]);
+  }, [navigate, executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeRendaRealResgate, executeEmprestar, executeEmprestarResgate, executePegarEmprestado, executePagarEmprestimo, executeAdicionarGarantia, executeTransfer]);
 
 
   return { execute, isExecuting };

@@ -99,6 +99,7 @@ export interface UserAssetsSnapshot {
       earningsUsd?: number;
       earningsBrl?: number;
     }>;
+    kaminoJlpReadUnavailable?: boolean;
     borrow?: Array<{
       token: string;
       amount: number;

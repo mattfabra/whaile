@@ -1,5 +1,6 @@
 import { fetchUsdBrlRate } from "../fx.ts";
 import { jupiterEarnSnapshot } from './jupiterEarnSnapshot.ts';
+import { kaminoJlpSnapshot } from './kaminoJlpSnapshot.ts';
 
 // Monta o snapshot de ativos do usuário no SERVIDOR, para canais que não são
 // o site (WhatsApp, Telegram). Assim o Whaile enxerga saldo e posições em
@@ -435,6 +436,9 @@ async function fetchPositions(
     positions.rwa = [...(Array.isArray(positions.rwa) ? positions.rwa : []), jupiter.position];
   }
   if (jupiter.unavailable) positions.jupiterEarnReadUnavailable = true;
+  const jlp = await kaminoJlpSnapshot(wallet, usdBrl, prices.USDC);
+  if (jlp.position) positions.lending = [...(Array.isArray(positions.lending) ? positions.lending : []), jlp.position];
+  if (jlp.unavailable) positions.kaminoJlpReadUnavailable = true;
   return Object.keys(positions).length ? positions : undefined;
 }
 
