@@ -30,3 +30,10 @@ export function lendingIntent(product: string, token: string) {
   if (token.toUpperCase() === 'USDC') return 'clarify' as const;
   return 'existing' as const;
 }
+
+// Preserve old Jupiter operation links while displaying the product in Lending.
+export function jupiterLendingAction(operation: string): 'deposit' | 'withdraw' | null {
+  if (['emprestar', 'lending', 'lending_deposit', 'renda_real'].includes(operation)) return 'deposit';
+  if (['emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar', 'renda_real_resgate', 'rwa_resgate', 'resgate_renda_real'].includes(operation)) return 'withdraw';
+  return null;
+}

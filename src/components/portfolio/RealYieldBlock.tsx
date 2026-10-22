@@ -12,7 +12,6 @@ const PRODUCT_LABEL: Record<string, string> = {
   maple: "Crédito Privado Americano",
   kamino: "Dólar Rendendo (Kamino - legado)",
   gold: "Ouro Digital",
-  'jupiter-earn-usdc-main': 'Jupiter Lend',
 };
 
 /**

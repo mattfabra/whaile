@@ -29,7 +29,7 @@ import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
-import { JUPITER_EARN, lendingIntent } from '@/services/solana/jupiterEarnRules';
+import { JUPITER_EARN, lendingIntent, jupiterLendingAction } from '@/services/solana/jupiterEarnRules';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
@@ -842,9 +842,9 @@ export function useAlfredOperationExecutor() {
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
     const intent = lendingIntent(String(d.product || d.productKey || ''), token);
-    if (intent === 'jupiter') return { success: false, error: 'Jupiter Lend deve usar sua revisão própria em Renda Real, nunca uma transação Kamino.' };
+    if (intent === 'jupiter') return jupiterProduct.execute('deposit', String(d.amount ?? ''), cb?.onSignatureSent);
     if (intent === 'blocked') return { success: false, error: 'Kamino Lending USDC ainda não está habilitado: falta validar a separação das posições antigas.' };
-    if (intent === 'clarify') return { success: false, error: 'Qual produto de USDC você deseja? Jupiter Lend, Kamino USDC legado ou novo Kamino Lending USDC (ainda não habilitado)?' };
+    if (intent === 'clarify') return { success: false, error: 'Qual produto de USDC você deseja? Jupiter Lend, Kamino USDC JLP ou Kamino USDC legado?' };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
       return { success: false, error: `Token ${token} ainda não suportado para emprestar. Use USDC, USDT ou SOL.` };
     }
@@ -872,7 +872,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending' } }));
     return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: `${token} (Kamino Lending)` };
-  }, [address, signVersionedTx, solBalance, kaminoLendingPositions]);
+  }, [address, signVersionedTx, solBalance, kaminoLendingPositions, jupiterProduct]);
 
   // EMPRESTAR — RESGATE (lending withdraw)
   const executeEmprestarResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
@@ -882,7 +882,11 @@ export function useAlfredOperationExecutor() {
     const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
-    if (token === 'USDC' && String(d.product || d.productKey || '') !== 'kamino-usdc-legacy') return { success: false, error: 'Identifique a posição USDC. O novo Kamino Lending USDC ainda não está habilitado; confirme explicitamente Kamino USDC legado para resgatar a posição original.' };
+    if (String(d.product || d.productKey || '') === JUPITER_EARN.key) {
+      if (d.fullWithdraw !== true && !d.amount) return { success: false, error: 'Informe a quantia em USDC ou confirme explicitamente resgatar tudo do Jupiter Lend.' };
+      return jupiterProduct.execute(d.fullWithdraw === true ? 'redeem' : 'withdraw', String(d.amount ?? ''), cb?.onSignatureSent);
+    }
+    if (token === 'USDC' && String(d.product || d.productKey || '') !== 'kamino-usdc-legacy') return { success: false, error: 'Identifique a posição USDC: Jupiter Lend, Kamino USDC JLP ou Kamino USDC legado. Não misturamos seus resgates.' };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
       return { success: false, error: `Token ${token} ainda não suportado. Use USDC, USDT ou SOL.` };
     }
@@ -1104,7 +1108,13 @@ export function useAlfredOperationExecutor() {
         return { success: false, error: 'Revise Kamino USDC, mercado JLP, em Empréstimos e confirme os riscos antes de assinar. Nenhuma transação foi enviada.' };
       }
       if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: 'Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.' };
-      if (explicitProduct === JUPITER_EARN.key && !['renda_real', 'renda_real_resgate', 'rwa_resgate', 'resgate_renda_real'].includes(data.operation)) return { success: false, error: 'Revise Jupiter Lend em Renda Real. Não é uma troca, envio, garantia ou operação Kamino.' };
+      if (explicitProduct === JUPITER_EARN.key) {
+        const action = jupiterLendingAction(data.operation);
+        if (!action || String(data.details?.token || 'USDC').toUpperCase() !== 'USDC') return { success: false, error: 'Jupiter Lend aceita apenas emprestar ou resgatar USDC em Empréstimos.' };
+        // Already-reviewed confirmation flows keep their direct execution and receipt owner.
+        if (action === 'deposit') return await executeRendaReal(data, wrappedCb);
+        return await executeRendaRealResgate(data, wrappedCb);
+      }
       switch (data.operation) {
         case 'swap': return await executeSwap(data, wrappedCb);
         case 'staking': return await executeStaking(data, wrappedCb);

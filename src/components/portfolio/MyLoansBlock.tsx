@@ -7,6 +7,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from '@/components/ui/button';
 import { HandCoins, ChevronRight, Wallet } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
@@ -14,6 +15,8 @@ import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositio
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
+import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
@@ -28,6 +31,12 @@ export const MyLoansBlock: React.FC = () => {
   const { snapshot } = useKaminoBorrowPositions(address);
   const { getPriceBySymbol } = useCryptoPrices();
   const liveApy = useLiveApyRates();
+  const jupiter = useJupiterEarn();
+  const jlp = useKaminoJlp();
+  const isolated = [
+    { key: 'jupiter-earn-usdc-main', name: 'Jupiter Lend', position: jupiter.position },
+    { key: 'kamino-lending-usdc-jlp', name: 'Kamino JLP', position: jlp.position },
+  ].filter(p => p.position && Number(p.position.assets) > 0);
 
   const borrows = snapshot.borrows.filter((b) => b.amount > 0);
   const usdValue = (token: string, amount: number, fallbackUsd?: number) => {
@@ -39,13 +48,13 @@ export const MyLoansBlock: React.FC = () => {
 
   const deposits = lendingPositions.filter((d) => d.amount > 0);
 
-  if (deposits.length === 0 && borrows.length === 0) return null;
+  if (deposits.length === 0 && borrows.length === 0 && isolated.length === 0) return null;
 
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate)}` : `$ ${fmt(usd)}`;
 
   return (
-    <Card className="bg-card shadow-md border-green-800/20">
+    <Card className="bg-card shadow-md border-border">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
           <HandCoins className="h-4 w-4 text-primary" />
@@ -53,6 +62,14 @@ export const MyLoansBlock: React.FC = () => {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {isolated.map(p => {
+          const amount = Number(p.position?.assets ?? 0) / 1e6;
+          const price = getPriceBySymbol('USDC')?.price;
+          return <Button key={p.key} variant="ghost" className="h-auto w-full justify-between px-0 py-3 text-left" onClick={() => navigate(`/lending?tab=lending&product=${p.key}`)}>
+            <span className="min-w-0"><span className="block font-medium">Emprestando USDC · {p.name}</span><span className="block text-xs text-muted-foreground">{fmt(amount, 6)} USDC · {p.position?.annualRate != null ? `${fmt(p.position.annualRate, 1)}% a.a.` : 'Taxa indisponível'}</span></span>
+            <span className="ml-3 flex shrink-0 items-center gap-2">{price ? fmtMoney(amount * price) : 'Indisponível'}<ChevronRight className="h-4 w-4 text-muted-foreground" /></span>
+          </Button>;
+        })}
         {deposits.map((d) => {
           const apy = ({ USDC: liveApy.lending.usdc, USDT: liveApy.lending.usdt, SOL: liveApy.lending.sol } as Record<string, number>)[d.token] ?? 0;
           return (
