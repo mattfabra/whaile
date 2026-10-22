@@ -28,6 +28,9 @@ import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
+import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
+import { JupiterEarnCard } from './rwa/JupiterEarnCard';
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
@@ -137,6 +140,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const maple = useMapleSyrup();
   const protectedInv = useProtectedRwa();
   const gold = usePaxgGold();
+  const jupiter = useJupiterEarn();
+  const { getPriceBySymbol } = useCryptoPrices();
   const valuesReady =
     solPrice !== null &&
     brlRate !== null &&
@@ -318,7 +323,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const rwaMarket = (h: { balance: number; currentValueUsd?: number }) =>
     h.currentValueUsd && h.currentValueUsd > 0 ? h.currentValueUsd : h.balance;
   const rwaUsd =
-    rwaMarket(ondoDR) + rwaMarket(kamino) + rwaMarket(maple) + rwaMarket(protectedInv) + rwaMarket(gold);
+    rwaMarket(ondoDR) + rwaMarket(kamino) + rwaMarket(maple) + rwaMarket(protectedInv) + rwaMarket(gold)
+    + (jupiter.position && getPriceBySymbol('USDC')?.price ? Number(jupiter.position.assets) / 1e6 * (getPriceBySymbol('USDC')?.price ?? 0) : 0);
   const totalUsd = stakingUsd + liquidityUsd + farmingUsd + rwaUsd;
 
   const refreshAll = () => {
@@ -683,6 +689,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <Landmark className="h-4 w-4 text-primary" />
           <h3 className="font-semibold">Minha Renda Real</h3>
         </div>
+        <JupiterEarnCard positionsOnly />
         {(() => {
           const rwaList = ([
             { key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR },

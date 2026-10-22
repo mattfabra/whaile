@@ -12,6 +12,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   maple: "Crédito Privado Americano",
   kamino: "Dólar Rendendo (Kamino - legado)",
   gold: "Ouro Digital",
+  'jupiter-earn-usdc-main': 'Jupiter Lend',
 };
 
 /**
@@ -64,18 +65,18 @@ export const RealYieldBlock: React.FC = () => {
               <div className="min-w-0">
                 <p className="font-medium text-sm">{PRODUCT_LABEL[r.productKey]}</p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {fmt(r.balance, 6)} {r.asset} • {r.apy}% a.a.
+                  {fmt(r.balance, 6)} {r.asset} • {Number.isFinite(r.apy) ? `${r.apy}% a.a.` : 'Taxa indisponível'}
                 </p>
                 <p
                   className={`text-[11px] mt-0.5 ${positive ? "text-success" : "text-destructive"}`}
                 >
-                  Variação: {fmtSigned(r.yieldUsd)}
+                  Variação: {Number.isFinite(r.yieldUsd) ? fmtSigned(r.yieldUsd) : 'Indisponível'}
                 </p>
               </div>
               <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(r.currentValueUsd)}</p>
                 <p className={`text-xs ${positive ? "text-success" : "text-destructive"}`}>
-                  {fmtSigned(r.yieldUsd)}
+                  {Number.isFinite(r.yieldUsd) ? fmtSigned(r.yieldUsd) : 'Indisponível'}
                 </p>
               </div>
             </div>

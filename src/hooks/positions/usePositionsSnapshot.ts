@@ -18,6 +18,7 @@ import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
+import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -95,7 +96,7 @@ export interface PositionsSnapshot {
   rwaPositions: Array<{
     id: string;
     asset: string;
-    productKey: "kamino" | "ondo-dr" | "maple" | "protected" | "gold";
+    productKey: "kamino" | "ondo-dr" | "maple" | "protected" | "gold" | "jupiter-earn-usdc-main";
     /** Principal investido (USD) */
     balance: number;
     /** Valor de mercado atual (USD) — mesmo número exibido na UI */
@@ -150,6 +151,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
+  const jupiter = useJupiterEarn();
   const kaminoLending = useKaminoLendingPositions(address);
   const liveApy = useLiveApyRates();
 
@@ -423,9 +425,17 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.variationUsd, gold.currentValueUsd);
     if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.variationUsd, protectedRwa.currentValueUsd);
     if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd);
+    const jupiterAssets = jupiter.position ? Number(jupiter.position.assets) / 1e6 : 0;
+    const usdcPrice = getPriceBySymbol('USDC')?.price;
+    if (jupiterAssets > 0 && usdcPrice && usdcPrice > 0) items.push({
+      id: `jupiter-earn-usdc-main:${address}`, productKey: 'jupiter-earn-usdc-main', asset: 'Jupiter Lend USDC',
+      balance: jupiterAssets, currentValueUsd: jupiterAssets * usdcPrice,
+      apy: jupiter.position?.annualRate ?? Number.NaN, firstDepositAt: null, daysActive: 0, yieldUsd: Number.NaN,
+    });
     return items;
   }, [
     address,
+    jupiter.position, getPriceBySymbol,
     ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.variationUsd, ondoDR.currentValueUsd,
     kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd,
     maple.balance, maple.apy, maple.firstDepositAt, maple.variationUsd, maple.currentValueUsd,
@@ -510,7 +520,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenUsd(p.tokenBSymbol, p.depositedB + p.earningsB, solPrice);
       return sum + perDay(marketUsd, poolApy);
     }, 0);
-    const rwaDailyYieldUsd = rwaPositions.reduce((sum, r) => sum + perDay(r.currentValueUsd, r.apy), 0);
+    const rwaDailyYieldUsd = rwaPositions.reduce((sum, r) => sum + (Number.isFinite(r.apy) ? perDay(r.currentValueUsd, r.apy) : 0), 0);
     const lendingDailyYieldUsd = lendingPositions.reduce(
       (sum, l) => sum + perDay(tokenUsd(l.token, l.amount, solPrice), l.apy),
       0,

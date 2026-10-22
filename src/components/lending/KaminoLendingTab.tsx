@@ -92,7 +92,7 @@ export function KaminoLendingTab() {
     load();
   }, []);
 
-  // USDC vive em "Renda Real" (Dólar Rendendo). Aqui só SOL e USDT.
+  // New USDC product cannot use the legacy mint-aggregated KTX builder.
   const LENDING_TOKENS_FILTERED = LENDING_TOKENS.filter((t) => t !== 'USDC');
   // Posição por token: única fonte é on-chain (obligation via kamino-ktx).
   const positions = onchainPositions
@@ -359,6 +359,13 @@ export function KaminoLendingTab() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      <Card className="p-5 space-y-3">
+        <h3 className="font-semibold">Kamino Lending USDC</h3>
+        <Badge variant="secondary">Ainda não habilitado</Badge>
+        <p className="text-sm text-muted-foreground">Fornecimento de USDC para rendimento variável, separado de pegar emprestado e das posições Kamino anteriores.</p>
+        <p className="text-sm text-muted-foreground">A separação das posições antigas e novas ainda precisa ser validada. Nenhum USDC será usado automaticamente.</p>
+        <Button disabled className="w-full">Fornecer USDC</Button>
+      </Card>
       {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];

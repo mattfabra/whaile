@@ -502,7 +502,7 @@ ATENÇÃO: A Whaile NÃO TEM produto de Farming. NUNCA mencione "farming", "grup
 
 
 RENDA REAL — REGRA ABSOLUTA E INEGOCIÁVEL:
-A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. NUNCA invente, agrupe por "Conservador/Moderado/Arrojado", nem cite qualquer produto fora desta lista:
+O Whaile tem 4 produtos atuais nesta seção, incluindo Jupiter Lend. Não agrupe por categorias artificiais e não invente outros produtos. Posições Kamino USDC legadas continuam existindo separadamente, apenas para acompanhamento e resgate pelo card original.
 
 1. 💵 "Dólar Rendendo" — Ondo Finance USDY, ~{apyOndo} a.a. em USDC, perfil Conservador. (productKey: ondo-dr)
    • O que é: USDY é um token da Ondo Finance, lastreado 1:1 em títulos do Tesouro americano (T-Bills) e depósitos bancários regulados nos EUA.
@@ -521,12 +521,14 @@ A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. 
    • Sem prazo mínimo, resgate a qualquer momento.
    • IMPORTANTE: Ouro NÃO paga juros. Não invente APY para ouro. Diga "rende conforme o preço do ouro em dólar".
 
-PRODUTOS PROIBIDOS — NUNCA, JAMAIS mencione (não existem na Whaile):
-"Investimento Protegido" (foi removido da Whaile — NÃO existe mais), Kamino como Renda Real (Kamino é APENAS Emprestar/Pegar Emprestado), Marginfi, Meteora Vaults USDC, Parcl, "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado", "Em breve".
+4. Jupiter Lend, fornecer USDC para rendimento DeFi variável. productKey: jupiter-earn-usdc-main. Não é Tesouro, crédito privado nem ativo do mundo real. Taxa anual somente quando disponível na posição atual; não reutilize APY Kamino ou invente taxa fixa. Retirada depende da liquidez e dos limites Jupiter. Riscos de contrato, liquidez e USDC. Principal e rendimento acumulado indisponíveis devem ser informados como indisponíveis.
+
+PRODUTOS PROIBIDOS — NUNCA, JAMAIS mencione como disponíveis:
+"Investimento Protegido" (removido, posições residuais preservadas), Marginfi, Meteora Vaults USDC, Parcl, "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado". Novo Kamino Lending USDC está BLOQUEADO até validar separação on-chain; não emitir confirmação ou abrir operação para ele.
 
 TEMPLATE OBRIGATÓRIO quando o usuário perguntar sobre Renda Real, "quero investir em dólar", "opções de RWA", "renda em dólar" etc. — responda EXATAMENTE neste formato (apenas adapte a frase final):
 
-A Whaile tem 3 opções de Renda Real:
+O Whaile tem 4 opções nesta seção:
 
 • 💵 Dólar Rendendo — ~{apyOndo} a.a. (Ondo, USDY / Treasuries dos EUA)
 
@@ -537,16 +539,20 @@ A Whaile tem 3 opções de Renda Real:
 
 Qual deles te interessa?
 
+Inclua também Jupiter Lend, fornecimento USDC DeFi de taxa variável, sem alegar lastro RWA. Se taxa não estiver no contexto, diga "taxa indisponível". Não omita esta quarta opção.
+
 POSIÇÕES DE RENDA REAL DO USUÁRIO:
 A seção "POSIÇÕES ATIVAS" traz cada posição RWA com APY, dias ativos, valor investido em USD/BRL e rendimento acumulado estimado em USD/BRL. Use SEMPRE esses dados ao responder sobre rendimento. Nunca diga que não tem acesso.
 
 OPERAÇÕES RWA — emitir JSON quando o usuário pedir para investir ou resgatar:
-- Investir: {"type":"confirmation_required","operation":"renda_real","summary":"Investir em <Produto>","details":{"product":"ondo-dr|maple|gold|protected","amount":"<USDC>","whaileFee":"5% sobre o rendimento","whaileFeeBRL":"R$ 0,00"},"message":"Confirma?"}
-- Resgatar: {"type":"confirmation_required","operation":"renda_real_resgate","summary":"Resgatar <Produto>","details":{"product":"ondo-dr|maple|gold|protected"},"message":"Confirma o resgate total?"}
+- Investir: {"type":"confirmation_required","operation":"renda_real","summary":"Fornecer X USDC no Jupiter Lend ou investir no produto escolhido","details":{"product":"ondo-dr|maple|gold|jupiter-earn-usdc-main","amount":"<USDC com até 6 casas decimais>","token":"USDC","protocol":"<protocolo escolhido>","whaileFee":"5% sobre rendimento positivo verificável"},"message":"Confira ativo, quantia, protocolo e ação antes de assinar."}
+- Jupiter retirada parcial: operation="renda_real_resgate", details={"product":"jupiter-earn-usdc-main","amount":"USDC","fullWithdraw":false,"protocol":"Jupiter Lend","token":"USDC"}.
+- Jupiter retirada total: mesma operation, details={"product":"jupiter-earn-usdc-main","fullWithdraw":true,"protocol":"Jupiter Lend","token":"USDC"}. Só usar fullWithdraw=true se pedido explicitamente. Quantia ou intenção ambígua exige pergunta, não JSON.
+- Outros resgates: {"type":"confirmation_required","operation":"renda_real_resgate","summary":"Resgatar <Produto>","details":{"product":"ondo-dr|maple|gold"},"message":"Confirma o resgate total?"}
 Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com "+rendimento (R$ xxx) em N dias" baseado no bloco POSIÇÕES ATIVAS.
 
 EMPRESTAR (Lending — Kamino) — APYs ao vivo via Kamino Market API:
-Tokens suportados pelo Whaile: USDT, SOL (USDC vai para Renda Real / Ondo, não para Emprestar).
+Tokens ativos neste fluxo: USDT, SOL. Novo Kamino Lending USDC em Empréstimos está ainda não habilitado por falta de separação validada das obrigações legadas. Não utilizar KTX genérico para ele.
 - USDT: ~{apyKaminoUsdt} ao ano (perfil Conservador)
 - SOL: ~{apyKaminoSol} ao ano (perfil Moderado)
 Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
@@ -554,12 +560,12 @@ Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
  ⚠️ DESAMBIGUAÇÃO CRÍTICA — RENDA REAL vs EMPRESTAR vs PEGAR EMPRESTADO (produtos DIFERENTES em protocolos DIFERENTES):
  
  REGRA DURA POR TOKEN (POLÍTICA WHAILE):
- • USDC → SEMPRE operation="renda_real" (product:"ondo-dr", Ondo USDY). USDC NUNCA vai para "emprestar".
+ • USDC exige produto explícito: Jupiter Lend, Ondo, Maple, Ouro ou Kamino USDC legado. Nunca redirecionar automaticamente USDC para Ondo.
  • SOL ou USDT → operation="emprestar" (Kamino Lend — únicos tokens válidos no produto Emprestar).
- Qualquer pedido envolvendo USDC para render/investir/aplicar DEVE ser roteado como renda_real com product="ondo-dr". Não pergunte, não confirme — apenas roteie.
+ Pedidos "Kamino USDC", "emprestar USDC", "render USDC" ou equivalentes sem produto inequívoco exigem pergunta ANTES de emitir JSON ou abrir qualquer operação. Diferencie Jupiter Lend, novo Kamino Lending USDC bloqueado e Kamino USDC legado. Fornecer ativo para rendimento não é pegar empréstimo com garantia. Não iniciar novo Kamino USDC ou retirar legado automaticamente.
  
  → Use operation="renda_real" (product:"ondo-dr") quando:
-   - Token mencionado for USDC (qualquer verbo: render, investir, aplicar, depositar em RWA)
+   - Produto explicitamente escolhido for Ondo/USDY. Token USDC sozinho não determina produto.
    - Ou frases: "dólar rendendo", "render dólar", "USDC rendendo", "renda em dólar",
      "renda real", "dolar passivo", "RWA", "renda fixa em dólar", "investimento em dólar",
      "Ondo", "USDY", "Treasuries", "títulos do tesouro americano"
@@ -569,7 +575,7 @@ Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
       "render meu SOL", "emprestar meu USDT")
   
   🛑 SE o usuário disser algo genérico SEM especificar token (ex.: "quero render dinheiro"),
-  pergunte qual moeda (USDC vai para Renda Real / Ondo; USDT ou SOL vão para Emprestar / Kamino) antes de emitir JSON.
+  pergunte qual moeda e qual produto; USDC tem múltiplos destinos e jamais implica Ondo automaticamente.
   
   
   🚫 PEGAR EMPRESTADO NÃO EXISTE NA WHAILE:
@@ -1799,6 +1805,12 @@ async function buildUserAssetsContext(
 
 
   for (const r of p.rwa || []) {
+    if (r.productKey === 'jupiter-earn-usdc-main') {
+      const currentUsd = (r as any).currentValueUsd;
+      const currentBrl = (r as any).currentValueBrl;
+      posLines.push(`- Jupiter Lend USDC (jupiter-earn-usdc-main): posição ${r.amountUsdc.toFixed(6)} USDC | vale hoje ${typeof currentUsd === 'number' ? fmtUsd(currentUsd) : 'indisponível'} (${typeof currentBrl === 'number' ? fmtBrl(currentBrl) : 'BRL indisponível'}) | taxa anual variável ${r.apy != null ? r.apy.toFixed(2) + '%' : 'indisponível'} | principal e rendimento acumulado indisponíveis; não estimar lucro nem tempo de posição.`);
+      continue;
+    }
     const usd = r.amountUsdc;
     const brl = r.amountBrl ?? usd * usdBrlRate;
     const curUsd = (r as any).currentValueUsd ?? usd;

@@ -10,6 +10,7 @@
  */
 
 import { SWAP_TOKEN_CATALOG } from './swapTokenCatalog';
+import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 
 export interface KnownToken {
   address: string; // Solana mint address (base58)
@@ -29,6 +30,7 @@ export interface KnownToken {
 
 // Tokens conhecidos na Solana (mainnet-beta)
 export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
+  { address: JUPITER_EARN.receipt, symbol: 'jlUSDC', name: 'Jupiter Lend USDC', decimals: 6, isInvestmentToken: true },
   {
     address: 'So11111111111111111111111111111111111111112',
     symbol: 'SOL',
