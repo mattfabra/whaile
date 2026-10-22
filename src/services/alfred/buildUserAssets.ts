@@ -127,7 +127,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     yieldBrl: Number.isFinite(r.yieldUsd) ? r.yieldUsd * brlRate : undefined,
   }));
 
-  const lendingEnriched = (lendingPositions || [])
+  const lendingEnriched = [...(lendingPositions || []), ...(earn.lendingPositions || []).filter((p: any) => p.productKey === 'kamino-lending-usdc-jlp')]
     .filter((d: any) => d.amount > 0)
     .map((d: any) => {
       const valueUsd = tokenUsd(d.token, d.amount);
@@ -136,15 +136,17 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
       const earningsAmount = d.principalKnown === false ? 0 : d.earningsAmount || 0;
       const earningsUsd = tokenUsd(d.token, earningsAmount);
       return {
+        productKey: d.productKey,
+        obligation: d.obligation,
         token: d.token,
         amount: d.amount,
         valueUsd,
         valueBrl: valueUsd * brlRate,
-        apy: SUPPLY_APY[d.token],
-        principal: d.principal || 0,
-        earningsAmount,
-        earningsUsd,
-        earningsBrl: earningsUsd * brlRate,
+        apy: d.productKey === 'kamino-lending-usdc-jlp' ? Number.isFinite(d.apy) ? d.apy : undefined : SUPPLY_APY[d.token],
+        principal: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : d.principal || 0,
+        earningsAmount: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : earningsAmount,
+        earningsUsd: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : earningsUsd,
+        earningsBrl: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : earningsUsd * brlRate,
       };
     });
 

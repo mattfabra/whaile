@@ -1,6 +1,6 @@
 import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { getAccount, getAssociatedTokenAddressSync, getMint } from '@solana/spl-token';
-import { address, createSolanaRpc, createNoopSigner, isSignerRole, isWritableRole } from '@solana/kit';
+import { address, createSolanaRpc, createNoopSigner, isSignerRole, isWritableRole } from 'solana-kit-kamino';
 import BN from 'bn.js';
 import bs58 from 'bs58';
 import { getSolanaConnection, getSolanaRpcUrl } from './rpc';
@@ -48,7 +48,8 @@ export async function readKaminoJlp(wallet: string): Promise<JlpPosition> {
   const assets = shares ? c.reserve.getTotalSupply().mul(shares.toString()).div(c.reserve.state.collateral.mintTotalSupply.toString()).floor().toFixed(0) : '0';
   let annualRate: number | null = null;
   try { const rate = c.reserve.totalSupplyAPY(c.instant) * 100; if (Number.isFinite(rate)) annualRate = rate; } catch { /* Rate unavailability is not zero. */ }
-  const depositCapacity = c.reserve.getTotalSupply().neg().add(c.reserve.state.config.depositLimit.toString()).max(0).floor().toFixed(0);
+  const capacity = c.reserve.getTotalSupply().neg().add(c.reserve.state.config.depositLimit.toString());
+  const depositCapacity = capacity.gt(0) ? capacity.floor().toFixed(0) : '0';
   const depositEnabled = c.market.state.emergencyMode === 0 && c.reserve.state.config.emergencyMode === 0 && c.reserve.state.config.status === 0 && c.market.state.permissionedOps.toString() === '0' && c.reserve.state.config.permissionedOps.toString() === '0';
   return { assets, walletAssets, annualRate, obligation: c.pda, depositCapacity, liquidity: c.reserve.getLiquidityAvailableAmount().floor().toFixed(0), depositEnabled };
 }

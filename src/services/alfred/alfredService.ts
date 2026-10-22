@@ -87,6 +87,8 @@ export interface UserAssetsSnapshot {
       yieldBrl?: number;
     }>;
     lending?: Array<{
+      productKey?: string;
+      obligation?: string;
       token: string;
       amount: number;
       valueUsd?: number;

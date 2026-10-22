@@ -25,6 +25,7 @@ export function confirmationState(status: { err: unknown; confirmationStatus?: s
 
 export function lendingIntent(product: string, token: string) {
   if (product === JUPITER_EARN.key) return 'jupiter' as const;
+  if (product === 'kamino-lending-usdc-jlp' && token.toUpperCase() === 'USDC') return 'jlp' as const;
   if (product === 'kamino-lending-usdc') return 'blocked' as const;
   if (token.toUpperCase() === 'USDC') return 'clarify' as const;
   return 'existing' as const;

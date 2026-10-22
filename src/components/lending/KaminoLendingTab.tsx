@@ -28,6 +28,7 @@ import { useKaminoLendingPositions, markLendingPositionClosed } from '@/hooks/le
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
+import { KaminoJlpCard } from './KaminoJlpCard';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -359,13 +360,7 @@ export function KaminoLendingTab() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-      <Card className="p-5 space-y-3">
-        <h3 className="font-semibold">Kamino Lending USDC</h3>
-        <Badge variant="secondary">Ainda não habilitado</Badge>
-        <p className="text-sm text-muted-foreground">Fornecimento de USDC para rendimento variável, separado de pegar emprestado e das posições Kamino anteriores.</p>
-        <p className="text-sm text-muted-foreground">A separação das posições antigas e novas ainda precisa ser validada. Nenhum USDC será usado automaticamente.</p>
-        <Button disabled className="w-full">Fornecer USDC</Button>
-      </Card>
+      <KaminoJlpCard />
       {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];

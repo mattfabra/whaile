@@ -28,6 +28,8 @@ import { resolveInvestedBrl } from "@/utils/investedBasis";
 import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 import { useLiquidityRangeAlerts } from "@/hooks/positions/useLiquidityRangeAlerts";
 import { previousMarketValue } from "@/utils/portfolioMarketChange";
+import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
+import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 
 export interface LiquidityPositionLite {
   id: string;
@@ -63,6 +65,7 @@ export interface PositionsSnapshot {
   isReady: boolean;
   isDiscoveringLiquidity: boolean;
   jupiterEarnReadUnavailable: boolean;
+  kaminoJlpReadUnavailable: boolean;
   liquidityPositions: LiquidityPositionLite[];
   stakingPositions: Array<{
     id: string;
@@ -110,6 +113,8 @@ export interface PositionsSnapshot {
   }>;
   lendingPositions: Array<{
     id: string;
+    productKey?: string;
+    obligation?: string;
     token: string;
     amount: number;
     apy: number;
@@ -153,6 +158,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
   const jupiter = useJupiterEarn();
+  const jlp = useKaminoJlp();
   const kaminoLending = useKaminoLendingPositions(address);
   const liveApy = useLiveApyRates();
 
@@ -445,7 +451,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   ]);
 
   const lendingPositions = useMemo(() => {
-    return (kaminoLending.positions || [])
+    const items: PositionsSnapshot['lendingPositions'] = (kaminoLending.positions || [])
       .filter((p) => p.amount > 0)
       .map((p) => {
         // Kamino supply APY ao vivo (Kamino market metrics API).
@@ -463,7 +469,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
           earningsAmount: Math.max(0, p.earningsAmount || 0),
         };
       });
-  }, [kaminoLending.positions, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
+    if (jlp.position && BigInt(jlp.position.assets) > 0n) items.push({ id: KAMINO_JLP.key, productKey: KAMINO_JLP.key, obligation: jlp.position.obligation, token: 'USDC', amount: Number(jlp.position.assets) / 1e6, apy: jlp.position.annualRate ?? NaN, principal: NaN, earningsAmount: NaN });
+    return items;
+  }, [kaminoLending.positions, jlp.position, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
 
   const summary = useMemo(() => {
     // Valor "de mercado" das posições de liquidez = tokens na pool + taxas
@@ -585,6 +593,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     isReady,
     isDiscoveringLiquidity: liquidity.isDiscovering,
     jupiterEarnReadUnavailable: jupiter.loading || Boolean(jupiter.readError),
+    kaminoJlpReadUnavailable: jlp.loading || Boolean(jlp.readError),
     liquidityPositions,
     stakingPositions,
     farmingPositions,

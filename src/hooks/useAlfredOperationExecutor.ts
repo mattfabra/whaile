@@ -32,6 +32,7 @@ import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { JUPITER_EARN, lendingIntent } from '@/services/solana/jupiterEarnRules';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0; // Taxas temporariamente desativadas — restaurar para 0.001 quando reativar.
@@ -1092,6 +1093,15 @@ export function useAlfredOperationExecutor() {
 
     try {
       const explicitProduct = String(data.details?.product || data.details?.productKey || '');
+      if (explicitProduct === KAMINO_JLP.key) {
+        const deposit = ['emprestar', 'lending', 'lending_deposit'].includes(data.operation);
+        const withdraw = ['emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar'].includes(data.operation);
+        if ((!deposit && !withdraw) || String(data.details?.token || '').toUpperCase() !== 'USDC') return { success: false, error: 'Kamino JLP aceita apenas emprestar ou resgatar USDC na revisão própria de Empréstimos.' };
+        const params = new URLSearchParams({ product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amount: String(data.details?.amount ?? ''), all: String(data.details?.fullWithdraw === true) });
+        navigate(`/lending?${params}`);
+        window.dispatchEvent(new CustomEvent('alfred-open-lending', { detail: { product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amountUsdc: data.details?.amount, fullWithdraw: data.details?.fullWithdraw === true } }));
+        return { success: false, error: 'Revise Kamino USDC, mercado JLP, em Empréstimos e confirme os riscos antes de assinar. Nenhuma transação foi enviada.' };
+      }
       if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: 'Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.' };
       if (explicitProduct === JUPITER_EARN.key && !['renda_real', 'renda_real_resgate', 'rwa_resgate', 'resgate_renda_real'].includes(data.operation)) return { success: false, error: 'Revise Jupiter Lend em Renda Real. Não é uma troca, envio, garantia ou operação Kamino.' };
       switch (data.operation) {
