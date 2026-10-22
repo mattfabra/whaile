@@ -105,6 +105,15 @@ describe('Jupiter Earn safety rules', () => {
     expect(mock.connection.sendRawTransaction).not.toHaveBeenCalled();
     expect(pendingEarn(wallet)).toBeNull();
   });
+  it('rejects a signer that mutates the reviewed message before broadcasting', async () => {
+    const mutate = async (tx: VersionedTransaction) => {
+      tx.message.recentBlockhash = JUPITER_EARN.asset;
+      tx.signatures[0] = new Uint8Array(64).fill(1);
+      return tx;
+    };
+    await expect(executeJupiterEarn(wallet, 'deposit', '1', mutate)).rejects.toThrow('não corresponde');
+    expect(mock.connection.sendRawTransaction).not.toHaveBeenCalled();
+  });
   it('persists the signature before a lost send response and prohibits replacements', async () => {
     mock.connection.sendRawTransaction.mockRejectedValue(new Error('response lost'));
     mock.connection.getSignatureStatuses.mockRejectedValue(new Error('RPC unavailable'));

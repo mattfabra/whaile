@@ -124,7 +124,7 @@ export default function ConfirmOperation() {
 
     const result = await execute(confirmationData, {
       onSignatureSent: (sig) => {
-        if (confirmationData.details?.product === 'jupiter-earn-usdc-main') return;
+        if ((confirmationData.details?.product || confirmationData.details?.productKey) === 'jupiter-earn-usdc-main') return;
         stopWatch = watchSignature(sig, (res) => {
           if (res.confirmed) void finish(sig);
         }, { intervalMs: 500, timeoutMs: 60_000 });

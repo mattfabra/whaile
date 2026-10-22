@@ -841,6 +841,7 @@ export function useAlfredOperationExecutor() {
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
     const intent = lendingIntent(String(d.product || d.productKey || ''), token);
+    if (intent === 'jupiter') return { success: false, error: 'Jupiter Lend deve usar sua revisão própria em Renda Real, nunca uma transação Kamino.' };
     if (intent === 'blocked') return { success: false, error: 'Kamino Lending USDC ainda não está habilitado: falta validar a separação das posições antigas.' };
     if (intent === 'clarify') return { success: false, error: 'Qual produto de USDC você deseja? Jupiter Lend, Kamino USDC legado ou novo Kamino Lending USDC (ainda não habilitado)?' };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
@@ -880,7 +881,7 @@ export function useAlfredOperationExecutor() {
     const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
-    if (token === 'USDC') return { success: false, error: 'Identifique a posição USDC. O novo Kamino Lending USDC ainda não está habilitado; posições legadas devem ser resgatadas no card original.' };
+    if (token === 'USDC' && String(d.product || d.productKey || '') !== 'kamino-usdc-legacy') return { success: false, error: 'Identifique a posição USDC. O novo Kamino Lending USDC ainda não está habilitado; confirme explicitamente Kamino USDC legado para resgatar a posição original.' };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
       return { success: false, error: `Token ${token} ainda não suportado. Use USDC, USDT ou SOL.` };
     }
