@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -9,8 +9,10 @@ import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 import { emitOperationReceipt } from '@/utils/operationReceipt';
 
 const finalizing = new Set<string>();
-export function useKaminoJlp() {
+export function useKaminoJlp({ receipt = true }: { receipt?: boolean } = {}) {
   const { address, refreshBalance } = useUnifiedWallet();
+  const currentWallet = useRef(address);
+  currentWallet.current = address;
   const { signVersionedTx, wallets, walletsReady } = useSolanaSign();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -37,10 +39,10 @@ export function useKaminoJlp() {
       window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { source: KAMINO_JLP.key } }));
       if (result.state !== 'confirmed') throw new Error(result.state === 'failed' ? 'Transação falhou na rede. Posição conferida novamente.' : 'Transação expirou sem confirmação. Posição conferida novamente.');
       // One receipt owner: the hook handles manual, chat handoff and later reconciliation alike.
-      emitOperationReceipt({ kind: result.pending.action === 'deposit' ? 'emprestar' : 'resgatar', detail: 'Kamino USDC, mercado JLP', txSignature: result.pending.signature });
+      if (receipt) emitOperationReceipt({ kind: result.pending.action === 'deposit' ? 'emprestar' : 'resgatar', detail: 'Kamino USDC, mercado JLP', txSignature: result.pending.signature });
       return true;
     } finally { finalizing.delete(result.pending.signature); }
-  }, [refresh, refreshBalance]);
+  }, [receipt, refresh, refreshBalance]);
   useEffect(() => {
     const sync = () => setPending(address ? pendingJlp(address) : null);
     sync(); setError(null); window.addEventListener('kamino-jlp-pending', sync); window.addEventListener('storage', sync);
@@ -54,9 +56,9 @@ export function useKaminoJlp() {
   const execute = useCallback(async (action: JlpAction, amount: string) => {
     if (!address || !walletsReady || !wallets.some(w => w.address === address)) return { success: false, error: 'Conecte a carteira desta posição.' };
     const wallet = address; setBusy(true); setError(null);
-    try { const result = await executeKaminoJlp(wallet, action, amount, tx => signVersionedTx(tx, wallet)); const success = await settle(result, wallet); return { success, pending: !success, txSignature: result.pending?.signature }; }
+    try { const result = await executeKaminoJlp(wallet, action, amount, tx => { if (currentWallet.current !== wallet) throw new Error('Carteira mudou. Revise novamente antes de assinar.'); return signVersionedTx(tx, wallet); }); const success = await settle(result, wallet); return { success, pending: !success, txSignature: result.pending?.signature }; }
     catch (e) { const message = e instanceof Error ? e.message : 'Falha na operação Kamino JLP.'; setError(message); return { success: false, pending: Boolean(pendingJlp(wallet)), error: message }; }
     finally { setPending(pendingJlp(wallet)); setBusy(false); }
   }, [address, walletsReady, wallets, signVersionedTx, settle]);
-  return { position: query.data, loading: query.isLoading, readError: query.error, stale: query.isError, busy, pending, error, refresh, reconcile, execute };
+  return { address, position: query.data, loading: query.isLoading, readError: query.error, stale: query.isError, busy, pending, error, refresh, reconcile, execute };
 }

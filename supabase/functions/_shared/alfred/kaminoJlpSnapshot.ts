@@ -1,3 +1,4 @@
+// @ts-ignore Deno resolves npm specifiers; Vite tests use the configured alias.
 import { PublicKey } from 'npm:@solana/web3.js@1.98.4';
 
 export const JLP_IDENTITY = { key: 'kamino-lending-usdc-jlp', market: 'DxXdAyU3kCjnyggvHmY5nAwg5cRbbmdyX3npfDMjjMek', reserve: 'Ga4rZytCpq1unD4DbEJ5bkHeUz9g3oh9AAFEi6vSauXp', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', program: 'KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD', tag: 2, id: 201 };
@@ -8,13 +9,12 @@ const bytes = (base64: string) => Uint8Array.from(atob(base64), c => c.charCodeA
 
 // Same official klend layout used by the existing on-chain reader, but ONLY this full PDA.
 export function jlpAssetsFromAccounts(obligation: Uint8Array | null, reserve: Uint8Array, wallet: string): bigint {
-  if (reserve.length < 2600 || pubkey(reserve, 32) !== JLP_IDENTITY.market || pubkey(reserve, 128) !== JLP_IDENTITY.mint || u64(reserve, 272) !== 6n) throw new Error('Invalid JLP reserve');
+  if (reserve.length !== 8624 || ![43,242,204,202,26,247,59,127].every((v, i) => reserve[i] === v) || pubkey(reserve, 32) !== JLP_IDENTITY.market || pubkey(reserve, 128) !== JLP_IDENTITY.mint || u64(reserve, 272) !== 6n) throw new Error('Invalid JLP reserve');
   if (!obligation) return 0n;
-  if (obligation.length !== 3344 || u64(obligation, 8) !== 2n || pubkey(obligation, 32) !== JLP_IDENTITY.market || pubkey(obligation, 64) !== wallet) throw new Error('Invalid JLP obligation');
+  if (obligation.length !== 3344 || ![168,206,141,106,88,76,172,167].every((v, i) => obligation[i] === v) || u64(obligation, 8) !== 2n || pubkey(obligation, 32) !== JLP_IDENTITY.market || pubkey(obligation, 64) !== wallet) throw new Error('Invalid JLP obligation');
   let shares = 0n;
   for (let i = 0; i < 8; i++) { const o = 96 + i * 136; const amount = u64(obligation, o + 32); if (amount && pubkey(obligation, o) !== JLP_IDENTITY.reserve) throw new Error('Unexpected deposit'); shares += amount; }
-  // Borrow slots begin after the eight deposit slots and aggregate-value fields.
-  // A supply-only obligation must have no debt; hasDebt is verified by official client on execution.
+  if (obligation[2287] !== 0 || Array.from({ length: 5 }, (_, i) => sf(obligation, 1296 + 200 * i)).some(v => v !== 0n)) throw new Error('Unexpected debt');
   const supply = u64(reserve, 2592);
   if (shares > 0n && supply === 0n) throw new Error('Invalid collateral supply');
   const totalSf = (u64(reserve, 224) << 60n) + sf(reserve, 232) - sf(reserve, 344) - sf(reserve, 360) - sf(reserve, 376);
@@ -23,7 +23,7 @@ export function jlpAssetsFromAccounts(obligation: Uint8Array | null, reserve: Ui
 }
 
 export async function kaminoJlpSnapshot(wallet: string, usdBrl: number, usdcPrice: number) {
-  const helius = Deno.env.get('HELIUS_API_KEY');
+  const helius = (globalThis as unknown as { Deno?: { env: { get(key: string): string | undefined } } }).Deno?.env.get('HELIUS_API_KEY');
   if (!helius) return { unavailable: true };
   try {
     const id = JLP_IDENTITY;

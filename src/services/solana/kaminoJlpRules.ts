@@ -7,8 +7,8 @@ export const KAMINO_JLP = {
   tag: 2, id: 201, decimals: 6,
 } as const;
 
-export function validateJlpPosition(state: { owner: string; lendingMarket: string; tag: string; deposits: Array<{ depositReserve: string; depositedAmount: { toString(): string } }>; borrows: Array<{ borrowedAmountSf: { toString(): string } }> }, wallet: string) {
+export function validateJlpPosition(state: { owner: string; lendingMarket: string; tag: string; hasDebt?: number; deposits: Array<{ depositReserve: string; depositedAmount: { toString(): string } }>; borrows: Array<{ borrowedAmountSf: { toString(): string } }> }, wallet: string) {
   if (state.owner !== wallet || state.lendingMarket !== KAMINO_JLP.market || state.tag !== '2' ||
     state.deposits.some(p => p.depositedAmount.toString() !== '0' && p.depositReserve !== KAMINO_JLP.reserve) ||
-    state.borrows.some(p => p.borrowedAmountSf.toString() !== '0')) throw new Error('Identidade da posição Kamino JLP inválida. Operação bloqueada.');
+    Boolean(state.hasDebt) || state.borrows.some(p => p.borrowedAmountSf.toString() !== '0')) throw new Error('Identidade da posição Kamino JLP inválida. Operação bloqueada.');
 }
