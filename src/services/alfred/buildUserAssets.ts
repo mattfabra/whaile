@@ -173,6 +173,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
       ? tokens.filter(t => t.mint !== JUPITER_EARN.receipt).map((t) => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
       : [],
     positions: {
+      jupiterEarnReadUnavailable: Boolean(earn.jupiterEarnReadUnavailable),
       staking: stakingEnriched,
       farming: farmingEnriched,
       liquidity: liquidityEnriched,

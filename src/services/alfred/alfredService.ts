@@ -110,6 +110,7 @@ export interface UserAssetsSnapshot {
       healthFactor?: number | null;
       liquidationRisk?: "none" | "safe" | "warn" | "danger";
     };
+    jupiterEarnReadUnavailable?: boolean;
   };
   portfolioTotals?: {
     walletUsd?: number;

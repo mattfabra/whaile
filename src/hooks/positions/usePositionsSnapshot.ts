@@ -62,6 +62,7 @@ export interface PositionsSnapshot {
   solPrice: number | null;
   isReady: boolean;
   isDiscoveringLiquidity: boolean;
+  jupiterEarnReadUnavailable: boolean;
   liquidityPositions: LiquidityPositionLite[];
   stakingPositions: Array<{
     id: string;
@@ -583,6 +584,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     solPrice,
     isReady,
     isDiscoveringLiquidity: liquidity.isDiscovering,
+    jupiterEarnReadUnavailable: jupiter.loading || Boolean(jupiter.readError),
     liquidityPositions,
     stakingPositions,
     farmingPositions,

@@ -1825,6 +1825,7 @@ async function buildUserAssetsContext(
       `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | vale hoje $${curUsd.toFixed(4)} (R$ ${curBrl.toFixed(4)}) | APY ${apy} | ${days} dias ativo desde ${since} | variação real on-chain ${sign}$${Math.abs(yUsd).toFixed(4)} (${sign}R$ ${Math.abs(yBrl).toFixed(4)})`
     );
   }
+  if ((p as any).jupiterEarnReadUnavailable) posLines.push('Jupiter Lend: leitura indisponível ou em atualização. Não afirmar que a posição é zero ou inexistente. Totais podem estar incompletos; solicitar atualização antes de confirmar valores.');
   for (const d of p.lending || []) {
     if (d.amount > 0) {
       const principal = (d as any).principal ?? 0;
