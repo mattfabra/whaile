@@ -336,6 +336,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     maple.refresh();
     protectedInv.refresh();
     gold.refresh();
+    void jupiter.refresh();
   };
 
   return (

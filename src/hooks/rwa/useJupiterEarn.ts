@@ -40,8 +40,8 @@ export function useJupiterEarn() {
             user_id: auth.user.id, tx_hash: result.pending.signature, transaction_type: deposit ? 'deposit' : 'withdraw', status: 'confirmed',
             from_asset: deposit ? 'USDC' : 'jlUSDC', to_asset: deposit ? 'jlUSDC' : 'USDC',
             from_amount: deposit ? Number(result.pending.amount) / 1e6 : null,
-            to_amount: deposit ? null : Number(result.pending.amount) / 1e6,
-            metadata: { productKey: JUPITER_EARN.key, protocol: 'Jupiter Lend', market: 'main', wallet_address: wallet, assetMint: JUPITER_EARN.asset, receiptMint: JUPITER_EARN.receipt, action: result.pending.action },
+            to_amount: null,
+            metadata: { productKey: JUPITER_EARN.key, protocol: 'Jupiter Lend', market: 'main', wallet_address: wallet, assetMint: JUPITER_EARN.asset, receiptMint: JUPITER_EARN.receipt, action: result.pending.action, requestedUsdc: Number(result.pending.amount) / 1e6, actualOutputAvailable: false },
           });
           if (writeError) throw new Error('Transação confirmada. Falta registrar o histórico; não repita a operação.');
         }

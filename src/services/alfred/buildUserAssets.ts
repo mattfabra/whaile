@@ -122,7 +122,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     currentValueBrl: r.currentValueUsd * brlRate,
     apy: Number.isFinite(r.apy) ? r.apy : undefined,
     firstDepositAt: r.firstDepositAt,
-    daysActive: r.daysActive,
+    daysActive: r.productKey === JUPITER_EARN.key ? undefined : r.daysActive,
     yieldUsd: Number.isFinite(r.yieldUsd) ? r.yieldUsd : undefined,
     yieldBrl: Number.isFinite(r.yieldUsd) ? r.yieldUsd * brlRate : undefined,
   }));

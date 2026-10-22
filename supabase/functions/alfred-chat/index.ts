@@ -566,9 +566,8 @@ Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
  
  → Use operation="renda_real" (product:"ondo-dr") quando:
    - Produto explicitamente escolhido for Ondo/USDY. Token USDC sozinho não determina produto.
-   - Ou frases: "dólar rendendo", "render dólar", "USDC rendendo", "renda em dólar",
-     "renda real", "dolar passivo", "RWA", "renda fixa em dólar", "investimento em dólar",
-     "Ondo", "USDY", "Treasuries", "títulos do tesouro americano"
+   - Nome inequívoco do produto: "Dólar Rendendo", "Ondo", "USDY" ou "títulos do tesouro americano".
+   - "render dólar", "USDC rendendo", "renda em dólar", "renda real", "RWA" e "investimento em dólar" sem produto explícito exigem esclarecimento, não escolher Ondo automaticamente.
  
   → Use operation="emprestar" APENAS quando:
     - Token mencionado for SOL ou USDT (ex.: "emprestar SOL", "depositar USDT no Kamino",
