@@ -921,7 +921,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending-resgate' } }));
     return { success: true, txSignature: result.txSignature, outputSymbol: `${token} (Kamino)` };
-  }, [address, signVersionedTx]);
+  }, [address, signVersionedTx, jupiterProduct]);
 
   // PEGAR EMPRESTADO (Borrow) — abre wizard com risco obrigatório
   // Por segurança, Whaile NÃO executa borrow direto. Abre o wizard pré-preenchido

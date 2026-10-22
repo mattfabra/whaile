@@ -28,7 +28,6 @@ import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
-import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
@@ -139,7 +138,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const maple = useMapleSyrup();
   const protectedInv = useProtectedRwa();
   const gold = usePaxgGold();
-  const jupiter = useJupiterEarn();
   const { getPriceBySymbol } = useCryptoPrices();
   const valuesReady =
     solPrice !== null &&
@@ -334,7 +332,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     maple.refresh();
     protectedInv.refresh();
     gold.refresh();
-    void jupiter.refresh();
   };
 
   return (

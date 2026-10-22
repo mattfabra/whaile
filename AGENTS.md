@@ -19,3 +19,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Vite must enable WebAssembly and top-level-await plugins and exclude Orca core from dependency prebundling because the official Kamino SDK imports Orca's browser WASM bindings; keep the existing browser target and financial execution unchanged.
 - Isolated USDC lending products share LendingSupplyCard to match existing lending rows and actions; opening review never signs, and failed reads or paused deposits must block signing rather than silently disabling entry.
 - Jupiter Lend is presented in Lending while its product key, on-chain readers, pending keys and historical confirmation aliases remain unchanged to preserve existing positions and links.
+- Vite build scripts reserve an explicit Node heap budget for the official SDK dependency graph to avoid the default heap limit aborting compilation.
