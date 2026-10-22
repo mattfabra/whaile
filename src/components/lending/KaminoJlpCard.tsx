@@ -13,7 +13,7 @@ import { getLogoForSymbol } from '@/config/tokenLogos';
 import { Loader2, RefreshCw } from 'lucide-react';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
-export function KaminoJlpCard() {
+export function KaminoJlpCard({ request, onConfirmed, disabled = false }: { request?: { action: JlpAction; amount: string }; onConfirmed?: (signature: string) => Promise<void>; disabled?: boolean } = {}) {
   const product = useKaminoJlp();
   const { rate } = useUsdBrlRate();
   const { getPriceBySymbol } = useCryptoPrices();
@@ -26,17 +26,18 @@ export function KaminoJlpCard() {
   const money = balance !== null && price && rate ? (balance * price * rate).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Indisponível';
   const open = (next: JlpAction, value = '') => { setAction(next); setAmount(value); setAcknowledged(false); setFormError(null); };
   useEffect(() => {
+    if (request) { open(request.action, request.amount); return; }
     const handler = (event: Event) => { const d = (event as CustomEvent).detail; if (d?.product !== KAMINO_JLP.key) return; open(d.action === 'withdraw' ? d.fullWithdraw ? 'redeem' : 'withdraw' : 'deposit', String(d.amountUsdc ?? '')); };
     window.addEventListener('alfred-open-lending', handler);
     const params = new URLSearchParams(window.location.search);
     if (params.get('product') === KAMINO_JLP.key) open(params.get('action') === 'withdraw' ? params.get('all') === 'true' ? 'redeem' : 'withdraw' : 'deposit', params.get('amount') ?? '');
     return () => window.removeEventListener('alfred-open-lending', handler);
-  }, []);
-  const unavailable = product.loading || product.stale || !product.position;
+  }, [request?.action, request?.amount]);
+  const unavailable = disabled || product.loading || product.stale || !product.position;
   const confirm = async () => {
     if (!action || !acknowledged || unavailable) return;
     try { if (action !== 'redeem') usdcUnits(amount); } catch (e) { setFormError((e as Error).message); return; }
-    setFormError(null); const result = await product.execute(action, amount); if (result.success) setAction(null);
+    setFormError(null); const result = await product.execute(action, amount); if (result.success && result.txSignature) { setAction(null); try { await onConfirmed?.(result.txSignature); } catch { setFormError('Transação confirmada. Aviso pelo WhatsApp pendente; não repita.'); } }
   };
   return <>
     <Card className="p-5 space-y-3">
