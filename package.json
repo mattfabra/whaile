@@ -114,6 +114,7 @@
     "react-resizable-panels": "^2.1.3",
     "react-router-dom": "^6.26.2",
     "recharts": "2.15.0",
+    "solana-kit-kamino": "npm:@solana/kit@2.3.0",
     "sonner": "^1.5.0",
     "streamdown": "^2.6.0",
     "tailwind-merge": "^2.5.2",
