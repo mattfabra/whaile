@@ -1091,6 +1091,9 @@ export function useAlfredOperationExecutor() {
     };
 
     try {
+      const explicitProduct = String(data.details?.product || data.details?.productKey || '');
+      if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: 'Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.' };
+      if (explicitProduct === JUPITER_EARN.key && !['renda_real', 'renda_real_resgate', 'rwa_resgate', 'resgate_renda_real'].includes(data.operation)) return { success: false, error: 'Revise Jupiter Lend em Renda Real. Não é uma troca, envio, garantia ou operação Kamino.' };
       switch (data.operation) {
         case 'swap': return await executeSwap(data, wrappedCb);
         case 'staking': return await executeStaking(data, wrappedCb);

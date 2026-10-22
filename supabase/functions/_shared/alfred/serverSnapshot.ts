@@ -472,6 +472,12 @@ async function lastActivityAt(admin: any, wallet: string): Promise<number> {
     latest("farming_deposits", "created_at"),
     latest("borrow_positions", "created_at"),
   ]);
+  try {
+    const { data } = await admin.from('transactions').select('created_at')
+      .contains('metadata', { wallet_address: wallet, productKey: 'jupiter-earn-usdc-main' })
+      .eq('status', 'confirmed').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (data?.created_at) stamps.push(new Date(data.created_at).getTime());
+  } catch { /* Legacy activity checks remain unchanged. */ }
   return Math.max(0, ...stamps.filter((n) => Number.isFinite(n)));
 }
 

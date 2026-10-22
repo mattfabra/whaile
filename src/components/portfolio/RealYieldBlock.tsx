@@ -68,14 +68,14 @@ export const RealYieldBlock: React.FC = () => {
                   {fmt(r.balance, 6)} {r.asset} • {Number.isFinite(r.apy) ? `${r.apy}% a.a.` : 'Taxa indisponível'}
                 </p>
                 <p
-                  className={`text-[11px] mt-0.5 ${positive ? "text-success" : "text-destructive"}`}
+                  className={`text-[11px] mt-0.5 ${!Number.isFinite(r.yieldUsd) ? "text-muted-foreground" : positive ? "text-success" : "text-destructive"}`}
                 >
                   Variação: {Number.isFinite(r.yieldUsd) ? fmtSigned(r.yieldUsd) : 'Indisponível'}
                 </p>
               </div>
               <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(r.currentValueUsd)}</p>
-                <p className={`text-xs ${positive ? "text-success" : "text-destructive"}`}>
+                <p className={`text-xs ${!Number.isFinite(r.yieldUsd) ? "text-muted-foreground" : positive ? "text-success" : "text-destructive"}`}>
                   {Number.isFinite(r.yieldUsd) ? fmtSigned(r.yieldUsd) : 'Indisponível'}
                 </p>
               </div>
