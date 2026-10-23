@@ -37,7 +37,7 @@ const PAGES: PageDef[] = [
     match: /^\/lending/,
     name: "Emprestar",
     description:
-      "Emprestar via Kamino Lend (USDT, SOL e USDC no mercado JLP) ou Jupiter Lend (USDC), com posições separadas e revisão antes da assinatura.",
+      "Emprestar via Kamino Lend (USDT e SOL) ou Jupiter Lend (USDC), com posições separadas e revisão antes da assinatura. Kamino JLP não é oferecido nesta aba.",
   },
   {
     match: /^\/comprar-tokens/,
