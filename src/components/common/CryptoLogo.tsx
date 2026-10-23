@@ -33,7 +33,8 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
     const up = (symbol || "").toUpperCase();
     const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
     const mintLogo = mint ? resolveToken(mint).logoURI : undefined;
-    const list = [xstockLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
+    const ondoLogo = up === 'ONDO' ? getLogoForSymbol('ONDO') : undefined;
+    const list = [xstockLogo, ondoLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );
     return Array.from(new Set(list)).filter((u) => imageCache[u] !== false);
@@ -103,7 +104,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
           key={image}
           src={image}
           alt={symbol}
-          className={`${sizeClasses} rounded-full object-contain`}
+          className={`${sizeClasses} rounded-full object-contain ${symbol.toUpperCase() === 'ONDO' ? 'dark:invert' : ''}`}
           style={{ opacity: loading ? 0 : 1 }}
           onLoad={handleLoad}
           onError={handleError}
