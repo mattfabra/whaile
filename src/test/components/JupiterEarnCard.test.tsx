@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 const mock = vi.hoisted(() => ({
-  execute: vi.fn(), refresh: vi.fn(), reconcile: vi.fn(),
+  execute: vi.fn(), refresh: vi.fn(), reconcile: vi.fn(), address: 'fixture-wallet',
   position: { shares: '2000000', assets: '2400000', walletAssets: '5000000', annualRate: 5.2 },
 }));
 vi.mock('@/hooks/rwa/useJupiterEarn', () => ({ useJupiterEarn: () => ({ ...mock, loading: false, stale: false, busy: false, pending: null, error: null, readError: null }) }));
@@ -15,31 +15,32 @@ beforeEach(() => { vi.clearAllMocks(); mock.execute.mockResolvedValue({ success:
 describe('Jupiter manual and chat review flow', () => {
   it('never executes a deposit merely by opening the review and passes exact user amount after confirmation', async () => {
     render(<JupiterEarnCard />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fornecer USDC' }));
-    fireEvent.change(screen.getByLabelText('Quantia em USDC'), { target: { value: '1,000001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '1,000001' } });
     expect(mock.execute).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e assinar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('deposit', '1,000001'));
   });
   it('requires manual confirmation when a Jupiter chat event prepares partial withdrawal', async () => {
     render(<JupiterEarnCard />);
     act(() => window.dispatchEvent(new CustomEvent('alfred-open-rwa', { detail: { product: 'jupiter-earn-usdc-main', action: 'withdraw', amountUsdc: '0.5', fullWithdraw: false } })));
     expect(mock.execute).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e assinar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar resgate' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('withdraw', '0.5'));
   });
   it('full withdrawal remains explicit and does not occur on the first click', async () => {
     render(<JupiterEarnCard />);
-    fireEvent.click(screen.getByRole('button', { name: 'Retirar tudo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resgatar', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resgatar tudo' }));
     expect(mock.execute).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e assinar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar resgate' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('redeem', ''));
   });
   it('rejects invalid precision before any operation', async () => {
     render(<JupiterEarnCard />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fornecer USDC' }));
-    fireEvent.change(screen.getByLabelText('Quantia em USDC'), { target: { value: '0.0000001' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e assinar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '0.0000001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     expect(mock.execute).not.toHaveBeenCalled();
   });
 });

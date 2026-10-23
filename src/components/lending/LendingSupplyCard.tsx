@@ -38,7 +38,7 @@ export function LendingSupplyCard({ title, description, annualRate, balance, mon
       </div>
       <p className="text-sm text-muted-foreground">{description}</p>
       <dl className="text-sm divide-y divide-border/60">
-        <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Perfil</dt><dd className="font-medium">DeFi</dd></div>
+        <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Perfil</dt><dd className="font-medium">Rendimento variável</dd></div>
         <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Rendimento estimado</dt><dd className="font-medium">{annualRate != null && Number.isFinite(annualRate) ? `~${annualRate.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.` : loading ? 'Consultando...' : 'Indisponível'}</dd></div>
         <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Frequência</dt><dd className="font-medium">Diária</dd></div>
         <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Moeda</dt><dd className="font-medium">Dólar (USDC)</dd></div>

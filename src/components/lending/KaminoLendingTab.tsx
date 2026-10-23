@@ -28,7 +28,6 @@ import { useKaminoLendingPositions, markLendingPositionClosed } from '@/hooks/le
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
-import { KaminoJlpCard } from './KaminoJlpCard';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 
 
@@ -361,7 +360,6 @@ export function KaminoLendingTab() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-      <KaminoJlpCard />
       <JupiterEarnCard />
       {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
