@@ -68,6 +68,7 @@
         "@streamdown/math": "^1.0.2",
         "@streamdown/mermaid": "^1.0.2",
         "@supabase/supabase-js": "^2.52.0",
+        "@swc/core": "^1.12.14",
         "@tanstack/react-query": "^5.56.2",
         "@testing-library/dom": "^10.4.1",
         "@testing-library/jest-dom": "^6.9.1",

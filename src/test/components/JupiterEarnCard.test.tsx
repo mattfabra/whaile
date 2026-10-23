@@ -30,7 +30,7 @@ describe('Jupiter manual and chat review flow', () => {
   });
   it('full withdrawal remains explicit and does not occur on the first click', async () => {
     render(<JupiterEarnCard />);
-    fireEvent.click(screen.getByRole('button', { name: 'Resgatar', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Resgatar$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Resgatar tudo' }));
     expect(mock.execute).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar resgate' }));
