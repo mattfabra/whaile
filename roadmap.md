@@ -1,5 +1,11 @@
 # Roadmap
 
+- [ ] Remover card e chamadas Kamino JLP da aba Empréstimos, preservando operações e posições existentes
+- [ ] Padronizar Jupiter Lend com cartões e modal de Empréstimos, botão Emprestar agora e descrição simples
+- [ ] Corrigir logo oficial ONDO nos seletores sem alterar ONDO/USDY
+- [ ] Diagnosticar e corrigir apresentação de cotação AAVE/LINK sem inventar rotas
+- [ ] Resolver falha atual da compilação e verificar mudanças sem movimentar fundos
+
 - [x] Conferir Kamino USDC JLP: leitura pública on-chain confirma depósitos habilitados; entrada da revisão liberada sem remover bloqueios de assinatura por falha de consulta. Jupiter em Empréstimos, ambos no padrão existente; 49 testes aprovados e cartões conferidos no computador/celular
 - [x] Ampliar orçamento de memória da compilação para o SDK Kamino; log posterior informa build OK
 
