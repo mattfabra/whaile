@@ -104,7 +104,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
           key={image}
           src={image}
           alt={symbol}
-          className={`${sizeClasses} rounded-full object-contain`}
+          className={`${sizeClasses} rounded-full object-contain ${symbol.toUpperCase() === 'ONDO' ? 'dark:invert' : ''}`}
           style={{ opacity: loading ? 0 : 1 }}
           onLoad={handleLoad}
           onError={handleError}
