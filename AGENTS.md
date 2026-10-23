@@ -20,3 +20,6 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Isolated USDC lending products share LendingSupplyCard to match existing lending rows and actions; opening review never signs, and failed reads or paused deposits must block signing rather than silently disabling entry.
 - Jupiter Lend is presented in Lending while its product key, on-chain readers, pending keys and historical confirmation aliases remain unchanged to preserve existing positions and links.
 - Vite build scripts reserve an explicit Node heap budget for the official SDK dependency graph to avoid the default heap limit aborting compilation.
+- Keep Kamino JLP unmounted in the Lending tab while retaining its dedicated position and confirmation flows; removal of an offer must not strand existing funds.
+- Pin the SWC core used by the top-level-await plugin to its supported baseline; newer AST shapes can fail chunk printing without changing browser compatibility.
+- ONDO selectors prioritize the locally registered official logo asset; USDY branding and financial flows remain independent.

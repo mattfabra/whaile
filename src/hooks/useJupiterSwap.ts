@@ -68,7 +68,11 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       if (latestRequestRef.current === requestId) {
         console.error('[Jupiter] Quote fetch error:', err);
         const msg = err?.message || '';
-        if (msg.includes('demorou') || msg.includes('AbortError') || msg.includes('timed out')) {
+        if (/TOKEN_NOT_TRADABLE|not tradable|not supported/i.test(msg)) {
+          setQuoteError('Esta moeda está sem troca disponível na Jupiter. Escolha outra moeda.');
+        } else if (/COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND|no route/i.test(msg)) {
+          setQuoteError('Não há troca disponível para este par e valor no momento.');
+        } else if (msg.includes('demorou') || msg.includes('AbortError') || msg.includes('timed out')) {
           setQuoteError('Cotação demorou demais. Tente novamente.');
         } else if (msg.includes('Token não encontrado')) {
           setQuoteError(msg);

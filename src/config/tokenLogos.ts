@@ -1,3 +1,5 @@
+import ondoAsset from '@/assets/ondo-official.asset.json';
+
 /**
  * Fallback logos e cores de marca para tokens (cripto + ações tokenizadas).
  *
@@ -19,7 +21,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   BNB: "https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png",
   XRP: "https://assets.coingecko.com/coins/images/44/small/xrp-symbol-white-128.png",
   WXRP: "https://assets.coingecko.com/coins/images/44/small/xrp-symbol-white-128.png",
-  ONDO: "https://assets.coingecko.com/coins/images/28876/small/ondo.png",
+  ONDO: ondoAsset.url,
   ADA: "https://assets.coingecko.com/coins/images/975/small/cardano.png",
   DOGE: "https://assets.coingecko.com/coins/images/5/small/dogecoin.png",
   DOT: "https://assets.coingecko.com/coins/images/12171/small/polkadot.png",
