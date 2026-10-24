@@ -250,7 +250,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               : "Fale com o Whaile..."
           }
           rows={1}
-          className="min-h-[48px] min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+          className={cn("min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[48px] md:py-2.5 md:text-sm", isFloating ? "min-h-[48px] py-2.5" : "min-h-14 py-3.5")}
           disabled={isLoading || privyLoading}
         />
         <Button size="icon" className="mb-1 mr-1 h-8 w-8 shrink-0 rounded-full" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
@@ -331,15 +331,18 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               layoutId={layoutId}
               onClick={() => setIsExpanded(true)}
               transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
-              className="w-full cursor-text rounded-2xl border border-input bg-muted/50 pl-4 pr-2 h-12 flex items-center gap-2 hover:border-primary/40 transition-colors"
+              className="home-inline-chat-input w-full cursor-text rounded-2xl border border-input bg-muted/50 pl-3 pr-2 h-14 md:h-12 flex items-center gap-3 hover:border-primary/40 transition-colors"
             >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                <WhaileAvatar size={40} busy={isLoading} activityKey={inputValue} />
+              </span>
               <motion.span
                 layoutId={`${layoutId}-placeholder`}
-                className="flex-1 text-sm text-muted-foreground truncate"
+                className="min-w-0 flex-1 text-base md:text-sm text-muted-foreground truncate"
               >
                 Fale com o Whaile...
               </motion.span>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUp className="h-4 w-4" /></span>
+              <span className="flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUp className="h-5 w-5 md:h-4 md:w-4" /></span>
             </motion.div>
           </BorderBeam>
 
@@ -360,7 +363,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             <motion.div
               layoutId={layoutId}
               transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className="flex max-h-[calc(100dvh-3.5rem)] flex-col overflow-hidden rounded-xl border border-primary/20 bg-card p-3 shadow-lg"
+              className="home-chat-expanded flex max-h-[calc(100dvh-3.5rem)] flex-col overflow-hidden rounded-xl border border-primary/20 bg-card p-3 shadow-lg"
             >
               {body}
             </motion.div>

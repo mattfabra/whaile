@@ -23,3 +23,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Keep Kamino JLP unmounted in the Lending tab while retaining its dedicated position and confirmation flows; removal of an offer must not strand existing funds.
 - Pin the SWC core used by the top-level-await plugin to its supported baseline; newer AST shapes can fail chunk printing without changing browser compatibility.
 - ONDO selectors prioritize the locally registered official logo asset; USDY branding and financial flows remain independent.
+- Mobile Home sizing uses scoped layout classes and standalone CSS metrics, never viewport zoom or transformed route wrappers; this keeps fixed chat, safe areas and financial flows stable.

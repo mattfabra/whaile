@@ -138,10 +138,10 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
+    <div className="home-page min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <Header />
 
-      <main className="px-4 py-4 lg:px-6 lg:py-6">
+      <main className="home-content px-4 py-4 lg:px-6 lg:py-6">
         {!isLoaded && (
           <div className="flex justify-center items-center min-h-[50vh]">
             <div className="animate-pulse text-center">
@@ -150,9 +150,9 @@ const Index = () => {
           </div>
         )}
         <div className="mx-auto max-w-md lg:max-w-7xl">
-          <HomeGreeting />
+          <div className="home-greeting"><HomeGreeting /></div>
           <div className="lg:grid lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.35fr)] lg:items-start lg:gap-6">
-            <div className="mb-4 lg:mb-0">
+            <div className="mb-6 lg:mb-0">
               <HomeActionGrid />
             </div>
             <div className="min-w-0">
@@ -162,7 +162,7 @@ const Index = () => {
         </div>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none">
+      <div className="home-chat-dock fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none">
         <div className="mx-auto w-full max-w-md pointer-events-auto lg:max-w-2xl">
           <HomeAlfredChat />
         </div>

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Ajustar proporções mobile e standalone, cards de ação, chat de 56px e áreas seguras; validar apresentação e testes sem alterar operações
+
 - [x] Remover card, montagem e referência de oferta Kamino JLP da aba Empréstimos, preservando confirmação e posições existentes fora dela
 - [x] Padronizar Jupiter Lend com cartões e modal de Empréstimos, botão Emprestar agora e descrição simples; revisão e execução verificadas por testes locais
 - [x] Registrar logo oficial ONDO e priorizar nos seletores sem alterar ONDO/USDY

@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { TrendingUp, ShoppingCart, PiggyBank, HandCoins, ArrowRight } from "lucide-react";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
+import { Button } from "@/components/ui/button";
+
+const MotionButton = motion.create(Button);
 
 type ActionCard = {
   id: string;
@@ -130,37 +133,40 @@ export const HomeActionGrid: React.FC = () => {
 
         <motion.div layout className={`grid gap-3 ${activeId ? "grid-cols-3" : "grid-cols-2"}`}>
           {(activeId ? secondary : cards).map((card) => (
-            <motion.button
+            <MotionButton
               key={card.id}
               layoutId={card.id}
               type="button"
+              variant="ghost"
               onClick={(e) => {
                 e.stopPropagation();
                 setActiveId(card.id);
               }}
               transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className={`flex flex-col justify-between rounded-xl border border-border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary/40 ${
-                activeId ? "h-20" : "h-28"
+              className={`w-full min-w-0 items-start flex flex-col justify-between gap-3 whitespace-normal rounded-xl border border-border bg-card p-3.5 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-card lg:p-3 ${
+                activeId ? "h-auto min-h-[112px] lg:h-20 lg:min-h-0" : "h-auto min-h-[144px] lg:h-28 lg:min-h-0"
               }`}
             >
-              <card.icon className={`text-primary ${activeId ? "h-4 w-4" : "h-5 w-5"}`} />
-              <div className="overflow-hidden">
+              <span className={`flex shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary lg:bg-transparent lg:p-0 ${activeId ? "p-2" : "p-2.5"}`}>
+                <card.icon className={activeId ? "h-6 w-6 lg:h-4 lg:w-4" : "h-7 w-7 lg:h-5 lg:w-5"} />
+              </span>
+              <div className="w-full min-w-0">
                 <h4
-                  className={`truncate font-medium text-foreground ${
-                    activeId ? "text-[11px]" : "text-sm"
+                  className={`font-semibold leading-snug text-foreground lg:truncate lg:font-medium ${
+                    activeId ? "text-xs lg:text-[11px]" : "text-sm"
                   }`}
                 >
                   {card.title}
                 </h4>
                 <p
-                  className={`truncate text-muted-foreground ${
-                    activeId ? "text-[10px]" : "text-xs"
+                  className={`mt-1 leading-snug text-muted-foreground lg:mt-0 lg:truncate ${
+                    activeId ? "text-xs lg:text-[10px]" : "text-sm lg:text-xs"
                   }`}
                 >
                   {card.value}
                 </p>
               </div>
-            </motion.button>
+            </MotionButton>
           ))}
         </motion.div>
       </motion.div>
