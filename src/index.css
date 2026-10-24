@@ -314,3 +314,67 @@
   /* Money/number values never break their decimals onto a new line. */
   .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 }
+
+/* Layout metrics, not browser zoom: fixed controls keep their viewport anchor. */
+@media (max-width: 767px) {
+  :root {
+    --home-inline-chat-height: 3.5rem;
+    --home-content-gap: 1.5rem;
+    --home-chat-reserve: 6.5rem;
+  }
+
+  .home-page {
+    min-height: 100dvh;
+    padding-bottom: calc(var(--home-chat-reserve) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-content {
+    padding: var(--home-content-gap) 1rem;
+  }
+
+  .home-greeting > div {
+    margin-top: 0;
+    margin-bottom: var(--home-content-gap);
+  }
+
+  .home-greeting .text-4xl {
+    font-size: 2.5rem;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+
+  .home-chat-dock {
+    padding-top: 0.75rem;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-chat-panel {
+    margin-bottom: 0;
+  }
+
+  .home-inline-chat-input {
+    height: var(--home-inline-chat-height);
+  }
+
+  .home-chat-panel .home-chat-expanded {
+    max-height: calc(100dvh - 5.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media all and (display-mode: standalone) {
+  @media (max-width: 767px) {
+    html {
+      font-size: 17px;
+    }
+
+    :root {
+      /* Keep the touch target exactly 56px with the larger standalone base. */
+      --home-inline-chat-height: 56px;
+      --home-content-gap: 1.75rem;
+    }
+
+    .home-content {
+      padding-inline: 1.125rem;
+    }
+  }
+}
