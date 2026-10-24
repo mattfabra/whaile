@@ -147,9 +147,12 @@ export const HomeActionGrid: React.FC = () => {
                 activeId ? "h-auto !min-h-[112px] lg:h-20 lg:!min-h-0" : "h-auto !min-h-[144px] lg:h-28 lg:!min-h-0"
               }`}
             >
-              <span className={`flex shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary lg:bg-transparent lg:p-0 ${activeId ? "p-2" : "p-2.5"}`}>
-                <card.icon className={activeId ? "!h-6 !w-6 lg:!h-4 lg:!w-4" : "!h-7 !w-7 lg:!h-5 lg:!w-5"} />
-              </span>
+              <card.icon
+                className={`shrink-0 text-primary ${
+                  activeId ? "!h-6 !w-6 lg:!h-4 lg:!w-4" : "!h-7 !w-7 lg:!h-5 lg:!w-5"
+                }`}
+              />
+
               <div className="w-full min-w-0">
                 <h4
                   className={`font-semibold leading-snug text-foreground lg:truncate lg:font-medium ${
