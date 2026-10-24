@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Ajustar proporções mobile e standalone, cards de ação, chat de 56px e áreas seguras; validar apresentação e testes sem alterar operações
+- [x] Ajustar proporções mobile e standalone, cards de 144px com ícones de 28px, chat de 56px e áreas seguras; mobile/desktop conferidos, build OK e 42 testes aprovados, sem alterar operações
+- [ ] Conferir proporção no PWA instalado em aparelho real: navegador de testes não emula display-mode standalone; depende de conferência no aparelho
 
 - [x] Remover card, montagem e referência de oferta Kamino JLP da aba Empréstimos, preservando confirmação e posições existentes fora dela
 - [x] Padronizar Jupiter Lend com cartões e modal de Empréstimos, botão Emprestar agora e descrição simples; revisão e execução verificadas por testes locais
