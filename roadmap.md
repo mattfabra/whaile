@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Calibrar cards da Home para 120px e ícones soltos de 24px no mobile/20px no desktop, preservando expansão
+- [ ] Usar Whaile pensando nos carregamentos principais, preservar spinners de botões e validar testes/compilação
+
 - [x] Ajustar proporções mobile e standalone, cards de 144px com ícones de 28px, chat de 56px e áreas seguras; mobile/desktop conferidos, build OK e 42 testes aprovados, sem alterar operações
 - [ ] Conferir proporção no PWA instalado em aparelho real: navegador de testes não emula display-mode standalone; depende de conferência no aparelho
 
