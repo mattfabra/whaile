@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { OnchainProposal } from "@/hooks/useOnchainGovernance";
 import { CheckCircle, XCircle, Clock, Play, Loader2 } from "lucide-react";
+import { WhaileLoading } from "@/components/whaile/WhaileLoading";
 
 interface ProposalListProps {
   proposals: OnchainProposal[];
@@ -54,10 +55,7 @@ export const ProposalList: React.FC<ProposalListProps> = ({
 
   if (loading && proposals.length === 0) {
     return (
-      <div className="text-center py-12">
-        <Loader2 className="h-12 w-12 animate-spin mx-auto mb-4 text-primary" />
-        <p className="text-muted-foreground">Loading proposals...</p>
-      </div>
+      <WhaileLoading text="Carregando propostas..." />
     );
   }
 

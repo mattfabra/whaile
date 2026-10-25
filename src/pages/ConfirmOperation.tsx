@@ -9,6 +9,7 @@ import { watchSignature } from "@/utils/solanaConfirm";
 import { Check, X, Clock, AlertTriangle, Loader2, Wallet, ArrowRight } from "lucide-react";
 import { KaminoJlpCard } from '@/components/lending/KaminoJlpCard';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
+import { WhaileLoading } from '@/components/whaile/WhaileLoading';
 
 interface PendingOperation {
   id: string;
@@ -162,7 +163,7 @@ export default function ConfirmOperation() {
     </div>
   );
 
-  if (status === "loading") return stateView(<Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />, "Validando operação", "Só um instante.");
+  if (status === "loading") return <WhaileLoading variant="screen" text="Validando operação..." />;
   if (status === "not_found") return stateView(<AlertTriangle className="h-12 w-12 text-destructive mx-auto" />, "Operação não encontrada", "Este link não é válido ou já foi utilizado.");
   if (status === "expired") return stateView(<Clock className="h-12 w-12 text-muted-foreground mx-auto" />, "Link expirado", "Faça a solicitação novamente no WhatsApp.");
   if (status === "confirmed") return (

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Wallet, Mail, Sparkles } from "lucide-react";
 import { usePrivy } from "@privy-io/react-auth";
-import { Loader2 } from "lucide-react";
+import { WhaileLoading } from "@/components/whaile/WhaileLoading";
 import { toast } from "sonner";
 
 interface AccountCreationStepProps {
@@ -60,12 +60,7 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground animate-pulse">Carregando...</p>
-        </div>
-      </div>
+      <WhaileLoading variant="screen" text="Carregando..." />
     );
   }
 

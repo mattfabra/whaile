@@ -25,3 +25,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - ONDO selectors prioritize the locally registered official logo asset; USDY branding and financial flows remain independent.
 - Mobile Home sizing uses scoped layout classes and standalone CSS metrics, never viewport zoom or transformed route wrappers; this keeps fixed chat, safe areas and financial flows stable.
 - Declare the Orca Whirlpool client used transitively by Kamino explicitly so Vite can resolve SDK imports without changing transaction builders.
+- Use WhaileLoading for primary screen and section loading states; keep compact transaction-button spinners unchanged to preserve control sizing and execution behavior.
