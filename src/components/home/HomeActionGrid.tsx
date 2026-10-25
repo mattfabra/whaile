@@ -108,7 +108,7 @@ export const HomeActionGrid: React.FC = () => {
               className="cursor-pointer rounded-xl border border-primary/30 bg-card p-4 shadow-sm"
             >
               <div className="flex items-start justify-between">
-                <activeCard.icon className="h-6 w-6 text-primary" />
+                <activeCard.icon className="h-6 w-6 lg:h-5 lg:w-5 text-primary" />
                 <span className="flex items-center gap-1 text-xs text-primary">
                   Abrir <ArrowRight className="h-3.5 w-3.5" />
                 </span>
@@ -143,14 +143,12 @@ export const HomeActionGrid: React.FC = () => {
                 setActiveId(card.id);
               }}
               transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className={`w-full min-w-0 items-start flex flex-col justify-between gap-3 whitespace-normal rounded-xl border border-border bg-card p-3.5 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-card lg:p-3 ${
-                activeId ? "h-auto !min-h-[112px] lg:h-20 lg:!min-h-0" : "h-auto !min-h-[144px] lg:h-28 lg:!min-h-0"
+              className={`home-action-card w-full min-w-0 items-start flex flex-col justify-between gap-3 whitespace-normal rounded-xl border border-border bg-card p-3.5 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-card lg:p-3 ${
+                activeId ? "h-auto !min-h-[120px] lg:h-20 lg:!min-h-0" : "h-auto !min-h-[120px] lg:h-28 lg:!min-h-0"
               }`}
             >
               <card.icon
-                className={`shrink-0 text-primary ${
-                  activeId ? "!h-6 !w-6 lg:!h-4 lg:!w-4" : "!h-7 !w-7 lg:!h-5 lg:!w-5"
-                }`}
+                className="shrink-0 text-primary !h-6 !w-6 lg:!h-5 lg:!w-5"
               />
 
               <div className="w-full min-w-0">

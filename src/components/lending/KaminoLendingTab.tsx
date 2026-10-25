@@ -29,6 +29,7 @@ import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
+import { WhaileLoading } from '@/components/whaile/WhaileLoading';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -337,9 +338,7 @@ export function KaminoLendingTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <WhaileLoading text="Carregando empréstimos..." />
     );
   }
 

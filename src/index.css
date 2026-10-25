@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes whaile-loading-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+.whaile-loading-pulse {
+  animation: whaile-loading-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whaile-loading-pulse, .whaile-loading-pulse * { animation: none !important; }
+}
+
 @keyframes portfolio-line-draw {
   from { stroke-dasharray: 1; stroke-dashoffset: 1; }
   to { stroke-dasharray: 1; stroke-dashoffset: 0; }
@@ -320,6 +333,7 @@
   :root {
     --home-inline-chat-height: 3.5rem;
     --home-content-gap: 1.5rem;
+    --home-action-card-min-height: 120px;
     --home-chat-reserve: 6.5rem;
   }
 
@@ -330,6 +344,10 @@
 
   .home-content {
     padding: var(--home-content-gap) 1rem;
+  }
+
+  .home-action-card {
+    min-height: var(--home-action-card-min-height) !important;
   }
 
   .home-greeting > div {
