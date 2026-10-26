@@ -47,7 +47,7 @@ const WHAILE_DEX_TOKENS: CryptoPrice[] = [
 let backgroundSubscribers = 0;
 let backgroundTimer: number | null = null;
 
-const runBackgroundPriceCheck = async (
+export const runBackgroundPriceCheck = async (
   hasSignificantChange: (a: CryptoPrice[], b: CryptoPrice[]) => boolean,
 ) => {
   // Aba em segundo plano: não gasta rede nem trava ao voltar
@@ -57,7 +57,7 @@ const runBackgroundPriceCheck = async (
 
   try {
     const newPrices = await fetchCryptoData();
-    if (newPrices.length > 0 && hasSignificantChange(priceStore.prices, newPrices)) {
+    if (newPrices.length > 0) {
       priceStore.updatePrices(newPrices);
     }
   } catch (err) {
@@ -166,6 +166,8 @@ export const useCryptoPrices = () => {
   // componentes usando o hook (antes era um timer por componente).
   useEffect(() => {
     backgroundSubscribers += 1;
+    const onVisible = () => { if (!document.hidden) void runBackgroundPriceCheck(hasSignificantChange); };
+    document.addEventListener('visibilitychange', onVisible);
     if (backgroundTimer === null) {
       backgroundTimer = window.setInterval(() => {
         void runBackgroundPriceCheck(hasSignificantChange);
@@ -173,6 +175,7 @@ export const useCryptoPrices = () => {
     }
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisible);
       backgroundSubscribers -= 1;
       if (backgroundSubscribers <= 0 && backgroundTimer !== null) {
         window.clearInterval(backgroundTimer);

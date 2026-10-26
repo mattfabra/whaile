@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { Button } from "@/components/ui/button";
 
 const CHART_UP = "hsl(var(--success))";
 const CHART_DOWN = "hsl(var(--destructive))";
@@ -39,8 +40,9 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
   const { rate } = useUsdBrlRate();
 
   const current = getPriceBySymbol(symbol);
-  const { chartData, isLoading } = useCryptoPriceChart(symbol, period.range, {
+  const { chartData, isLoading, error, lastUpdate } = useCryptoPriceChart(symbol, period.range, {
     basePrice: Number(current?.price) || 0,
+    priceUpdatedAt: current?.lastUpdated,
     change24h: Number(current?.change24h) || 0,
   });
   const brl = rate || 0;
@@ -50,8 +52,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
       .map((point) => Number(point.price))
       .filter((value) => Number.isFinite(value));
     if (series.length > 1) return series;
-    const fallback = Number(current?.price) || 0;
-    return Array.from({ length: 12 }, () => fallback);
+    return series;
   }, [chartData, current?.price]);
 
   const stamps = useMemo(() => chartData.map((point) => point.timestamp), [chartData]);
@@ -62,8 +63,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
   const y = (v: number) => 8 + (1 - (v - min) / (max - min || 1)) * (H - 18);
   const path = data.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
 
-  const active = hover == null ? data.length - 1 : hover;
-  const price = Number(data[active] ?? 0) || 0;
+  const active = hover == null ? data.length - 1 : Math.min(hover, data.length - 1);
+  const price = Number(data[active]) || (hover == null ? Number(current?.price) || 0 : 0);
   const first = Number(data[0] ?? 0) || 0;
   const delta = price - first;
   const pct = first ? (delta / first) * 100 : 0;
@@ -114,14 +115,14 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
-                {fmt(price)}
+                {price > 0 ? fmt(price) : "Cotação indisponível"}
               </motion.span>
             </AnimatePresence>
-            <span className="text-[11px] font-semibold" style={{ color }}>
+            {data.length > 1 && <span className="text-[11px] font-semibold" style={{ color }}>
               {positive ? "+" : ""}
               {fmt(delta)} ({pct >= 0 ? "+" : ""}
               {pct.toFixed(2)}%)
-            </span>
+            </span>}
           </div>
         </div>
         <span className="text-[12px] font-semibold" style={{ color: TEXT }}>
@@ -150,7 +151,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
               strokeDasharray="2 5"
             />
           ))}
-          <motion.path
+          {data.length > 1 && <motion.path
             key={`${symbol}-${period.label}`}
             d={path}
             fill="none"
@@ -160,8 +161,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
             initial={reduced ? false : { pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
             transition={{ duration: 0.65, ease: EASE }}
-          />
-          {hover != null && (
+          />}
+          {hover != null && data.length > 1 && (
             <>
               <line x1={x(active)} x2={x(active)} y1="8" y2={H - 10} stroke={HAIRLINE} />
               <circle cx={x(active)} cy={y(price)} r="3" fill={color} stroke={SURFACE} strokeWidth="1.5" />
@@ -189,7 +190,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
           {PERIODS.map((item, index) => {
             const isActive = index === periodIndex;
             return (
-              <button
+              <Button
+                variant="ghost"
                 key={item.label}
                 type="button"
                 onClick={() => {
@@ -211,14 +213,15 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
                     transition={{ type: "spring", stiffness: 400, damping: 34 }}
                   />
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>
         <div className="mt-3 flex items-center justify-between text-[10px] tabular-nums" style={{ color: TEXT_MUTED }}>
-          <span>{isLoading ? "Atualizando..." : `Atualizado ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}</span>
+          <span>{isLoading ? "Atualizando..." : lastUpdate ? `Cotação ${lastUpdate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "Cotação indisponível"}</span>
           <span>{brl ? "BRL" : "USD"}</span>
         </div>
+        {error && <p className="mt-2 text-xs text-muted-foreground" role="status">{error}</p>}
       </div>
     </div>
   );

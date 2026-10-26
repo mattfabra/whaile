@@ -70,6 +70,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
 
   const { chartData } = useCryptoPriceChart(symbol, "7d", {
     basePrice: priceUsd,
+    priceUpdatedAt: priceInfo?.lastUpdated,
     change24h: Number(priceInfo?.change24h) || 0,
   });
 

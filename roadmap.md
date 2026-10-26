@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Conferir gráfico de Comprar Tokens e cotações: removido histórico simulado, todas as atualizações publicadas sem limiar de 1%, polling 30s e horário real; gráfico e falha de histórico conferidos, duas cotações reais SOL/USDC em slots consecutivos, build OK e 49 testes aprovados; sem assinatura/envio
+- Auditoria de operações: swap manual e chat buscam nova cotação ao confirmar; não atesta igualdade com valores da revisão nem frescor do câmbio salvo sem limite de idade, e chat autenticado/WhatsApp não foi exercitado nesta conferência
+
 - [x] Calibrar cards da Home para 120px e ícones soltos de 24px no mobile/20px no desktop, preservando expansão; conferência da Home autenticada indisponível neste ambiente
 - [x] Usar Whaile pensando nos seis carregamentos principais, preservar spinners de botões; build OK, 73 testes aprovados, mascote conferido no mobile/desktop e transição de validação de link testada sem transação
 

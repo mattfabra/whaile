@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchPriceHistory, SYMBOL_TO_ID } from '@/services/crypto/coingeckoApi';
-import { generateFallbackChartData, generateAnchoredChartData } from '@/services/crypto/chartFallback';
+import { useMemo } from 'react';
+import { withObservedSpot } from '@/services/crypto/realChartData';
 
 export interface ChartDataPoint {
   timestamp: number;
@@ -32,6 +33,7 @@ interface ChartOptions {
   /** Preço atual (USD) usado para ancorar a série quando não há histórico oficial. */
   basePrice?: number;
   change24h?: number;
+  priceUpdatedAt?: string;
 }
 
 export const useCryptoPriceChart = (
@@ -39,7 +41,7 @@ export const useCryptoPriceChart = (
   timeRange: TimeRange = '24h',
   options: ChartOptions = {},
 ) => {
-  const { basePrice = 0, change24h = 0 } = options;
+  const { basePrice = 0, priceUpdatedAt } = options;
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export const useCryptoPriceChart = (
   
   const refreshIntervalRef = useRef<NodeJS.Timeout>();
   const mountedRef = useRef(true);
+  const requestRef = useRef(0);
 
   const getCacheKey = (sym: string, range: string) => `${sym}-${range}`;
 
@@ -93,21 +96,19 @@ export const useCryptoPriceChart = (
   }, []);
 
   const fetchChartData = useCallback(async (forceRefresh = false) => {
+    const requestId = ++requestRef.current;
+    const isCurrent = () => mountedRef.current && requestId === requestRef.current;
     if (!symbol) {
       setChartData([]);
       return;
     }
 
-    // Ativos sem histórico oficial (ex.: ações tokenizadas) — série aproximada
-    // ancorada no preço atual, sempre atualizada para o símbolo pesquisado.
+    // Never manufacture history for assets without a historical provider.
     if (!SYMBOL_TO_ID[symbol.toUpperCase()]) {
-      const days = PERIOD_CONFIG[timeRange].days;
-      const anchored = generateAnchoredChartData(symbol, days, basePrice, change24h);
-      const processed = processRawData(anchored.prices, timeRange);
-      if (mountedRef.current) {
-        setChartData(processed);
-        setLastUpdate(new Date());
-        setError(processed.length ? null : 'Dados de preço não disponíveis');
+      if (isCurrent()) {
+        setChartData([]);
+        setLastUpdate(null);
+        setError('Histórico indisponível para esta moeda');
         setIsLoading(false);
       }
       return;
@@ -120,7 +121,7 @@ export const useCryptoPriceChart = (
     // Return cached data if valid and not forcing refresh
     if (!forceRefresh && cached && Date.now() - cached.timestamp < config.cacheMs) {
       setChartData(cached.data);
-      setLastUpdate(new Date(cached.timestamp));
+      setLastUpdate(new Date(cached.data[cached.data.length - 1].timestamp));
       setError(null);
       return;
     }
@@ -147,38 +148,25 @@ export const useCryptoPriceChart = (
         timestamp: Date.now()
       });
 
-      if (mountedRef.current) {
+      if (isCurrent()) {
         setChartData(processedData);
-        setLastUpdate(new Date());
+        setLastUpdate(new Date(processedData[processedData.length - 1].timestamp));
         setError(null);
       }
     } catch (err) {
       console.error('Error fetching chart data:', err);
-      if (mountedRef.current) {
-        // Use fallback data when API fails
-        try {
-          const fallbackData = generateFallbackChartData(symbol, config.days);
-          const processedFallbackData = processRawData(fallbackData.prices, timeRange);
-          
-          setChartData(processedFallbackData);
-          setLastUpdate(new Date());
-          setError('Usando dados simulados - API temporariamente indisponível');
-        } catch (fallbackErr) {
-          setError(err instanceof Error ? err.message : 'Erro ao carregar dados do gráfico');
-          
-          // Try to use cached data even if expired
-          if (cached) {
-            setChartData(cached.data);
-            setLastUpdate(new Date(cached.timestamp));
-          }
-        }
+      if (isCurrent()) {
+        setChartData(cached?.data ?? []);
+        const latest = cached?.data.at(-1);
+        setLastUpdate(latest ? new Date(latest.timestamp) : null);
+        setError(cached ? 'Histórico salvo; atualização indisponível' : 'Histórico temporariamente indisponível');
       }
     } finally {
-      if (mountedRef.current) {
+      if (isCurrent()) {
         setIsLoading(false);
       }
     }
-  }, [symbol, timeRange, processRawData, basePrice, change24h]);
+  }, [symbol, timeRange, processRawData]);
 
   // Auto-refresh setup
   useEffect(() => {
@@ -189,17 +177,22 @@ export const useCryptoPriceChart = (
       clearInterval(refreshIntervalRef.current);
     }
 
+    mountedRef.current = true;
+    setChartData([]);
+    setLastUpdate(null);
     // Initial fetch
     fetchChartData();
 
-    // Set up auto-refresh for short-term charts
-    if (timeRange === '1h' || timeRange === '24h') {
-      refreshIntervalRef.current = setInterval(() => {
-        fetchChartData();
-      }, config.cacheMs);
-    }
+    refreshIntervalRef.current = setInterval(() => {
+      if (!document.hidden) void fetchChartData();
+    }, config.cacheMs);
+    const onVisible = () => { if (!document.hidden) void fetchChartData(); };
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
+      mountedRef.current = false;
+      requestRef.current += 1;
+      document.removeEventListener('visibilitychange', onVisible);
       if (refreshIntervalRef.current) {
         clearInterval(refreshIntervalRef.current);
       }
@@ -224,13 +217,18 @@ export const useCryptoPriceChart = (
     chartCache.clear();
   }, []);
 
+  const observedData = useMemo(() => withObservedSpot(
+    chartData, basePrice, priceUpdatedAt ? Date.parse(priceUpdatedAt) : NaN,
+  ), [chartData, basePrice, priceUpdatedAt]);
+  const observedAt = observedData.at(-1)?.timestamp;
+
   return {
-    chartData,
+    chartData: observedData,
     isLoading,
     error,
-    lastUpdate,
+    lastUpdate: observedAt ? new Date(observedAt) : lastUpdate,
     refreshData,
     clearCache,
-    hasData: chartData.length > 0
+    hasData: observedData.length > 0
   };
 };
