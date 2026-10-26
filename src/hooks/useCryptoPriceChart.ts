@@ -49,6 +49,7 @@ export const useCryptoPriceChart = (
   
   const refreshIntervalRef = useRef<NodeJS.Timeout>();
   const mountedRef = useRef(true);
+  const requestRef = useRef(0);
 
   const getCacheKey = (sym: string, range: string) => `${sym}-${range}`;
 
@@ -95,6 +96,8 @@ export const useCryptoPriceChart = (
   }, []);
 
   const fetchChartData = useCallback(async (forceRefresh = false) => {
+    const requestId = ++requestRef.current;
+    const isCurrent = () => mountedRef.current && requestId === requestRef.current;
     if (!symbol) {
       setChartData([]);
       return;
@@ -102,7 +105,7 @@ export const useCryptoPriceChart = (
 
     // Never manufacture history for assets without a historical provider.
     if (!SYMBOL_TO_ID[symbol.toUpperCase()]) {
-      if (mountedRef.current) {
+      if (isCurrent()) {
         setChartData([]);
         setLastUpdate(null);
         setError('Histórico indisponível para esta moeda');
@@ -118,7 +121,7 @@ export const useCryptoPriceChart = (
     // Return cached data if valid and not forcing refresh
     if (!forceRefresh && cached && Date.now() - cached.timestamp < config.cacheMs) {
       setChartData(cached.data);
-      setLastUpdate(new Date(cached.timestamp));
+      setLastUpdate(new Date(cached.data[cached.data.length - 1].timestamp));
       setError(null);
       return;
     }
@@ -145,21 +148,21 @@ export const useCryptoPriceChart = (
         timestamp: Date.now()
       });
 
-      if (mountedRef.current) {
+      if (isCurrent()) {
         setChartData(processedData);
         setLastUpdate(new Date(processedData[processedData.length - 1].timestamp));
         setError(null);
       }
     } catch (err) {
       console.error('Error fetching chart data:', err);
-      if (mountedRef.current) {
+      if (isCurrent()) {
         setChartData(cached?.data ?? []);
         const latest = cached?.data.at(-1);
         setLastUpdate(latest ? new Date(latest.timestamp) : null);
         setError(cached ? 'Histórico salvo; atualização indisponível' : 'Histórico temporariamente indisponível');
       }
     } finally {
-      if (mountedRef.current) {
+      if (isCurrent()) {
         setIsLoading(false);
       }
     }
@@ -188,6 +191,7 @@ export const useCryptoPriceChart = (
 
     return () => {
       mountedRef.current = false;
+      requestRef.current += 1;
       document.removeEventListener('visibilitychange', onVisible);
       if (refreshIntervalRef.current) {
         clearInterval(refreshIntervalRef.current);

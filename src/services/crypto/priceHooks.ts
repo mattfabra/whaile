@@ -47,7 +47,7 @@ const WHAILE_DEX_TOKENS: CryptoPrice[] = [
 let backgroundSubscribers = 0;
 let backgroundTimer: number | null = null;
 
-const runBackgroundPriceCheck = async (
+export const runBackgroundPriceCheck = async (
   hasSignificantChange: (a: CryptoPrice[], b: CryptoPrice[]) => boolean,
 ) => {
   // Aba em segundo plano: não gasta rede nem trava ao voltar
