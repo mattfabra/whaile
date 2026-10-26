@@ -64,7 +64,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
   const path = data.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
 
   const active = hover == null ? data.length - 1 : Math.min(hover, data.length - 1);
-  const price = hover == null ? Number(current?.price) || Number(data[active]) || 0 : Number(data[active]) || 0;
+  const price = Number(data[active]) || (hover == null ? Number(current?.price) || 0 : 0);
   const first = Number(data[0] ?? 0) || 0;
   const delta = price - first;
   const pct = first ? (delta / first) * 100 : 0;
