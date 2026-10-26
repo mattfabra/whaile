@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Conferir gráfico de Comprar Tokens e cotações das operações; corrigir histórico simulado e atualização de preços, validar sem movimentar fundos
+
 - [x] Calibrar cards da Home para 120px e ícones soltos de 24px no mobile/20px no desktop, preservando expansão; conferência da Home autenticada indisponível neste ambiente
 - [x] Usar Whaile pensando nos seis carregamentos principais, preservar spinners de botões; build OK, 73 testes aprovados, mascote conferido no mobile/desktop e transição de validação de link testada sem transação
 

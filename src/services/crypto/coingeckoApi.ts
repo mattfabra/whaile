@@ -84,7 +84,7 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
       change24h: coin.price_change_percentage_24h,
       volume24h: coin.total_volume,
       marketCap: coin.market_cap,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: coin.last_updated || new Date().toISOString(),
       image: coin.image, // Add the image URL from the API response
     }));
     // A CoinGecko não cobre os tokens da Solana (JUP, BONK, ações...):
@@ -149,6 +149,8 @@ export const SYMBOL_TO_ID: Record<string, string> = Object.entries(ID_TO_SYMBOL)
   },
   {} as Record<string, string>
 );
+SYMBOL_TO_ID.ONDO = 'ondo-finance';
+SYMBOL_TO_ID.WXRP = 'ripple';
 
 export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
   try {
