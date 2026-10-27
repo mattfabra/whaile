@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Corrigir excesso de consultas Jupiter e tratar 429 sem tela branca, preservando novas cotações na confirmação e sem enviar transações
+
 - [x] Conferir gráfico de Comprar Tokens e cotações: removido histórico simulado, todas as atualizações publicadas sem limiar de 1%, polling 30s e horário real; gráfico e falha de histórico conferidos, duas cotações reais SOL/USDC em slots consecutivos, build OK e 49 testes aprovados; sem assinatura/envio
 - Auditoria de operações: swap manual e chat buscam nova cotação ao confirmar; não atesta igualdade com valores da revisão nem frescor do câmbio salvo sem limite de idade, e chat autenticado/WhatsApp não foi exercitado nesta conferência
 

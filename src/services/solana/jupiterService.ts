@@ -8,6 +8,7 @@ import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getSolanaRpcUrl } from './rpc';
 import { XSTOCKS } from '@/config/xstocks';
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
+import { quoteRequestGate, JUPITER_BUSY_MESSAGE } from './jupiterQuoteRequests';
 
 const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
@@ -121,6 +122,14 @@ export function registerTokenMint(symbol: string, mint: string): void {
  * This gives us full control over error extraction.
  */
 async function callJupiterProxy(endpoint: string, params: Record<string, any>, timeoutMs = 10000): Promise<any> {
+  if (endpoint === 'quote' || endpoint === 'price') {
+    const key = JSON.stringify([endpoint, Object.entries(params).sort(([a], [b]) => a.localeCompare(b))]);
+    return quoteRequestGate.run(key, () => fetchJupiterProxy(endpoint, params, timeoutMs));
+  }
+  return fetchJupiterProxy(endpoint, params, timeoutMs);
+}
+
+async function fetchJupiterProxy(endpoint: string, params: Record<string, any>, timeoutMs: number): Promise<any> {
   console.log(`🪐 [Jupiter][Proxy] Calling: ${endpoint}`, params);
 
   const controller = new AbortController();
@@ -138,7 +147,17 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>, t
       signal: controller.signal,
     });
 
+    if (response.status === 429) {
+      const retry = Number(response.headers.get('Retry-After'));
+      quoteRequestGate.pause(Number.isFinite(retry) && retry > 0 ? retry : 30);
+      throw new Error(JUPITER_BUSY_MESSAGE);
+    }
     const data = await response.json();
+
+    if (data?.jupiterStatus === 429 || data?.rateLimited) {
+      quoteRequestGate.pause(Number(data.retryAfterSeconds) || 30);
+      throw new Error(JUPITER_BUSY_MESSAGE);
+    }
 
     if (!response.ok) {
       const errorMsg = data?.error || data?.message || `Proxy retornou status ${response.status}`;
