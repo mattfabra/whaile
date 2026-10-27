@@ -27,3 +27,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Declare the Orca Whirlpool client used transitively by Kamino explicitly so Vite can resolve SDK imports without changing transaction builders.
 - Use WhaileLoading for primary screen and section loading states; keep compact transaction-button spinners unchanged to preserve control sizing and execution behavior.
 - Market charts must preserve real historical samples and may only append timestamped observed spot prices; unavailable history is explicit, never simulated, and successful price polls must not discard sub-threshold moves.
+- Jupiter quote reads share only concurrent identical requests and respect rate-limit cooldowns; completed quotes are never cached for confirmation, and upstream throttling is a recoverable unavailable result rather than an edge-function crash.
