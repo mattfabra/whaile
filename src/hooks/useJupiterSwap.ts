@@ -12,6 +12,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
+import { JUPITER_BUSY_MESSAGE } from '@/services/solana/jupiterQuoteRequests';
 
 const QUOTE_REFRESH_INTERVAL = 30_000;
 
@@ -35,6 +36,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const latestRequestRef = useRef(0);
   const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
+  const loadingRef = useRef(false);
 
   const { address } = useUnifiedWallet();
   const { signVersionedTx, validateSignReady } = useSolanaSign();
@@ -46,7 +48,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   useEffect(() => {
     jupiterService.loadTokenList().then((tokens) => {
       setIsJupiterAvailable(tokens.length > 0);
-    });
+    }).catch(() => setIsJupiterAvailable(false));
   }, []);
 
   // Internal fetch
@@ -54,6 +56,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     inputSymbol: string, outputSymbol: string, amount: number, requestId: number
   ) => {
     try {
+      loadingRef.current = true;
       setIsLoadingQuote(true);
       setQuoteError(null);
       const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
@@ -68,7 +71,9 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       if (latestRequestRef.current === requestId) {
         console.error('[Jupiter] Quote fetch error:', err);
         const msg = err?.message || '';
-        if (/TOKEN_NOT_TRADABLE|not tradable|not supported/i.test(msg)) {
+        if (/429|Too many requests|rate.limit|muitas consultas/i.test(msg)) {
+          setQuoteError(JUPITER_BUSY_MESSAGE);
+        } else if (/TOKEN_NOT_TRADABLE|not tradable|not supported/i.test(msg)) {
           setQuoteError('Esta moeda está sem troca disponível na Jupiter. Escolha outra moeda.');
         } else if (/COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND|no route/i.test(msg)) {
           setQuoteError('Não há troca disponível para este par e valor no momento.');
@@ -84,7 +89,10 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         setQuote(null);
       }
     } finally {
-      if (latestRequestRef.current === requestId) setIsLoadingQuote(false);
+      if (latestRequestRef.current === requestId) {
+        loadingRef.current = false;
+        setIsLoadingQuote(false);
+      }
     }
   }, []);
 
@@ -100,26 +108,31 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       clearInterval(refreshIntervalRef.current);
       refreshIntervalRef.current = null;
     }
-    if (lastParamsRef.current && lastParamsRef.current.amount > 0) {
       refreshIntervalRef.current = setInterval(() => {
         const params = lastParamsRef.current;
-        if (!params) return;
-        const requestId = Date.now();
-        latestRequestRef.current = requestId;
+        if (!params || document.hidden || loadingRef.current) return;
+        const requestId = ++latestRequestRef.current;
         fetchQuoteInternal(params.input, params.output, params.amount, requestId);
       }, QUOTE_REFRESH_INTERVAL);
-    }
     return () => { if (refreshIntervalRef.current) clearInterval(refreshIntervalRef.current); };
-  }, [quote, fetchQuoteInternal]);
+  }, [fetchQuoteInternal]);
+
+  useEffect(() => () => {
+    debouncedFetch.cancel?.();
+    latestRequestRef.current += 1;
+  }, [debouncedFetch]);
 
   const fetchQuote = useCallback(
     (inputSymbol: string, outputSymbol: string, amount: number) => {
       if (!inputSymbol || !outputSymbol || amount <= 0) {
+        debouncedFetch.cancel?.(); latestRequestRef.current += 1;
+        loadingRef.current = false; setIsLoadingQuote(false);
         setQuote(null); setQuoteError(null); lastParamsRef.current = null; return;
       }
       lastParamsRef.current = { input: inputSymbol, output: outputSymbol, amount };
-      const requestId = Date.now();
-      latestRequestRef.current = requestId;
+      const requestId = ++latestRequestRef.current;
+      setQuote(null);
+      loadingRef.current = true;
       setIsLoadingQuote(true);
       debouncedFetch(inputSymbol, outputSymbol, amount, requestId);
     },
@@ -127,14 +140,14 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   );
 
   const clearQuote = useCallback(() => {
+    debouncedFetch.cancel?.();
+    latestRequestRef.current += 1;
+    loadingRef.current = false;
+    setIsLoadingQuote(false);
     setQuote(null);
     setQuoteError(null);
     lastParamsRef.current = null;
-    if (refreshIntervalRef.current) {
-      clearInterval(refreshIntervalRef.current);
-      refreshIntervalRef.current = null;
-    }
-  }, []);
+  }, [debouncedFetch]);
 
   const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
     if (!quote?.rawQuote) return { success: false, error: 'Nenhuma cotação disponível' };

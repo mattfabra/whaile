@@ -11,6 +11,15 @@ vi.mock('lodash/debounce', () => ({ default: (fn: (...args: unknown[]) => unknow
 
 afterEach(() => vi.clearAllMocks());
 describe('Unavailable Jupiter routes', () => {
+  it('handles throttling without a quote or an executable swap', async () => {
+    service.getQuote.mockRejectedValue(new Error('[API Gateway] Too many requests (429)'));
+    const { result } = renderHook(() => useJupiterSwap());
+    act(() => result.current.fetchQuote('USDC', 'SOL', 1));
+    await waitFor(() => expect(result.current.isLoadingQuote).toBe(false));
+    expect(result.current.quote).toBeNull();
+    expect(result.current.quoteError).toBeTruthy();
+    await expect(result.current.executeSwap()).resolves.toMatchObject({ success: false });
+  });
   it.each(['AAVE', 'LINK'])('does not fabricate a %s swap quote when Jupiter rejects its mint', async (symbol) => {
     service.getQuote.mockRejectedValue(new Error(`Token ${symbol} not tradable (TOKEN_NOT_TRADABLE)`));
     const { result } = renderHook(() => useJupiterSwap());

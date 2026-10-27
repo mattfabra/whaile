@@ -28,8 +28,14 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
 }
 
 async function fetchWithFallback(primaryUrl: string, fallbackUrl: string, options: RequestInit = {}): Promise<Response> {
+  // api.jup.ag requires a dedicated Jupiter key, not the Lovable gateway key.
+  // Without one, use the public host directly rather than hitting its gateway.
+  const apiKey = Deno.env.get('JUPITER_API_KEY');
+  if (!apiKey) return fetchWithTimeout(fallbackUrl, options);
   try {
-    const response = await fetchWithTimeout(primaryUrl, options)
+    const headers = new Headers(options.headers);
+    headers.set('x-api-key', apiKey);
+    const response = await fetchWithTimeout(primaryUrl, { ...options, headers })
     return response
   } catch (err: any) {
     console.warn(`[jupiter-proxy] Primary failed (${primaryUrl}): ${err.message}. Trying fallback...`)
@@ -154,6 +160,21 @@ Deno.serve(async (req) => {
           JSON.stringify({ error: `Unknown endpoint: ${endpoint}` }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
+    }
+
+    // Throttling is unavailable data, never a usable quote or SDK exception.
+    // Handle before JSON parsing since gateways can answer plain text/HTML.
+    if (response.status === 429) {
+      const retryHeader = response.headers.get('Retry-After');
+      const retrySeconds = Number(retryHeader);
+      const retryDate = retryHeader ? Date.parse(retryHeader) : NaN;
+      const retryAfterSeconds = Number.isFinite(retrySeconds) && retrySeconds > 0
+        ? Math.ceil(retrySeconds)
+        : Number.isFinite(retryDate) ? Math.max(1, Math.ceil((retryDate - Date.now()) / 1000)) : 30;
+      return new Response(JSON.stringify({
+        error: 'A Jupiter está recebendo muitas consultas. Aguarde alguns instantes e tente novamente.',
+        jupiterStatus: 429, endpoint, rateLimited: true, fallback: true, retryAfterSeconds,
+      }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Handle non-JSON responses gracefully
