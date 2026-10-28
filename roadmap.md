@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Atualizar mints AAVE/LINK e adicionar XMR com logo oficial, histórico real e BRL; testar cotações sem enviar transações, preservando Kamino e fluxos manuais
+
 - [ ] Atualizar conhecimento do Whaile sobre tokens curados e Jupiter Lend; conferir XRP, frescor do câmbio e cotações das operações sem movimentar fundos
 
 - [x] Corrigir excesso de consultas Jupiter: espaçamento e coalescência de consultas concorrentes, pausa após 429, host público sem chave Jupiter e aviso recuperável; 47 testes aprovados, build OK, cotação real obtida e formulário conferido com 429 simulado sem erro não tratado; sem assinatura/envio e sem validação de carteira autenticada
