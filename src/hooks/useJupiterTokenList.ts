@@ -18,7 +18,7 @@ export interface JupiterDisplayToken {
 }
 
 // Priority tokens pinned to top
-const PRIORITY_SYMBOLS = ['SOL', 'USDC', 'USDT', 'BTC', 'ETH', 'XRP', 'ONDO', 'LINK', 'AVAX', 'AAVE', 'UNI', 'HYPE', 'ZEC', 'JUP', 'BONK', 'RAY', 'JTO', 'PYTH', 'WIF', 'RENDER', 'TRUMP', 'PENGU'];
+const PRIORITY_SYMBOLS = ['SOL', 'USDC', 'USDT', 'BTC', 'ETH', 'XRP', 'ONDO', 'LINK', 'AVAX', 'AAVE', 'UNI', 'XMR', 'HYPE', 'ZEC', 'JUP', 'BONK', 'RAY', 'JTO', 'PYTH', 'WIF', 'RENDER', 'TRUMP', 'PENGU'];
 
 // Display name overrides
 const NAME_OVERRIDES: Record<string, string> = {
@@ -33,6 +33,7 @@ const NAME_OVERRIDES: Record<string, string> = {
   'AVAX': 'Avalanche',
   'AAVE': 'Aave',
   'UNI': 'Uniswap',
+  'XMR': 'Monero',
 };
 
 // Symbol display overrides

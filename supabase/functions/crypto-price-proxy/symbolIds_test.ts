@@ -9,6 +9,7 @@ for (const [symbol, expected] of [
   ['LINK', 'chainlink'],
   ['AVAX', 'avalanche-2'],
   ['SOL', 'solana'],
+  ['XMR', 'monero'],
 ]) {
   Deno.test(`${symbol} resolves to its market-history provider ID`, () => {
     if (getMarketHistoryId(symbol) !== expected) {
