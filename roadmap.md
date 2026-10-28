@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Atualizar mints AAVE/LINK e adicionar XMR com logo oficial, histórico real e BRL existentes; 22 testes aprovados, build OK, seletor XMR conferido sem transações. Jupiter confirmou metadados/decimais das três moedas e cotações reais AAVE/LINK; histórico XMR retornou 289 pontos. Cotação XMR não confirmada: Jupiter respondeu 429. Logo conferido com arquivo oficial interceptado no localhost, que não serve o CDN de assets
+
 - [ ] Atualizar conhecimento do Whaile sobre tokens curados e Jupiter Lend; conferir XRP, frescor do câmbio e cotações das operações sem movimentar fundos
 
 - [x] Corrigir excesso de consultas Jupiter: espaçamento e coalescência de consultas concorrentes, pausa após 429, host público sem chave Jupiter e aviso recuperável; 47 testes aprovados, build OK, cotação real obtida e formulário conferido com 429 simulado sem erro não tratado; sem assinatura/envio e sem validação de carteira autenticada
@@ -34,7 +36,7 @@
 - [x] Restaurar ícone de moeda no Swap vazio e corrigir variações reais de 24h de todas as xStocks, sem alterar operações; 45 testes aprovados, ícones e dados reais de Tesla/SpaceX conferidos, carteira conectada indisponível para verificação
 
 - [x] Incluir XRP, ONDO, LINK, AVAX, AAVE e UNI no catálogo e seletor; conferir mints/decimais na Jupiter e testar parâmetros de cotação sem enviar transações
-- [ ] Confirmar rotas reais para LINK e AAVE: Jupiter retorna "not tradable" para os mints fornecidos; depende de suporte/liquidez na Jupiter ou de novos mints aprovados pelo usuário
+- [x] Confirmar rotas reais para LINK e AAVE: novos mints aprovados em 28/10 retornaram cotações reais USDC/LINK e USDC/AAVE na Jupiter, sem assinatura ou envio
 
 - [x] Ajustar os modais de fundos com depósito direto, avisos do beta Pix, saldos e guia de saque externo, preservando integrações
 

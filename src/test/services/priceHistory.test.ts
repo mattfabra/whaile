@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchPriceHistory } from '@/services/crypto/coingeckoApi';
+import { fetchPriceHistory, SYMBOL_TO_ID } from '@/services/crypto/coingeckoApi';
+import { getMarketHistoryId } from '../../../supabase/functions/crypto-price-proxy/symbolIds';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Market history without provider support', () => {
+  it('maps XMR to monero for current prices and proxy history', () => {
+    expect(SYMBOL_TO_ID.XMR).toBe('monero');
+    expect(getMarketHistoryId('XMR')).toBe('monero');
+  });
+
   it('treats an older proxy unsupported-symbol response as empty history', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ error: 'Unsupported cryptocurrency symbol' }), { status: 400 },

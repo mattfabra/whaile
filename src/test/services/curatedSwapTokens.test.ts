@@ -11,10 +11,11 @@ vi.mock('@/services/solana/rpc', () => ({ getSolanaRpcUrl: () => 'http://localho
 const EXPECTED = [
   ['XRP', '6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2', 6],
   ['ONDO', 'ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW', 8],
-  ['LINK', '2wpTofQ8SkACrkZWrZDjXPitYa8AwWgX8AfxdeBRRVLX', 8],
+  ['LINK', 'LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L', 9],
   ['AVAX', 'KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE', 8],
-  ['AAVE', '3vAs4D1WE6Na4tCgt4BApgFfENbm8WY7q4cSPD1yM4Cg', 8],
+  ['AAVE', 'AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1', 8],
   ['UNI', '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36', 8],
+  ['XMR', 'WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp', 12],
 ] as const;
 
 afterEach(() => vi.unstubAllGlobals());
