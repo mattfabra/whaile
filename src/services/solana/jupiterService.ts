@@ -121,7 +121,8 @@ export function registerTokenMint(symbol: string, mint: string): void {
  * Call jupiter-proxy edge function using direct fetch (not supabase SDK).
  * This gives us full control over error extraction.
  */
-async function callJupiterProxy(endpoint: string, params: Record<string, any>, timeoutMs = 10000): Promise<any> {
+async function callJupiterProxy(endpoint: string, params: Record<string, any>, timeoutMs = 10000, priority = false): Promise<any> {
+  if (priority) return quoteRequestGate.runPriority(() => fetchJupiterProxy(endpoint, params, timeoutMs));
   if (endpoint === 'quote' || endpoint === 'price') {
     const key = JSON.stringify([endpoint, Object.entries(params).sort(([a], [b]) => a.localeCompare(b))]);
     return quoteRequestGate.run(key, () => fetchJupiterProxy(endpoint, params, timeoutMs));
@@ -308,7 +309,7 @@ class JupiterService {
     outputSymbol: string,
     amountIn: number,
     slippageBps: number = 50,
-    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number }
+    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number; priority?: boolean }
   ): Promise<QuoteResult | null> {
     const inputToken = this.findTokenBySymbol(inputSymbol);
     const outputToken = this.findTokenBySymbol(outputSymbol);
@@ -335,7 +336,7 @@ class JupiterService {
     if (extra?.onlyDirectRoutes) quoteParams.onlyDirectRoutes = 'true';
     if (extra?.maxAccounts) quoteParams.maxAccounts = String(extra.maxAccounts);
 
-    const quote: JupiterQuoteResponse = await callJupiterProxy('quote', quoteParams, 10000);
+    const quote: JupiterQuoteResponse = await callJupiterProxy('quote', quoteParams, 8000, extra?.priority === true);
 
     const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
     const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
