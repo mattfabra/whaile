@@ -243,7 +243,7 @@ export function useAlfredOperationExecutor() {
 
     let quote;
     try {
-      quote = await withTimeout(jupiterService.getQuote(fromNorm, toNorm, finalAmount), 15000, 'Cotação');
+      quote = await withTimeout(jupiterService.getQuote(fromNorm, toNorm, finalAmount, 50, { priority: true }), 30000, 'Cotação');
     } catch (quoteErr: any) {
       return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} ${toNorm}` };
     }
