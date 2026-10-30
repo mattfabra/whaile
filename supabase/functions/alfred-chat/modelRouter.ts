@@ -27,3 +27,11 @@ export function pickClaudeModel(message: string, voiceMode?: boolean): string {
   if (voiceMode) return FAST_MODEL;
   return isDeepAnalysis(message) ? DEEP_MODEL : FAST_MODEL;
 }
+
+const BALANCE = /\b(saldo|meu portfolio|minha carteira|meus ativos|quanto (eu )?tenho|minhas posic)/;
+
+// Comandos operacionais e consultas de saldo respondem direto, sem busca web.
+export function isDirectCommand(message: string): boolean {
+  const q = norm(message || "");
+  return OPERATION.test(q) || BALANCE.test(q);
+}
