@@ -11,6 +11,14 @@ const MINTS: Record<string, { mint: string; decimals: number }> = {
   USDC: { mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6 },
   BONK: { mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", decimals: 5 },
   JUP: { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", decimals: 6 },
+  // Moedas curadas do swap (espelham src/config/swapTokenCatalog.ts)
+  XRP: { mint: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2", decimals: 6 },
+  ONDO: { mint: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW", decimals: 8 },
+  LINK: { mint: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L", decimals: 9 },
+  AVAX: { mint: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE", decimals: 8 },
+  AAVE: { mint: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1", decimals: 8 },
+  UNI: { mint: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36", decimals: 8 },
+  XMR: { mint: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp", decimals: 12 },
 };
 
 const ALIASES: Record<string, string> = {
@@ -21,6 +29,13 @@ const ALIASES: Record<string, string> = {
   USDT: "USDT", TETHER: "USDT",
   USDC: "USDC",
   BONK: "BONK", JUP: "JUP", JUPITER: "JUP",
+  XRP: "XRP", RIPPLE: "XRP", WXRP: "XRP",
+  ONDO: "ONDO",
+  LINK: "LINK", CHAINLINK: "LINK",
+  AVAX: "AVAX", AVALANCHE: "AVAX",
+  AAVE: "AAVE",
+  UNI: "UNI", UNISWAP: "UNI",
+  XMR: "XMR", MONERO: "XMR", WXMR: "XMR",
 };
 
 const DISPLAY: Record<string, string> = { CBBTC: "cbBTC" };

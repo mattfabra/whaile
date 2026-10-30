@@ -292,6 +292,13 @@ Reconheça AUTOMATICAMENTE todas as variações de nome de moeda SEM pedir confi
 - "Raydium" / "RAY" / "ray" → RAY
 - "Pyth" / "PYTH" / "pyth" → PYTH
 - "Render" / "RNDR" / "rndr" → RNDR
+- "XRP" / "Ripple" / "xrp" → XRP
+- "Ondo" / "ONDO" → ONDO (token de governança, diferente do USDY da Ondo em Renda Real)
+- "Chainlink" / "LINK" / "link" → LINK
+- "Avalanche" / "AVAX" / "avax" → AVAX
+- "Aave" / "AAVE" → AAVE
+- "Uniswap" / "UNI" / "uni" → UNI
+- "Monero" / "XMR" / "xmr" → XMR
 REGRA: Se o nome é claramente reconhecível (mesmo com caixa diferente), use diretamente sem perguntar.
 Só pedir confirmação se o nome for COMPLETAMENTE irreconhecível (ex: "sulinas", "etereo", "bct").
 
@@ -468,6 +475,7 @@ PRODUTOS DISPONÍVEIS NA WHAILE:
 SWAP (Trocar):
 - Trocar qualquer token por outro via Jupiter
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
+- NOVAS MOEDAS no swap da Whaile (versões na rede Solana, negociadas via Jupiter): XRP, ONDO (Ondo), LINK (Chainlink), AVAX (Avalanche), AAVE (Aave), UNI (Uniswap) e XMR (Monero). Aceite swaps de/para essas moedas normalmente, em reais ou em quantidade. Se a Jupiter não tiver rota no momento, avise que a troca está indisponível agora; nunca invente cotação.
 
 STAKING:
 - Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~{apyStakingClassic} ao ano (APY ao vivo — Sanctum)
@@ -1487,6 +1495,13 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
       RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
       PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
       RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+      XRP: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2",
+      ONDO: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
+      LINK: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
+      AVAX: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE",
+      AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
+      UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
+      XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
     };
     const mintIds = Object.values(mintMap).join(",");
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
@@ -1596,6 +1611,13 @@ const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { symbol: "USDC", cgId: "usd-coin" },
   "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { symbol: "BONK", cgId: "bonk" },
   "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": { symbol: "JUP", cgId: "jupiter-exchange-solana" },
+  "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2": { symbol: "XRP", cgId: "ripple" },
+  "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW": { symbol: "ONDO", cgId: "ondo-finance" },
+  "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L": { symbol: "LINK", cgId: "chainlink" },
+  "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE": { symbol: "AVAX", cgId: "avalanche-2" },
+  "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1": { symbol: "AAVE", cgId: "aave" },
+  "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36": { symbol: "UNI", cgId: "uniswap" },
+  "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp": { symbol: "XMR", cgId: "monero" },
   "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", cgId: "jito-staked-sol" },
   "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", cgId: "blazestake-staked-sol" },
 };
