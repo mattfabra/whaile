@@ -988,8 +988,21 @@ RESPOSTA FORA DO TEMA:
 // --- Real-time data fetching ---
 
 // Detect if user message needs a web search
+const MACRO_TERMS = [
+  'fed', 'federal reserve', 'fomc', 'powell', 'banco central', 'bc americano', 'copom', 'selic',
+  'taxa de juros', 'juros', 'corte de juros', 'alta de juros', 'treasury', 'treasuries', 'yield',
+  'cpi', 'pce', 'ppi', 'inflação', 'inflacao', 'payroll', 'desemprego', 'emprego',
+  'pib', 'gdp', 'recessão', 'recessao', 'macro', 'macroeconomia', 'dólar', 'dolar', 'dxy',
+];
+
+function hasMacroTerm(message: string): boolean {
+  const q = (message || "").toLowerCase();
+  return MACRO_TERMS.some((t) => new RegExp(`(^|[^a-zà-ú])${t}([^a-zà-ú]|$)`, "i").test(q));
+}
+
 function needsWebSearch(message: string): boolean {
   const lower = message.toLowerCase();
+  if (hasMacroTerm(lower)) return true;
   const searchTriggers = [
     'notícia', 'noticias', 'noticia', 'news',
     'aconteceu', 'acontecendo', 'evento', 'eventos',
@@ -1236,6 +1249,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
 // site cripto não sustenta a explicação e abre espaço para o modelo inventar.
 function isMarketDriverQuery(message: string): boolean {
   const q = (message || "").toLowerCase();
+  if (hasMacroTerm(q)) return true;
   const moveWords = ["subiu", "subindo", "caiu", "caindo", "despencou", "disparou", "alta", "baixa", "queda", "rally", "mercado", "cenário", "cenario", "panorama", "macro"];
   const whyWords = ["por que", "porque", "porquê", "porq", "o que houve", "o que aconteceu", "o que está", "o que ta", "como está", "como esta", "hoje", "agora", "semana"];
   return moveWords.some((w) => q.includes(w)) && (whyWords.some((w) => q.includes(w)) || q.includes("mercado"));

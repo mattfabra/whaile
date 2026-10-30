@@ -83,9 +83,37 @@ Deno.serve(async (req) => {
     // A foto financeira publicada pelo site ficou velha no instante em que a
     // operação foi concluída. Apagando a linha, o próximo pedido no WhatsApp
     // recalcula tudo on-chain e já enxerga a posição recém-criada/resgatada.
-    if (action === "complete" && op.wallet_address) {
+    if (op.wallet_address) {
       const { error: snapErr } = await admin.from("alfred_snapshots").delete().eq("wallet_address", op.wallet_address);
       if (snapErr) console.warn("[pending-operation] falha ao invalidar snapshot:", snapErr.message);
+    }
+
+    // Cancelamento: registra no histórico para o Whaile saber que a proposta
+    // foi descartada e não deduzir saldos a partir dela.
+    if (action === "cancel") {
+      try {
+        const label = String(op.operation_type || "operação").replace(/_/g, " ");
+        const note = `A operação de ${label} foi cancelada pelo usuário. Os fundos não foram movimentados e nenhuma transação foi enviada para a rede.`;
+        const channel = op.whatsapp_number ? "whatsapp" : "web";
+        const { data: session } = await admin.from("conversation_sessions")
+          .select("id").eq("user_id", op.user_id).eq("channel", channel)
+          .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+        if (session?.id) {
+          await admin.from("conversation_messages").insert({
+            session_id: session.id, role: "assistant", content: note,
+            metadata: { channel, type: "operation_cancelled", pending_operation_id: op.id },
+          });
+          await admin.from("conversation_sessions").update({ updated_at: new Date().toISOString() }).eq("id", session.id);
+        }
+        if (op.whatsapp_number) {
+          await admin.from("whatsapp_messages").insert({
+            user_id: op.user_id, wallet_address: op.wallet_address, phone: op.whatsapp_number,
+            message: note, type: "operation_cancelled", status: "logged",
+          });
+        }
+      } catch (e) {
+        console.warn("[pending-operation] falha ao registrar cancelamento:", e);
+      }
     }
 
 
