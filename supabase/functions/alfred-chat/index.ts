@@ -2247,7 +2247,28 @@ async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
 // Converte o stream da Anthropic para o formato SSE estilo OpenAI
 // (choices[0].delta.content), para que o pipeline existente continue igual.
 // Claude é o único motor: se a Anthropic falhar, a requisição falha (sem fallback).
-async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise<Response> {
+const MAX_TOOL_ROUNDS = 2;
+const WEB_SEARCH_TOOL = {
+  name: "web_search",
+  description: "Busca notícias e dados em tempo real na web (Tavily e Google News, últimos 7 dias). Use quando o usuário perguntar sobre criptomoedas (notícias, tokens, memecoins, protocolos DeFi, airdrops, atualizações, hacks, regulação), mercado tradicional e macroeconomia (Fed, FOMC, juros, inflação, emprego, balanços, yields) ou ações tokenizadas/xStocks e as empresas por trás delas. NÃO use para conversa simples, saldo da carteira ou comandos de operação. Escreva a query objetiva, de preferência em inglês para mercado global. Não escreva texto antes de chamar a ferramenta.",
+  input_schema: {
+    type: "object",
+    properties: { query: { type: "string", description: "Consulta de busca objetiva" } },
+    required: ["query"],
+  },
+};
+
+async function runWebSearchTool(query: string): Promise<string> {
+  const [tav, gn, macro] = await Promise.all([
+    fetchTavilySearch(query).catch(() => ""),
+    fetchGoogleNews(query).catch(() => ""),
+    hasMacroTerm(query) || isMarketDriverQuery(query) ? fetchMacroSearch(query).catch(() => "") : Promise.resolve(""),
+  ]);
+  const out = [tav, gn, macro].filter((x) => x && x.trim()).join("\n\n").slice(0, 8000);
+  return out || "Nenhum resultado recente encontrado para esta busca.";
+}
+
+async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: { webSearch?: boolean }): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
   const systemParts: string[] = [];
@@ -2282,32 +2303,65 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
   };
   if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model,
-      max_tokens: 4096,
-      system: systemBlocks,
-      messages: conv,
-      stream: true,
-    }),
-  });
-  if (!res.ok || !res.body) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`Anthropic ${res.status}: ${detail.slice(0, 200)}`);
-  }
+  const allowTools = !!opts?.webSearch;
+  const tools = allowTools ? [WEB_SEARCH_TOOL] : undefined;
+  const msgs: any[] = conv.map((c) => ({ role: c.role, content: c.content }));
+  let toolRounds = 0;
 
-  const reader = res.body.getReader();
+  const openRound = async () => {
+    const payload: any = { model, max_tokens: 4096, system: systemBlocks, messages: msgs, stream: true };
+    if (tools) {
+      payload.tools = tools;
+      if (toolRounds >= MAX_TOOL_ROUNDS) payload.tool_choice = { type: "none" };
+    }
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers, body: JSON.stringify(payload),
+    });
+    if (!r.ok || !r.body) {
+      const detail = await r.text().catch(() => "");
+      throw new Error(`Anthropic ${r.status}: ${detail.slice(0, 200)}`);
+    }
+    return r.body.getReader();
+  };
+
+  let reader = await openRound();
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let buf = "";
   const pending: string[] = [];
   let finished = false;
+  // Estado da rodada atual (para tool use)
+  let blocks: any[] = [];
+  let stopReason: string | null = null;
+
+  const runTools = async () => {
+    const assistantContent = blocks.filter(Boolean).map((b) => {
+      if (b.type === "tool_use") {
+        let input: any = {};
+        try { input = b._json ? JSON.parse(b._json) : (b.input || {}); } catch { input = {}; }
+        return { type: "tool_use", id: b.id, name: b.name, input };
+      }
+      return { type: "text", text: b.text || "" };
+    }).filter((b) => b.type === "tool_use" || b.text);
+    msgs.push({ role: "assistant", content: assistantContent });
+    const results = await Promise.all(assistantContent.filter((b: any) => b.type === "tool_use").map(async (b: any) => {
+      const q = String(b.input?.query || "").slice(0, 300);
+      console.log("[alfred-chat] tool web_search:", q);
+      const content = b.name === "web_search" && q ? await runWebSearchTool(q) : "Ferramenta indisponível.";
+      return { type: "tool_result", tool_use_id: b.id, content };
+    }));
+    msgs.push({ role: "user", content: results });
+    toolRounds++;
+    blocks = []; stopReason = null; buf = "";
+    reader = await openRound();
+  };
 
   const pump = async (): Promise<void> => {
     const { done, value } = await reader.read();
-    if (done) { finished = true; return; }
+    if (done) {
+      if (stopReason === "tool_use" && toolRounds < MAX_TOOL_ROUNDS + 1) { await runTools(); return; }
+      finished = true; return;
+    }
     buf += decoder.decode(value, { stream: true });
     let idx: number;
     while ((idx = buf.indexOf("\n")) !== -1) {
@@ -2315,17 +2369,25 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string): Promise
       buf = buf.slice(idx + 1);
       if (line.endsWith("\r")) line = line.slice(0, -1);
       if (!line.startsWith("data:")) continue;
-      try {
-        const ev = JSON.parse(line.slice(5).trim());
-        if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
+      let ev: any;
+      try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
+      if (ev.type === "content_block_start") {
+        blocks[ev.index] = { ...ev.content_block, text: ev.content_block?.text || "", _json: "" };
+      } else if (ev.type === "content_block_delta") {
+        const b = blocks[ev.index];
+        if (ev.delta?.type === "text_delta" && ev.delta.text) {
+          if (b) b.text += ev.delta.text;
           pending.push(ev.delta.text);
-        } else if (ev.type === "error") {
-          throw new Error(`Anthropic stream error: ${ev.error?.message || "unknown"}`);
-        } else if (ev.type === "message_stop") {
-          finished = true;
+        } else if (ev.delta?.type === "input_json_delta" && b) {
+          b._json += ev.delta.partial_json || "";
         }
-      } catch (e) {
-        if ((e as Error).message.startsWith("Anthropic")) throw e;
+      } else if (ev.type === "message_delta") {
+        stopReason = ev.delta?.stop_reason ?? stopReason;
+      } else if (ev.type === "error") {
+        throw new Error(`Anthropic stream error: ${ev.error?.message || "unknown"}`);
+      } else if (ev.type === "message_stop") {
+        if (stopReason === "tool_use") { await runTools(); return; }
+        finished = true;
       }
     }
   };
@@ -2670,7 +2732,9 @@ serve(async (req: Request) => {
     console.log("[alfred-chat] modelo", claudeModel);
     let aiResponse: Response;
     try {
-      aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel);
+      aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel, {
+        webSearch: !smallTalk && !voiceMode && !isDirectCommand(String(message || "")),
+      });
     } catch (e) {
       console.error("[alfred-chat] Claude falhou:", (e as Error).message);
       return new Response(
