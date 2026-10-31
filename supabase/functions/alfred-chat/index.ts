@@ -2758,9 +2758,12 @@ serve(async (req: Request) => {
         webSearch: !smallTalk && !voiceMode && !isDirectCommand(String(message || "")),
       });
     } catch (e) {
-      console.error("[alfred-chat] Claude falhou:", (e as Error).message);
+      const errMsg = (e as Error).message || "";
+      console.error("[alfred-chat] Claude falhou:", errMsg);
+      const code = errMsg.match(/^Anthropic (\d{3})/)?.[1] ?? null;
+      const errType = errMsg.match(/"type":"([a-z_]+_error)"/)?.[1] ?? null;
       return new Response(
-        JSON.stringify({ error: "O Whaile está temporariamente indisponível. Tente novamente em alguns segundos." }),
+        JSON.stringify({ error: "O Whaile está temporariamente indisponível. Tente novamente em alguns segundos.", engineStatus: code, engineError: errType }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
