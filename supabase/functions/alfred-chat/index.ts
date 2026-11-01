@@ -2326,7 +2326,10 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
   if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
 
   const allowTools = !!opts?.webSearch;
-  const tools = allowTools ? [WEB_SEARCH_TOOL] : undefined;
+  // Fontes próprias (Tavily/Google News) + busca nativa da Anthropic.
+  const tools = allowTools
+    ? [WEB_SEARCH_TOOL, { type: "web_search_20250305", name: "claude_web_search", max_uses: 2 }]
+    : undefined;
   const msgs: any[] = conv.map((c) => ({ role: c.role, content: c.content }));
   let toolRounds = 0;
 
@@ -2358,13 +2361,16 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
 
   const runTools = async () => {
     const assistantContent = blocks.filter(Boolean).map((b) => {
-      if (b.type === "tool_use") {
+      if (b.type === "tool_use" || b.type === "server_tool_use") {
         let input: any = {};
         try { input = b._json ? JSON.parse(b._json) : (b.input || {}); } catch { input = {}; }
-        return { type: "tool_use", id: b.id, name: b.name, input };
+        return { type: b.type, id: b.id, name: b.name, input };
+      }
+      if (b.type === "web_search_tool_result") {
+        return { type: b.type, tool_use_id: b.tool_use_id, content: b.content };
       }
       return { type: "text", text: b.text || "" };
-    }).filter((b) => b.type === "tool_use" || b.text);
+    }).filter((b: any) => b.type !== "text" || b.text);
     msgs.push({ role: "assistant", content: assistantContent });
     const results = await Promise.all(assistantContent.filter((b: any) => b.type === "tool_use").map(async (b: any) => {
       const q = String(b.input?.query || "").slice(0, 300);
@@ -2372,6 +2378,7 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
       const content = b.name === "web_search" && q ? await runWebSearchTool(q) : "Ferramenta indisponível.";
       return { type: "tool_result", tool_use_id: b.id, content };
     }));
+    if (!results.length) { finished = true; return; }
     msgs.push({ role: "user", content: results });
     toolRounds++;
     blocks = []; stopReason = null; buf = "";
