@@ -1,5 +1,6 @@
 import ondoAsset from '@/assets/ondo-official.asset.json';
 import moneroAsset from '@/assets/monero-official.png.asset.json';
+import aaveAsset from '@/assets/aave-hd.svg.asset.json';
 
 /**
  * Fallback logos e cores de marca para tokens (cripto + ações tokenizadas).
@@ -33,7 +34,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   LTC: "https://assets.coingecko.com/coins/images/2/small/litecoin.png",
   TRX: "https://assets.coingecko.com/coins/images/1094/small/tron-logo.png",
   ATOM: "https://assets.coingecko.com/coins/images/1481/small/cosmos_hub.png",
-  AAVE: "https://assets.coingecko.com/coins/images/12645/large/AAVE.png",
+  AAVE: aaveAsset.url,
   XMR: moneroAsset.url,
   JUP: "https://assets.coingecko.com/coins/images/34188/small/jup.png",
   BONK: "https://assets.coingecko.com/coins/images/28600/small/bonk.jpg",
