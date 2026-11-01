@@ -2271,7 +2271,7 @@ async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
 // Claude é o único motor: se a Anthropic falhar, a requisição falha (sem fallback).
 const MAX_TOOL_ROUNDS = 2;
 const WEB_SEARCH_TOOL = {
-  name: "web_search",
+  name: "news_search",
   description: "Busca notícias e dados em tempo real na web (Tavily e Google News, últimos 7 dias). Use quando o usuário perguntar sobre criptomoedas (notícias, tokens, memecoins, protocolos DeFi, airdrops, atualizações, hacks, regulação), mercado tradicional e macroeconomia (Fed, FOMC, juros, inflação, emprego, balanços, yields) ou ações tokenizadas/xStocks e as empresas por trás delas. NÃO use para conversa simples, saldo da carteira ou comandos de operação. Escreva a query objetiva, de preferência em inglês para mercado global. Não escreva texto antes de chamar a ferramenta.",
   input_schema: {
     type: "object",
@@ -2328,7 +2328,7 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
   const allowTools = !!opts?.webSearch;
   // Fontes próprias (Tavily/Google News) + busca nativa da Anthropic.
   const tools = allowTools
-    ? [WEB_SEARCH_TOOL, { type: "web_search_20250305", name: "claude_web_search", max_uses: 2 }]
+    ? [WEB_SEARCH_TOOL, { type: "web_search_20250305", name: "web_search", max_uses: 2 }]
     : undefined;
   const msgs: any[] = conv.map((c) => ({ role: c.role, content: c.content }));
   let toolRounds = 0;
@@ -2375,7 +2375,7 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
     const results = await Promise.all(assistantContent.filter((b: any) => b.type === "tool_use").map(async (b: any) => {
       const q = String(b.input?.query || "").slice(0, 300);
       console.log("[alfred-chat] tool web_search:", q);
-      const content = b.name === "web_search" && q ? await runWebSearchTool(q) : "Ferramenta indisponível.";
+      const content = b.name === "news_search" && q ? await runWebSearchTool(q) : "Ferramenta indisponível.";
       return { type: "tool_result", tool_use_id: b.id, content };
     }));
     if (!results.length) { finished = true; return; }
