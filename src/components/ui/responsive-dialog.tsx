@@ -129,13 +129,13 @@ DialogContent.displayName = "ResponsiveDialogContent";
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
   const isMobile = useIsMobile();
-  if (isMobile) return <DrawerHeader className={cn("sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pb-2 pt-6 text-left", className)} {...props} />;
+  if (isMobile) return <DrawerHeader className={cn("sticky top-0 z-10 -mx-6 -mt-6 bg-background px-6 pb-2 pt-6 text-left", className)} {...props} />;
   return <DesktopDialogHeader className={className} {...props} />;
 };
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
   const isMobile = useIsMobile();
-  if (isMobile) return <DrawerFooter className={cn("sticky -bottom-6 z-10 -mx-6 -mb-6 mt-0 flex-row gap-2 bg-background px-6 pb-6 pt-3", className)} {...props} />;
+  if (isMobile) return <DrawerFooter className={cn("sticky bottom-0 z-10 -mx-6 -mb-6 mt-0 flex-row gap-2 bg-background px-6 pb-6 pt-3", className)} {...props} />;
   return <DesktopDialogFooter className={className} {...props} />;
 };
 
