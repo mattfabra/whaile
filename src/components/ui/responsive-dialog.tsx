@@ -78,7 +78,8 @@ const DialogContent = React.forwardRef<
       const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       setKeyboardViewport({
         inset: Math.round(inset),
-        height: Math.max(0, Math.round(vv.height - 8)),
+        // Espaço livre acima do teclado, descontando a área do notch.
+        height: Math.max(0, Math.round(vv.height - 16)),
       });
     };
     update();
@@ -95,13 +96,16 @@ const DialogContent = React.forwardRef<
       <DrawerContent
         ref={ref}
         className={cn(
-          "z-[9999] !w-full !max-w-none max-h-[90dvh] overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom)] [&>div:last-child]:overscroll-contain rounded-t-[10px] border-border [&>div:last-child]:flex [&>div:last-child]:max-h-[calc(100%-2.5rem)] [&>div:last-child]:flex-col [&>div:last-child]:overflow-y-auto [&>div:last-child]:p-6",
+          "z-[9999] !w-full !max-w-none max-h-[min(90dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom)] [&>div:last-child]:overscroll-contain rounded-t-[10px] border-border [&>div:last-child]:flex [&>div:last-child]:max-h-[calc(100%-2.5rem)] [&>div:last-child]:flex-col [&>div:last-child]:overflow-y-auto [&>div:last-child]:p-6",
           className,
         )}
         style={{
           ...style,
           bottom: keyboardViewport.inset > 0 ? keyboardViewport.inset : undefined,
-          maxHeight: keyboardViewport.inset > 0 ? keyboardViewport.height : undefined,
+          maxHeight:
+            keyboardViewport.inset > 0
+              ? `min(${keyboardViewport.height}px, calc(${keyboardViewport.height}px - env(safe-area-inset-top) + 8px))`
+              : undefined,
         }}
         onFocusCapture={(e) => {
           onFocusCapture?.(e);
@@ -109,9 +113,9 @@ const DialogContent = React.forwardRef<
           if (!target || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
           window.setTimeout(() => {
             if (document.activeElement === target) {
-              target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              target.scrollIntoView({ block: "center", behavior: "smooth" });
             }
-          }, 180);
+          }, 320);
         }}
         {...props}
       >
@@ -125,13 +129,13 @@ DialogContent.displayName = "ResponsiveDialogContent";
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
   const isMobile = useIsMobile();
-  if (isMobile) return <DrawerHeader className={cn("p-0 text-left", className)} {...props} />;
+  if (isMobile) return <DrawerHeader className={cn("sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pb-2 pt-6 text-left", className)} {...props} />;
   return <DesktopDialogHeader className={className} {...props} />;
 };
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
   const isMobile = useIsMobile();
-  if (isMobile) return <DrawerFooter className={cn("mt-0 flex-row gap-2 p-0", className)} {...props} />;
+  if (isMobile) return <DrawerFooter className={cn("sticky -bottom-6 z-10 -mx-6 -mb-6 mt-0 flex-row gap-2 bg-background px-6 pb-6 pt-3", className)} {...props} />;
   return <DesktopDialogFooter className={className} {...props} />;
 };
 
