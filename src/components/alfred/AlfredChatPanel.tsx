@@ -19,6 +19,18 @@ import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
+/** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
+const FOCUS_DELAY = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? 420 : 100;
+
+/** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
+const HistoryResponse = React.memo(({ content }: { content: string }) => (
+  <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
+    {content}
+  </MessageResponse>
+));
+HistoryResponse.displayName = "HistoryResponse";
+
 const SUGGESTION_CHIPS = [
   { label: "Trocar SOL por USDC", message: "Quero trocar SOL por USDC" },
   { label: "Qual o melhor rendimento hoje?", message: "Qual o melhor rendimento hoje?" },
@@ -76,7 +88,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   useEffect(() => {
     if (isExpanded) {
       initializeWelcome();
-      setTimeout(() => inputRef.current?.focus(), 100);
+      // iOS: focar só depois da animação de abertura, para o teclado não
+      // recalcular o layout no meio da transição.
+      const t = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), FOCUS_DELAY());
+      return () => window.clearTimeout(t);
     }
   }, [isExpanded, initializeWelcome]);
 
@@ -94,7 +109,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           setTimeout(() => sendMessage(msg), 50);
         } else {
           setInputValue(msg);
-          setTimeout(() => inputRef.current?.focus(), 100);
+          setTimeout(() => inputRef.current?.focus({ preventScroll: true }), FOCUS_DELAY());
         }
       }
     };
@@ -103,10 +118,25 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendMessage, onRequestOpen]);
 
+  // Só acompanha o final se o usuário já estiver perto dele (~80px).
+  const stickToBottomRef = useRef(true);
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+  const lastMsg = messages[messages.length - 1];
+  const lastIsUser = lastMsg?.role === "user";
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (lastIsUser) stickToBottomRef.current = true;
+  }, [messages.length, lastIsUser]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !stickToBottomRef.current) return;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(raf);
   }, [messages]);
 
   useEffect(() => {
@@ -114,6 +144,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       requestAnimationFrame(() => {
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+          stickToBottomRef.current = true;
         }
       });
     }
@@ -174,6 +205,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       {isExpanded && (
         <div
           ref={scrollRef}
+          onScroll={handleScroll}
+          style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}
           className={cn(
              "min-h-0 overflow-y-auto px-1 py-2 space-y-3 mb-2",
              isFloating ? "flex-1" : "h-[min(42vh,420px)] shrink"
@@ -205,9 +238,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                         )}
                       </ResponseStream>
                     ) : (
-                      <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
-                        {msg.content || ""}
-                      </MessageResponse>
+                      <HistoryResponse content={msg.content || ""} />
+                    )}
+                    {msg.isStreaming && msg.isPreparingOperation && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Preparando a operação
+                      </div>
                     )}
                     {!msg.isStreaming && !!msg.content && (
                       <button
