@@ -240,7 +240,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                     ) : (
                       <HistoryResponse content={msg.content || ""} />
                     )}
-                    {msg.isStreaming && msg.isPreparingOperation && (
+                    {msg.isStreaming && msg.isPreparingOperation && !!msg.content && (
                       <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         Preparando a operação
