@@ -68,7 +68,7 @@ describe("chat typing stays independent of the mascot", () => {
     });
     try {
       for (let i = 1; i <= 80; i++) fireEvent.change(input, { target: { value: "a".repeat(i) } });
-      expect(input).toHaveValue("a".repeat(80));
+      expect(input instanceof HTMLTextAreaElement && input.value).toBe("a".repeat(80));
       expect(onTyping).not.toHaveBeenCalled();
       expect(mocks.draw).toHaveBeenCalledTimes(initialDraws);
       expect(mascotReads).toBe(0);
