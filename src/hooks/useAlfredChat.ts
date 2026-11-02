@@ -259,6 +259,8 @@ export interface AlfredMessage {
   content: string;
   timestamp: Date;
   isStreaming?: boolean;
+  /** True while an operation payload is still arriving and is hidden from view */
+  isPreparingOperation?: boolean;
 }
 
 export interface ConfirmationData {
@@ -796,11 +798,12 @@ export function useAlfredChat() {
           },
           // onToken
           (_token, fullText) => {
-            const displayText = formatAssistantText(fullText);
+            const { visible, preparing } = hidePartialOperationPayload(stripJsonFromText(fullText));
+            const displayText = formatAssistantText(visible);
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
-                  ? { ...m, content: displayText, isStreaming: true }
+                  ? { ...m, content: displayText, isStreaming: true, isPreparingOperation: preparing }
                   : m
               )
             );
