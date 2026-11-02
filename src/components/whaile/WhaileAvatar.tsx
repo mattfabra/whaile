@@ -13,24 +13,20 @@ interface WhaileAvatarProps {
   className?: string;
   busy?: boolean;
   interactive?: boolean;
-  activityKey?: string | number;
   title?: string;
 }
 
-export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
+export const WhaileAvatar = React.memo(function WhaileAvatar({
   size = 40,
   className,
   busy = false,
   interactive = true,
-  activityKey,
   title = "Whaile",
-}) => {
+}: WhaileAvatarProps) {
   const { ref, lookAt } = useGaze({ travel: 4.8, settle: 70, snap: 0.025 });
   const [reaction, setReaction] = useState<AvatarExpression>(idle);
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const reactionTimer = useRef<ReturnType<typeof setTimeout>>();
-  const typingTimer = useRef<ReturnType<typeof setTimeout>>();
-  const isTyping = useRef(false);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
 
   const aim = (point: { x: number; y: number }) => {
@@ -52,28 +48,8 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
     eyes.style.transition = "translate 90ms ease-out";
   };
 
-  const lookDownAtKeyboard = () => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-    const rect = wrapper.getBoundingClientRect();
-    aim({ x: rect.left + rect.width / 2, y: window.innerHeight + rect.height });
-  };
-
-  const markTyping = () => {
-    isTyping.current = true;
-    lookDownAtKeyboard();
-    react(happy, 420);
-    if (typingTimer.current) clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(() => {
-      isTyping.current = false;
-      if (lastPointer.current) aim(lastPointer.current);
-      else lookAt(null);
-    }, 900);
-  };
-
   useEffect(() => () => {
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
-    if (typingTimer.current) clearTimeout(typingTimer.current);
   }, []);
 
   useEffect(() => {
@@ -81,23 +57,11 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
 
     const followPointer = (event: PointerEvent) => {
       lastPointer.current = { x: event.clientX, y: event.clientY };
-      if (!isTyping.current) aim(lastPointer.current);
+      aim(lastPointer.current);
     };
 
     window.addEventListener("pointermove", followPointer, { passive: true });
     return () => window.removeEventListener("pointermove", followPointer);
-  }, [interactive, lookAt]);
-
-  useEffect(() => {
-    if (!interactive || activityKey === undefined || activityKey === "") return;
-    markTyping();
-  }, [activityKey, interactive, lookAt]);
-
-  useEffect(() => {
-    if (!interactive) return;
-    const respondToTyping = () => markTyping();
-    window.addEventListener("whaile:typing", respondToTyping);
-    return () => window.removeEventListener("whaile:typing", respondToTyping);
   }, [interactive, lookAt]);
 
   const react = (expression: AvatarExpression, duration = 900) => {
@@ -118,7 +82,7 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
       }}
       onPointerMove={(event) => {
         lastPointer.current = { x: event.clientX, y: event.clientY };
-        if (!isTyping.current) aim(lastPointer.current);
+        aim(lastPointer.current);
       }}
       onPointerUp={() => react(happy)}
       onPointerCancel={() => setReaction(idle)}
@@ -137,4 +101,4 @@ export const WhaileAvatar: React.FC<WhaileAvatarProps> = ({
       />
     </span>
   );
-};
+});

@@ -193,7 +193,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <p className="mb-1 text-center text-xs leading-snug text-muted-foreground">O Whaile é uma IA e pode cometer erros. Confira as respostas e os valores antes de confirmar.</p>
           <div className="flex items-center justify-between">
             <div className="flex min-w-0 items-center">
-              <WhaileAvatar size={72} busy={isLoading} activityKey={inputValue} />
+              <WhaileAvatar size={72} busy={isLoading} />
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
               <X className="h-4 w-4" />
@@ -275,10 +275,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <Textarea
           ref={inputRef}
           value={inputValue}
-          onChange={(e) => {
-            setInputValue(e.target.value);
-            window.dispatchEvent(new CustomEvent("whaile:typing"));
-          }}
+          onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => !isExpanded && setIsExpanded(true)}
           placeholder={
@@ -371,7 +368,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               className="home-inline-chat-input w-full cursor-text rounded-2xl border border-input bg-muted/50 pl-3 pr-2 h-14 md:h-12 flex items-center gap-3 hover:border-primary/40 transition-colors"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
-                <WhaileAvatar size={40} busy={isLoading} activityKey={inputValue} />
+                <WhaileAvatar size={40} busy={isLoading} />
               </span>
               <motion.span
                 layoutId={`${layoutId}-placeholder`}
