@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Desacoplar digitação do mascote do chat e memorizar WhaileAvatar; testar ausência de eventos e trabalho de layout por tecla, sem alterar BorderBeam, Kamino ou operações manuais
+- [x] Desacoplar digitação do mascote do chat e memorizar WhaileAvatar; 7 testes aprovados, incluindo 80 alterações sem eventos, redesenho ou leitura de layout do mascote; build OK, BorderBeam, Kamino e operações manuais intactos. Fluidez em iPhone físico ainda não verificada
 
 - [ ] Habilitar busca nativa do Claude junto de Tavily/Google News e verificar streaming; atualizar logo AAVE em alta definição conforme referência, sem alterar operações ou Kamino
 
