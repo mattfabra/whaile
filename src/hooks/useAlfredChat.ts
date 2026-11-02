@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import { hidePartialOperationPayload } from "@/services/alfred/streamPayloadFilter";
 import { useLocation } from "react-router-dom";
 import { getAlfredPageContext } from "@/config/alfredPages";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
@@ -839,7 +840,7 @@ export function useAlfredChat() {
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
-                  ? { ...m, content: displayText, isStreaming: false }
+                  ? { ...m, content: displayText, isStreaming: false, isPreparingOperation: false }
                   : m
               )
             );
