@@ -29,3 +29,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Market charts must preserve real historical samples and may only append timestamped observed spot prices; unavailable history is explicit, never simulated, and successful price polls must not discard sub-threshold moves.
 - Jupiter quote reads share only concurrent identical requests and respect rate-limit cooldowns; completed quotes are never cached for confirmation, and upstream throttling is a recoverable unavailable result rather than an edge-function crash.
 - Signing-time Jupiter quotes use the priority lane (skip background queue and cooldown, short retries on throttling, defer background reads) so confirmations from WhatsApp links are not starved by valuation polling.
+- Keep WhaileAvatar memoized and independent of chat draft text and per-keystroke events so typing never triggers mascot renders or layout measurements; preserve pointer reactions and busy expressions.

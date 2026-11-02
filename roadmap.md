@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Desacoplar digitação do mascote do chat e memorizar WhaileAvatar; testar ausência de eventos e trabalho de layout por tecla, sem alterar BorderBeam, Kamino ou operações manuais
+
 - [ ] Habilitar busca nativa do Claude junto de Tavily/Google News e verificar streaming; atualizar logo AAVE em alta definição conforme referência, sem alterar operações ou Kamino
 
 - [x] Atualizar mints AAVE/LINK e adicionar XMR com logo oficial, histórico real e BRL existentes; 22 testes aprovados, build OK, seletor XMR conferido sem transações. Jupiter confirmou metadados/decimais das três moedas e cotações reais AAVE/LINK; histórico XMR retornou 289 pontos. Cotação XMR não confirmada: Jupiter respondeu 429. Logo conferido com arquivo oficial interceptado no localhost, que não serve o CDN de assets
