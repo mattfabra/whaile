@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import { hidePartialOperationPayload } from "@/services/alfred/streamPayloadFilter";
 import { useLocation } from "react-router-dom";
 import { getAlfredPageContext } from "@/config/alfredPages";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
@@ -259,6 +260,8 @@ export interface AlfredMessage {
   content: string;
   timestamp: Date;
   isStreaming?: boolean;
+  /** True while an operation payload is still arriving and is hidden from view */
+  isPreparingOperation?: boolean;
 }
 
 export interface ConfirmationData {
@@ -796,11 +799,12 @@ export function useAlfredChat() {
           },
           // onToken
           (_token, fullText) => {
-            const displayText = formatAssistantText(fullText);
+            const { visible, preparing } = hidePartialOperationPayload(stripJsonFromText(fullText));
+            const displayText = formatAssistantText(visible);
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
-                  ? { ...m, content: displayText, isStreaming: true }
+                  ? { ...m, content: displayText, isStreaming: true, isPreparingOperation: preparing }
                   : m
               )
             );
@@ -836,7 +840,7 @@ export function useAlfredChat() {
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
-                  ? { ...m, content: displayText, isStreaming: false }
+                  ? { ...m, content: displayText, isStreaming: false, isPreparingOperation: false }
                   : m
               )
             );
