@@ -6,6 +6,7 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { Skeleton } from "@/components/ui/skeleton";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
 
 const greetingByHour = () => {
@@ -66,9 +67,11 @@ export const HomeGreeting: React.FC = () => {
             format={{ style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
             className="text-4xl font-semibold text-foreground tracking-tight justify-center lg:justify-start lg:text-5xl"
           />
-          <div className="flex flex-wrap items-center justify-center gap-1 lg:justify-start">
-            {marketChange ? (
-              <span className={`text-sm font-bold num ${isPositive ? "text-success" : "text-destructive"}`}>
+          <div className="flex min-h-5 flex-wrap items-center justify-center gap-1 lg:justify-start" aria-live="polite">
+            {!isChangeReady ? (
+              <Skeleton className="h-5 w-28 rounded-md" aria-label="Calculando variação de 24 horas" />
+            ) : marketChange ? (
+              <span className={`animate-in fade-in duration-200 motion-reduce:animate-none text-sm font-bold num ${isPositive ? "text-success" : "text-destructive"}`}>
                 {isPositive ? "+" : ""}{formatBRL(marketChange.amountBrl)} ({isPositive ? "+" : ""}{marketChange.percent.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)
               </span>
             ) : (

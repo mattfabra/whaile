@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Otimizar expansão do chat, rolagem nativa dos drawers, carregamento da variação e proporção AAVE; preservar BorderBeam e operações
+
 - [x] Desacoplar digitação do mascote do chat e memorizar WhaileAvatar; 7 testes aprovados, incluindo 80 alterações sem eventos, redesenho ou leitura de layout do mascote; build OK, BorderBeam, Kamino e operações manuais intactos. Fluidez em iPhone físico ainda não verificada
 
 - [ ] Habilitar busca nativa do Claude junto de Tavily/Google News e verificar streaming; atualizar logo AAVE em alta definição conforme referência, sem alterar operações ou Kamino
