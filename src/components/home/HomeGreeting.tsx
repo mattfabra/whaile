@@ -6,6 +6,7 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { Skeleton } from "@/components/ui/skeleton";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
 
 const greetingByHour = () => {
@@ -47,6 +48,16 @@ export const HomeGreeting: React.FC = () => {
   const name = profile?.display_name || profile?.username || "Investidor";
 
   const showValue = isReady && !!brlRate;
+  // An incomplete baseline may stay unavailable. Do not leave a perpetual
+  // loading indicator after reads have settled without usable 24h history.
+  const [changeWaitElapsed, setChangeWaitElapsed] = React.useState(false);
+  React.useEffect(() => {
+    setChangeWaitElapsed(false);
+    if (isChangeReady) return;
+    const timer = window.setTimeout(() => setChangeWaitElapsed(true), 12000);
+    return () => window.clearTimeout(timer);
+  }, [isChangeReady, isConnected]);
+  const changeLoading = !isChangeReady && !changeWaitElapsed;
   const valueBrl = portfolioValue * (brlRate || 0);
   const marketChange = isChangeReady && brlRate
     ? portfolioMarketChange(changeCurrentValue, previousPortfolioValue, brlRate)
@@ -66,9 +77,11 @@ export const HomeGreeting: React.FC = () => {
             format={{ style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
             className="text-4xl font-semibold text-foreground tracking-tight justify-center lg:justify-start lg:text-5xl"
           />
-          <div className="flex flex-wrap items-center justify-center gap-1 lg:justify-start">
-            {marketChange ? (
-              <span className={`text-sm font-bold num ${isPositive ? "text-success" : "text-destructive"}`}>
+          <div className="flex min-h-5 flex-wrap items-center justify-center gap-1 lg:justify-start" aria-live="polite">
+            {changeLoading ? (
+              <Skeleton className="h-5 w-28 rounded-md" aria-label="Calculando variação de 24 horas" />
+            ) : marketChange ? (
+              <span className={`animate-in fade-in duration-200 motion-reduce:animate-none text-sm font-bold num ${isPositive ? "text-success" : "text-destructive"}`}>
                 {isPositive ? "+" : ""}{formatBRL(marketChange.amountBrl)} ({isPositive ? "+" : ""}{marketChange.percent.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)
               </span>
             ) : (
@@ -79,7 +92,7 @@ export const HomeGreeting: React.FC = () => {
       ) : (
         <>
           <div className="mt-2 mx-auto h-11 w-48 rounded-lg bg-muted animate-pulse lg:mx-0" aria-label="Carregando saldo" />
-          <div className="mt-3 mx-auto h-4 w-32 rounded-md bg-muted animate-pulse lg:mx-0" />
+          <Skeleton className="mt-3 mx-auto h-5 w-28 rounded-md lg:mx-0" aria-label="Calculando variação de 24 horas" />
         </>
       )}
     </div>

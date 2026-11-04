@@ -30,3 +30,6 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Jupiter quote reads share only concurrent identical requests and respect rate-limit cooldowns; completed quotes are never cached for confirmation, and upstream throttling is a recoverable unavailable result rather than an edge-function crash.
 - Signing-time Jupiter quotes use the priority lane (skip background queue and cooldown, short retries on throttling, defer background reads) so confirmations from WhatsApp links are not starved by valuation polling.
 - Keep WhaileAvatar memoized and independent of chat draft text and per-keystroke events so typing never triggers mascot renders or layout measurements; preserve pointer reactions and busy expressions.
+
+- Keep one BorderBeam instance across Home chat states and animate height without shared-layout scaling; defer welcome initialization until opening settles to avoid rasterizing heavy content during expansion.
+- Responsive drawers use native Vaul keyboard handling and internal momentum scrolling without competing visualViewport offsets or imperative input scrolling; headers scroll with their content.

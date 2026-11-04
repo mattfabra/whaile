@@ -33,8 +33,8 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
     const up = (symbol || "").toUpperCase();
     const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
     const mintLogo = mint ? resolveToken(mint).logoURI : undefined;
-    const ondoLogo = up === 'ONDO' ? getLogoForSymbol('ONDO') : undefined;
-    const list = [xstockLogo, ondoLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
+    const preferredLogo = up === 'ONDO' || up === 'AAVE' ? getLogoForSymbol(up) : undefined;
+    const list = [xstockLogo, preferredLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );
     return Array.from(new Set(list)).filter((u) => imageCache[u] !== false);
@@ -84,7 +84,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   const sizeClasses = getSize();
 
   return (
-    <div className={`relative ${sizeClasses} ${className}`}>
+    <div className={`relative aspect-square shrink-0 ${sizeClasses} ${className}`}>
       {loading && !error && (
         <div className="absolute inset-0">
           <Skeleton className={`${sizeClasses} rounded-full`} />
@@ -104,7 +104,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
           key={image}
           src={image}
           alt={symbol}
-          className={`${sizeClasses} rounded-full object-contain ${symbol.toUpperCase() === 'ONDO' ? 'dark:invert' : ''}`}
+          className={`${sizeClasses} aspect-square shrink-0 rounded-full object-contain ${symbol.toUpperCase() === 'ONDO' ? 'dark:invert' : ''}`}
           style={{ opacity: loading ? 0 : 1 }}
           onLoad={handleLoad}
           onError={handleError}

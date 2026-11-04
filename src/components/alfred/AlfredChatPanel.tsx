@@ -8,7 +8,7 @@ import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
-import { motion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { ResponseStream } from "@/components/ui/response-stream";
@@ -56,6 +56,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   onRequestOpen,
 }) => {
   const isFloating = variant === "floating";
+  const reduceMotion = useReducedMotion();
   const [isExpandedState, setIsExpandedState] = useState(false);
   const isExpanded = isFloating ? true : isExpandedState;
   const setIsExpanded = (v: boolean) => {
@@ -87,13 +88,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   useEffect(() => {
     if (isExpanded) {
-      initializeWelcome();
+      const welcomeTimer = window.setTimeout(initializeWelcome, isFloating || reduceMotion ? 0 : 350);
       // iOS: focar só depois da animação de abertura, para o teclado não
       // recalcular o layout no meio da transição.
       const t = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), FOCUS_DELAY());
-      return () => window.clearTimeout(t);
+      return () => { window.clearTimeout(t); window.clearTimeout(welcomeTimer); };
     }
-  }, [isExpanded, initializeWelcome]);
+  }, [isExpanded, initializeWelcome, isFloating, reduceMotion]);
 
 
   // Launchers externos (barra compacta, atalhos) abrem o Whaile via evento
@@ -344,69 +345,50 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     );
   }
 
-  const layoutId = "alfred-inline-chat";
-
   return (
     <>
-      {!isExpanded ? (
-        <div className={cn("mb-4 mx-auto w-full max-w-[420px] lg:max-w-none", className)}>
-          <BorderBeam
-            size="sm"
-            colorVariant="ocean"
-            theme="dark"
-            strength={0.6}
-            brightness={1.15}
-            saturation={1.1}
-            hueRange={25}
-            duration={3}
-            borderRadius={9999}
-          >
-            <motion.div
-              layoutId={layoutId}
-              onClick={() => setIsExpanded(true)}
-              transition={{ type: "spring", bounce: 0.25, duration: 0.45 }}
-              className="home-inline-chat-input w-full cursor-text rounded-2xl border border-input bg-muted/50 pl-3 pr-2 h-14 md:h-12 flex items-center gap-3 hover:border-primary/40 transition-colors"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
-                <WhaileAvatar size={40} busy={isLoading} />
-              </span>
-              <motion.span
-                layoutId={`${layoutId}-placeholder`}
-                className="min-w-0 flex-1 text-base md:text-sm text-muted-foreground truncate"
+      <div className={cn("mb-4 mx-auto w-full", !isExpanded && "max-w-[420px] lg:max-w-none", className)}>
+        <BorderBeam
+          size="sm"
+          colorVariant="ocean"
+          theme="dark"
+          strength={0.6}
+          brightness={1.15}
+          saturation={1.1}
+          hueRange={25}
+          duration={3}
+          borderRadius={isExpanded ? 12 : 9999}
+        >
+          <div className={cn(
+            "w-full overflow-hidden transition-[height] duration-[350ms] ease-out motion-reduce:transition-none",
+            isExpanded
+              ? "home-chat-expanded h-[min(calc(42dvh+210px),calc(100dvh-5.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] rounded-xl border border-primary/20 bg-card shadow-lg"
+              : "home-inline-chat-input h-14 md:h-12 rounded-2xl border border-input bg-muted/50"
+          )}>
+            {isExpanded ? (
+              <div className="flex h-full min-h-0 flex-col p-3 animate-in fade-in duration-200 motion-reduce:animate-none [animation-delay:350ms] [animation-fill-mode:both] motion-reduce:[animation-delay:0ms]">
+                {body}
+              </div>
+            ) : (
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Abrir chat do Whaile"
+                onClick={() => setIsExpanded(true)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsExpanded(true); } }}
+                className="flex h-full w-full cursor-text items-center gap-3 pl-3 pr-2 hover:border-primary/40"
               >
-                Fale com o Whaile...
-              </motion.span>
-              <span className="flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUp className="h-5 w-5 md:h-4 md:w-4" /></span>
-            </motion.div>
-          </BorderBeam>
-
-        </div>
-      ) : (
-        <div className={cn("mb-4", className)}>
-          <BorderBeam
-            size="sm"
-            colorVariant="ocean"
-            theme="dark"
-            strength={0.6}
-            brightness={1.15}
-            saturation={1.1}
-            hueRange={25}
-            duration={3}
-            borderRadius={12}
-          >
-            <motion.div
-              layoutId={layoutId}
-              transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className="home-chat-expanded flex max-h-[calc(100dvh-3.5rem)] flex-col overflow-hidden rounded-xl border border-primary/20 bg-card p-3 shadow-lg"
-            >
-              {body}
-            </motion.div>
-          </BorderBeam>
-        </div>
-      )}
-
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                  <WhaileAvatar size={40} busy={isLoading} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground md:text-sm">Fale com o Whaile...</span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground md:h-8 md:w-8"><ArrowUp className="h-5 w-5 md:h-4 md:w-4" /></span>
+              </div>
+            )}
+          </div>
+        </BorderBeam>
+      </div>
       {modals}
     </>
   );
 };
-
