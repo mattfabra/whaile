@@ -85,6 +85,24 @@ describe("chat typing stays independent of the mascot", () => {
     expect(mocks.draw.mock.calls.at(-1)?.[0]).not.toEqual(idleExpression);
   });
 
+  it("defers welcome initialization until opening settles and cancels it on close", () => {
+    vi.useFakeTimers();
+    try {
+      render(<AlfredChatPanel />);
+      fireEvent.click(screen.getByText("Fale com o Whaile..."));
+      expect(mocks.initializeWelcome).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(350));
+      expect(mocks.initializeWelcome).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: "Fechar chat" }));
+      fireEvent.click(screen.getByText("Fale com o Whaile..."));
+      fireEvent.click(screen.getByRole("button", { name: "Fechar chat" }));
+      act(() => vi.advanceTimersByTime(350));
+      expect(mocks.initializeWelcome).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ignores legacy typing events without measuring or reacting", () => {
     render(<WhaileAvatar />);
     const initialDraws = mocks.draw.mock.calls.length;
