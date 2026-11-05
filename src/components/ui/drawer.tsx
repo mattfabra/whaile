@@ -6,10 +6,12 @@ import { cn } from "@/lib/utils"
 
 const Drawer = ({
   shouldScaleBackground = true,
+  repositionInputs = false,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root
     shouldScaleBackground={shouldScaleBackground}
+    repositionInputs={repositionInputs}
     {...props}
   />
 )
@@ -33,10 +35,51 @@ const DrawerOverlay = React.forwardRef<
 ))
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName
 
+/**
+ * Keeps the bottom sheet anchored above the iOS keyboard. Vaul's own input
+ * repositioning is disabled because it races with Safari's first-focus
+ * viewport scroll and ejects the sheet off screen.
+ */
+function useKeyboardInset() {
+  const [inset, setInset] = React.useState({ bottom: 0, height: 0 })
+  React.useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null
+    if (!vv) return
+    let frame = 0
+    const update = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+        const height = bottom > 0 ? Math.round(vv.height) : 0
+        setInset((prev) => (prev.bottom === bottom && prev.height === height ? prev : { bottom, height }))
+        if (bottom > 0 && window.scrollY !== 0) window.scrollTo(0, 0)
+      })
+    }
+    vv.addEventListener("resize", update)
+    vv.addEventListener("scroll", update)
+    update()
+    return () => {
+      cancelAnimationFrame(frame)
+      vv.removeEventListener("resize", update)
+      vv.removeEventListener("scroll", update)
+    }
+  }, [])
+  return inset
+}
+
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, style, ...props }, ref) => {
+  const inset = useKeyboardInset()
+  const keyboardStyle: React.CSSProperties | undefined = inset.bottom > 0
+    ? {
+        bottom: inset.bottom,
+        maxHeight: `calc(${inset.height}px - env(safe-area-inset-top) - 0.5rem)`,
+        paddingBottom: 0,
+      }
+    : undefined
+  return (
   <DrawerPortal>
     <DrawerOverlay />
     <DrawerPrimitive.Content
@@ -45,15 +88,17 @@ const DrawerContent = React.forwardRef<
         "fixed inset-x-0 bottom-0 z-[9999] mt-24 flex h-auto max-h-[90dvh] flex-col rounded-t-[10px] border bg-background pb-[env(safe-area-inset-bottom,1rem)]",
         className
       )}
+      style={{ ...style, ...keyboardStyle }}
       {...props}
     >
-      <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
-      <div className="max-h-[80vh] overflow-auto">
+      <div className="mx-auto mt-4 h-2 w-[100px] shrink-0 rounded-full bg-muted" />
+      <div className="min-h-0 max-h-[80vh] flex-1 overflow-auto">
         {children}
       </div>
     </DrawerPrimitive.Content>
   </DrawerPortal>
-))
+  )
+})
 DrawerContent.displayName = "DrawerContent"
 
 const DrawerHeader = ({

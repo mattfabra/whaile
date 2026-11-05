@@ -32,4 +32,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Keep WhaileAvatar memoized and independent of chat draft text and per-keystroke events so typing never triggers mascot renders or layout measurements; preserve pointer reactions and busy expressions.
 
 - Keep one BorderBeam instance across Home chat states and animate height without shared-layout scaling; defer welcome initialization until opening settles to avoid rasterizing heavy content during expansion.
-- Responsive drawers use native Vaul keyboard handling and internal momentum scrolling without competing visualViewport offsets or imperative input scrolling; headers scroll with their content.
+- Drawers disable Vaul repositionInputs and anchor above the keyboard from a single visualViewport inset in DrawerContent; Vaul's repositioning raced Safari's first-focus scroll and ejected the sheet. Headers scroll with their content.
