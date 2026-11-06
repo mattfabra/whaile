@@ -3,6 +3,7 @@ import { Header } from "@/components/layout/Header";
 import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
+import { PullToRefresh } from "@/components/home/PullToRefresh";
 import { HomeActionGrid } from "@/components/home/HomeActionGrid";
 import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
@@ -27,7 +28,7 @@ const Index = () => {
 
   const wallet = useWallet();
   const { user, profile, isLoading: authLoading, refreshProfile } = useAuth();
-  const { address, isLoading: walletLoading } = useUnifiedWallet();
+  const { address, isLoading: walletLoading, refreshBalance } = useUnifiedWallet();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
 
 
@@ -149,6 +150,7 @@ const Index = () => {
             </div>
           </div>
         )}
+        <PullToRefresh onRefresh={refreshBalance}>
         <div className="mx-auto max-w-md lg:max-w-7xl">
           <div className="home-greeting"><HomeGreeting /></div>
           <div className="lg:grid lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.35fr)] lg:items-start lg:gap-6">
@@ -160,6 +162,7 @@ const Index = () => {
             </div>
           </div>
         </div>
+        </PullToRefresh>
       </main>
 
       <div className="home-chat-dock fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none">

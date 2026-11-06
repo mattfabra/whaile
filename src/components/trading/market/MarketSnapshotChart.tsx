@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -47,15 +47,24 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
   });
   const brl = rate || 0;
 
-  const data = useMemo(() => {
-    const series = chartData
-      .map((point) => Number(point.price))
-      .filter((value) => Number.isFinite(value));
-    if (series.length > 1) return series;
-    return series;
-  }, [chartData, current?.price]);
+  // Keep the previous period's real samples on screen while the next period loads.
+  const lastShown = useRef<{ symbol: string; points: typeof chartData }>({ symbol, points: [] });
+  const shownPoints = useMemo(() => {
+    const valid = chartData.filter((point) => Number.isFinite(Number(point.price)));
+    if (valid.length > 1) {
+      lastShown.current = { symbol, points: valid };
+      return valid;
+    }
+    if (isLoading && lastShown.current.symbol === symbol && lastShown.current.points.length > 1) {
+      return lastShown.current.points;
+    }
+    return valid;
+  }, [chartData, isLoading, symbol]);
+  const isStale = shownPoints !== chartData && isLoading;
 
-  const stamps = useMemo(() => chartData.map((point) => point.timestamp), [chartData]);
+  const data = useMemo(() => shownPoints.map((point) => Number(point.price)), [shownPoints]);
+
+  const stamps = useMemo(() => shownPoints.map((point) => point.timestamp), [shownPoints]);
 
   const min = Math.min(...data) * 0.97;
   const max = Math.max(...data) * 1.02;
@@ -104,25 +113,19 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
     >
       <div className="flex items-start justify-between px-5 pb-2 pt-5">
         <div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={price.toFixed(4)}
-                className="text-[22px] font-semibold tracking-[-0.035em]"
-                style={{ color: TEXT }}
-                initial={reduced ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-              >
-                {price > 0 ? fmt(price) : "Cotação indisponível"}
-              </motion.span>
-            </AnimatePresence>
-            {data.length > 1 && <span className="text-[11px] font-semibold" style={{ color }}>
-              {positive ? "+" : ""}
-              {fmt(delta)} ({pct >= 0 ? "+" : ""}
-              {pct.toFixed(2)}%)
-            </span>}
+          <div className="mt-1.5 flex min-h-[44px] flex-col justify-start tabular-nums">
+            <span className="whitespace-nowrap text-[22px] font-semibold leading-7 tracking-[-0.035em]" style={{ color: TEXT }}>
+              {price > 0 ? fmt(price) : "Cotação indisponível"}
+            </span>
+            <span className="h-4 whitespace-nowrap text-[11px] font-semibold leading-4" style={{ color }}>
+              {data.length > 1 && (
+                <>
+                  {positive ? "+" : ""}
+                  {fmt(delta)} ({pct >= 0 ? "+" : ""}
+                  {pct.toFixed(2)}%)
+                </>
+              )}
+            </span>
           </div>
         </div>
         <span className="text-[12px] font-semibold" style={{ color: TEXT }}>
@@ -130,7 +133,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
         </span>
       </div>
 
-      <div className="relative px-3">
+      <div className={`relative px-3 transition-opacity duration-300 ${isStale ? "opacity-50" : "opacity-100"}`}>
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
@@ -152,7 +155,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
             />
           ))}
           {data.length > 1 && <motion.path
-            key={`${symbol}-${period.label}`}
+            key={symbol}
             d={path}
             fill="none"
             stroke={color}
