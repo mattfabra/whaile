@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
 import { toast } from "sonner";
+import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { ExternalWalletLogo, getExternalWalletLabel } from "@/components/wallet/ExternalWalletLogo";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
@@ -361,7 +363,7 @@ const Settings: React.FC = () => {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
               <div className="flex items-center gap-3">
-                <span className="text-xl">🐳</span>
+                <WhaileAvatar size={32} interactive={false} />
                 <div>
                   <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
                   <p className="text-xs text-muted-foreground">
@@ -375,9 +377,9 @@ const Settings: React.FC = () => {
             {isExternalConnected && externalAccount && (
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
                 <div className="flex items-center gap-3">
-                  <ExternalWalletBadge clientType={externalWalletClientType} />
+                  <ExternalWalletLogo clientType={externalWalletClientType} />
                   <div>
-                    <p className="text-sm font-medium text-foreground">Carteira externa</p>
+                    <p className="text-sm font-medium text-foreground">{getExternalWalletLabel(externalWalletClientType)}</p>
                     <p className="text-xs text-muted-foreground">{truncateAddress(externalAccount)}</p>
                   </div>
                 </div>
