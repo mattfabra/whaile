@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { ChevronDown, ArrowUpDown } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
