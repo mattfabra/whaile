@@ -71,13 +71,25 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
     onAmountChange(val);
   };
 
-  const characters = useMemo(() => (amount || "").split(""), [amount]);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+
+  // Tapping anywhere outside the amount field closes the iPhone keyboard.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const input = amountInputRef.current;
+      if (!input || document.activeElement !== input) return;
+      if (event.target instanceof Node && input.contains(event.target)) return;
+      input.blur();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, []);
 
   return (
     <MotionConfig transition={{ type: "spring", stiffness: 150, damping: 19, mass: 1.2 }}>
       <div className="relative w-full space-y-1 select-none">
-        <motion.div layout className="rounded-3xl border border-border bg-card p-4 sm:p-6">
-          <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="rounded-3xl border border-border bg-card p-3.5 sm:p-6">
+          <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
             <button
               type="button"
               onClick={() => setPicking("from")}
@@ -95,7 +107,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               </div>
             </button>
 
-            <motion.div layout>
+            <div>
               <button
                 type="button"
                 onClick={onMaxClick}
@@ -108,52 +120,25 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               >
                 {isError || isMax ? "Usando máximo" : "Usar máximo"}
               </button>
-            </motion.div>
+            </div>
           </div>
 
           <div className="border-t border-border" />
 
-          <div className="relative flex flex-col items-center overflow-hidden py-6 sm:py-8">
-            <div className="relative h-20 w-full overflow-hidden">
-              <input
-                inputMode="decimal"
-                value={amount}
-                onChange={handleInputChange}
-                aria-label="Valor a trocar"
-                className="absolute inset-0 z-20 w-full bg-transparent text-center text-4xl font-medium text-transparent caret-foreground outline-none sm:text-6xl"
-              />
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-4xl font-medium tabular-nums text-foreground sm:text-6xl">
-                <AnimatePresence mode="popLayout">
-                  {!amount ? (
-                    <motion.span
-                      key="placeholder"
-                      initial={{ opacity: 0, y: 40 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 40 }}
-                      transition={{ type: "spring", stiffness: 240, damping: 16, mass: 0.8 }}
-                      className="text-muted-foreground"
-                    >
-                      0
-                    </motion.span>
-                  ) : (
-                    characters.map((char, i) => (
-                      <motion.span
-                        key={`${i}-${char}`}
-                        initial={{ opacity: 0, y: 40 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 40 }}
-                        transition={{ type: "spring", stiffness: 240, damping: 16, mass: 0.8 }}
-                        className="inline-block"
-                      >
-                        {char}
-                      </motion.span>
-                    ))
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
+          <div className="relative flex flex-col items-center overflow-hidden py-3 sm:py-8">
+            <input
+              ref={amountInputRef}
+              inputMode="decimal"
+              value={amount}
+              onChange={handleInputChange}
+              placeholder="0"
+              aria-label="Valor a trocar"
+              enterKeyHint="done"
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              className="h-14 w-full select-text bg-transparent text-center text-4xl font-medium tabular-nums text-foreground caret-foreground outline-none placeholder:text-muted-foreground sm:h-20 sm:text-6xl"
+            />
 
-            <div className="mt-1 h-6 sm:mt-2 sm:h-8">
+            <div className="h-6 sm:mt-2 sm:h-8">
               <AnimatePresence mode="popLayout">
                 {isError ? (
                   <motion.div
@@ -187,7 +172,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               </AnimatePresence>
             </div>
           </div>
-        </motion.div>
+        </div>
 
         <div className="relative z-10 -my-2 flex h-4 items-center justify-center">
           <button
@@ -200,7 +185,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 rounded-3xl border border-border bg-card p-4 sm:p-6">
+        <div className="flex items-center justify-between gap-2 rounded-3xl border border-border bg-card p-3.5 sm:p-6">
           <button
             type="button"
             onClick={() => setPicking("to")}
