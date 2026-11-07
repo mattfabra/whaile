@@ -1,6 +1,6 @@
 # Roadmap
 
-- [x] Lote 07/11: TTWOx e wNEAR, catálogo e respostas espaçadas, Home imóvel com mascote, primeira pausa Jupiter de 5s e debounce existente validado sem alterar runPriority, cartão do último ativo em foco e normalização/logs seguros de áudio. 61 testes específicos aprovados, build OK, quatro funções publicadas e chat retornou HTTP 200 com streaming. Suíte completa interrompida após 240s sem resultado final; sem transações
+- [x] Lote 07/11: TTWOx e wNEAR, catálogo e respostas espaçadas, Home imóvel com mascote, primeira pausa Jupiter de 5s e debounce existente validado sem alterar runPriority, cartão do último ativo em foco e normalização/logs seguros de áudio. 54 testes específicos aprovados em 13 arquivos, build OK, quatro funções publicadas e chat retornou HTTP 200 com streaming. Suíte completa interrompida após 240s sem resultado final; sem transações
 - [ ] Validar lote 07/11 no chat/Home autenticados e áudio real do WhatsApp em iPhone: sessão externa não disponível no navegador de testes e nenhum áudio de teste recebido; abertura do cartão/teclado e fluidez física não verificados
 
 - [x] Otimizar expansão do chat sem remontar BorderBeam, remover offsets/scroll forçado dos drawers, mostrar skeleton da variação com estado indisponível após espera e priorizar/proteger logo AAVE; build OK e 34 testes específicos aprovados. Suíte completa interrompida por tempo, quatro falhas reproduzidas isoladamente em carteira/empréstimos não modificados. Conferência autenticada e teclado de iPhone físico indisponíveis
