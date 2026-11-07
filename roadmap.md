@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Lote 07/11: TTWOx e wNEAR, catálogo e respostas espaçadas do assistente, Home imóvel ao atualizar com mascote, primeira pausa Jupiter de 5s sem alterar runPriority, cartões de mercado no chat e normalização/logs seguros de áudio WhatsApp; validar testes e compilação sem transações
+
 - [x] Otimizar expansão do chat sem remontar BorderBeam, remover offsets/scroll forçado dos drawers, mostrar skeleton da variação com estado indisponível após espera e priorizar/proteger logo AAVE; build OK e 34 testes específicos aprovados. Suíte completa interrompida por tempo, quatro falhas reproduzidas isoladamente em carteira/empréstimos não modificados. Conferência autenticada e teclado de iPhone físico indisponíveis
 
 - [x] Desacoplar digitação do mascote do chat e memorizar WhaileAvatar; 7 testes aprovados, incluindo 80 alterações sem eventos, redesenho ou leitura de layout do mascote; build OK, BorderBeam, Kamino e operações manuais intactos. Fluidez em iPhone físico ainda não verificada
