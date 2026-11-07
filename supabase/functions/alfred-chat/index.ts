@@ -1574,7 +1574,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
 
 async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
   try {
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token";
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near";
     const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
     if (!res.ok) return "";
     const json = await res.json();
@@ -1582,6 +1582,8 @@ async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
       bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
       "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
       raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+      ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
+      aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR",
     };
     const lines: string[] = [];
     for (const [id, data] of Object.entries(json) as any) {
