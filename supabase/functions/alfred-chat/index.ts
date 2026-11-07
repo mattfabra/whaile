@@ -2235,7 +2235,10 @@ async function buildSystemPrompt(
     `PREÇOS, NOTÍCIAS E BUSCA:\n` +
     `${realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência."}\n` +
     (userAssetsContext ? `\n${userAssetsContext}\n` : "");
-  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT)
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + `
+PRIORIDADE FINAL DE APRESENTAÇÃO (somente respostas informativas, nunca JSON/execução):
+Para cotação, resumo, notícias e análise, use exatamente três camadas: Leitura rápida, Ativos em foco, Contexto e riscos. No radar, mantenha as três camadas de Descoberta. Bullets separados por linha em branco; por ativo, 3 a 4 linhas curtas para tese, projeto, risco e fonte limpa realmente consultada. Sem URL crua, sem beta, sem parágrafos longos. Feche com "💬 Em resumo:" e síntese; preserve o disclaimer de Descoberta. Não acrescente seis seções dos templates antigos. Sem dado atual ou fonte real, explicite a indisponibilidade. Saudações, saldos, comandos e contratos financeiros permanecem inalterados.
+`)
     .replaceAll("{currentDate}", currentDate)
     .replaceAll("{apyOndo}", apyOndo)
     .replaceAll("{apyMaple}", apyMaple)
