@@ -18,6 +18,8 @@ import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
+import { detectMarketFocus } from "@/services/alfred/marketFocus";
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -186,6 +188,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
+  const latestUserText = [...messages].reverse().find(m => m.role === 'user')?.content || '';
+  const latestAssistant = [...messages].reverse().find(m => m.role === 'assistant');
+  const marketSymbol = React.useMemo(() =>
+    latestAssistant && !latestAssistant.isStreaming && !confirmationData
+      ? detectMarketFocus(latestUserText, latestAssistant.content || '') : null,
+    [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -214,10 +222,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           )}
         >
           {messages.map((msg) => (
-            <div key={msg.id} className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
+            <div key={msg.id} className={cn("flex min-w-0", msg.role === "user" ? "justify-end" : "justify-start")}>
+              <div className="flex min-w-0 max-w-[90%] flex-col items-start">
               <div
                 className={cn(
-                  "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
+                  "min-w-0 max-w-full rounded-2xl px-3 py-2 text-sm break-words",
                   msg.role === "user"
                     ? "bg-primary text-primary-foreground rounded-br-md"
                     : "bg-muted text-foreground rounded-bl-md border border-border"
@@ -266,6 +275,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 ) : (
                   <span>{msg.content}</span>
                 )}
+              </div>
+              {marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
               </div>
             </div>
           ))}
