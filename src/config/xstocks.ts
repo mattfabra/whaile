@@ -20,6 +20,14 @@ export interface XStock {
 // enrichment resolve automaticamente pelo símbolo.
 export const XSTOCKS: XStock[] = [
   {
+    symbol: 'TTWOx',
+    ticker: 'TTWO',
+    name: 'Take-Two Interactive (Rockstar/GTA)',
+    mint: 'XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa',
+    decimals: 8,
+    logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/TTWOx.png',
+  },
+  {
     symbol: 'AAPLx',
     ticker: 'AAPL',
     name: 'Apple',

@@ -33,3 +33,5 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 
 - Keep one BorderBeam instance across Home chat states and animate height without shared-layout scaling; defer welcome initialization until opening settles to avoid rasterizing heavy content during expansion.
 - Drawers disable Vaul repositionInputs and anchor above the keyboard from a single visualViewport inset in DrawerContent; Vaul's repositioning raced Safari's first-focus scroll and ejected the sheet. Headers scroll with their content.
+- Chat market cards are memoized, limited to the latest completed single-asset answer, and open the existing SwapDialog only on an explicit click; this avoids per-token quote fan-out and leaves signing contracts untouched.
+- Shared audioFormat normalizes upload container metadata for WhatsApp and web STT; diagnostics record status, timing and media size only, never media URLs, credentials or transcription text.

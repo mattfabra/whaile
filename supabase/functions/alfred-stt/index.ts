@@ -1,5 +1,6 @@
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { allowRate, clientKey } from "../_shared/guard.ts";
+import { audioFormat } from "../_shared/audioFormat.ts";
 
 Deno.serve(async (req) => {
   const cors = buildCorsHeaders(req);
@@ -42,9 +43,12 @@ Deno.serve(async (req) => {
       });
     }
 
+    const startedAt = Date.now();
+    const format = audioFormat(file.type, file.name);
+    console.info('[alfred-stt] transcription start', { mime: format.mime, extension: format.extension, bytes: file.size });
     const upstream = new FormData();
     upstream.append("model", "openai/gpt-4o-mini-transcribe");
-    upstream.append("file", file, "recording.wav");
+    upstream.append("file", new File([file], `recording.${format.extension}`, { type: format.mime }));
     upstream.append("language", "pt");
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
@@ -53,6 +57,7 @@ Deno.serve(async (req) => {
       body: upstream,
     });
 
+    console.info('[alfred-stt] transcription response', { status: res.status, durationMs: Date.now() - startedAt });
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
       return new Response(JSON.stringify({ error: "Falha na transcrição", detail }), {
@@ -62,6 +67,7 @@ Deno.serve(async (req) => {
     }
 
     const data = await res.json();
+    console.info('[alfred-stt] transcription complete', { hasText: Boolean(data?.text?.trim()), durationMs: Date.now() - startedAt });
     return new Response(JSON.stringify({ text: data?.text ?? "" }), {
       headers: { ...cors, "Content-Type": "application/json" },
     });

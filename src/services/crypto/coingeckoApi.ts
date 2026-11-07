@@ -37,6 +37,7 @@ const CRYPTO_IDS = [
   'monero',
   'cosmos',
   'aave',
+  'near',
 ];
 
 // Mapping from CoinGecko IDs to our symbol format
@@ -62,6 +63,7 @@ const ID_TO_SYMBOL: Record<string, string> = {
   'monero': 'XMR',
   'cosmos': 'ATOM',
   'aave': 'AAVE',
+  'near': 'wNEAR',
 };
 
 let marketRequest: Promise<CryptoPrice[]> | null = null;
@@ -158,6 +160,8 @@ export const SYMBOL_TO_ID: Record<string, string> = Object.entries(ID_TO_SYMBOL)
 );
 SYMBOL_TO_ID.ONDO = 'ondo-finance';
 SYMBOL_TO_ID.WXRP = 'ripple';
+SYMBOL_TO_ID.WNEAR = 'near';
+SYMBOL_TO_ID.NEAR = 'near';
 
 export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
   try {

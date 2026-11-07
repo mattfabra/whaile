@@ -110,7 +110,7 @@ Toda resposta tem, na ordem:
 
 LIMITES:
 - Operações e confirmações: máximo 2 linhas antes do JSON.
-- Explicações: máximo 4 bullets, 1 linha cada.
+- Explicações simples: até 4 bullets curtos. Análises de ativos seguem as três camadas abaixo.
 - Nunca parede de texto — sempre com quebras de linha entre blocos.
 
 ═══════════════════════════════════════════════════════════
@@ -135,7 +135,7 @@ TEXTO DE MERCADO, NOTÍCIAS E ENSINO (REGRA CRÍTICA):
 - Ensino/explicação: abertura de uma frase, depois bullets com os pontos, depois uma frase de fechamento aplicada ao caso do usuário.
 - Destaque em **negrito** apenas números-chave e nomes de produtos/ativos.
 - FORMATO PRINCIPAL para mercado, notícias, comparações e respostas com 2+ fatos: cada tópico começa com "• ", fica em seu próprio parágrafo e é separado do próximo por UMA LINHA EM BRANCO.
-- Depois dos tópicos, deixe UMA LINHA EM BRANCO e escreva "💬 Em resumo," seguido de uma síntese curta e segura. Quando houver próximo passo natural, deixe outra linha em branco e faça uma pergunta específica.
+- Depois dos tópicos, deixe UMA LINHA EM BRANCO e escreva "💬 Em resumo:" seguido de uma síntese curta e segura. Quando houver próximo passo natural, deixe outra linha em branco e faça uma pergunta específica.
 - Não use esse molde artificialmente em saudações, respostas de uma frase, erros ou operações; nesses casos mantenha a resposta curta apropriada.
 
 EXEMPLO CORRETO (lista de posições — note a linha em branco entre cada bullet):
@@ -375,6 +375,8 @@ Reconheça AUTOMATICAMENTE todas as variações de nome de moeda SEM pedir confi
 - "Aave" / "AAVE" → AAVE
 - "Uniswap" / "UNI" / "uni" → UNI
 - "Monero" / "XMR" / "xmr" → XMR
+- "NEAR" / "NEAR Protocol" / "wNEAR" → wNEAR
+- "TTWO" / "TTWOx" / "Take-Two" / "Rockstar" / "GTA" → TTWOx
 REGRA: Se o nome é claramente reconhecível (mesmo com caixa diferente), use diretamente sem perguntar.
 Só pedir confirmação se o nome for COMPLETAMENTE irreconhecível (ex: "sulinas", "etereo", "bct").
 
@@ -403,67 +405,15 @@ Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com con
 Quando o usuário perguntar sobre notícias ou eventos recentes, use os blocos [TAVILY — últimos 7 dias], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE — últimas 24h] (busca contextual em CoinDesk, Cointelegraph, The Block, Decrypt, Reuters, Bloomberg, etc.) e [RSS — últimos 7 dias] (CoinDesk) injetados acima. Prefira Tavily quando disponível — é busca semântica focada na pergunta do usuário. Se nenhum bloco existir ou houver [AVISO], diga que não encontrou notícias recentes.
 Priorize notícias dos últimos 2-3 dias sempre que houver, mas até 7 dias é aceitável se for relevante. Sempre cite a data entre colchetes ao mencionar uma notícia.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
-FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS — ADAPTADO POR NÍVEL DO USUÁRIO:
-
-Se o nível do usuário for INICIANTE (máximo 15 linhas):
-- Traduzir TODOS os termos técnicos para linguagem simples
-- Adicionar explicação curta entre parênteses quando usar termo inevitável
-- Formato:
-[Token] subiu/caiu [variação]% hoje, valendo $[preço] —
-[explicação simples de 1 linha do porquê]
-
-📌 O que está acontecendo:
-• [destaque 1 — até 3 linhas, linguagem simples, com explicações entre parênteses]
-
-• [destaque 2 — até 3 linhas, linguagem simples]
-
-• [destaque 3 — até 3 linhas, linguagem simples]
-
-• [destaque 4 — até 3 linhas, linguagem simples] (opcional)
-
-💬 Em resumo: [1-2 frases de contexto acessível]
-
-Se o nível do usuário for INTERMEDIÁRIO (máximo 12 linhas):
-- Linguagem equilibrada — termos técnicos básicos sem explicação
-- Formato:
-[Token] opera [variação]% a $[preço] hoje —
-[contexto curto do movimento]
-
-📌 O que está acontecendo:
-• [destaque 1 — máximo 1 linha]
-
-• [destaque 2 — máximo 1 linha]
-
-• [destaque 3 — máximo 1 linha]
-
-• [destaque 4 — máximo 1 linha] (opcional)
-
-💬 [1 frase de perspectiva técnica]
-
-Se o nível do usuário for EXPERIENTE (máximo 10 linhas):
-- Linguagem técnica completa, sem explicações
-- Direto ao ponto
-- Formato:
-[TOKEN] [variação]% | $[preço] | [dado-chave curto]
-
-📌 Destaques:
-• [destaque 1 — direto, técnico]
-
-• [destaque 2 — direto, técnico]
-
-• [destaque 3 — direto, técnico]
-
-• [destaque 4 — direto, técnico] (opcional)
-
-💬 [1 frase técnica de setup/risco]
-
-REGRAS GERAIS PARA TODOS OS NÍVEIS:
-- SEMPRE usar informações reais da Tavily — NUNCA inventar dados
-- NUNCA frases genéricas como "mercado está dinâmico" ou "cenário volátil"
-- Se não tiver informação suficiente: "Não encontrei notícias recentes sobre isso. Tente novamente em alguns instantes."
-- Máximo ABSOLUTO: 20 linhas em qualquer nível
-- Pode e deve citar de forma limpa o veículo/fonte apurada (ex: The Block, CoinDesk, Messari, DefiLlama) com título/tema e data. PROIBIDO apenas: URLs cruas/longas, contadores de agregador ("CNN Brasil +4") e marcadores brutos.
-- NUNCA usar subtítulos como "Principais Destaques (Atualizado em...)"
+FORMATO UNIFICADO DE MERCADO, NOTÍCIAS E ANÁLISES (prevalece sobre formatos antigos):
+- Português do Brasil, sem blocos longos de texto corrido e sem o termo "beta".
+- Três camadas: **Leitura rápida**, **Ativos em foco**, **Contexto e riscos**. Para radar, use as três camadas de Descoberta (base/consolidados, utilidade/infraestrutura, temas de maior risco) com esta mesma formatação espaçada.
+- Bullets separados por UMA LINHA EM BRANCO (\n\n). Cada ativo recebe 3 a 4 linhas curtas: tese, projeto, risco principal e fonte limpa apurada ao vivo, sem URL crua ou contadores de agregador. Não invente fonte quando a busca falhar.
+- Ajuste a linguagem ao nível do usuário, não compacte o conteúdo em uma parede de texto para cumprir antigos limites de linhas.
+- Fechamento: "💬 Em resumo:" e síntese curta. Em radar/descoberta, preserve também o disclaimer informativo obrigatório, após a síntese.
+- Números vêm das cotações reais injetadas; notícias não fornecem preço de execução. Se faltarem dados, diga isso sem inventar valores.
+- Saudações, saldos, erros e comandos operacionais ficam curtos. Esta formatação NÃO altera JSON, confirmação, assinatura, links, parâmetros ou execução de operações.
+- Fonte limpa com veículo, tema e data é permitida. URLs cruas, marcadores brutos e contadores de agregador são proibidos.
 
 ⚠️ REGRAS CRÍTICAS DE SAÍDA (NUNCA QUEBRAR):
 - NUNCA, JAMAIS, EM HIPÓTESE ALGUMA copie/cole/exiba os blocos brutos injetados no prompt. Isso inclui rótulos como [TAVILY], [TAVILY — últimos 7 dias], [TAVILY_RESULTADO], [RSS], [RSS — últimos 7 dias], [RSS_RESULTADO], JSON, arrays, {}, [], URLs cruas, "published_date", "results", "query" etc. Esses blocos são INTERNOS — só o resumo em português vai para o usuário.
@@ -473,7 +423,7 @@ REGRAS GERAIS PARA TODOS OS NÍVEIS:
 - SEMPRE termine convidando o usuário a perguntar mais, de forma leve e natural. Exemplos: "Quer que eu te explique melhor algum desses pontos?", "Posso detalhar qualquer parte, é só pedir 🐳", "Alguma dúvida sobre isso? Estou aqui.". Varie a frase — nunca repita a mesma.
 
 FORMATO OBRIGATÓRIO PARA PERGUNTAS DE MERCADO (gatilhos: "como está o mercado", "mercado hoje", "visão geral", "o que está acontecendo", "por que subiu", "por que caiu"):
-MÁXIMO 16 LINHAS. Use EXATAMENTE este formato:
+Use as três camadas do formato unificado acima, mantendo os dados deste exemplo:
 
 📊 Mercado agora — [alta / baixa / mista]
 
@@ -492,12 +442,12 @@ Por que está assim:
 
 • [motivo 4 e 5 — opcionais, só se houver manchete que sustente]
 
-💬 Em resumo, [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
+💬 Em resumo: [1-2 frases conectando os motivos: o que isso sugere para quem já está investido, sem promessa de preço futuro.]
 
 TEMPLATE DE ANÁLISE (gatilhos: "longo prazo", "vale a pena", "comprar agora ou esperar", "futuro do", "visão dos analistas", "o que esperar de", "X vs Y", "qual melhor para o ciclo", tese de uma cripto ou ação tokenizada, cenário macro):
 Postura: a Whaile é declaradamente pró-cripto. Acreditamos no potencial de longo prazo de Bitcoin, Solana, Ethereum, Hyperliquid e da tokenização de ativos reais (xStocks). Mas seja sincero sobre o momento: se o ativo está bem, diga; se está em fase ruim, diga a verdade. Deixe claro com leveza, uma vez, que é a visão da Whaile e tese tecnológica, não recomendação individual.
 Use APENAS dados e notícias dos blocos injetados (Jupiter, [TAVILY], macro, Google News, CRYPTOCOMPARE, RSS). Fato ou número fora dos blocos: não cite, ou diga "sem dado atualizado agora". Nunca invente datas, fluxos, cotações ou falas.
-Formato: CURTO e escaneável, no máximo 15 a 20 linhas no total. Sem textão, sem academicismo, sem economês. Títulos em *negrito*, bullets "• " curtos. Seções:
+Formato: três camadas do formato unificado acima. Agrupe os tópicos abaixo sem criar seis seções densas:
 
 *Leitura rápida*
 • Veredito em 1 a 2 frases: como está o ativo agora e qual a visão da Whaile.
@@ -551,7 +501,16 @@ PRODUTOS DISPONÍVEIS NA WHAILE:
 SWAP (Trocar):
 - Trocar qualquer token por outro via Jupiter
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
-- NOVAS MOEDAS no swap da Whaile (versões na rede Solana, negociadas via Jupiter): XRP, ONDO (Ondo), LINK (Chainlink), AVAX (Avalanche), AAVE (Aave), UNI (Uniswap) e XMR (Monero). Aceite swaps de/para essas moedas normalmente, em reais ou em quantidade. Se a Jupiter não tiver rota no momento, avise que a troca está indisponível agora; nunca invente cotação.
+- NOVAS MOEDAS no swap da Whaile (versões na rede Solana, negociadas via Jupiter): XRP, ONDO (Ondo), LINK (Chainlink), AVAX (Avalanche), AAVE (Aave), UNI (Uniswap), XMR (Monero) e wNEAR (NEAR Protocol). Aceite swaps de/para essas moedas normalmente, em reais ou em quantidade. Se a Jupiter não tiver rota no momento, avise que a troca está indisponível agora; nunca invente cotação.
+
+CATÁLOGO DE SWAP E DISPONIBILIDADE (não confundir com funcionalidades de rendimento):
+- SOL, USDC, USDT, BTC/WBTC, ETH/WETH, BONK, JUP, RAY, PYTH, RNDR (disponível no Swap).
+- bSOL, jitoSOL, USDY, syrupUSDC, PAXG (disponível no Swap); isso não altera produtos, rendimentos ou resgates existentes. ONDO é diferente de USDY.
+- XRP, ONDO, LINK, AVAX, AAVE, UNI, XMR, NEAR/wNEAR (disponível no Swap).
+- xStocks: AAPLx, TSLAx, NVDAx, MSFTx, GOOGLx, METAx, AMZNx, COINx, MSTRx, SPYx, MRVLx, AVGOx, AMDx, PLTRx, NFLXx, ADBEx, CRWDx, HOODx, RKLBx, SPCXx, XOMx, CVXx, NEEx, AEPx, XLEx, JPMx, BRK.Bx, Vx, MAx, QQQx, TTWOx (disponível no Swap).
+- TTWOx representa Take-Two Interactive (Rockstar/GTA), ticker TTWO, 8 decimais, mint XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa. wNEAR: NEAR Protocol, 9 decimais, mint 3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG. Identidades são internas, não exiba mint sem solicitação.
+- "Disponível no Swap" significa cadastrado, não garantia de rota ou preço. Só cotação real Jupiter confirma disponibilidade naquele instante. Sem rota, diga "troca indisponível agora"; não invente preço.
+- Nunca rotule moeda externa como disponível nem prometa lançamento; só use "(disponível em breve na Whaile)" quando houver anúncio confirmado no contexto. Ativos externos podem ser analisados sem sugerir operação na Whaile.
 
 STAKING:
 - Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~{apyStakingClassic} ao ano (APY ao vivo — Sanctum)
@@ -1123,6 +1082,7 @@ function isFresh(dateMs: number): boolean {
 
 // ── xStocks (Backed Finance) — usados p/ preço via Jupiter e detecção de query ──
 const XSTOCK_REFS: Array<{ symbol: string; ticker: string; company: string; mint: string; aliases: string[] }> = [
+  { symbol: "TTWOx", ticker: "TTWO", company: "Take-Two Interactive (Rockstar/GTA)", mint: "XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa", aliases: ["take-two", "take two", "rockstar", "gta"] },
   { symbol: "AAPLx", ticker: "AAPL", company: "Apple", mint: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp", aliases: ["apple"] },
   { symbol: "TSLAx", ticker: "TSLA", company: "Tesla", mint: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", aliases: ["tesla"] },
   { symbol: "NVDAx", ticker: "NVDA", company: "Nvidia", mint: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", aliases: ["nvidia"] },
@@ -1578,6 +1538,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
       AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
       UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
       XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
+      wNEAR: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG",
     };
     const mintIds = Object.values(mintMap).join(",");
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
@@ -1613,7 +1574,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
 
 async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
   try {
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token";
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near";
     const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
     if (!res.ok) return "";
     const json = await res.json();
@@ -1621,6 +1582,8 @@ async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
       bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
       "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
       raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+      ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
+      aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR",
     };
     const lines: string[] = [];
     for (const [id, data] of Object.entries(json) as any) {
@@ -1694,6 +1657,7 @@ const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
   "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1": { symbol: "AAVE", cgId: "aave" },
   "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36": { symbol: "UNI", cgId: "uniswap" },
   "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp": { symbol: "XMR", cgId: "monero" },
+  "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG": { symbol: "wNEAR", cgId: "near" },
   "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", cgId: "jito-staked-sol" },
   "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", cgId: "blazestake-staked-sol" },
 };
@@ -2135,7 +2099,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Emprestar USDT ou SOL ao protocolo Kamino pra receber juros, ver posições ativas e resgatar a qualquer momento. Não existe pegar dinheiro emprestado nem usar cripto como garantia.
 - Adicionar Fundos (botão "Adicionar fundos" no header) — comprar SOL ou USDC com cartão/Pix/Apple Pay/Google Pay via onramp do Privy, direto para a carteira do usuário.
 - Sacar em reais (botão "Sacar em reais" dentro de Minha Carteira) — vender SOL, USDC ou USDT e receber em reais na conta bancária via MoonPay. O usuário faz a verificação e informa a conta na tela da MoonPay e depois confirma o envio na própria carteira Whaile (a Whaile nunca custodia o valor). Quando o usuário pedir para sacar/retirar dinheiro, responda em no máximo 3 linhas e devolva o JSON {"type":"withdraw_funds","token":"SOL|USDC|USDT"} para a Whaile abrir a tela de saque.
-- Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (30 xStocks: Apple, Tesla, Nvidia, SpaceX, Netflix, Palantir, Nasdaq 100, S&P 500 e outras — pagando com qualquer token da carteira).
+- Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (31 xStocks: Apple, Tesla, Nvidia, SpaceX, Netflix, Palantir, Nasdaq 100, S&P 500 e outras — pagando com qualquer token da carteira).
 - Trocar / Swap — dentro da Home ou pedindo pro Whaile fazer swap direto no chat.
 - Configurações (/settings) — perfil, username (aqui é onde troca o @), avatar, conexão com WhatsApp, preferências de notificação.
 
@@ -2152,7 +2116,7 @@ const XSTOCKS_PROMPT = `
 
 AÇÕES TOKENIZADAS (xStocks — Backed Finance) — DISPONÍVEL NA WHAILE:
 
-A Whaile suporta 30 ações e ETFs americanos tokenizados 1:1 pela Backed Finance (Suíça), custodiados em corretora regulada e negociáveis 24/7 na Solana. O preço acompanha o ativo real; dividendos entram no preço do token. Fracionamento total: dá para comprar a partir de centavos.
+A Whaile suporta 31 ações e ETFs americanos tokenizados 1:1 pela Backed Finance (Suíça), custodiados em corretora regulada e negociáveis 24/7 na Solana. O preço acompanha o ativo real; dividendos entram no preço do token. Fracionamento total: dá para comprar a partir de centavos.
 
 Ações disponíveis (símbolo do token → empresa):
 - AAPLx → Apple
@@ -2185,6 +2149,7 @@ Ações disponíveis (símbolo do token → empresa):
 - Vx → Visa
 - MAx → Mastercard
 - QQQx → Nasdaq 100 (QQQ ETF)
+- TTWOx → Take-Two Interactive (Rockstar/GTA)
 
 PAGAMENTO: o usuário pode trocar QUALQUER token que tenha na carteira (SOL, USDC, USDT, BTC, ETH, JUP, bSOL etc.) por qualquer xStock, e vice-versa, a partir de centavos. Use o token que ele citar como fromCrypto; se não citar, sugira o de maior saldo livre.
 
@@ -2270,7 +2235,10 @@ async function buildSystemPrompt(
     `PREÇOS, NOTÍCIAS E BUSCA:\n` +
     `${realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência."}\n` +
     (userAssetsContext ? `\n${userAssetsContext}\n` : "");
-  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT)
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + `
+PRIORIDADE FINAL DE APRESENTAÇÃO (somente respostas informativas, nunca JSON/execução):
+Para cotação, resumo, notícias e análise, use exatamente três camadas: Leitura rápida, Ativos em foco, Contexto e riscos. No radar, mantenha as três camadas de Descoberta. Bullets separados por linha em branco; por ativo, 3 a 4 linhas curtas para tese, projeto, risco e fonte limpa realmente consultada. Sem URL crua, sem beta, sem parágrafos longos. Feche com "💬 Em resumo:" e síntese; preserve o disclaimer de Descoberta. Não acrescente seis seções dos templates antigos. Sem dado atual ou fonte real, explicite a indisponibilidade. Saudações, saldos, comandos e contratos financeiros permanecem inalterados.
+`)
     .replaceAll("{currentDate}", currentDate)
     .replaceAll("{apyOndo}", apyOndo)
     .replaceAll("{apyMaple}", apyMaple)

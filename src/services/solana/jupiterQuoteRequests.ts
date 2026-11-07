@@ -7,7 +7,14 @@ export function createQuoteRequestGate(now: () => number = Date.now, spacingMs =
   const inflight = new Map<string, Promise<unknown>>();
   let blockedUntil = 0;
   let nextStart = 0;
+  let lastThrottleAt: number | null = null;
   return {
+    pauseReadAfterThrottle(retryAfterSeconds?: number) {
+      const first = lastThrottleAt === null || now() - lastThrottleAt > 60_000;
+      lastThrottleAt = now();
+      const seconds = first ? 5 : Math.max(5, Math.min(30, retryAfterSeconds || 10));
+      blockedUntil = Math.max(blockedUntil, now() + seconds * 1000);
+    },
     pause(seconds: number) {
       blockedUntil = Math.max(blockedUntil, now() + Math.max(1, seconds) * 1000);
     },

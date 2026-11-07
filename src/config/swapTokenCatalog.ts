@@ -9,4 +9,5 @@ export const SWAP_TOKEN_CATALOG = [
   { address: 'AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1', symbol: 'AAVE', name: 'Aave', decimals: 8 },
   { address: '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36', symbol: 'UNI', name: 'Uniswap', decimals: 8 },
   { address: 'WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp', symbol: 'XMR', name: 'Monero', decimals: 12 },
+  { address: '3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG', symbol: 'wNEAR', name: 'NEAR Protocol', decimals: 9 },
 ].map((token) => ({ ...token, logoURI: getLogoForSymbol(token.symbol) }));

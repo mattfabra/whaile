@@ -16,11 +16,16 @@ const EXPECTED = [
   ['AAVE', 'AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1', 8],
   ['UNI', '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36', 8],
   ['XMR', 'WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp', 12],
+  ['wNEAR', '3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG', 9],
 ] as const;
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Curated manual swap tokens', () => {
+  it('NEAR resolves to the registered wNEAR mint', () => {
+    expect(jupiterService.getTokenMint('NEAR')).toBe('3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG');
+    expect(jupiterService.findTokenBySymbol('near')).toMatchObject({ symbol: 'wNEAR', decimals: 9 });
+  });
   it.each(EXPECTED)('%s keeps its specified mint and decimals across wallet and quote resolution', async (symbol, mint, decimals) => {
     expect(SOLANA_KNOWN_TOKENS.find(t => t.address === mint)).toMatchObject({ symbol, decimals, logoUrl: getLogoForSymbol(symbol) });
     expect(resolveToken(mint)).toMatchObject({ symbol, decimals });

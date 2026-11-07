@@ -8,6 +8,7 @@
 
 import { buildServerSnapshot } from "./serverSnapshot.ts";
 import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
+import { audioFormat } from "../audioFormat.ts";
 
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
@@ -60,11 +61,13 @@ export async function isDuplicate(admin: Admin, providerMessageId: string): Prom
 export async function transcribeAudio(bytes: Uint8Array, mime: string): Promise<string> {
   const apiKey = Deno.env.get("LOVABLE_API_KEY");
   if (!apiKey) return "";
+  const startedAt = Date.now();
   try {
-    const ext = mime.includes("mp4") ? "mp4" : mime.includes("mpeg") ? "mp3" : "ogg";
+    const format = audioFormat(mime);
+    console.info('[handleInbound] transcription start', { mime: format.mime, extension: format.extension, bytes: bytes.byteLength });
     const form = new FormData();
     form.append("model", "openai/gpt-4o-mini-transcribe");
-    form.append("file", new File([new Blob([bytes as BlobPart])], `audio.${ext}`, { type: mime }));
+    form.append("file", new File([new Blob([bytes as BlobPart])], `audio.${format.extension}`, { type: format.mime }));
     form.append("language", "pt");
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
@@ -72,14 +75,16 @@ export async function transcribeAudio(bytes: Uint8Array, mime: string): Promise<
       headers: { Authorization: `Bearer ${apiKey}` },
       body: form,
     });
+    console.info('[handleInbound] transcription response', { status: res.status, durationMs: Date.now() - startedAt });
     if (!res.ok) {
       console.error("[handleInbound] transcrição falhou:", res.status);
       return "";
     }
     const data = await res.json();
+    console.info('[handleInbound] transcription complete', { hasText: Boolean(data?.text?.trim()), durationMs: Date.now() - startedAt });
     return String(data?.text || "").trim();
   } catch (e) {
-    console.error("[handleInbound] transcrição erro:", e);
+    console.error("[handleInbound] transcrição erro:", { errorType: e instanceof Error ? e.name : 'UnknownError', durationMs: Date.now() - startedAt });
     return "";
   }
 }
@@ -512,7 +517,10 @@ export async function handleInbound(params: {
   let viaAudio = false;
 
   if (!userText && inbound.audio) {
+    const downloadStartedAt = Date.now();
+    console.info('[handleInbound] audio download start');
     const media = await provider.downloadMedia(inbound.audio.ref);
+    console.info('[handleInbound] audio download complete', { success: Boolean(media), bytes: media?.bytes.byteLength || 0, mime: media ? audioFormat(media.mime).mime : null, durationMs: Date.now() - downloadStartedAt });
     if (media) {
       userText = await transcribeAudio(media.bytes, media.mime || "audio/ogg");
       viaAudio = true;

@@ -3,6 +3,27 @@ import { createQuoteRequestGate } from '@/services/solana/jupiterQuoteRequests';
 
 afterEach(() => vi.useRealTimers());
 describe('Jupiter quote request control', () => {
+  it('first throttled screen read recovers after five seconds even if proxy suggests thirty', async () => {
+    vi.useFakeTimers();
+    const gate = createQuoteRequestGate();
+    const request = vi.fn(async () => 7);
+    gate.pauseReadAfterThrottle(30);
+    await vi.advanceTimersByTimeAsync(4999);
+    await expect(gate.run('SOL', request)).rejects.toThrow();
+    expect(request).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await gate.run('SOL', request)).toBe(7);
+  });
+
+  it('priority signing bypasses screen cooldown and always obtains a new quote', async () => {
+    vi.useFakeTimers();
+    const gate = createQuoteRequestGate();
+    gate.pauseReadAfterThrottle(30);
+    const request = vi.fn().mockResolvedValueOnce(10).mockResolvedValueOnce(11);
+    expect(await gate.runPriority(request)).toBe(10);
+    expect(await gate.runPriority(request)).toBe(11);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
   it('shares concurrent identical requests but fetches anew after completion', async () => {
     const gate = createQuoteRequestGate(Date.now, 0);
     let resolve: (n: number) => void = () => {};

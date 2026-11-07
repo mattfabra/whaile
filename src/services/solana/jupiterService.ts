@@ -94,9 +94,10 @@ const TOKEN_MINTS: Record<string, string> = {
 
 // Backed Finance xStocks — sempre derivados de src/config/xstocks.ts
 for (const token of SWAP_TOKEN_CATALOG) {
-  TOKEN_MINTS[token.symbol] = token.address;
+  TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
 }
 TOKEN_MINTS.WXRP = TOKEN_MINTS.XRP;
+TOKEN_MINTS.NEAR = TOKEN_MINTS.WNEAR;
 
 // (fonte única da verdade; evita mints divergentes/não negociáveis).
 for (const s of XSTOCKS) {
@@ -150,13 +151,13 @@ async function fetchJupiterProxy(endpoint: string, params: Record<string, any>, 
 
     if (response.status === 429) {
       const retry = Number(response.headers.get('Retry-After'));
-      quoteRequestGate.pause(Number.isFinite(retry) && retry > 0 ? retry : 30);
+      quoteRequestGate.pauseReadAfterThrottle(Number.isFinite(retry) && retry > 0 ? retry : undefined);
       throw new Error(JUPITER_BUSY_MESSAGE);
     }
     const data = await response.json();
 
     if (data?.jupiterStatus === 429 || data?.rateLimited) {
-      quoteRequestGate.pause(Number(data.retryAfterSeconds) || 30);
+      quoteRequestGate.pauseReadAfterThrottle(Number(data.retryAfterSeconds) || undefined);
       throw new Error(JUPITER_BUSY_MESSAGE);
     }
 

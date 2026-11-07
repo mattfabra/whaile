@@ -34,9 +34,10 @@ const generateSmoothPath = (points: number[], width: number, height: number) => 
 
 interface TokenStatsWidgetProps {
   symbol: string;
+  compact?: boolean;
 }
 
-export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) => {
+export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, compact = false }) => {
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
   const priceInfo = getPriceBySymbol(symbol);
@@ -103,6 +104,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
   }, [linePath]);
 
   useEffect(() => {
+    if (compact) return;
     const path = linePathRef.current;
     const area = areaPathRef.current;
     if (!path || !area) return;
@@ -118,7 +120,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
     path.style.strokeDashoffset = "0";
     area.style.transition = "opacity 0.8s ease-in-out 0.2s, fill 0.5s ease";
     area.style.opacity = "1";
-  }, [linePath]);
+  }, [linePath, compact]);
 
   const isPositive = change >= 0;
   const changeColorClass = isPositive ? "text-success" : "text-destructive";
@@ -126,6 +128,29 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol }) =>
   const gradientId = isPositive ? "tokenStatsUp" : "tokenStatsDown";
 
   if (!symbol) return null;
+
+  if (compact) {
+    const hasHistory = series.length > 1;
+    const actualChange = hasHistory && series[0] > 0 ? (series[series.length - 1] / series[0] - 1) * 100 : null;
+    return (
+      <div className="min-w-0 text-card-foreground">
+        <p className="text-xs font-semibold text-foreground">{symbol} · Resumo de 7 dias</p>
+        <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_88px] items-center gap-2">
+          <div className="min-w-0">
+            <p className="break-words text-lg font-semibold tabular-nums text-foreground">
+              {priceBrl > 0 ? priceBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: priceUsd < 1 ? 4 : 2 }) : 'Cotação indisponível'}
+            </p>
+            <p className={`mt-1 text-xs tabular-nums ${actualChange === null ? 'text-muted-foreground' : actualChange >= 0 ? 'text-success' : 'text-destructive'}`}>
+              {actualChange === null ? 'Histórico indisponível' : `${actualChange >= 0 ? '+' : ''}${actualChange.toFixed(2)}% · 7 dias`}
+            </p>
+          </div>
+          {hasHistory && <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="h-12 w-[88px]" aria-label={`Histórico real de ${symbol} em 7 dias`} role="img">
+            <path d={linePath} fill="none" stroke={strokeColor} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full rounded-3xl border border-border bg-card p-4 text-card-foreground sm:p-6">

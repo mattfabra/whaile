@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
 const THRESHOLD = 64;
 const MAX_PULL = 110;
@@ -10,9 +10,7 @@ interface Props {
 }
 
 /**
- * Phantom-style pull-to-refresh. The content offset is applied only while
- * pulling/refreshing and cleared afterwards, so no persistent transform turns
- * the wrapper into a containing block for fixed elements.
+ * Only the indicator moves. The page and its fixed chat stay anchored on iOS.
  */
 export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
   const [pull, setPull] = useState(0);
@@ -25,7 +23,7 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
   useEffect(() => {
     const onStart = (e: TouchEvent) => {
       if (refreshingRef.current || window.scrollY > 0 || e.touches.length !== 1) return;
-      const target = e.target as HTMLElement | null;
+      const target = e.target instanceof Element ? e.target : null;
       if (target?.closest("[role=dialog], .home-chat-dock, [data-vaul-drawer]")) return;
       startY.current = e.touches[0].clientY;
     };
@@ -50,7 +48,7 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
         refreshingRef.current = true;
         setRefreshing(true);
         setPull(48);
-        Promise.resolve(onRefresh())
+        Promise.resolve().then(onRefresh)
           .catch(() => undefined)
           .finally(() => {
             refreshingRef.current = false;
@@ -85,15 +83,12 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
         className="pointer-events-none absolute inset-x-0 top-0 flex justify-center"
         style={{ opacity: refreshing ? 1 : progress, transform: `translateY(${Math.max(0, pull - 36)}px)`, transition: springTransition }}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card">
-          <Loader2
-            className={`h-4 w-4 text-primary ${refreshing ? "animate-spin" : ""}`}
-            style={refreshing ? undefined : { transform: `rotate(${progress * 270}deg)` }}
-          />
+        <span className="flex h-10 w-10 items-center justify-center">
+          <WhaileAvatar size={40} busy={refreshing} interactive={false} />
         </span>
         {refreshing && <span className="sr-only" role="status">Atualizando saldos</span>}
       </div>
-      <div style={{ transform: pull ? `translateY(${pull}px)` : undefined, transition: springTransition }}>{children}</div>
+      {children}
     </div>
   );
 };
