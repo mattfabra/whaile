@@ -1,6 +1,7 @@
 import ondoAsset from '@/assets/ondo-official.asset.json';
 import moneroAsset from '@/assets/monero-official.png.asset.json';
 import aaveAsset from '@/assets/aave-hd.svg.asset.json';
+import nearAsset from '@/assets/near-official.asset.json';
 
 /**
  * Fallback logos e cores de marca para tokens (cripto + ações tokenizadas).
@@ -36,6 +37,8 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   ATOM: "https://assets.coingecko.com/coins/images/1481/small/cosmos_hub.png",
   AAVE: aaveAsset.url,
   XMR: moneroAsset.url,
+  NEAR: nearAsset.url,
+  WNEAR: nearAsset.url,
   JUP: "https://assets.coingecko.com/coins/images/34188/small/jup.png",
   BONK: "https://assets.coingecko.com/coins/images/28600/small/bonk.jpg",
   JITOSOL: "https://assets.coingecko.com/coins/images/28046/small/JitoSOL-200.png",
@@ -76,6 +79,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   VX: "https://xstocks-metadata.backed.fi/logos/tokens/Vx.png",
   MAX: "https://xstocks-metadata.backed.fi/logos/tokens/MAx.png",
   QQQX: "https://xstocks-metadata.backed.fi/logos/tokens/QQQx.png",
+  TTWOX: "https://xstocks-metadata.backed.fi/logos/tokens/TTWOx.png",
 };
 
 // Cores de marca (fatias do gráfico de distribuição, badges, etc.).

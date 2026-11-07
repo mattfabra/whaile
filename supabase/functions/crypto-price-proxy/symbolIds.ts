@@ -22,6 +22,8 @@ const SYMBOL_TO_ID: Record<string, string> = {
   MATIC: 'matic-network',
   LTC: 'litecoin',
   XMR: 'monero',
+  NEAR: 'near',
+  WNEAR: 'near',
   ATOM: 'cosmos',
 };
 
