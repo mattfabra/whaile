@@ -23,7 +23,7 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
   useEffect(() => {
     const onStart = (e: TouchEvent) => {
       if (refreshingRef.current || window.scrollY > 0 || e.touches.length !== 1) return;
-      const target = e.target as HTMLElement | null;
+      const target = e.target instanceof Element ? e.target : null;
       if (target?.closest("[role=dialog], .home-chat-dock, [data-vaul-drawer]")) return;
       startY.current = e.touches[0].clientY;
     };
