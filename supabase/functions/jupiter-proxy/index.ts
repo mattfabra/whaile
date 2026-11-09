@@ -37,8 +37,8 @@ async function fetchWithFallback(primaryUrl: string, fallbackUrl: string, option
     const headers = new Headers(options.headers);
     headers.set('x-api-key', apiKey);
     return quoteWithFallback(
-      () => fetchWithTimeout(primaryUrl, { ...options, headers }, 4000),
-      () => fetchWithTimeout(fallbackUrl, options, 4000),
+      () => fetchWithTimeout(primaryUrl, { ...options, headers }, 3000),
+      () => fetchWithTimeout(fallbackUrl, options, 3000),
     );
   }
   try {
