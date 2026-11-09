@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SwapDialog } from '@/components/trading/SwapDialog';
 
-const panel = vi.hoisted(() => vi.fn(() => null));
+const panel = vi.hoisted(() => vi.fn((_props: { initialToCrypto?: string; initialFromCrypto?: string }) => null));
 vi.mock('@/components/trading/quick-trade/SwapPanel', () => ({ SwapPanel: panel }));
 vi.mock('@/components/trading/quick-trade/TradingConfirmationDialog', () => ({ TradingConfirmationDialog: () => null }));
 vi.mock('@/components/ui/responsive-dialog', () => ({
