@@ -77,10 +77,10 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
   const springTransition = dragging ? "none" : "transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease";
 
   return (
-    <div className="relative">
+    <div className="relative pt-12">
       <div
         aria-hidden={!refreshing}
-        className="pointer-events-none absolute inset-x-0 -top-12 flex justify-center"
+        className="pointer-events-none absolute inset-x-0 top-0 flex justify-center"
         style={{ opacity: refreshing ? 1 : progress, transform: `translateY(${-12 * (1 - progress)}px)`, transition: springTransition }}
       >
         <span className="flex h-10 w-10 items-center justify-center">
