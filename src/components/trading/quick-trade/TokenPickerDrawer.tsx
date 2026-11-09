@@ -13,10 +13,6 @@ import {
   subscribeTokenCache,
   getTokenCacheVersion,
 } from "@/services/solana/jupiterTokenCache";
-import {
-  getTradableXStockSymbols,
-  getXStockUsdPrice,
-} from "@/services/solana/xstockPriceCache";
 
 const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
 
@@ -74,7 +70,6 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       vv.removeEventListener("scroll", update);
     };
   }, []);
-  const [tradable, setTradable] = useState<Set<string>>(() => getTradableXStockSymbols());
   // Só busca depois que o usuário para de digitar: evita recalcular a lista
   // inteira a cada tecla.
   const query = useDebounce(search, 250);
@@ -116,14 +111,6 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   useEffect(() => {
     if (!open) return;
     ensureLoaded();
-    let cancelled = false;
-    (async () => {
-      await Promise.all(XSTOCKS.map((s) => getXStockUsdPrice(s.symbol).catch(() => 0)));
-      if (!cancelled) setTradable(getTradableXStockSymbols());
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, [open, ensureLoaded]);
 
   useEffect(() => {
@@ -144,13 +131,14 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       .filter((a) => a.amount > 0 && a.address)
       .sort((a, b) => b.amount - a.amount);
     for (const a of walletTokens) {
+      if (!a.address) continue;
       const key = a.symbol.toUpperCase();
       if (excludeSet.has(key)) continue;
       const cached = a.address ? resolveToken(a.address) : undefined;
       bySymbol.set(key, {
         symbol: a.symbol,
         name: a.name,
-        address: a.address!,
+        address: a.address,
         decimals: a.decimals,
         logoURI: a.logoURI || cached?.logoURI,
       });
@@ -164,7 +152,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 
     for (const s of XSTOCKS) {
       const key = s.symbol.toUpperCase();
-      if (!tradable.has(key) || excludeSet.has(key)) continue;
+      if (excludeSet.has(key)) continue;
       const existing = bySymbol.get(key);
       bySymbol.set(key, {
         symbol: s.symbol,
@@ -192,7 +180,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
     }
 
     return filtered;
-  }, [tokens, tokenAssets, tradable, excludeSymbols, query, mintOption]);
+  }, [tokens, tokenAssets, excludeSymbols, query, mintOption]);
 
   const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 

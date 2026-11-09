@@ -80,8 +80,8 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
     <div className="relative">
       <div
         aria-hidden={!refreshing}
-        className="pointer-events-none absolute inset-x-0 top-0 flex justify-center"
-        style={{ opacity: refreshing ? 1 : progress, transform: `translateY(${Math.max(0, pull - 36)}px)`, transition: springTransition }}
+        className="pointer-events-none absolute inset-x-0 -top-12 flex justify-center"
+        style={{ opacity: refreshing ? 1 : progress, transform: `translateY(${-12 * (1 - progress)}px)`, transition: springTransition }}
       >
         <span className="flex h-10 w-10 items-center justify-center">
           <WhaileAvatar size={40} busy={refreshing} interactive={false} />

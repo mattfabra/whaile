@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Lote 09/11: fallback imediato de cotações Jupiter, retries de leitura curtos, seletor sem consultas em massa e com todas as XSTOCKS, Swap unificado no cartão do chat, gráfico amplo no padrão Swap e mascote acima do saldo. Preservar assinatura, operações e Kamino; validar testes e apresentação.
+
 - [x] Lote 07/11: TTWOx e wNEAR, catálogo e respostas espaçadas, Home imóvel com mascote, primeira pausa Jupiter de 5s e debounce existente validado sem alterar runPriority, cartão do último ativo em foco e normalização/logs seguros de áudio. 54 testes específicos aprovados em 13 arquivos, build OK, quatro funções publicadas e chat retornou HTTP 200 com streaming. Suíte completa interrompida após 240s sem resultado final; sem transações
 - [ ] Validar lote 07/11 no chat/Home autenticados e áudio real do WhatsApp em iPhone: sessão externa não disponível no navegador de testes e nenhum áudio de teste recebido; abertura do cartão/teclado e fluidez física não verificados
 
