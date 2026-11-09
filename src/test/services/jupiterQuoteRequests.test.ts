@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createQuoteRequestGate } from '@/services/solana/jupiterQuoteRequests';
+import { createQuoteRequestGate, JUPITER_BUSY_MESSAGE } from '@/services/solana/jupiterQuoteRequests';
 
 afterEach(() => vi.useRealTimers());
 describe('Jupiter quote request control', () => {
-  it('first throttled screen read recovers after five seconds even if proxy suggests thirty', async () => {
+  it('screen reads wait transparently for at most two seconds even if proxy suggests thirty', async () => {
     vi.useFakeTimers();
     const gate = createQuoteRequestGate();
     const request = vi.fn(async () => 7);
     gate.pauseReadAfterThrottle(30);
-    await vi.advanceTimersByTimeAsync(4999);
-    await expect(gate.run('SOL', request)).rejects.toThrow();
+    const pending = gate.run('SOL', request);
+    await vi.advanceTimersByTimeAsync(1999);
     expect(request).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(await gate.run('SOL', request)).toBe(7);
+    expect(await pending).toBe(7);
   });
 
   it('priority signing bypasses screen cooldown and always obtains a new quote', async () => {
@@ -53,16 +53,33 @@ describe('Jupiter quote request control', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
-  it('does not send quotes during a 30-second cooldown and recovers afterward', async () => {
+  it('caps an explicit long pause at two seconds rather than failing queued reads', async () => {
     vi.useFakeTimers();
     const gate = createQuoteRequestGate();
     const request = vi.fn(async () => 2);
     gate.pause(30);
-    await expect(gate.run('SOL', request)).rejects.toThrow();
-    await vi.advanceTimersByTimeAsync(29_999);
-    await expect(gate.run('USDC', request)).rejects.toThrow();
+    const pending = gate.run('SOL', request);
+    await vi.advanceTimersByTimeAsync(1999);
     expect(request).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(await gate.run('SOL', request)).toBe(2);
+    expect(await pending).toBe(2);
+  });
+
+  it('retries screen throttling after one and two seconds while sharing identical requests', async () => {
+    vi.useFakeTimers();
+    const gate = createQuoteRequestGate();
+    const request = vi.fn().mockRejectedValueOnce(new Error(JUPITER_BUSY_MESSAGE))
+      .mockRejectedValueOnce(new Error(JUPITER_BUSY_MESSAGE)).mockResolvedValueOnce(42);
+    const pending = gate.run('USDC-TSLAx', request);
+    const shared = gate.run('USDC-TSLAx', request);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(request).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(request).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(request).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await Promise.all([pending, shared])).toEqual([42, 42]);
+    expect(request).toHaveBeenCalledTimes(3);
   });
 });

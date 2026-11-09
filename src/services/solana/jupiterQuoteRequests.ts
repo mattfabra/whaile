@@ -43,8 +43,7 @@ export function createQuoteRequestGate(now: () => number = Date.now, spacingMs =
         const delay = startAt - now();
         if (delay > 0) await sleep(delay);
         for (let attempt = 0; ; attempt++) {
-          // Honor priority deferrals that appeared while this read was queued.
-          const wait = Math.max(blockedUntil, nextStart - spacingMs) - now();
+          const wait = blockedUntil - now();
           if (wait > 0) await sleep(wait);
           try {
             return await request();
