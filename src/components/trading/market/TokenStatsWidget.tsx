@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -38,6 +38,7 @@ interface TokenStatsWidgetProps {
 }
 
 export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, compact = false }) => {
+  const gradientId = `token-stats-${useId().replace(/:/g, '')}`;
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
   const priceInfo = getPriceBySymbol(symbol);
@@ -125,7 +126,6 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
   const isPositive = change >= 0;
   const changeColorClass = isPositive ? "text-success" : "text-destructive";
   const strokeColor = isPositive ? "hsl(var(--success))" : "hsl(var(--destructive))";
-  const gradientId = isPositive ? "tokenStatsUp" : "tokenStatsDown";
 
   if (!symbol) return null;
 
@@ -135,7 +135,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
     return (
       <div className="min-w-0 text-card-foreground">
         <p className="text-xs font-semibold text-foreground">{symbol} · Resumo de 7 dias</p>
-        <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_88px] items-center gap-2">
+        <div className="mt-2 grid min-w-0 grid-cols-1 gap-3">
           <div className="min-w-0">
             <p className="break-words text-lg font-semibold tabular-nums text-foreground">
               {priceBrl > 0 ? priceBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: priceUsd < 1 ? 4 : 2 }) : 'Cotação indisponível'}
@@ -144,7 +144,14 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
               {actualChange === null ? 'Histórico indisponível' : `${actualChange >= 0 ? '+' : ''}${actualChange.toFixed(2)}% · 7 dias`}
             </p>
           </div>
-          {hasHistory && <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="h-12 w-[88px]" aria-label={`Histórico real de ${symbol} em 7 dias`} role="img">
+          {hasHistory && <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} preserveAspectRatio="none" className="h-28 w-full sm:h-32" aria-label={`Histórico real de ${symbol} em 7 dias`} role="img">
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={strokeColor} stopOpacity={0.4} />
+                <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <path d={areaPath} fill={`url(#${gradientId})`} />
             <path d={linePath} fill="none" stroke={strokeColor} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>}
         </div>
@@ -179,13 +186,9 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
         <div className="h-16 min-w-0 flex-1">
           <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="h-full w-full" preserveAspectRatio="none">
             <defs>
-              <linearGradient id="tokenStatsUp" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="hsl(var(--success))" stopOpacity={0.4} />
-                <stop offset="100%" stopColor="hsl(var(--success))" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="tokenStatsDown" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="hsl(var(--destructive))" stopOpacity={0.4} />
-                <stop offset="100%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={strokeColor} stopOpacity={0.4} />
+                <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
               </linearGradient>
             </defs>
             <path ref={areaPathRef} d={areaPath} fill={`url(#${gradientId})`} />

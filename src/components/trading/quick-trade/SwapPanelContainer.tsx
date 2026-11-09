@@ -7,10 +7,11 @@ import { TradeFormProps } from "../types";
 
 interface SwapPanelContainerProps extends TradeFormProps {
   initialFromCrypto?: string;
+  initialToCrypto?: string;
 }
 
-export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfirm, initialFromCrypto }) => {
-  const swapState = useSwapPanelState(onConfirm, initialFromCrypto);
+export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfirm, initialFromCrypto, initialToCrypto }) => {
+  const swapState = useSwapPanelState(onConfirm, initialFromCrypto, initialToCrypto);
 
   const usdValue = useMemo(() => {
     const p = swapState.prices.find(

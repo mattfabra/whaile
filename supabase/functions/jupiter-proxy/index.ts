@@ -1,5 +1,6 @@
 import { jsonResponse } from '../_shared/jsonResponse.ts'
 import { rateLimit } from "../_shared/guard.ts";
+import { quoteWithFallback } from './quoteFallback.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -27,11 +28,19 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
   }
 }
 
-async function fetchWithFallback(primaryUrl: string, fallbackUrl: string, options: RequestInit = {}): Promise<Response> {
+async function fetchWithFallback(primaryUrl: string, fallbackUrl: string, options: RequestInit = {}, quoteRead = false): Promise<Response> {
   // api.jup.ag requires a dedicated Jupiter key, not the Lovable gateway key.
   // Without one, use the public host directly rather than hitting its gateway.
   const apiKey = Deno.env.get('JUPITER_API_KEY');
   if (!apiKey) return fetchWithTimeout(fallbackUrl, options);
+  if (quoteRead) {
+    const headers = new Headers(options.headers);
+    headers.set('x-api-key', apiKey);
+    return quoteWithFallback(
+      () => fetchWithTimeout(primaryUrl, { ...options, headers }, 4000),
+      () => fetchWithTimeout(fallbackUrl, options, 4000),
+    );
+  }
   try {
     const headers = new Headers(options.headers);
     headers.set('x-api-key', apiKey);
@@ -78,7 +87,8 @@ Deno.serve(async (req) => {
         const primaryUrl = `${JUPITER_QUOTE_URL}?${searchParams.toString()}`
         const fallbackUrl = `${FALLBACK_API_BASE}/swap/v1/quote?${searchParams.toString()}`
         console.log(`[jupiter-proxy] Price-via-quote request: ${primaryUrl}`)
-        const quoteResponse = await fetchWithFallback(primaryUrl, fallbackUrl)
+        const quoteResponse = await fetchWithFallback(primaryUrl, fallbackUrl, {}, true)
+        if (!quoteResponse.ok) { response = quoteResponse; break; }
         const quoteData = await quoteResponse.json()
         
         // Calculate price: how many units of output per 1 unit of input
@@ -112,7 +122,7 @@ Deno.serve(async (req) => {
         const primaryUrl = `${JUPITER_QUOTE_URL}?${searchParams.toString()}`
         const fallbackUrl = `${FALLBACK_API_BASE}/swap/v1/quote?${searchParams.toString()}`
         console.log(`[jupiter-proxy] Quote request: ${primaryUrl}`)
-        response = await fetchWithFallback(primaryUrl, fallbackUrl)
+        response = await fetchWithFallback(primaryUrl, fallbackUrl, {}, true)
 
         // Jupiter sometimes routes through a stale pool and answers 500
         // ("Pool has not been updated in a while"). Retry briefly before failing.
@@ -122,7 +132,7 @@ Deno.serve(async (req) => {
           if (!body.includes('Pool has not been updated')) break
           console.warn(`[jupiter-proxy] Stale pool on quote, retry ${attempt + 1}`)
           await new Promise((r) => setTimeout(r, 400))
-          response = await fetchWithFallback(primaryUrl, fallbackUrl)
+          response = await fetchWithFallback(primaryUrl, fallbackUrl, {}, true)
         }
         break
       }
