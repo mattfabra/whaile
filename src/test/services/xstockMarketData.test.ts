@@ -2,13 +2,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { XSTOCKS } from '@/config/xstocks';
 import { fetchXStockPrices } from '@/services/solana/xstockMarketData';
 import { previousMarketValue } from '@/utils/portfolioMarketChange';
+import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
 
 vi.mock('@/services/solana/xstockPriceCache', () => ({
   getXStockUsdPrice: vi.fn(async () => 100),
 }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.mocked(getXStockUsdPrice).mockReset().mockResolvedValue(100); });
 
 describe('xStock 24h market data', () => {
+  it('keeps only one catalog valuation in flight so user quotes are not queued behind all stocks', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({}) })));
+    let release: (price: number) => void = () => {};
+    vi.mocked(getXStockUsdPrice).mockClear().mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const pending = fetchXStockPrices();
+    expect(getXStockUsdPrice).toHaveBeenCalledTimes(1);
+    release(100);
+    const prices = await pending;
+    expect(getXStockUsdPrice).toHaveBeenCalledTimes(XSTOCKS.length);
+    expect(prices).toHaveLength(XSTOCKS.length);
+  });
   it.each(XSTOCKS)('$symbol uses real movement matched by its mint, preserving quote valuation', async stock => {
     const data = Object.fromEntries(XSTOCKS.map(s => [s.mint, { usdPrice: 200, priceChange24h: s.mint === stock.mint ? 3.42 : -1.5 }]));
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => data })));
