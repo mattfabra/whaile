@@ -42,9 +42,16 @@ async function fetchChanges(): Promise<Map<string, number>> {
 }
 
 export async function fetchXStockPrices(): Promise<CryptoPrice[] | null> {
+  // One background quote at a time: never fill the screen-quote queue with
+  // the whole catalog when a new price subscriber mounts.
+  const readQuotes = async () => {
+    const quotes: number[] = [];
+    for (const stock of XSTOCKS) quotes.push(await getXStockUsdPrice(stock.symbol));
+    return quotes;
+  };
   const [changes, quotes] = await Promise.all([
     fetchChanges(),
-    Promise.all(XSTOCKS.map(s => getXStockUsdPrice(s.symbol))),
+    readQuotes(),
   ]);
   const results = XSTOCKS.map((s, index): CryptoPrice => ({
     symbol: s.symbol,

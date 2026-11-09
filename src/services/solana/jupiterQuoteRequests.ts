@@ -7,16 +7,13 @@ export function createQuoteRequestGate(now: () => number = Date.now, spacingMs =
   const inflight = new Map<string, Promise<unknown>>();
   let blockedUntil = 0;
   let nextStart = 0;
-  let lastThrottleAt: number | null = null;
   return {
     pauseReadAfterThrottle(retryAfterSeconds?: number) {
-      const first = lastThrottleAt === null || now() - lastThrottleAt > 60_000;
-      lastThrottleAt = now();
-      const seconds = first ? 5 : Math.max(5, Math.min(30, retryAfterSeconds || 10));
+      const seconds = Math.max(1, Math.min(2, retryAfterSeconds || 1));
       blockedUntil = Math.max(blockedUntil, now() + seconds * 1000);
     },
     pause(seconds: number) {
-      blockedUntil = Math.max(blockedUntil, now() + Math.max(1, seconds) * 1000);
+      blockedUntil = Math.max(blockedUntil, now() + Math.max(1, Math.min(2, seconds)) * 1000);
     },
     /**
      * Signing-time quotes skip the background queue and rate-limit cooldown,
@@ -38,16 +35,23 @@ export function createQuoteRequestGate(now: () => number = Date.now, spacingMs =
       throw lastError;
     },
     async run<T>(key: string, request: () => Promise<T>): Promise<T> {
-      if (now() < blockedUntil) throw new Error(JUPITER_BUSY_MESSAGE);
       const pending = inflight.get(key);
       if (pending) return pending as Promise<T>;
-      const startAt = Math.max(now(), nextStart);
+      const startAt = Math.max(now(), nextStart, blockedUntil);
       nextStart = startAt + spacingMs;
       const promise = (async () => {
         const delay = startAt - now();
         if (delay > 0) await sleep(delay);
-        if (now() < blockedUntil) throw new Error(JUPITER_BUSY_MESSAGE);
-        return request();
+        for (let attempt = 0; ; attempt++) {
+          const wait = blockedUntil - now();
+          if (wait > 0) await sleep(wait);
+          try {
+            return await request();
+          } catch (error) {
+            if (!(error instanceof Error) || error.message !== JUPITER_BUSY_MESSAGE || attempt === 2) throw error;
+            await sleep(1000 * (attempt + 1));
+          }
+        }
       })();
       inflight.set(key, promise);
       try {

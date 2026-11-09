@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/responsive-dialog";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SwapPanel } from "@/components/trading/quick-trade/SwapPanel";
-import { StocksPanel } from "@/components/trading/quick-trade/StocksPanel";
 import { TradingConfirmationDialog } from "@/components/trading/quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "@/components/trading/types";
 
@@ -62,18 +60,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Comprar Tokens</DialogTitle>
         </DialogHeader>
-        <Tabs defaultValue="cripto" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="cripto">Cripto</TabsTrigger>
-            <TabsTrigger value="acoes">Ações</TabsTrigger>
-          </TabsList>
-          <TabsContent value="cripto" className="mt-0">
-            <SwapPanel onConfirm={handleSwapConfirm} initialFromCrypto={preselectedToken} />
-          </TabsContent>
-          <TabsContent value="acoes" className="mt-0">
-            <StocksPanel onConfirm={handleSwapConfirm} />
-          </TabsContent>
-        </Tabs>
+        <SwapPanel onConfirm={handleSwapConfirm} initialToCrypto={preselectedToken} />
       </DialogContent>
 
       {/* Trading Confirmation Dialog */}

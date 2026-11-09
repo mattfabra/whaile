@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Lote 09/11 implementado: fallback imediato somente em leituras Jupiter, retries de 1–2s, seletor sem consultas em massa e com todas as XSTOCKS, valuation global sequencial, Swap unificado do chat com ativo em Receber, gráfico amplo com preenchimento e mascote em espaço reservado acima do saldo. Build OK; 68 testes aprovados; TTWOx selecionado no Comprar Tokens em desktop/mobile, sem transações; operações e Kamino intactos.
+- [ ] Confirmar publicação do jupiter-proxy do lote 09/11: ferramenta de deploy falhou com erro interno em três tentativas. Função atualmente publicada retornou HTTP 200 com cotação SOL/USDC, mas isso não comprova publicação do novo fallback.
+- [ ] Validar lote 09/11 em conta conectada/iPhone físico: autenticação externa não gerenciável neste ambiente; MAX com saldo real, cartão do chat e gesto físico ainda não exercitados.
+
 - [x] Lote 07/11: TTWOx e wNEAR, catálogo e respostas espaçadas, Home imóvel com mascote, primeira pausa Jupiter de 5s e debounce existente validado sem alterar runPriority, cartão do último ativo em foco e normalização/logs seguros de áudio. 54 testes específicos aprovados em 13 arquivos, build OK, quatro funções publicadas e chat retornou HTTP 200 com streaming. Suíte completa interrompida após 240s sem resultado final; sem transações
 - [ ] Validar lote 07/11 no chat/Home autenticados e áudio real do WhatsApp em iPhone: sessão externa não disponível no navegador de testes e nenhum áudio de teste recebido; abertura do cartão/teclado e fluidez física não verificados
 

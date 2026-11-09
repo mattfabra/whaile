@@ -15,9 +15,9 @@ import { formatCurrency, parseFormattedNumber } from "../utils/formatters";
 import { TradeFormProps } from "../types";
 import debounce from 'lodash/debounce';
 
-export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initialFromCrypto?: string) => {
+export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initialFromCrypto?: string, initialToCrypto?: string) => {
   const [fromCrypto, setFromCrypto] = useState<string>(initialFromCrypto || "");
-  const [toCrypto, setToCrypto] = useState<string>("");
+  const [toCrypto, setToCrypto] = useState<string>(initialToCrypto || "");
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);
   const [isSufficientBalance, setIsSufficientBalance] = useState(true);
