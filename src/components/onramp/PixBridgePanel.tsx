@@ -1,3 +1,4 @@
+import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Loader2, Copy, Check, ExternalLink, ShieldCheck } from 'lucide-react';
@@ -188,6 +189,7 @@ export const PixBridgePanel: React.FC<{ walletAddress?: string | null; mode?: 'o
   return (
     <div className="space-y-3 px-4 sm:px-0">
       {amountBlock}
+      <p className="text-[11px] leading-relaxed text-muted-foreground">{RAMP_PARTNER_NOTICE}</p>
       <p className="rounded-md bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
         O Pix precisa sair de uma conta no mesmo CPF da sua verificação. Você recebe em USDC na sua carteira.
       </p>

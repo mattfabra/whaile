@@ -2,6 +2,7 @@
 import React from "react";
 import { PriceInfo } from "./PriceInfo";
 import { SwapSubmitButton } from "./SwapSubmitButton";
+import { AssetRiskNotice, getAssetRiskKind, useAssetRiskAck } from "@/components/legal/AssetRiskNotice";
 import { CryptoPrice } from "@/services/crypto/types";
 import { QuoteResult } from "@/services/solana/jupiterService";
 
@@ -33,7 +34,10 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   canCalculate = false,
   jupiterQuote = null,
   quoteError = null,
-}) => (
+}) => {
+  const riskKind = getAssetRiskKind(toCrypto, fromCrypto);
+  const { acked, acknowledge } = useAssetRiskAck(riskKind);
+  return (
   <>
     {canCalculate && parsedAmount > 0 && fromCrypto && toCrypto && (
       <PriceInfo
@@ -52,8 +56,10 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
     {!jupiterQuote && canCalculate && !isLoading && !quoteError && (
       <p className="text-xs text-muted-foreground text-center">Não foi possível obter cotação. Tente novamente.</p>
     )}
+    {riskKind && !acked && <AssetRiskNotice kind={riskKind} onAcknowledge={acknowledge} />}
     <SwapSubmitButton
       disabled={
+        (riskKind !== null && !acked) ||
         !fromCrypto ||
         !toCrypto ||
         parsedAmount <= 0 ||
@@ -68,4 +74,5 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
       isLoading={isLoading}
     />
   </>
-);
+  );
+};
