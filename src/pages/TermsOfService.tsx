@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { LegalEmails } from '@/components/legal/LegalEmails';
+import { LEGAL_LAST_UPDATED, GENERAL_DISCLAIMER, RAMP_PARTNER_NOTICE } from '@/config/legal';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-2">
@@ -13,7 +15,6 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 
 const TermsOfService: React.FC = () => {
   const navigate = useNavigate();
-  const today = new Date().toLocaleDateString('pt-BR');
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -28,7 +29,7 @@ const TermsOfService: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Termos de Uso da Whaile</CardTitle>
-            <p className="text-xs text-muted-foreground">Última atualização: {today}</p>
+            <p className="text-xs text-muted-foreground">{LEGAL_LAST_UPDATED}</p>
           </CardHeader>
           <CardContent className="space-y-6">
             <Section title="1. Sobre a Whaile">
@@ -39,8 +40,9 @@ const TermsOfService: React.FC = () => {
                 de recursos, DTVM nem instituição financeira regulada pelo Banco Central ou pela CVM</strong>.
               </p>
               <p>
-                A Whaile atua como interface tecnológica: todas as operações são liquidadas diretamente na blockchain,
-                através de protocolos de terceiros. Você mantém a autocustódia dos seus ativos.
+                A whaile é uma interface de software para protocolos descentralizados na blockchain Solana: todas as
+                operações são liquidadas diretamente na blockchain, através de protocolos de terceiros. Você mantém a
+                autocustódia dos seus ativos.
               </p>
             </Section>
 
@@ -54,13 +56,13 @@ const TermsOfService: React.FC = () => {
 
             <Section title="3. O que você pode fazer na Whaile">
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Carteira digital:</strong> Whaile Wallet (custodiada via Privy MPC) ou conexão com carteiras externas Solana (Phantom, Solflare, Backpack, etc.).</li>
-                <li><strong>Comprar tokens:</strong> criptomoedas e ações tokenizadas (xStocks da Backed Finance) via Jupiter Aggregator.</li>
-                <li><strong>Adicionar fundos (onramp):</strong> comprar cripto com Pix, cartão, Apple Pay e Google Pay via Privy (provedores parceiros como Stripe, MoonPay, Coinbase).</li>
-                <li><strong>Emprestar (Lending):</strong> depositar SOL/USDT como garantia e tomar empréstimo via <strong>Kamino Finance</strong>.</li>
+                <li><strong>Carteira digital:</strong> carteira whaile (autocustodial, com infraestrutura MPC/TEE da Privy) ou conexão com carteiras externas Solana (Phantom, Solflare, Backpack, etc.).</li>
+                <li><strong>Comprar tokens:</strong> Criptomoedas e xStocks, via Jupiter (tokens da Backed Assets que acompanham o preço do ativo subjacente).</li>
+                <li><strong>Adicionar fundos (onramp):</strong> transferências via Pix e conversões fiat-cripto (on/off-ramp) são processadas por instituição parceira, responsável pela liquidação e pela verificação cadastral (KYC/AML). Cartão via provedores parceiros como MoonPay.</li>
+                <li><strong>Emprestar (Lending):</strong> exclusivamente fornecimento de liquidez para rendimento (depósitos remunerados via protocolos descentralizados de terceiros, como Kamino Finance e Jupiter Lend). A modalidade de tomar emprestado com garantia (borrowing) não está em funcionamento e não é oferecida pela interface.</li>
                 <li><strong>Staking líquido:</strong> bSOL (BlazeStake) e jitoSOL (Jito).</li>
                 <li><strong>Liquidez:</strong> pools na <strong>Meteora DLMM</strong> com fluxo exclusivo de Zap-In (pagando com um único token).</li>
-                <li><strong>Renda Real (RWA):</strong> Dólar Rendendo via <strong>Ondo USDY</strong> (títulos do tesouro americano tokenizados) e Ouro Digital via <strong>PAXG</strong> (Paxos).</li>
+                <li><strong>Renda Real (RWA):</strong> USDY emitido por ONDO Finance: Nota de Rendimento Lastreada em Ativos do Tesouro dos EUA; syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano; e Ouro Digital via <strong>PAXG</strong> (Paxos).</li>
                 <li><strong>Whaile (IA):</strong> co-piloto financeiro por chat e WhatsApp, que informa, sugere e executa operações mediante sua confirmação.</li>
               </ul>
             </Section>
@@ -68,7 +70,7 @@ const TermsOfService: React.FC = () => {
             <Section title="4. Taxas da Whaile">
               <p>Além das taxas de rede (gás da Solana) e das taxas dos protocolos de terceiros:</p>
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>0,1%</strong> sobre swaps e sobre operações de emprestar/tomar emprestado.</li>
+                <li><strong>0,1%</strong> sobre swaps e sobre operações de emprestar.</li>
                 <li><strong>5%</strong> sobre o rendimento gerado em Staking, Liquidez, Farming e RWA.</li>
               </ul>
               <p>Todos os valores são exibidos antes da confirmação da operação.</p>
@@ -76,8 +78,9 @@ const TermsOfService: React.FC = () => {
 
             <Section title="5. Autocustódia e chaves">
               <p>
-                A Whaile <strong>nunca tem acesso à sua chave privada</strong>. A Whaile Wallet utiliza a tecnologia MPC
-                do Privy, e carteiras externas são controladas exclusivamente por você. Perda de credenciais de acesso,
+                A whaile não realiza custódia de fundos e não tem acesso às chaves privadas dos usuários. As carteiras
+                integradas utilizam a infraestrutura da Privy com computação multipartidária (MPC) e ambientes de execução
+                segura (TEE), assegurando que apenas você autoriza transações ou exporta suas credenciais. Carteiras externas são controladas exclusivamente por você. Perda de credenciais de acesso,
                 dispositivo ou seed phrase pode resultar em <strong>perda total e irreversível</strong> dos fundos, sem
                 que a Whaile possa recuperá-los.
               </p>
@@ -95,7 +98,7 @@ const TermsOfService: React.FC = () => {
                   <li>Tokens de ações (xStocks) e RWAs dependem do emissor e da regulamentação aplicável.</li>
                   <li>O ambiente regulatório de cripto no Brasil e no exterior está em evolução.</li>
                 </ul>
-                <p>Invista apenas o que você pode perder e faça sua própria pesquisa.</p>
+                <p>{GENERAL_DISCLAIMER}</p>
               </div>
             </Section>
 
@@ -141,7 +144,23 @@ const TermsOfService: React.FC = () => {
 
             <Section title="12. Contato">
               <p>
-                Dúvidas ou solicitações: <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a>.
+                Suporte e encarregado de privacidade: <LegalEmails />.
+              </p>
+            </Section>
+
+            <Section title="13. Propriedade intelectual, marcas e tokens de terceiros">
+              <p>
+                Nomes, marcas e logotipos de terceiros (incluindo Solana, Jupiter, Kamino, Jito, BlazeStake, Meteora,
+                Backed Assets / xStocks, Ondo Finance / USDY, Maple Finance / syrupUSDC, Paxos / PAXG, Apple, Tesla e demais
+                empresas citadas) pertencem exclusivamente aos seus respectivos titulares e emissores.
+              </p>
+              <p>
+                A whaile exibe e permite acessar, via protocolos descentralizados como a Jupiter, tokens e contratos
+                inteligentes públicos existentes na rede Solana.
+              </p>
+              <p>
+                A disponibilização da interface não constitui parceria, endosso, afiliação, representação ou distribuição
+                pelos respectivos emissores ou marcas.
               </p>
             </Section>
           </CardContent>

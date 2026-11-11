@@ -17,6 +17,7 @@ import { SwapActionSection } from "./SwapActionSection";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { XSTOCKS, XSTOCK_SYMBOLS, PAY_WITH_TOKENS } from "@/config/xstocks";
 import { TradeFormProps } from "../types";
+import { xStockDescription } from "@/config/legal";
 
 export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const swap = useSwapPanelState(onConfirm, "SOL");
@@ -56,7 +57,7 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
         />
         {selectedStock && (
           <p className="text-xs text-muted-foreground mt-1.5">
-            {selectedStock.name}, ticker {selectedStock.ticker}
+            {xStockDescription(selectedStock.symbol, selectedStock.name, selectedStock.ticker)}
           </p>
         )}
       </div>
@@ -96,8 +97,8 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       />
 
       <p className="text-[11px] text-muted-foreground text-center leading-relaxed pt-1">
-        Ações tokenizadas lastreadas 1:1 pela Backed Finance (Suíça).
-        Negociação 24/7 na Solana. Dividendos refletidos no preço.
+        Tokens da Backed Assets que acompanham o preço do ativo subjacente.
+        Negociação 24/7 na Solana.
       </p>
     </div>
   );

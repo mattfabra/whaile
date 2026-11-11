@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { LegalEmails } from '@/components/legal/LegalEmails';
+import { LEGAL_LAST_UPDATED } from '@/config/legal';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-2">
@@ -13,7 +15,6 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 
 const PrivacyPolicy: React.FC = () => {
   const navigate = useNavigate();
-  const today = new Date().toLocaleDateString('pt-BR');
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -29,14 +30,19 @@ const PrivacyPolicy: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-2xl">Política de Privacidade</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Em conformidade com a LGPD (Lei nº 13.709/2018). Última atualização: {today}
+              Em conformidade com a LGPD (Lei nº 13.709/2018). {LEGAL_LAST_UPDATED}
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
             <Section title="1. Quem somos">
               <p>
-                A Whaile é a controladora dos dados pessoais tratados nesta plataforma. Para contato sobre privacidade
-                e dados, escreva para <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a>.
+                A whaile é uma interface de software para protocolos descentralizados na blockchain Solana e é a controladora
+                dos dados pessoais tratados nesta plataforma. Suporte e encarregado de privacidade: <LegalEmails />.
+              </p>
+              <p>
+                A whaile não realiza custódia de fundos e não tem acesso às chaves privadas dos usuários. As carteiras
+                integradas utilizam a infraestrutura da Privy com computação multipartidária (MPC) e ambientes de execução
+                segura (TEE), assegurando que apenas você autoriza transações ou exporta suas credenciais.
               </p>
             </Section>
 
@@ -74,10 +80,12 @@ const PrivacyPolicy: React.FC = () => {
               <p>Para funcionar, a Whaile utiliza provedores especializados. Ao usar a plataforma você reconhece o compartilhamento estritamente necessário com:</p>
               <ul className="list-disc pl-5 space-y-1">
                 <li><strong>Supabase</strong>, banco de dados, autenticação e backend.</li>
-                <li><strong>Privy</strong>, carteira MPC, autenticação social e onramp de fiat (via Stripe, MoonPay, Coinbase).</li>
+                <li><strong>Privy</strong>, carteira com MPC/TEE e autenticação social.</li>
                 <li><strong>Helius</strong>, RPC de acesso à blockchain Solana.</li>
                 <li><strong>Jupiter Aggregator</strong>, roteamento de swaps.</li>
                 <li><strong>Meteora, Kamino, Jito, BlazeStake, Ondo Finance, Paxos, Backed Finance</strong>, protocolos DeFi/RWA utilizados nas operações.</li>
+                <li><strong>Instituição parceira de Pix</strong>, conversões entre reais e ativos na Solana, responsável pela liquidação e pela verificação cadastral (KYC/AML). Cartão via MoonPay.</li>
+                <li><strong>Lovable</strong>, estatísticas de visitas do site (detalhadas abaixo).</li>
                 <li><strong>Z-API</strong>, envio e recebimento de mensagens no WhatsApp.</li>
                 <li><strong>Lovable AI Gateway</strong> e provedores de IA, processamento das mensagens da Whaile.</li>
                 <li><strong>AwesomeAPI / CoinGecko</strong>, cotações de câmbio e preços.</li>
@@ -109,7 +117,7 @@ const PrivacyPolicy: React.FC = () => {
                 <li>Portabilidade dos dados.</li>
                 <li>Revogação do consentimento (por ex., desconectar WhatsApp em Configurações).</li>
               </ul>
-              <p>Envie sua solicitação para <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a>.</p>
+              <p>Envie sua solicitação para <LegalEmails />.</p>
             </Section>
 
             <Section title="9. Segurança">
@@ -124,6 +132,20 @@ const PrivacyPolicy: React.FC = () => {
               <p>
                 Usamos armazenamento local (localStorage) para preferências de tema, sessão e cache. Não utilizamos cookies
                 de rastreamento publicitário de terceiros.
+              </p>
+            </Section>
+
+            <Section title="10.1 Estatísticas de visitas">
+              <p>
+                A Lovable, plataforma que hospeda o site, mede as visitas sem usar cookies, sem guardar nada no seu
+                dispositivo, sem manter endereços IP e sem identificar visitantes. Lovable collects this data for us.
+                {' '}<a href="https://lovable.dev/privacy" className="text-primary hover:underline">Lovable's privacy policy</a> explains how it handles it.
+              </p>
+              <p>
+                São registradas as páginas visitadas, de onde você veio, país, navegador, sistema operacional e tipo de
+                dispositivo, tempo de permanência, velocidade de carregamento, erros e cliques em botões e links. Esses
+                dados são registrados para todos os visitantes. Dados detalhados ficam guardados por 90 dias e resumos
+                diários por um ano.
               </p>
             </Section>
 

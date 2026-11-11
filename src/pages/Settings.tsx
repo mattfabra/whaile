@@ -16,6 +16,7 @@ import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
 import { toast } from "sonner";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { ExportPrivyKeyButton } from "@/components/legal/ExportPrivyKeyButton";
 import { ExternalWalletLogo, getExternalWalletLabel } from "@/components/wallet/ExternalWalletLogo";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
@@ -373,6 +374,12 @@ const Settings: React.FC = () => {
               </div>
               <span className="text-xs text-primary font-medium px-2 py-1 rounded-full bg-primary/10">Principal</span>
             </div>
+            {isPrivyConnected && privyAddress && !isExternalConnected && (
+              <ExportPrivyKeyButton address={privyAddress} />
+            )}
+            {isExternalConnected && (
+              <p className="text-xs text-muted-foreground">A chave privada de carteiras externas é gerenciada no próprio aplicativo da carteira.</p>
+            )}
 
             {isExternalConnected && externalAccount && (
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">

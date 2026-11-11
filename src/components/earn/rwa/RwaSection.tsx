@@ -77,7 +77,7 @@ export const RwaSection = () => {
 
       <RwaCard
         title="Dólar Rendendo"
-        description="Seu dinheiro em USDY da Ondo, dólar tokenizado lastreado em títulos do Tesouro dos Estados Unidos, com rendimento diário em dólar."
+        description="USDY emitido por ONDO Finance: Nota de Rendimento Lastreada em Ativos do Tesouro dos EUA"
         apyText={`~${fmt(liveApy.rwa.ondoUsdy)}% a.a.`}
         profile="Estável"
         product={kamino}
@@ -89,8 +89,8 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        title="Crédito Privado Americano"
-        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance, crédito privado em dólar, emprestado a instituições com rendimento estável."
+        title="syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano"
+        description="syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano"
         apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
         profile="Estável"
         product={maple}

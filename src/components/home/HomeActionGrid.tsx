@@ -70,7 +70,7 @@ export const HomeActionGrid: React.FC = () => {
       id: "comprar",
       title: "Comprar tokens",
       value: "Cripto e ações",
-      description: "Criptomoedas ou ações de empresas, digitalmente",
+      description: "Criptomoedas e xStocks, via Jupiter",
       path: "/comprar-tokens",
       icon: ShoppingCart,
     },

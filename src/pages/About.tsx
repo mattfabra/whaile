@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Wallet, TrendingUp, Coins, Landmark, Sparkles, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { LegalEmails } from '@/components/legal/LegalEmails';
+import { LEGAL_LAST_UPDATED, GENERAL_DISCLAIMER, RAMP_PARTNER_NOTICE } from '@/config/legal';
 
 const Feature: React.FC<{ icon: React.ReactNode; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
   <div className="flex gap-3 p-4 rounded-lg border border-border bg-muted/30">
@@ -42,9 +44,11 @@ const About: React.FC = () => {
               pessoa possa participar de operações on-chain reais com a mesma facilidade de usar um app de banco.
             </p>
             <p>
-              Todas as operações realizadas na Whaile são <strong>reais e on-chain</strong>, liquidadas
-              diretamente na Solana através de protocolos consolidados. Você mantém a autocustódia dos ativos:
-              a Whaile nunca tem acesso à sua chave privada.
+              A whaile é uma interface de software para protocolos descentralizados na blockchain Solana.
+              Todas as operações são <strong>reais e on-chain</strong>, liquidadas diretamente na Solana.
+              A whaile não realiza custódia de fundos e não tem acesso às chaves privadas dos usuários. As carteiras
+                integradas utilizam a infraestrutura da Privy com computação multipartidária (MPC) e ambientes de execução
+                segura (TEE), assegurando que apenas você autoriza transações ou exporta suas credenciais.
             </p>
           </CardContent>
         </Card>
@@ -55,12 +59,12 @@ const About: React.FC = () => {
           </CardHeader>
           <CardContent className="grid gap-3">
             <Feature icon={<Wallet className="h-5 w-5" />} title="Carteira Whaile e carteiras externas">
-              Crie sua Whaile Wallet (MPC via Privy, sem seed phrase) ou conecte Phantom, Solflare, Backpack
+              Crie sua carteira whaile (MPC/TEE via Privy, sem seed phrase) ou conecte Phantom, Solflare, Backpack
               e outras carteiras Solana.
             </Feature>
             <Feature icon={<Coins className="h-5 w-5" />} title="Comprar tokens e ações tokenizadas">
-              Adquira criptomoedas e ações de empresas (xStocks da Backed Finance, como AAPLx, TSLAx) usando
-              o Jupiter Aggregator. Adicione fundos via Pix, cartão, Apple Pay ou Google Pay pelo onramp do Privy.
+              Criptomoedas e xStocks, via Jupiter. xStocks são tokens da Backed Assets que acompanham o preço do
+              ativo subjacente (AAPLx acompanha Apple, TSLAx acompanha Tesla). {RAMP_PARTNER_NOTICE}
             </Feature>
             <Feature icon={<TrendingUp className="h-5 w-5" />} title="Staking líquido">
               Renda em SOL com bSOL (BlazeStake) e jitoSOL (Jito), mantendo a liquidez do seu SOL.
@@ -70,11 +74,12 @@ const About: React.FC = () => {
               e do depósito em uma única operação.
             </Feature>
             <Feature icon={<Landmark className="h-5 w-5" />} title="Emprestar (Lending)">
-              Deposite SOL ou USDT como garantia e tome emprestado via Kamino Finance, com acompanhamento de
-              saúde da posição.
+              Exclusivamente fornecimento de liquidez para rendimento, via protocolos descentralizados de
+              terceiros. A modalidade de tomar emprestado com garantia não está em funcionamento e não é oferecida.
             </Feature>
             <Feature icon={<ShieldCheck className="h-5 w-5" />} title="Renda Real (RWA)">
-              <strong>Dólar Rendendo</strong> via Ondo USDY (títulos do tesouro americano tokenizados) e
+              USDY emitido por ONDO Finance: Nota de Rendimento Lastreada em Ativos do Tesouro dos EUA;
+              syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano; e
               <strong> Ouro Digital</strong> via PAXG (Paxos, lastreado em ouro físico).
             </Feature>
             <Feature icon={<MessageCircle className="h-5 w-5" />} title="Whaile, seu co-piloto financeiro">
@@ -91,7 +96,7 @@ const About: React.FC = () => {
           <CardContent className="text-sm text-muted-foreground space-y-2 leading-relaxed">
             <p>Além das taxas de rede e dos protocolos parceiros, a Whaile cobra:</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li><strong>0,1%</strong> em swaps e em operações de empréstimo.</li>
+              <li><strong>0,1%</strong> em swaps e em operações de emprestar.</li>
               <li><strong>5%</strong> sobre o rendimento gerado em Staking, Liquidez, Farming e RWA.</li>
             </ul>
             <p>Todos os valores são mostrados antes de você confirmar qualquer operação.</p>
@@ -112,7 +117,22 @@ const About: React.FC = () => {
               Leia também nossos <a href="/terms" className="text-primary hover:underline">Termos de Uso</a> e a
               <a href="/privacy" className="text-primary hover:underline"> Política de Privacidade</a>.
             </p>
-            <p className="pt-2">Contato: <a href="mailto:whailecripto@gmail.com" className="text-primary hover:underline">whailecripto@gmail.com</a></p>
+            <p>{GENERAL_DISCLAIMER}</p>
+            <p>
+              Nomes, marcas e logotipos de terceiros (incluindo Solana, Jupiter, Kamino, Jito, BlazeStake, Meteora,
+              Backed Assets / xStocks, Ondo Finance / USDY, Maple Finance / syrupUSDC, Paxos / PAXG, Apple, Tesla e demais
+              empresas citadas) pertencem exclusivamente aos seus respectivos titulares e emissores.
+              </p>
+              <p>
+              A whaile exibe e permite acessar, via protocolos descentralizados como a Jupiter, tokens e contratos
+              inteligentes públicos existentes na rede Solana.
+              </p>
+              <p>
+              A disponibilização da interface não constitui parceria, endosso, afiliação, representação ou distribuição
+              pelos respectivos emissores ou marcas.
+              </p>
+            <p className="pt-2">Suporte e encarregado de privacidade: <LegalEmails /></p>
+            <p className="text-xs">{LEGAL_LAST_UPDATED}</p>
           </CardContent>
         </Card>
       </div>
