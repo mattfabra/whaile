@@ -1,16 +1,10 @@
 import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import React, { useEffect, useState } from 'react';
-import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import { QRCodeSVG } from 'qrcode.react';
-import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import { Loader2, Copy, Check, ExternalLink, ShieldCheck } from 'lucide-react';
-import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import { Button } from '@/components/ui/button';
-import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import { toast } from 'sonner';
-import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import { useBridgePix, BridgeStatus } from '@/hooks/useBridgePix';
-import { RAMP_PARTNER_NOTICE } from '@/config/legal';
 import { useAuth } from '@/contexts/AuthContext';
 
 const PRESETS = [50, 100, 250, 500];
