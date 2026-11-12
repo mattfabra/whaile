@@ -115,7 +115,7 @@
 - [x] Avisos xStocks/USDY e disclaimer
 - [x] Nomenclaturas
 ## Lote Home/Chat/RWA
-- [ ] Maple título "syrupUSDC emitido por MAPLE" com descrição original; textos "Criptomoedas e xStocks, via Jupiter"
-- [ ] Home: espaço topo 20-24px no mobile, overscroll iOS fluido
-- [ ] Cards visuais no chat (comparativo, APYs, carteira, macro, simulador, notícia)
-- [ ] SlideToConfirm nos modais RWA investir/resgatar
+- [x] Maple título "syrupUSDC emitido por MAPLE" com descrição original; textos "Criptomoedas e xStocks, via Jupiter"
+- [x] Home: espaço topo 20-24px no mobile, overscroll iOS fluido
+- [ ] Cards visuais no chat (comparativo, APYs, carteira, macro, simulador, notícia): próximo passo
+- [x] SlideToConfirm nos modais RWA investir/resgatar
