@@ -396,3 +396,14 @@
     }
   }
 }
+
+@keyframes slide-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.slide-shimmer {
+  background-image: linear-gradient(90deg, hsl(var(--muted-foreground)) 40%, hsl(var(--foreground)) 50%, hsl(var(--muted-foreground)) 60%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: slide-shimmer 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .slide-shimmer { animation: none; } }

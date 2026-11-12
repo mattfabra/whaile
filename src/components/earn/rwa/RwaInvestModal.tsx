@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
+import { SlideToConfirm } from '@/components/common/SlideToConfirm';
 import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
@@ -87,9 +86,7 @@ export const RwaInvestModal = ({
               </p>
             )}
           </div>
-          <Button onClick={onConfirm} disabled={busy || n <= 0} className="w-full">
-            {busy ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</> : 'Confirmar investimento'}
-          </Button>
+          <SlideToConfirm label="Deslize para investir" onConfirm={onConfirm} disabled={busy || n <= 0} loading={busy} />
         </div>
       </DialogContent>
     </Dialog>
