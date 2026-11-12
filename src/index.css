@@ -407,3 +407,6 @@
   animation: slide-shimmer 2.4s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .slide-shimmer { animation: none; } }
+
+/* Home: rolagem natural no iOS, sem quique competindo com o puxar para atualizar */
+html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: none; }
