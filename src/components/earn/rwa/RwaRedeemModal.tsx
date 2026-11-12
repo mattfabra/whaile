@@ -1,7 +1,6 @@
+import { SlideToConfirm } from '@/components/common/SlideToConfirm';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
-import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
@@ -55,9 +54,7 @@ export const RwaRedeemModal = ({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <Button onClick={onConfirm} disabled={busy} className="w-full" variant="destructive">
-            {busy ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Resgatando...</> : 'Confirmar resgate'}
-          </Button>
+          <SlideToConfirm label="Deslize para resgatar" onConfirm={onConfirm} disabled={busy} loading={busy} variant="destructive" />
         </div>
       </DialogContent>
     </Dialog>

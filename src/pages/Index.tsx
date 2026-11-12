@@ -142,7 +142,7 @@ const Index = () => {
     <div className="home-page min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <Header />
 
-      <main className="home-content px-4 py-4 lg:px-6 lg:py-6">
+      <main className="home-content px-4 pt-1 pb-4 lg:px-6 lg:py-6">
         {!isLoaded && (
           <div className="flex justify-center items-center min-h-[50vh]">
             <div className="animate-pulse text-center">

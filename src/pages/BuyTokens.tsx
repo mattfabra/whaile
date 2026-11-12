@@ -21,7 +21,7 @@ const BuyTokens = () => {
       <div className="mb-6">
         <h1 className="text-3xl font-bold mb-2">Comprar Tokens</h1>
         <p className="text-muted-foreground">
-          Criptomoedas ou ações de empresas, digitalmente
+          Criptomoedas e xStocks, via Jupiter
         </p>
       </div>
 

@@ -48,7 +48,7 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
     { 
       id: "quicktrade", 
       title: "Comprar Tokens",
-      description: "Criptomoedas ou ações de empresas, digitalmente",
+      description: "Criptomoedas e xStocks, via Jupiter",
       redirectPath: "/comprar-tokens"
     },
     { 
