@@ -117,5 +117,6 @@
 ## Lote Home/Chat/RWA
 - [x] Maple título "syrupUSDC emitido por MAPLE" com descrição original; textos "Criptomoedas e xStocks, via Jupiter"
 - [x] Home: espaço topo 20-24px no mobile, overscroll iOS fluido
-- [ ] Cards visuais no chat (comparativo, APYs, carteira, macro, simulador, notícia): próximo passo
+- [x] Cards no chat: comparativo, APYs, termômetro macro
+- [ ] Cards no chat: carteira, simulador, notícia (aguardando pedido)
 - [x] SlideToConfirm nos modais RWA investir/resgatar
