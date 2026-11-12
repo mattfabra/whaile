@@ -108,3 +108,14 @@
 - [ ] Validar o limite e a evolução possível da conversa por voz
 - [x] Ampliar o avatar da Whaile, remover a moldura do atalho e fazê-lo reagir ao ponteiro e à digitação
 - [x] Adaptar todas as páginas oficiais para desktop sem alterar o layout mobile ou operações
+
+## Lote conformidade (nov/2026)
+- [x] Termos, Privacidade, Sobre: e-mails, autocustódia, marcas, ramp, data
+- [x] Exportar chave privada Privy
+- [x] Avisos xStocks/USDY e disclaimer
+- [x] Nomenclaturas
+## Lote Home/Chat/RWA
+- [ ] Maple título "syrupUSDC emitido por MAPLE" com descrição original; textos "Criptomoedas e xStocks, via Jupiter"
+- [ ] Home: espaço topo 20-24px no mobile, overscroll iOS fluido
+- [ ] Cards visuais no chat (comparativo, APYs, carteira, macro, simulador, notícia)
+- [ ] SlideToConfirm nos modais RWA investir/resgatar

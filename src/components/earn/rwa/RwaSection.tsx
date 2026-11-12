@@ -89,8 +89,8 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        title="syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano"
-        description="syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano"
+        title="syrupUSDC emitido por MAPLE"
+        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance, crédito privado em dólar, emprestado a instituições com rendimento estável."
         apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
         profile="Estável"
         product={maple}
