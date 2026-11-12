@@ -1,8 +1,6 @@
 import { SlideToConfirm } from '@/components/common/SlideToConfirm';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
-import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
