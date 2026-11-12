@@ -22,3 +22,23 @@ export function detectMarketFocus(userText: string, assistantText: string): stri
   const focus = requested.length === 1 ? requested : assets.filter(a => mentions(assistantText, a));
   return focus.length === 1 && mentions(assistantText, focus[0]) ? focus[0].symbol : null;
 }
+export type ChatVisual =
+  | { kind: 'compare'; symbols: [string, string] }
+  | { kind: 'apy' }
+  | { kind: 'macro' };
+
+const isOperation = (t: string) => /confirmation_required|fromAmount|preparei|assinar|confirme|transação enviada/i.test(t);
+
+/** Presentation only: picks an extra visual card for the latest completed answer. */
+export function detectChatVisual(userText: string, assistantText: string): ChatVisual | null {
+  if (isOperation(assistantText)) return null;
+  const u = userText;
+  if (/compar|\bvs\.?\b|versus|ou .*melhor|diferen[çc]a entre/i.test(u)) {
+    const found = assets.filter(a => mentions(u, a)).map(a => a.symbol);
+    const unique = [...new Set(found)];
+    if (unique.length === 2) return { kind: 'compare', symbols: [unique[0], unique[1]] };
+  }
+  if (/medo|gan[aâ]ncia|fear|greed|term[oô]metro|d[oó]lar hoje|cota[çc][ãa]o do d[oó]lar|humor do mercado|sentimento do mercado|macro/i.test(u)) return { kind: 'macro' };
+  if (/renda real|apy|taxas? de rendimento|quanto rende|rendimentos?|usdy|syrup/i.test(u) && !/simul/i.test(u)) return { kind: 'apy' };
+  return null;
+}

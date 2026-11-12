@@ -19,7 +19,8 @@ import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
-import { detectMarketFocus } from "@/services/alfred/marketFocus";
+import { detectMarketFocus, detectChatVisual } from "@/services/alfred/marketFocus";
+import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -194,6 +195,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     latestAssistant && !latestAssistant.isStreaming && !confirmationData
       ? detectMarketFocus(latestUserText, latestAssistant.content || '') : null,
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
+  const chatVisual = React.useMemo(() =>
+    latestAssistant && !latestAssistant.isStreaming && !confirmationData
+      ? detectChatVisual(latestUserText, latestAssistant.content || '') : null,
+    [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -276,7 +281,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                   <span>{msg.content}</span>
                 )}
               </div>
-              {marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
+              {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
               </div>
             </div>
           ))}
