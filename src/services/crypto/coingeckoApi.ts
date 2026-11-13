@@ -1,3 +1,4 @@
+import { getXStockBySymbol } from '@/config/xstocks';
 
 import { CryptoPrice } from './types';
 
@@ -165,8 +166,11 @@ SYMBOL_TO_ID.NEAR = 'near';
 
 export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
   try {
+    // xStocks have no CoinGecko coin id; their history is resolved by Solana mint.
+    const xstock = getXStockBySymbol(symbol);
+    const mintParam = xstock ? `&mint=${encodeURIComponent(xstock.mint)}` : '';
     // Use Supabase Edge Function proxy to bypass CORS
-    const proxyUrl = `https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/crypto-price-proxy?symbol=${encodeURIComponent(symbol)}&days=${days}`;
+    const proxyUrl = `https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/crypto-price-proxy?symbol=${encodeURIComponent(symbol)}&days=${days}${mintParam}`;
     
     const response = await fetch(proxyUrl, {
       headers: {

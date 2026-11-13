@@ -33,8 +33,10 @@ serve(async (req) => {
     }
 
     const coinId = getMarketHistoryId(symbol);
-    
-    if (!coinId) {
+    const mintRaw = url.searchParams.get('mint');
+    const mint = mintRaw && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mintRaw) ? mintRaw : null;
+
+    if (!coinId && !mint) {
       // A wallet may contain any SPL token. Missing market history is an
       // expected empty result, not a failed request or fabricated price series.
       return await jsonResponse(req, {
@@ -53,7 +55,11 @@ serve(async (req) => {
       interval = '&interval=daily';
     }
 
-    const coingeckoUrl = `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${days}${interval}`;
+    const daysParam = encodeURIComponent(String(Number.isFinite(daysNum) && daysNum > 0 ? daysNum : 1));
+    const coingeckoUrl = coinId
+      ? `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${daysParam}${interval}`
+      // Tokens without a coin id (xStocks) are resolved by their Solana mint.
+      : `https://api.coingecko.com/api/v3/coins/solana/contract/${mint}/market_chart?vs_currency=usd&days=${daysParam}${interval}`;
     
     console.log(`Fetching data from: ${coingeckoUrl}`);
 
