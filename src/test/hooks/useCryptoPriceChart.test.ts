@@ -19,13 +19,14 @@ describe('Real chart prices', () => {
   });
 
   it('does not invent xStock history from the current price or 24h change', async () => {
+    vi.mocked(fetchPriceHistory).mockResolvedValueOnce({ prices: [] });
     const { result } = renderHook(() => useCryptoPriceChart('TSLAx', '7d', {
       basePrice: 400, change24h: 5, priceUpdatedAt: new Date().toISOString(),
     }));
     await waitFor(() => expect(result.current.error).toBeTruthy());
     expect(result.current.chartData).toHaveLength(1);
     expect(result.current.chartData[0].price).toBe(400);
-    expect(fetchPriceHistory).not.toHaveBeenCalled();
+    expect(fetchPriceHistory).toHaveBeenCalledWith('TSLAX', 7);
   });
 
   it('preserves history prices and only appends a newer observed quote', () => {

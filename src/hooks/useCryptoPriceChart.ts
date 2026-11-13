@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchPriceHistory, SYMBOL_TO_ID } from '@/services/crypto/coingeckoApi';
 import { useMemo } from 'react';
+import { isXStock } from '@/config/xstocks';
 import { withObservedSpot } from '@/services/crypto/realChartData';
 
 export interface ChartDataPoint {
@@ -104,7 +105,7 @@ export const useCryptoPriceChart = (
     }
 
     // Never manufacture history for assets without a historical provider.
-    if (!SYMBOL_TO_ID[symbol.toUpperCase()]) {
+    if (!SYMBOL_TO_ID[symbol.toUpperCase()] && !isXStock(symbol)) {
       if (isCurrent()) {
         setChartData([]);
         setLastUpdate(null);

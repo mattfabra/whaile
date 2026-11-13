@@ -33,8 +33,10 @@ serve(async (req) => {
     }
 
     const coinId = getMarketHistoryId(symbol);
-    
-    if (!coinId) {
+    const mintRaw = url.searchParams.get('mint');
+    const mint = mintRaw && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mintRaw) ? mintRaw : null;
+
+    if (!coinId && !mint) {
       // A wallet may contain any SPL token. Missing market history is an
       // expected empty result, not a failed request or fabricated price series.
       return await jsonResponse(req, {
@@ -53,7 +55,27 @@ serve(async (req) => {
       interval = '&interval=daily';
     }
 
-    const coingeckoUrl = `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${days}${interval}`;
+    const daysParam = encodeURIComponent(String(Number.isFinite(daysNum) && daysNum > 0 ? daysNum : 1));
+    if (!coinId && mint) {
+      // Tokens without a CoinGecko id (xStocks) use Jupiter's real on-chain
+      // price candles by mint. Sparse markets stay sparse; nothing is filled in.
+      const d = Number.isFinite(daysNum) && daysNum > 0 ? daysNum : 1;
+      const [intervalKey, candles] = d <= 1 ? ['15_MINUTE', 96] : d <= 7 ? ['1_HOUR', 168] : d <= 30 ? ['4_HOUR', 180] : ['1_DAY', Math.min(d, 365)];
+      const jupUrl = `https://datapi.jup.ag/v2/charts/${mint}?interval=${intervalKey}&to=${Date.now()}&candles=${candles}&type=price&quote=usd`;
+      const jr = await fetch(jupUrl, { headers: { Accept: 'application/json' } });
+      if (!jr.ok) {
+        return await jsonResponse(req, { prices: [], market_caps: [], total_volumes: [], unavailable: true }, { headers: corsHeaders, cacheSeconds: 30 });
+      }
+      const jd = await jr.json();
+      const prices = (Array.isArray(jd?.candles) ? jd.candles : [])
+        .filter((c: { time?: number; close?: number }) => Number.isFinite(c?.time) && Number.isFinite(c?.close) && (c.close as number) > 0)
+        .map((c: { time: number; close: number }) => [c.time * 1000, c.close]);
+      return await jsonResponse(req, {
+        prices, market_caps: [], total_volumes: [], ...(prices.length === 0 ? { unavailable: true } : {}),
+      }, { headers: corsHeaders, cacheSeconds: 60 });
+    }
+
+    const coingeckoUrl = `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${daysParam}${interval}`;
     
     console.log(`Fetching data from: ${coingeckoUrl}`);
 
