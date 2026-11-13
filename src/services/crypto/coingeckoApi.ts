@@ -164,10 +164,28 @@ SYMBOL_TO_ID.WXRP = 'ripple';
 SYMBOL_TO_ID.WNEAR = 'near';
 SYMBOL_TO_ID.NEAR = 'near';
 
+/** Real Jupiter on-chain price candles by mint (close prices, USD). Never fills gaps. */
+export const fetchJupiterMintHistory = async (mint: string, days: number): Promise<[number, number][]> => {
+  const d = Number.isFinite(days) && days > 0 ? days : 1;
+  const [interval, candles] = d <= 1 ? ['15_MINUTE', 96] : d <= 7 ? ['1_HOUR', 168] : d <= 30 ? ['4_HOUR', 180] : ['1_DAY', Math.min(d, 365)];
+  const url = `https://datapi.jup.ag/v2/charts/${encodeURIComponent(mint)}?interval=${interval}&to=${Date.now()}&candles=${candles}&type=price&quote=usd`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Jupiter chart ${res.status}`);
+  const data = await res.json();
+  const list = Array.isArray(data?.candles) ? data.candles : [];
+  return list
+    .filter((c: { time?: unknown; close?: unknown }) => Number.isFinite(c?.time) && Number.isFinite(c?.close) && (c.close as number) > 0)
+    .map((c: { time: number; close: number }) => [c.time * 1000, c.close] as [number, number]);
+};
+
 export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
   try {
     // xStocks have no CoinGecko coin id; their history is resolved by Solana mint.
     const xstock = getXStockBySymbol(symbol);
+    if (xstock) {
+      const direct = await fetchJupiterMintHistory(xstock.mint, days).catch(() => null);
+      if (direct && direct.length > 0) return { prices: direct, market_caps: [], total_volumes: [] };
+    }
     const mintParam = xstock ? `&mint=${encodeURIComponent(xstock.mint)}` : '';
     // Use Supabase Edge Function proxy to bypass CORS
     const proxyUrl = `https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/crypto-price-proxy?symbol=${encodeURIComponent(symbol)}&days=${days}${mintParam}`;
