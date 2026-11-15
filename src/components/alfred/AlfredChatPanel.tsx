@@ -217,7 +217,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onScroll={handleScroll}
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}
           className={cn(
-             "min-h-0 overflow-y-auto px-1 py-2 space-y-3 mb-2",
+              "min-h-0 overflow-y-auto px-1 py-2 space-y-3",
              isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
           )}
         >
@@ -305,7 +305,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       </div>
 
       {!isFloating && isExpanded && (
-        <p className="mt-1 truncate text-center text-[11px] leading-tight text-muted-foreground">O Whaile é uma IA e pode errar. Confira antes de confirmar.</p>
+        <p className="mt-1 py-1 text-center text-xs leading-normal text-muted-foreground">O Whaile é uma IA e pode errar. Confira antes de confirmar.</p>
       )}
 
       {!hasUserMessages && !privyLoading && (
