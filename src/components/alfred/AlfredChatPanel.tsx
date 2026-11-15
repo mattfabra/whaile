@@ -203,16 +203,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
       {!isFloating && isExpanded && (
-        <div className="mb-2 border-b border-border pb-2">
-          <p className="mb-1 text-center text-xs leading-snug text-muted-foreground">O Whaile é uma IA e pode cometer erros. Confira as respostas e os valores antes de confirmar.</p>
-          <div className="flex items-center justify-between">
-            <div className="flex min-w-0 items-center">
-              <WhaileAvatar size={72} busy={isLoading} />
-            </div>
-            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+        <div className="flex items-start justify-between border-b border-border">
+          <WhaileAvatar size={72} busy={isLoading} />
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
+            <X className="h-4 w-4" />
+          </Button>
         </div>
       )}
 
@@ -223,7 +218,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}
           className={cn(
              "min-h-0 overflow-y-auto px-1 py-2 space-y-3 mb-2",
-             isFloating ? "flex-1" : "h-[min(42vh,420px)] shrink"
+             isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
           )}
         >
           {messages.map((msg) => (
@@ -308,6 +303,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <ArrowUp className="h-4 w-4" />
         </Button>
       </div>
+
+      {!isFloating && isExpanded && (
+        <p className="mt-1 truncate text-center text-[11px] leading-tight text-muted-foreground">O Whaile é uma IA e pode errar. Confira antes de confirmar.</p>
+      )}
 
       {!hasUserMessages && !privyLoading && (
         <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
