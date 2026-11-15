@@ -375,6 +375,7 @@ Reconheça AUTOMATICAMENTE todas as variações de nome de moeda SEM pedir confi
 - "Aave" / "AAVE" → AAVE
 - "Uniswap" / "UNI" / "uni" → UNI
 - "Monero" / "XMR" / "xmr" → XMR
+- "Hyperliquid" / "HYPE" / "hype" → HYPE
 - "NEAR" / "NEAR Protocol" / "wNEAR" → wNEAR
 - "TTWO" / "TTWOx" / "Take-Two" / "Rockstar" / "GTA" → TTWOx
 REGRA: Se o nome é claramente reconhecível (mesmo com caixa diferente), use diretamente sem perguntar.
@@ -501,12 +502,12 @@ PRODUTOS DISPONÍVEIS NA WHAILE:
 SWAP (Trocar):
 - Trocar qualquer token por outro via Jupiter
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
-- NOVAS MOEDAS no swap da Whaile (versões na rede Solana, negociadas via Jupiter): XRP, ONDO (Ondo), LINK (Chainlink), AVAX (Avalanche), AAVE (Aave), UNI (Uniswap), XMR (Monero) e wNEAR (NEAR Protocol). Aceite swaps de/para essas moedas normalmente, em reais ou em quantidade. Se a Jupiter não tiver rota no momento, avise que a troca está indisponível agora; nunca invente cotação.
+- NOVAS MOEDAS no swap da Whaile (versões na rede Solana, negociadas via Jupiter): XRP, ONDO (Ondo), LINK (Chainlink), AVAX (Avalanche), AAVE (Aave), UNI (Uniswap), XMR (Monero), HYPE (Hyperliquid) e wNEAR (NEAR Protocol). Aceite swaps de/para essas moedas normalmente, em reais ou em quantidade. Se a Jupiter não tiver rota no momento, avise que a troca está indisponível agora; nunca invente cotação.
 
 CATÁLOGO DE SWAP E DISPONIBILIDADE (não confundir com funcionalidades de rendimento):
 - SOL, USDC, USDT, BTC/WBTC, ETH/WETH, BONK, JUP, RAY, PYTH, RNDR (disponível no Swap).
 - bSOL, jitoSOL, USDY, syrupUSDC, PAXG (disponível no Swap); isso não altera produtos, rendimentos ou resgates existentes. ONDO é diferente de USDY.
-- XRP, ONDO, LINK, AVAX, AAVE, UNI, XMR, NEAR/wNEAR (disponível no Swap).
+- XRP, ONDO, LINK, AVAX, AAVE, UNI, XMR, HYPE, NEAR/wNEAR (disponível no Swap).
 - xStocks: AAPLx, TSLAx, NVDAx, MSFTx, GOOGLx, METAx, AMZNx, COINx, MSTRx, SPYx, MRVLx, AVGOx, AMDx, PLTRx, NFLXx, ADBEx, CRWDx, HOODx, RKLBx, SPCXx, XOMx, CVXx, NEEx, AEPx, XLEx, JPMx, BRK.Bx, Vx, MAx, QQQx, TTWOx (disponível no Swap).
 - TTWOx representa Take-Two Interactive (Rockstar/GTA), ticker TTWO, 8 decimais, mint XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa. wNEAR: NEAR Protocol, 9 decimais, mint 3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG. Identidades são internas, não exiba mint sem solicitação.
 - "Disponível no Swap" significa cadastrado, não garantia de rota ou preço. Só cotação real Jupiter confirma disponibilidade naquele instante. Sem rota, diga "troca indisponível agora"; não invente preço.
@@ -1538,6 +1539,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
       AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
       UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
       XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
+      HYPE: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
       wNEAR: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG",
     };
     const mintIds = Object.values(mintMap).join(",");
@@ -1574,7 +1576,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
 
 async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
   try {
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near";
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid";
     const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
     if (!res.ok) return "";
     const json = await res.json();
@@ -1583,7 +1585,7 @@ async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
       "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
       raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
       ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
-      aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR",
+      aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR", hyperliquid: "HYPE",
     };
     const lines: string[] = [];
     for (const [id, data] of Object.entries(json) as any) {
@@ -1657,6 +1659,7 @@ const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
   "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1": { symbol: "AAVE", cgId: "aave" },
   "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36": { symbol: "UNI", cgId: "uniswap" },
   "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp": { symbol: "XMR", cgId: "monero" },
+  "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g": { symbol: "HYPE", cgId: "hyperliquid" },
   "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG": { symbol: "wNEAR", cgId: "near" },
   "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", cgId: "jito-staked-sol" },
   "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", cgId: "blazestake-staked-sol" },

@@ -19,6 +19,7 @@ const MINTS: Record<string, { mint: string; decimals: number }> = {
   AAVE: { mint: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1", decimals: 8 },
   UNI: { mint: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36", decimals: 8 },
   XMR: { mint: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp", decimals: 12 },
+  HYPE: { mint: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g", decimals: 9 },
   WNEAR: { mint: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG", decimals: 9 },
   TTWOX: { mint: "XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa", decimals: 8 },
 };
@@ -38,6 +39,7 @@ const ALIASES: Record<string, string> = {
   AAVE: "AAVE",
   UNI: "UNI", UNISWAP: "UNI",
   XMR: "XMR", MONERO: "XMR", WXMR: "XMR",
+  HYPE: "HYPE", HYPERLIQUID: "HYPE",
   NEAR: "WNEAR", WNEAR: "WNEAR",
   TTWO: "TTWOX", TTWOX: "TTWOX",
 };

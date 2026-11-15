@@ -34,6 +34,7 @@ const NAME_OVERRIDES: Record<string, string> = {
   'AAVE': 'Aave',
   'UNI': 'Uniswap',
   'XMR': 'Monero',
+  'HYPE': 'Hyperliquid',
   'WNEAR': 'NEAR Protocol',
 };
 
