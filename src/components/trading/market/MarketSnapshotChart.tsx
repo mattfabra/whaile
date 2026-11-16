@@ -4,6 +4,8 @@ import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { Button } from "@/components/ui/button";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
+import { AnimateNumber } from "@/components/ui/animated-blur-number";
 
 const CHART_UP = "hsl(var(--success))";
 const CHART_DOWN = "hsl(var(--destructive))";
@@ -21,7 +23,7 @@ const PERIODS = [
 ];
 
 const W = 600;
-const H = 150;
+const H = 250;
 
 interface MarketSnapshotChartProps {
   symbol: string;
@@ -112,12 +114,12 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
       style={{ background: SURFACE, borderColor: HAIRLINE }}
     >
       <div className="flex items-start justify-between px-5 pb-2 pt-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="mt-1.5 flex min-h-[44px] flex-col justify-start tabular-nums">
-            <span className="whitespace-nowrap text-[22px] font-semibold leading-7 tracking-[-0.035em]" style={{ color: TEXT }}>
-              {price > 0 ? fmt(price) : "Cotação indisponível"}
+            <span className="whitespace-nowrap text-[22px] font-semibold leading-7 text-foreground">
+              {price > 0 ? <AnimateNumber value={price * (brl || 1)} locale="pt-BR" duration={reduced || hover != null ? 0 : 450} format={{ style: "currency", currency: brl ? "BRL" : "USD", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /> : "Cotação indisponível"}
             </span>
-            <span className="h-4 whitespace-nowrap text-[11px] font-semibold leading-4" style={{ color }}>
+            <span className={`min-h-4 text-[11px] font-semibold leading-4 transition-colors duration-300 ${positive ? "text-success" : "text-destructive"}`}>
               {data.length > 1 && (
                 <>
                   {positive ? "+" : ""}
@@ -128,7 +130,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
             </span>
           </div>
         </div>
-        <span className="text-[12px] font-semibold" style={{ color: TEXT }}>
+        <span className="ml-2 mt-1.5 flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-foreground">
+          <CryptoLogo symbol={symbol} size="sm" />
           {symbol}
         </span>
       </div>
@@ -137,7 +140,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full touch-none"
+          className="h-[150px] w-full touch-none sm:h-auto"
+          preserveAspectRatio="none"
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
           role="img"

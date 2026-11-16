@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { fetchCryptoNews, type ProcessedNewsArticle } from "@/services/crypto/cryptoNewsApi";
+import { Button } from "@/components/ui/button";
 
 const NewsItem = ({ article }: { article: ProcessedNewsArticle }) => (
   <div className="w-[220px] flex-shrink-0 rounded-lg bg-muted/50 p-4">
     <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
       <span>{article.source}</span>
       <span>•</span>
-      <span>{new Date(article.date).toLocaleDateString("pt-BR")}</span>
+      <time dateTime={article.date}>{new Date(article.date).toLocaleDateString("pt-BR")}</time>
     </div>
     <p className="mb-3 text-sm font-semibold leading-snug text-card-foreground">{article.title}</p>
     <a
@@ -30,6 +31,7 @@ export const RelatedNews = ({ symbol }: { symbol: string }) => {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setNews([]);
     fetchCryptoNews(symbol)
       .then((items) => {
         if (!cancelled) setNews(items.slice(0, 8));
@@ -51,22 +53,22 @@ export const RelatedNews = ({ symbol }: { symbol: string }) => {
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-lg font-semibold">Notícias relacionadas</h3>
         <div className="flex gap-2">
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             aria-label="Anterior"
             onClick={() => scrollBy(-240)}
             className="rounded-full border bg-background p-1 hover:bg-muted"
           >
             <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" size="icon"
             type="button"
             aria-label="Próxima"
             onClick={() => scrollBy(240)}
             className="rounded-full border bg-background p-1 hover:bg-muted"
           >
             <ChevronRight className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
       </div>
       <div ref={scrollRef} className="flex gap-4 overflow-x-auto pb-2">

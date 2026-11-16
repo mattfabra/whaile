@@ -23,6 +23,7 @@ const SYMBOL_TO_ID: Record<string, string> = {
   LTC: 'litecoin',
   XMR: 'monero',
   HYPE: 'hyperliquid',
+  ZEC: 'zcash',
   NEAR: 'near',
   WNEAR: 'near',
   ATOM: 'cosmos',

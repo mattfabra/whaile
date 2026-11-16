@@ -40,6 +40,7 @@ const CRYPTO_IDS = [
   'aave',
   'near',
   'hyperliquid',
+  'zcash',
 ];
 
 // Mapping from CoinGecko IDs to our symbol format
@@ -67,6 +68,7 @@ const ID_TO_SYMBOL: Record<string, string> = {
   'aave': 'AAVE',
   'near': 'wNEAR',
   'hyperliquid': 'HYPE',
+  'zcash': 'ZEC',
 };
 
 let marketRequest: Promise<CryptoPrice[]> | null = null;
