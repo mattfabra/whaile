@@ -1,5 +1,11 @@
 # Roadmap
 
+## Lote ZEC e mercado (16/11)
+- [ ] Cadastrar ZEC no Swap, preços, histórico e conhecimento/pré-cálculo da IA sem mudar execução
+- [ ] Compactar aviso do chat e ampliar gráfico com logo e números animados
+- [ ] Remover notícias inventadas e buscar notícias reais com fonte, data e link
+- [ ] Executar testes, publicar funções necessárias e conferir telas sem movimentar fundos
+
 - [x] Lote 09/11 implementado: fallback imediato somente em leituras Jupiter, retries de 1–2s, seletor sem consultas em massa e com todas as XSTOCKS, valuation global sequencial, Swap unificado do chat com ativo em Receber, gráfico amplo com preenchimento e mascote em espaço reservado acima do saldo. Build OK; 68 testes aprovados; TTWOx selecionado no Comprar Tokens em desktop/mobile, sem transações; operações e Kamino intactos.
 - [ ] Confirmar publicação do jupiter-proxy do lote 09/11: ferramenta de deploy falhou com erro interno em três tentativas. Função atualmente publicada retornou HTTP 200 com cotação SOL/USDC, mas isso não comprova publicação do novo fallback.
 - [ ] Validar lote 09/11 em conta conectada/iPhone físico: autenticação externa não gerenciável neste ambiente; MAX com saldo real, cartão do chat e gesto físico ainda não exercitados.
