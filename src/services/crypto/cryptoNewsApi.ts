@@ -1,7 +1,3 @@
-import { CryptoPrice } from './types';
-
-const CRYPTOCOMPARE_API_URL = 'https://min-api.cryptocompare.com/data/v2';
-
 export interface NewsArticle {
   id: string;
   title: string;
@@ -37,168 +33,33 @@ interface CacheItem {
 const newsCache = new Map<string, CacheItem>();
 const CACHE_DURATION = 10 * 60 * 1000; // 10 minutes
 
-// Map crypto symbols to CryptoCompare symbols
-const SYMBOL_MAPPING: Record<string, string> = {
-  'BTC': 'BTC',
-  'ETH': 'ETH',
-  'USDT': 'USDT',
-  'BNB': 'BNB',
-  'XRP': 'XRP',
-  'SOL': 'SOL',
-  'ADA': 'ADA',
-  'DOGE': 'DOGE',
-  'DOT': 'DOT',
-  'MATIC': 'MATIC',
-  'AVAX': 'AVAX',
-  'LINK': 'LINK',
-  'UNI': 'UNI',
-  'LTC': 'LTC',
-  'TRX': 'TRX',
-  'XLM': 'XLM',
-  'XMR': 'XMR',
-  'ATOM': 'ATOM',
-  'AAVE': 'AAVE',
+export const isRealNewsArticle = (article: unknown): article is ProcessedNewsArticle => {
+  if (!article || typeof article !== 'object') return false;
+  const a = article as Partial<ProcessedNewsArticle>;
+  if (typeof a.title !== 'string' || !a.title.trim() || typeof a.source !== 'string' || !a.source.trim() || typeof a.date !== 'string' || !Number.isFinite(Date.parse(a.date)) || typeof a.url !== 'string') return false;
+  try { return new URL(a.url).protocol === 'https:'; } catch { return false; }
 };
 
-// Simple sentiment analysis based on keywords
-const analyzeSentiment = (title: string, body: string): 'positive' | 'negative' | 'neutral' => {
-  const text = `${title} ${body}`.toLowerCase();
-  
-  const positiveKeywords = [
-    'alta', 'subida', 'crescimento', 'valorização', 'bullish', 'otimista', 'positivo',
-    'ganhos', 'lucro', 'sucesso', 'parceria', 'acordo', 'adoção', 'inovação',
-    'upgrade', 'melhoria', 'expansão', 'integração', 'buy', 'comprar', 'up', 'rise',
-    'surge', 'rally', 'breakthrough', 'adoption', 'partnership', 'milestone'
-  ];
-  
-  const negativeKeywords = [
-    'queda', 'baixa', 'declínio', 'bearish', 'pessimista', 'negativo', 'perda',
-    'crash', 'colapso', 'hack', 'problema', 'risco', 'preocupação', 'sell',
-    'vender', 'down', 'drop', 'fall', 'decline', 'concern', 'warning', 'risk',
-    'volatility', 'uncertainty', 'regulation'
-  ];
-  
-  let positiveCount = 0;
-  let negativeCount = 0;
-  
-  positiveKeywords.forEach(keyword => {
-    if (text.includes(keyword)) positiveCount++;
-  });
-  
-  negativeKeywords.forEach(keyword => {
-    if (text.includes(keyword)) negativeCount++;
-  });
-  
-  if (positiveCount > negativeCount) return 'positive';
-  if (negativeCount > positiveCount) return 'negative';
-  return 'neutral';
+const inFlight = new Map<string, Promise<ProcessedNewsArticle[]>>();
+export const fetchCryptoNews = (symbol: string): Promise<ProcessedNewsArticle[]> => {
+  const key = symbol.trim().toUpperCase();
+  const cached = newsCache.get(key);
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) return Promise.resolve(cached.data);
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const request = (async (): Promise<ProcessedNewsArticle[]> => {
+    try {
+      const base = import.meta.env.VITE_SUPABASE_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co';
+      const response = await fetch(`${base}/functions/v1/market-news?symbol=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(16000) });
+      if (!response.ok) return [];
+      const data = await response.json();
+      const articles = Array.isArray(data.articles) ? data.articles.filter(isRealNewsArticle).slice(0, 8) : [];
+      if (articles.length) newsCache.set(key, { data: articles, timestamp: Date.now() });
+      return articles;
+    } catch { return []; }
+  })().finally(() => inFlight.delete(key));
+  inFlight.set(key, request);
+  return request;
 };
 
-const processNewsArticle = (article: NewsArticle): ProcessedNewsArticle => {
-  const sentiment = analyzeSentiment(article.title, article.body);
-  
-  return {
-    id: article.id || String(article.published_on),
-    title: article.title,
-    summary: article.body.substring(0, 200) + '...',
-    imageUrl: article.imageurl || 'https://images.unsplash.com/photo-1642790106117-e829e14a795f?w=300&h=160&fit=crop',
-    source: article.source_info?.name || article.source || 'CryptoNews',
-    date: new Date(article.published_on * 1000).toISOString().split('T')[0],
-    sentiment,
-    url: article.url,
-  };
-};
-
-export const fetchCryptoNews = async (symbol: string): Promise<ProcessedNewsArticle[]> => {
-  try {
-    const cacheKey = symbol;
-    const cached = newsCache.get(cacheKey);
-    
-    // Return cached data if still valid
-    if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-      return cached.data;
-    }
-
-    // Map symbol to CryptoCompare format
-    const mappedSymbol = SYMBOL_MAPPING[symbol.toUpperCase()];
-    
-    // Fetch general crypto news (CryptoCompare doesn't have symbol-specific filtering in free tier)
-    const url = `${CRYPTOCOMPARE_API_URL}/news/?lang=EN&excludeCategories=Sponsored`;
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      console.warn('CryptoCompare API error, using fallback data');
-      return getFallbackNews(symbol);
-    }
-    
-    const data = await response.json();
-    
-    if (!data.Data || !Array.isArray(data.Data)) {
-      console.warn('Invalid news data structure, using fallback');
-      return getFallbackNews(symbol);
-    }
-    
-    // Process and filter news
-    let processedNews = data.Data
-      .map(processNewsArticle)
-      .filter((article: ProcessedNewsArticle) => {
-        // Filter for relevance to the specific crypto
-        const isRelevant = 
-          article.title.toLowerCase().includes(symbol.toLowerCase()) ||
-          article.title.toLowerCase().includes(mappedSymbol?.toLowerCase() || '') ||
-          article.summary.toLowerCase().includes(symbol.toLowerCase()) ||
-          article.summary.toLowerCase().includes(mappedSymbol?.toLowerCase() || '');
-        
-        return isRelevant;
-      })
-      .slice(0, 6); // Limit to 6 most recent relevant articles
-    
-    // If no relevant news found, return general crypto news
-    if (processedNews.length === 0) {
-      processedNews = data.Data
-        .map(processNewsArticle)
-        .slice(0, 4);
-    }
-    
-    // Cache the results
-    newsCache.set(cacheKey, {
-      data: processedNews,
-      timestamp: Date.now()
-    });
-    
-    return processedNews;
-  } catch (error) {
-    console.error('Error fetching crypto news:', error);
-    return getFallbackNews(symbol);
-  }
-};
-
-// Fallback news data for when API fails
-const getFallbackNews = (symbol: string): ProcessedNewsArticle[] => {
-  return [
-    {
-      id: 'fallback-1',
-      title: `${symbol} apresenta movimentação interessante no mercado`,
-      summary: 'Análise técnica mostra padrões interessantes de movimento de preço nas últimas 24 horas.',
-      imageUrl: 'https://images.unsplash.com/photo-1642790106117-e829e14a795f?w=300&h=160&fit=crop',
-      source: 'CryptoAnalytics',
-      date: new Date().toISOString().split('T')[0],
-      sentiment: 'neutral',
-      url: '#'
-    },
-    {
-      id: 'fallback-2',
-      title: 'Mercado de criptomoedas em constante evolução',
-      summary: 'Investidores acompanham de perto as movimentações do mercado cripto nesta semana.',
-      imageUrl: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=300&h=160&fit=crop',
-      source: 'MarketWatch',
-      date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      sentiment: 'neutral',
-      url: '#'
-    }
-  ];
-};
-
-export const clearNewsCache = () => {
-  newsCache.clear();
-};
+export const clearNewsCache = () => { newsCache.clear(); };
