@@ -16,6 +16,7 @@ const EXPECTED = [
   ['AAVE', 'AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1', 8],
   ['UNI', '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36', 8],
   ['XMR', 'WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp', 12],
+  ['ZEC', 'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS', 8],
   ['wNEAR', '3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG', 9],
 ] as const;
 
