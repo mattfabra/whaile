@@ -305,7 +305,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       </div>
 
       {!isFloating && isExpanded && (
-        <p className="mt-1 py-1 text-center text-xs leading-normal text-muted-foreground">O Whaile é uma IA e pode errar. Confira antes de confirmar.</p>
+        <p className="mt-0.5 py-0.5 text-center text-[10px] leading-normal text-muted-foreground">O whaile é uma IA e pode errar. Confira antes de confirmar.</p>
       )}
 
       {!hasUserMessages && !privyLoading && (

@@ -2,6 +2,7 @@ import ondoAsset from '@/assets/ondo-official.asset.json';
 import moneroAsset from '@/assets/monero-official.png.asset.json';
 import aaveAsset from '@/assets/aave-hd.svg.asset.json';
 import nearAsset from '@/assets/near-official.asset.json';
+import zcashAsset from '@/assets/zcash-official.asset.json';
 
 /**
  * Fallback logos e cores de marca para tokens (cripto + ações tokenizadas).
@@ -37,6 +38,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   ATOM: "https://assets.coingecko.com/coins/images/1481/small/cosmos_hub.png",
   AAVE: aaveAsset.url,
   XMR: moneroAsset.url,
+  ZEC: zcashAsset.url,
   HYPE: "https://coin-images.coingecko.com/coins/images/50882/small/hyperliquid.jpg?1729431300",
   NEAR: nearAsset.url,
   WNEAR: nearAsset.url,
