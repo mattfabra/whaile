@@ -36,5 +36,5 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Chat market cards are memoized, limited to the latest completed single-asset answer, and explicitly open the unified SwapPanel through SwapDialog with the receive token selected; selectors enumerate catalog identities without bulk quote reads, preserving signing contracts.
 - Shared audioFormat normalizes upload container metadata for WhatsApp and web STT; diagnostics record status, timing and media size only, never media URLs, credentials or transcription text.
 - Related market news uses the isolated read-only market-news RSS function with bounded requests and caching; reject missing source/date or non-HTTPS links and show an empty state on failure rather than fabricated articles.
-- Numeric puff decorates digit animation without remounting NumberFlow; currency prefixes stay outside animated digits to keep balance layout stable.
+- Numeric puff decorates digit animation without remounting it; Home balances use AnimateNumber with NumberPuff, static currency prefixes, and 180ms during chart interaction / 450ms at rest to match token research without changing valuations.
 - RWA investment confirmation validates canonical-mint USDC from the unified wallet before enabling or invoking the existing deposit callback; unavailable balances fail closed.

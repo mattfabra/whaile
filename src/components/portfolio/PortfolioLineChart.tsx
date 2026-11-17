@@ -1,6 +1,8 @@
 import { useMemo, useState, type PointerEvent } from "react";
 import { curveMonotoneX, line } from "d3-shape";
-import NumberTicker from "@/components/ui/number-ticker-02";
+import { useReducedMotion } from "motion/react";
+import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { NumberPuff } from "@/components/ui/number-puff";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
 interface HistoricalDataPoint {
@@ -21,6 +23,8 @@ const BOTTOM = 174;
 
 export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps) => {
   const { rate } = useUsdBrlRate();
+  const reduced = useReducedMotion();
+  const [isInteracting, setIsInteracting] = useState(false);
   const [cursor, setCursor] = useState<{ x: number; y: number; value: number; timestamp: number } | null>(null);
 
   const chart = useMemo(() => {
@@ -65,6 +69,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     // Snap to a recorded sample: never present a value between snapshots as fact.
     const index = Math.min(chart.points.length - 1, Math.round((x / WIDTH) * (chart.points.length - 1)));
     const point = chart.points[index];
+    setIsInteracting(true);
     setCursor({
       x: point.x,
       y: point.y,
@@ -81,12 +86,18 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     <div className="relative h-full w-full select-none" aria-label="Histórico real da carteira; toque ou mova o mouse para consultar valores">
       {cursor && (
         <div className="pointer-events-none absolute left-2 top-0 z-10 flex items-baseline gap-2" aria-live="off">
-          <NumberTicker
-            puff
-            value={rate ? cursor.value * rate : cursor.value}
-            currency={rate ? "BRL" : "USD"}
-            className="text-base font-bold text-foreground"
-          />
+          <span className="inline-flex items-baseline gap-1 whitespace-nowrap text-base font-bold tabular-nums text-foreground">
+            <span>{rate ? "R$" : "US$"}</span>
+            <NumberPuff value={rate ? cursor.value * rate : cursor.value}>
+              <AnimateNumber
+                value={rate ? cursor.value * rate : cursor.value}
+                locale="pt-BR"
+                blur={3}
+                duration={reduced ? 0 : isInteracting ? 180 : 450}
+                format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+              />
+            </NumberPuff>
+          </span>
           <span className="text-xs text-muted-foreground">{date}</span>
         </div>
       )}
@@ -101,11 +112,12 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
           updateCursor(event);
         }}
         onPointerMove={updateCursor}
-        onPointerLeave={() => setCursor(null)}
+        onPointerLeave={() => { setIsInteracting(false); setCursor(null); }}
         onPointerUp={(event) => {
+          setIsInteracting(false);
           if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         }}
-        onPointerCancel={() => setCursor(null)}
+        onPointerCancel={() => { setIsInteracting(false); setCursor(null); }}
       >
         <defs>
           <clipPath id="portfolio-chart-reveal">
