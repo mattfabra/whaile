@@ -22,23 +22,27 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [dropdownLayout, setDropdownLayout] = useState({ maxHeight: 320, above: false });
+  const [dropdownLayout, setDropdownLayout] = useState({ maxHeight: 320 });
 
   useEffect(() => {
     if (!isFocused) return;
     const viewport = window.visualViewport;
     let frame = 0;
     const measure = () => {
-      const bounds = inputRef.current?.getBoundingClientRect();
-      if (!bounds) return;
+      const input = inputRef.current;
+      if (!input) return;
+      let bounds = input.getBoundingClientRect();
       const top = viewport?.offsetTop ?? 0;
       const bottom = top + (viewport?.height ?? window.innerHeight);
-      const below = Math.max(0, bottom - bounds.bottom - 16);
-      const above = Math.max(0, bounds.top - top - 16);
-      const useAbove = below < 160 && above > below;
-      const maxHeight = Math.min(320, useAbove ? above : below);
-      setDropdownLayout(previous => previous.maxHeight === maxHeight && previous.above === useAbove
-        ? previous : { maxHeight, above: useAbove });
+      const keyboardOpen = !!viewport && window.innerHeight - viewport.height > 100;
+      if (keyboardOpen && Math.abs(bounds.top - top - 12) > 2) {
+        const scroller = input.closest('[data-search-scroll]') as HTMLElement | null;
+        if (scroller) scroller.scrollTop += bounds.top - top - 12;
+        else window.scrollBy({ top: bounds.top - top - 12, behavior: "instant" });
+        bounds = input.getBoundingClientRect();
+      }
+      const maxHeight = Math.min(320, Math.max(0, bottom - bounds.bottom - 16));
+      setDropdownLayout(previous => previous.maxHeight === maxHeight ? previous : { maxHeight });
     };
     const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     measure();
@@ -146,7 +150,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
       </div>
 
       <div 
-        className={`absolute z-50 w-full bg-popover border rounded-md shadow-md transition-opacity duration-200 ${dropdownLayout.above ? 'bottom-full mb-2' : 'top-full mt-2'} ${
+        className={`absolute top-full mt-2 z-50 w-full bg-popover border rounded-md shadow-md transition-opacity duration-200 ${
           shouldShowDropdown ? 'opacity-100 visible' : 'opacity-0 invisible'
         }`}
       >

@@ -1,5 +1,13 @@
 # Roadmap
 
+## Pesquisa, Swap fluido e corretoras (17/11)
+- [ ] Remover moldura duplicada e ampliar gráfico de pesquisa
+- [ ] Busca sempre para baixo, campo visível acima do teclado e lista com rolagem limitada
+- [ ] Pré-carregar Swap e adiar montagem pesada até terminar abertura, sem alterar confirmação/execução
+- [ ] Conectar Coinbase/Binance por usuário com segredos criptografados, permissões sem saques e saldos separados
+- [ ] Novo fluxo isolado de corretoras no chat com aprovação explícita, sem alterar operações existentes
+- [ ] Testar alterações e registrar bloqueios de validação real
+
 ## Animação dos valores da Home (17/11)
 - [x] Substituir a roleta por AnimateNumber + NumberPuff no gráfico interativo e saldo principal, com prefixo estático e dados/cálculos preservados
 - [x] Usar 180ms durante interação e 450ms ao soltar o gráfico; saldo principal em 450ms e movimento reduzido respeitado

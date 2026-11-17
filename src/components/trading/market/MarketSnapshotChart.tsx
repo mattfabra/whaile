@@ -111,10 +111,9 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
 
   return (
     <div
-      className={`w-full max-w-none overflow-hidden rounded-lg border ${className || ""}`}
-      style={{ background: SURFACE, borderColor: HAIRLINE }}
+      className={`w-full max-w-none ${className || ""}`}
     >
-      <div className="flex items-start justify-between px-5 pb-2 pt-5">
+      <div className="flex items-start justify-between pb-3 pt-2">
         <div className="min-w-0 flex-1">
           <div className="mt-1.5 flex min-h-[44px] flex-col justify-start tabular-nums">
             <span className="whitespace-nowrap text-[22px] font-semibold leading-7 text-foreground">
@@ -137,11 +136,11 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
         </span>
       </div>
 
-      <div className={`relative px-3 transition-opacity duration-300 ${isStale ? "opacity-50" : "opacity-100"}`}>
+      <div className={`relative transition-opacity duration-300 ${isStale ? "opacity-50" : "opacity-100"}`}>
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
-          className="h-[150px] w-full touch-none sm:h-auto"
+          className="h-[220px] w-full touch-none sm:h-[300px]"
           preserveAspectRatio="none"
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -201,7 +200,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
         )}
       </div>
 
-      <div className="border-t px-4 pb-4 pt-3" style={{ borderColor: HAIRLINE }}>
+      <div className="pb-2 pt-4">
         <div className="flex items-center justify-between gap-1">
           {PERIODS.map((item, index) => {
             const isActive = index === periodIndex;

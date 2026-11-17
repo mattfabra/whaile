@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/responsive-dialog";
 import { SwapPanel } from "@/components/trading/quick-trade/SwapPanel";
 import { TradingConfirmationDialog } from "@/components/trading/quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "@/components/trading/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SwapDialogProps {
   open: boolean;
@@ -18,6 +19,14 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [tradeKey, setTradeKey] = useState(0);
+  const [contentReady, setContentReady] = useState(false);
+  useEffect(() => {
+    if (!open) { setContentReady(false); return; }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    // Vaul's entrance lasts 500ms. Keep valuation hooks out of that interval.
+    const timer = window.setTimeout(() => setContentReady(true), reduced ? 0 : 550);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
   const handleSwapConfirm = (details: TradeDetails) => {
     // Bump key BEFORE setting details so the confirmation dialog remounts cleanly
@@ -60,7 +69,13 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Comprar Tokens</DialogTitle>
         </DialogHeader>
-        <SwapPanel onConfirm={handleSwapConfirm} initialToCrypto={preselectedToken} />
+        {contentReady ? <SwapPanel onConfirm={handleSwapConfirm} initialToCrypto={preselectedToken} /> : (
+          <div className="space-y-4" aria-label="Carregando Swap" aria-busy="true">
+            <Skeleton className="h-28 w-full rounded-lg" />
+            <Skeleton className="h-28 w-full rounded-lg" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        )}
       </DialogContent>
 
       {/* Trading Confirmation Dialog */}

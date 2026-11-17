@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SwapDialog } from '@/components/trading/SwapDialog';
 
@@ -13,10 +13,11 @@ vi.mock('@/components/ui/responsive-dialog', () => ({
 }));
 
 describe('chat card swap selection', () => {
-  it.each(['XRP', 'TTWOx'])('opens the unified swap with %s on the receive side without starting confirmation', (symbol) => {
+  it.each(['XRP', 'TTWOx'])('opens the unified swap with %s on the receive side without starting confirmation', async (symbol) => {
     panel.mockClear();
     render(<SwapDialog open onOpenChange={() => {}} preselectedToken={symbol} />);
-    expect(panel).toHaveBeenCalledTimes(1);
+    expect(panel).not.toHaveBeenCalled();
+    await waitFor(() => expect(panel).toHaveBeenCalledTimes(1));
     const props = panel.mock.calls[0]?.[0];
     expect(props).toMatchObject({ initialToCrypto: symbol });
     expect(props).not.toHaveProperty('initialFromCrypto');
