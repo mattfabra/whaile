@@ -5,7 +5,9 @@ import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
-import NumberTicker from "@/components/ui/number-ticker-02";
+import { useReducedMotion } from "motion/react";
+import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { NumberPuff } from "@/components/ui/number-puff";
 import { Skeleton } from "@/components/ui/skeleton";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
 
@@ -20,6 +22,7 @@ const formatBRL = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const HomeGreeting: React.FC = () => {
+  const reduced = useReducedMotion();
   const { profile } = useAuth();
   const { isConnected } = useUnifiedWallet();
   const { assets: onchainAssets, balancesReady } = useOnchainAssets();
@@ -71,12 +74,18 @@ export const HomeGreeting: React.FC = () => {
       </div>
       {showValue ? (
         <>
-          <NumberTicker
-            value={valueBrl}
-            currency="BRL"
-            puff
-            className="text-4xl font-semibold text-foreground justify-center lg:justify-start lg:text-5xl"
-          />
+          <span className="inline-flex items-baseline justify-center gap-1 whitespace-nowrap text-4xl font-semibold tabular-nums text-foreground lg:justify-start lg:text-5xl">
+            <span>R$</span>
+            <NumberPuff value={valueBrl}>
+              <AnimateNumber
+                value={valueBrl}
+                locale="pt-BR"
+                blur={3}
+                duration={reduced ? 0 : 450}
+                format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+              />
+            </NumberPuff>
+          </span>
           <div className="flex min-h-5 flex-wrap items-center justify-center gap-1 lg:justify-start" aria-live="polite">
             {changeLoading ? (
               <Skeleton className="h-5 w-28 rounded-md" aria-label="Calculando variação de 24 horas" />
