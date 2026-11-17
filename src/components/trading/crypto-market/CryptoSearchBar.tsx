@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -21,6 +22,41 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [dropdownLayout, setDropdownLayout] = useState({ maxHeight: 320, above: false });
+
+  useEffect(() => {
+    if (!isFocused) return;
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const measure = () => {
+      const bounds = inputRef.current?.getBoundingClientRect();
+      if (!bounds) return;
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const below = Math.max(0, bottom - bounds.bottom - 16);
+      const above = Math.max(0, bounds.top - top - 16);
+      const useAbove = below < 160 && above > below;
+      const maxHeight = Math.min(320, useAbove ? above : below);
+      setDropdownLayout(previous => previous.maxHeight === maxHeight && previous.above === useAbove
+        ? previous : { maxHeight, above: useAbove });
+    };
+    const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+    measure();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    const observer = new ResizeObserver(update);
+    if (inputRef.current) observer.observe(inputRef.current);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [isFocused]);
 
   // Filter cryptocurrencies based on search
   const filteredCryptos = useMemo(() => {
@@ -110,11 +146,11 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
       </div>
 
       <div 
-        className={`absolute z-50 w-full mt-2 bg-popover border rounded-md shadow-md transition-all duration-200 ${
+        className={`absolute z-50 w-full bg-popover border rounded-md shadow-md transition-opacity duration-200 ${dropdownLayout.above ? 'bottom-full mb-2' : 'top-full mt-2'} ${
           shouldShowDropdown ? 'opacity-100 visible' : 'opacity-0 invisible'
         }`}
       >
-        <div className="max-h-80 overflow-y-auto">
+        <div className="overflow-y-auto overscroll-contain touch-pan-y" style={{ maxHeight: dropdownLayout.maxHeight, WebkitOverflowScrolling: "touch" }}>
           {!hasResults ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Nenhuma criptomoeda encontrada para "{search}"
@@ -125,9 +161,11 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                 Resultados da pesquisa
               </div>
               {filteredCryptos.map((crypto) => (
-                <div
+                <Button
+                  type="button"
+                  variant="ghost"
                   key={crypto.symbol}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-accent/50 cursor-pointer transition-colors"
+                  className="flex h-auto w-full items-center justify-between gap-2 rounded-none px-4 py-3 text-left whitespace-normal"
                   onClick={() => handleSelectCrypto(crypto)}
                 >
                   <div className="flex items-center space-x-3">
@@ -136,7 +174,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                       image={crypto.image} 
                       size="sm" 
                     />
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-medium text-sm">
                         {crypto.name} <span className="text-muted-foreground">({crypto.symbol})</span>
                       </div>
@@ -146,7 +184,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                     </div>
                   </div>
                   
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <div className="text-sm font-medium tabular-nums">
                       {formatPrice(Number(crypto.price) || 0)}
                     </div>
@@ -156,7 +194,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                       {(Number(crypto.change24h) || 0) >= 0 ? '+' : ''}{(Number(crypto.change24h) || 0).toFixed(2)}%
                     </div>
                   </div>
-                </div>
+                </Button>
               ))}
             </div>
           )}

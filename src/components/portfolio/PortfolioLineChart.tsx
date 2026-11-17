@@ -82,6 +82,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
       {cursor && (
         <div className="pointer-events-none absolute left-2 top-0 z-10 flex items-baseline gap-2" aria-live="off">
           <NumberTicker
+            puff
             value={rate ? cursor.value * rate : cursor.value}
             currency={rate ? "BRL" : "USD"}
             className="text-base font-bold text-foreground"
@@ -103,7 +104,6 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         onPointerLeave={() => setCursor(null)}
         onPointerUp={(event) => {
           if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-          setCursor(null);
         }}
         onPointerCancel={() => setCursor(null)}
       >

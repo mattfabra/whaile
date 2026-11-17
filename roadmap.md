@@ -1,5 +1,13 @@
 # Roadmap
 
+## Lote animações, busca e saldo RWA (17/11)
+- [x] Combinar roleta e puff no saldo interativo da Home, com R$ estático e NumberFlow numérico no saldo principal
+- [x] Ativar puff durante interação e assentamento no gráfico de Pesquisar Tokens, preservando amostras reais
+- [x] Adaptar resultados da busca ao visualViewport e permitir abertura acima do campo quando necessário
+- [x] Bloquear confirmação RWA quando USDC estiver indisponível ou insuficiente, mantendo depósito existente; identidade por mint canônico
+- [x] 23 testes aprovados, build OK; pesquisa pública mobile com teclado simulado conferida, último resultado selecionável, 7 animações blur durante arraste e 1 no assentamento, sem erros de página
+- [ ] Conferir saldo Home/RWA em conta conectada e teclado de iPhone/PWA físico: autenticação externa não gerenciável e aparelho não disponível; testes locais usam dados controlados sem fundos reais
+
 ## Lote ZEC e mercado (16/11)
 - [x] Cadastrar ZEC no Swap, preços, histórico e conhecimento/pré-cálculo da IA sem mudar execução
 - [x] Compactar aviso do chat e ampliar gráfico com logo e números animados

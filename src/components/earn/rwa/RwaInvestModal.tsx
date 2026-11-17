@@ -6,7 +6,9 @@ import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
-import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { Button } from '@/components/ui/button';
+import { availableUsdc, canInvestUsdc } from './investBalance';
 
 const TIMEOUT_MS = 90_000;
 
@@ -26,6 +28,12 @@ export const RwaInvestModal = ({
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const { rate } = useUsdBrlRate();
+  const { tokens, isConnected, isBalanceReady, isLoadingBalance } = useUnifiedWallet();
+  const balance = availableUsdc(tokens);
+  const balanceReady = isConnected && isBalanceReady && !isLoadingBalance;
+  const n = parseFloat(amount) || 0;
+  const sufficient = canInvestUsdc(n, balance, balanceReady);
+  const insufficient = balanceReady && (balance <= 0 || n > balance);
 
   useEffect(() => {
     if (!open) { setAmount(''); setBusy(false); return; }
@@ -34,7 +42,7 @@ export const RwaInvestModal = ({
 
   const onConfirm = async () => {
     const n = parseFloat(amount);
-    if (!n || n <= 0) return;
+    if (busy || !canInvestUsdc(n, balance, balanceReady)) return;
     setBusy(true);
     try {
       const res = await Promise.race([
@@ -58,8 +66,6 @@ export const RwaInvestModal = ({
     }
   };
 
-  const n = parseFloat(amount) || 0;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -79,14 +85,18 @@ export const RwaInvestModal = ({
               onChange={(e) => setAmount(e.target.value)}
               disabled={busy}
             />
-            <WalletBalanceHint symbol="USDC" onUseMax={(b) => setAmount(String(b))} />
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{balanceReady ? `Disponível na carteira: ${balance.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} USDC` : 'Conferindo saldo de USDC...'}</span>
+              <Button type="button" variant="ghost" size="sm" className="h-auto shrink-0 p-0 text-xs text-primary" disabled={busy || !balanceReady || balance <= 0} onClick={() => setAmount(String(balance))}>Usar máximo</Button>
+            </div>
+            {insufficient && <p role="alert" className="text-xs text-destructive">Saldo insuficiente de USDC para investir.</p>}
             {n > 0 && rate && (
               <p className="text-xs text-muted-foreground">
                 ≈ R$ {(n * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             )}
           </div>
-          <SlideToConfirm label="Deslize para investir" onConfirm={onConfirm} disabled={busy || n <= 0} loading={busy} />
+          <SlideToConfirm label="Deslize para investir" onConfirm={onConfirm} disabled={busy || !sufficient} loading={busy} />
         </div>
       </DialogContent>
     </Dialog>
