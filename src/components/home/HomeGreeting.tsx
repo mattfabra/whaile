@@ -5,7 +5,7 @@ import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
-import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import NumberTicker from "@/components/ui/number-ticker-02";
 import { Skeleton } from "@/components/ui/skeleton";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
 
@@ -71,11 +71,11 @@ export const HomeGreeting: React.FC = () => {
       </div>
       {showValue ? (
         <>
-          <AnimateNumber
+          <NumberTicker
             value={valueBrl}
-            locale="pt-BR"
-            format={{ style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-            className="text-4xl font-semibold text-foreground tracking-tight justify-center lg:justify-start lg:text-5xl"
+            currency="BRL"
+            puff
+            className="text-4xl font-semibold text-foreground justify-center lg:justify-start lg:text-5xl"
           />
           <div className="flex min-h-5 flex-wrap items-center justify-center gap-1 lg:justify-start" aria-live="polite">
             {changeLoading ? (

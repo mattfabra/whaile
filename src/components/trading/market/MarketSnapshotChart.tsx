@@ -6,6 +6,7 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { Button } from "@/components/ui/button";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
+import { NumberPuff } from "@/components/ui/number-puff";
 
 const CHART_UP = "hsl(var(--success))";
 const CHART_DOWN = "hsl(var(--destructive))";
@@ -117,7 +118,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
         <div className="min-w-0 flex-1">
           <div className="mt-1.5 flex min-h-[44px] flex-col justify-start tabular-nums">
             <span className="whitespace-nowrap text-[22px] font-semibold leading-7 text-foreground">
-              {price > 0 ? <AnimateNumber value={price * (brl || 1)} locale="pt-BR" duration={reduced || hover != null ? 0 : 450} format={{ style: "currency", currency: brl ? "BRL" : "USD", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /> : "Cotação indisponível"}
+              {price > 0 ? <span className="inline-flex items-baseline gap-1"><span>{brl ? "R$" : "US$"}</span><NumberPuff value={price * (brl || 1)}><AnimateNumber value={price * (brl || 1)} locale="pt-BR" blur={3} duration={reduced ? 0 : hover != null ? 180 : 450} format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /></NumberPuff></span> : "Cotação indisponível"}
             </span>
             <span className={`min-h-4 text-[11px] font-semibold leading-4 transition-colors duration-300 ${positive ? "text-success" : "text-destructive"}`}>
               {data.length > 1 && (
@@ -142,7 +143,15 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
           viewBox={`0 0 ${W} ${H}`}
           className="h-[150px] w-full touch-none sm:h-auto"
           preserveAspectRatio="none"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            onMove(event);
+          }}
           onPointerMove={onMove}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={() => setHover(null)}
           onPointerLeave={() => setHover(null)}
           role="img"
           aria-label={`Preço de ${symbol}`}
