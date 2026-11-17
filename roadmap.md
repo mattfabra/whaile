@@ -1,12 +1,16 @@
 # Roadmap
 
 ## Pesquisa, Swap fluido e corretoras (17/11)
-- [ ] Remover moldura duplicada e ampliar gráfico de pesquisa
-- [ ] Busca sempre para baixo, campo visível acima do teclado e lista com rolagem limitada
-- [ ] Pré-carregar Swap e adiar montagem pesada até terminar abertura, sem alterar confirmação/execução
-- [ ] Conectar Coinbase/Binance por usuário com segredos criptografados, permissões sem saques e saldos separados
-- [ ] Novo fluxo isolado de corretoras no chat com aprovação explícita, sem alterar operações existentes
-- [ ] Testar alterações e registrar bloqueios de validação real
+- [x] Remover moldura duplicada e ampliar gráfico de pesquisa
+- [x] Busca sempre para baixo, campo visível acima do teclado e lista com rolagem limitada
+- [x] Pré-carregar Swap e adiar montagem pesada até terminar abertura, sem alterar confirmação/execução
+- [x] Implementar conexão Coinbase/Binance por usuário com segredos criptografados, permissões restritas e saldos separados
+- [x] Aplicar definição recebida: cada usuário fornece sua própria chave API (BYOK), sem credenciais compartilhadas
+- [x] Interface isolada de corretoras no chat, mantendo os demais pedidos no fluxo original
+- [ ] Habilitar compras de corretoras: prepare/approve bloqueados no servidor até validar contratos/permissões com contas de teste dos provedores, sem fundos reais
+- [x] 29 testes locais e um teste Deno de criptografia aprovados; endpoint publicado rejeitou acesso sem autenticação com HTTP 401
+- [x] Pesquisa pública conferida no celular com visualViewport simulado: campo a 12px do topo, dropdown abaixo limitado a 320px, seleção SOL e gráfico 220px sem moldura interna; nenhum erro de página e build OK
+- [ ] Conferir conexão autenticada, permissões efetivas, saldos e 60 FPS em iPhone: autenticação externa indisponível e nenhum aparelho/conta de teste dos provedores disponível
 
 ## Animação dos valores da Home (17/11)
 - [x] Substituir a roleta por AnimateNumber + NumberPuff no gráfico interativo e saldo principal, com prefixo estático e dados/cálculos preservados

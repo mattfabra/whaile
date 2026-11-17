@@ -21,6 +21,8 @@ import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
 import { detectMarketFocus, detectChatVisual } from "@/services/alfred/marketFocus";
 import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
+import { useExchangeChat } from "@/hooks/useExchangeChat";
+import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -71,6 +73,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const [inputValue, setInputValue] = useState("");
+  const exchangeChat = useExchangeChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -156,7 +159,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const handleSend = () => {
     if (!inputValue.trim()) return;
-    sendMessage(inputValue);
+    // Explicit exchange requests use an isolated approval flow. All other messages keep their original path.
+    if (!exchangeChat.handleMessage(inputValue)) sendMessage(inputValue);
     setInputValue("");
   };
 
@@ -278,6 +282,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               </div>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
               </div>
+            </div>
+          ))}
+          {exchangeChat.entries.map(entry => (
+            <div key={entry.id} className="space-y-3">
+              <div className="flex justify-end"><div className="max-w-[90%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">{entry.prompt}</div></div>
+              <ExchangeChatCard entry={entry} onApprove={() => { void exchangeChat.approve(entry); }} onCancel={() => { void exchangeChat.cancel(entry); }} />
             </div>
           ))}
         </div>

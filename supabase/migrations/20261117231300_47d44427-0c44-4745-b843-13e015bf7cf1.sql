@@ -1,0 +1,1 @@
+CREATE POLICY exchange_connections_service_only ON public.exchange_connections FOR ALL TO service_role USING (true) WITH CHECK (true); CREATE POLICY exchange_reviews_service_only ON public.exchange_trade_reviews FOR ALL TO service_role USING (true) WITH CHECK (true); CREATE INDEX exchange_trade_reviews_connection_idx ON public.exchange_trade_reviews(connection_id);

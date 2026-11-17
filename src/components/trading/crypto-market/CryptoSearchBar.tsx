@@ -23,9 +23,10 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dropdownLayout, setDropdownLayout] = useState({ maxHeight: 320 });
+  const [keyboardSpace, setKeyboardSpace] = useState(0);
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused) { setKeyboardSpace(0); return; }
     const viewport = window.visualViewport;
     let frame = 0;
     const measure = () => {
@@ -35,8 +36,10 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
       const top = viewport?.offsetTop ?? 0;
       const bottom = top + (viewport?.height ?? window.innerHeight);
       const keyboardOpen = !!viewport && window.innerHeight - viewport.height > 100;
+      setKeyboardSpace(keyboardOpen ? window.innerHeight : 0);
       if (keyboardOpen && Math.abs(bounds.top - top - 12) > 2) {
-        const scroller = input.closest('[data-search-scroll]') as HTMLElement | null;
+        let scroller = input.parentElement;
+        while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
         if (scroller) scroller.scrollTop += bounds.top - top - 12;
         else window.scrollBy({ top: bounds.top - top - 12, behavior: "instant" });
         bounds = input.getBoundingClientRect();
@@ -60,7 +63,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [isFocused]);
+  }, [isFocused, keyboardSpace]);
 
   // Filter cryptocurrencies based on search
   const filteredCryptos = useMemo(() => {
@@ -135,6 +138,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   const hasResults = filteredCryptos.length > 0;
 
   return (
+    <>
     <div className="relative w-full" ref={dropdownRef}>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -205,5 +209,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
         </div>
       </div>
     </div>
+    {keyboardSpace > 0 && <div aria-hidden="true" style={{ height: keyboardSpace }} />}
+    </>
   );
 };
