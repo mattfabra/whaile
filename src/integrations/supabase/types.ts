@@ -427,6 +427,89 @@ export type Database = {
         }
         Relationships: []
       }
+      exchange_connections: {
+        Row: {
+          created_at: string
+          credentials_ciphertext: string
+          id: string
+          provider: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credentials_ciphertext: string
+          id?: string
+          provider: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credentials_ciphertext?: string
+          id?: string
+          provider?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      exchange_trade_reviews: {
+        Row: {
+          connection_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          preview: Json
+          product: string
+          provider: string
+          provider_order_id: string | null
+          quote_amount: string
+          quote_currency: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          preview: Json
+          product: string
+          provider: string
+          provider_order_id?: string | null
+          quote_amount: string
+          quote_currency: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          preview?: Json
+          product?: string
+          provider?: string
+          provider_order_id?: string | null
+          quote_amount?: string
+          quote_currency?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exchange_trade_reviews_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "exchange_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       farming_deposits: {
         Row: {
           amount_brl: number | null
