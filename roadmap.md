@@ -3,7 +3,8 @@
 ## Animação dos valores da Home (17/11)
 - [x] Substituir a roleta por AnimateNumber + NumberPuff no gráfico interativo e saldo principal, com prefixo estático e dados/cálculos preservados
 - [x] Usar 180ms durante interação e 450ms ao soltar o gráfico; saldo principal em 450ms e movimento reduzido respeitado
-- [ ] Verificar apresentação e regressões; conferência com saldo real/iPhone físico depende de autenticação externa e aparelho
+- [x] 17 testes de cálculos/formatação aprovados e build OK; navegador com dados controlados confirmou dois valores sem NumberFlow, 180ms no arraste / 450ms ao soltar, sem erros, com imagens desktop/mobile
+- [ ] Conferir em Home conectada e iPhone físico: autenticação externa não gerenciável neste ambiente e aparelho não disponível
 
 ## Lote animações, busca e saldo RWA (17/11)
 - [x] Combinar roleta e puff no saldo interativo da Home, com R$ estático e NumberFlow numérico no saldo principal
