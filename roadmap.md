@@ -1,5 +1,12 @@
 # Roadmap
 
+## Lote animações, busca e saldo RWA (17/11)
+- [ ] Combinar roleta e puff no saldo interativo da Home, com R$ estático
+- [ ] Ativar puff durante interação e assentamento no gráfico de Pesquisar Tokens
+- [ ] Adaptar resultados da busca ao espaço acima do teclado iOS
+- [ ] Bloquear confirmação RWA quando USDC estiver indisponível ou insuficiente, mantendo depósito existente
+- [ ] Executar testes locais e conferir pesquisa pública; conta conectada/iPhone físico dependem de acesso externo
+
 ## Lote ZEC e mercado (16/11)
 - [x] Cadastrar ZEC no Swap, preços, histórico e conhecimento/pré-cálculo da IA sem mudar execução
 - [x] Compactar aviso do chat e ampliar gráfico com logo e números animados
