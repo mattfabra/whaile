@@ -23,47 +23,27 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dropdownLayout, setDropdownLayout] = useState({ maxHeight: 320 });
-  const [keyboardSpace, setKeyboardSpace] = useState(0);
 
   useEffect(() => {
-    if (!isFocused) { setKeyboardSpace(0); return; }
+    if (!isFocused) return;
     const viewport = window.visualViewport;
     let frame = 0;
     const measure = () => {
       const input = inputRef.current;
       if (!input) return;
-      let bounds = input.getBoundingClientRect();
-      const top = viewport?.offsetTop ?? 0;
-      const bottom = top + (viewport?.height ?? window.innerHeight);
-      const keyboardOpen = !!viewport && window.innerHeight - viewport.height > 100;
-      setKeyboardSpace(keyboardOpen ? window.innerHeight : 0);
-      if (keyboardOpen && Math.abs(bounds.top - top - 12) > 2) {
-        let scroller = input.parentElement;
-        while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
-        if (scroller) scroller.scrollTop += bounds.top - top - 12;
-        else window.scrollBy({ top: bounds.top - top - 12, behavior: "instant" });
-        bounds = input.getBoundingClientRect();
-      }
-      const maxHeight = Math.min(320, Math.max(0, bottom - bounds.bottom - 16));
+      const bounds = input.getBoundingClientRect();
+      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+      const maxHeight = Math.round(Math.min(320, Math.max(160, bottom - bounds.bottom - 16)));
       setDropdownLayout(previous => previous.maxHeight === maxHeight ? previous : { maxHeight });
     };
     const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     measure();
     viewport?.addEventListener("resize", update);
-    viewport?.addEventListener("scroll", update);
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    const observer = new ResizeObserver(update);
-    if (inputRef.current) observer.observe(inputRef.current);
     return () => {
       cancelAnimationFrame(frame);
-      observer.disconnect();
       viewport?.removeEventListener("resize", update);
-      viewport?.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
     };
-  }, [isFocused, keyboardSpace]);
+  }, [isFocused]);
 
   // Filter cryptocurrencies based on search
   const filteredCryptos = useMemo(() => {
@@ -209,7 +189,6 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
         </div>
       </div>
     </div>
-    {keyboardSpace > 0 && <div aria-hidden="true" style={{ height: keyboardSpace }} />}
     </>
   );
 };
