@@ -21,6 +21,7 @@ import { useRwaTokenPrices } from '@/hooks/rwa/useRwaTokenPrices';
 import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
 import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
+import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
 
 const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
   const [failed, setFailed] = useState(false);
@@ -467,10 +468,12 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               <ExternalLink className="h-4 w-4" />
               Conectar wallet externa
             </Button>
-            <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={() => setExchangeOpen(true)}>
+            {EXCHANGE_ACCOUNTS_ENABLED ? (
+             <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={() => setExchangeOpen(true)}>
               <Building2 className="h-4 w-4 shrink-0" />
               Conectar corretora
             </Button>
+            ) : null}
             </div>
             <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
               <Lock className="h-4 w-4" />
@@ -629,7 +632,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
         </div>
       )}
 
-      <ExchangeAccountsDialog open={exchangeOpen} onOpenChange={setExchangeOpen} />
+      {EXCHANGE_ACCOUNTS_ENABLED ? <ExchangeAccountsDialog open={exchangeOpen} onOpenChange={setExchangeOpen} /> : null}
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
