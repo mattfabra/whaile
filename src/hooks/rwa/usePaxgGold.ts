@@ -1,3 +1,4 @@
+import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard";
 /**
  * usePaxgGold — "Ouro Digital" (Renda Real) via PAXG (Paxos Gold, ponte para Solana).
  *
@@ -160,6 +161,7 @@ export const usePaxgGold = (): UseRwaProduct => {
           quote = await jupiterService.getQuote('USDC', 'PAXG', amountUsdc, 500).catch(() => null);
         }
         if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC PAXG');
+        assertPaxgImpact(quote.priceImpact);
 
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
@@ -253,6 +255,7 @@ export const usePaxgGold = (): UseRwaProduct => {
       if (!quote?.rawQuote) {
         throw new Error('Não foi possível obter rota PAXG USDC no momento. Tente novamente em instantes.');
       }
+      assertPaxgImpact(quote.priceImpact);
 
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
@@ -291,3 +294,11 @@ export const usePaxgGold = (): UseRwaProduct => {
 
   return { balance, investedBrl, earningsUsd, currentValueUsd: currentValueUsd > 0 ? currentValueUsd : balance, variationUsd, status, error, firstDepositAt, approximateDate: approximate, apy: APY, deposit, withdraw, refresh, isReady: hasLoaded };
 };
+
+/** Blocks PAXG deposits/redeems when the Jupiter route impact is harmful (> 10%). */
+function assertPaxgImpact(priceImpactFraction: number | undefined) {
+  const impact = assessPriceImpact({ priceImpactFraction });
+  if (impact.level === 'blocked') {
+    throw new Error(`Operação bloqueada pela trava de segurança: impacto de preço de ${formatImpactPct(impact.impactPct)}. O ouro está sem liquidez suficiente agora. Tente um valor menor ou mais tarde.`);
+  }
+}

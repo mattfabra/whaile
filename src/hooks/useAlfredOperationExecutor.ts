@@ -1,3 +1,4 @@
+import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard";
 /**
  * useAlfredOperationExecutor (v4 — Privy Solana SDK signing)
  * 
@@ -250,6 +251,13 @@ export function useAlfredOperationExecutor() {
 
     if (!quote || !quote.rawQuote) {
       return { success: false, error: `Não foi possível obter cotação para ${fromNorm} ${toNorm}. Tente novamente.` };
+    }
+
+    {
+      const impact = assessPriceImpact({ priceImpactFraction: quote.priceImpact });
+      if (impact.level === 'blocked') {
+        return { success: false, error: `Swap bloqueado pela trava de segurança: impacto de preço de ${formatImpactPct(impact.impactPct)}. O par está sem liquidez suficiente no momento.` };
+      }
     }
 
     console.log(`🐳 [AlfredExecutor] Quote: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);

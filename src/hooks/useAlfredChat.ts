@@ -1,3 +1,5 @@
+import { looksLikeFakeReceipt, FAKE_RECEIPT_REPLACEMENT } from "@/lib/alfred/fakeReceiptGuard";
+import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { hidePartialOperationPayload } from "@/services/alfred/streamPayloadFilter";
 import { useLocation } from "react-router-dom";
@@ -205,6 +207,18 @@ async function enrichSwapConfirmation(
   }
 
   const outAmount = quote.outputAmount;
+  const impactCheck = assessPriceImpact({
+    priceImpactFraction: quote.priceImpact,
+    inputAmount: fromAmount,
+    outputAmount: outAmount,
+    inputPriceUsd: STABLE_USD.has(fromTok) ? 1 : 0,
+    outputPriceUsd: STABLE_USD.has(toTok) ? 1 : 0,
+  });
+  if (impactCheck.level === 'blocked') {
+    throw new SwapSanityError(
+      `Swap bloqueado pela trava de segurança da Whaile: impacto de preço de ${formatImpactPct(impactCheck.impactPct)}${impactCheck.valueLossPct !== null ? ` e perda estimada de ${formatImpactPct(impactCheck.valueLossPct)}` : ''}. Esse par está sem liquidez suficiente no momento. Tente um valor menor ou mais tarde.`
+    );
+  }
 
   // BRL total — derive from whichever side is USD-denominated
   let totalBRL = '';
@@ -242,6 +256,9 @@ async function enrichSwapConfirmation(
     para: `~${fmt(outAmount)} ${toTok}`,
   };
   if (cotacao) newDetails.cotacao = cotacao;
+  newDetails.impacto = impactCheck.level === 'warning'
+    ? `Atenção: ${formatImpactPct(impactCheck.worstPct)} (você vai receber menos que o preço de mercado)`
+    : formatImpactPct(impactCheck.impactPct);
   if (totalBRL) newDetails.totalBRL = totalBRL;
 
   return {
@@ -835,7 +852,11 @@ export function useAlfredChat() {
             
             // Strip JSON from displayed text
             const cleanText = formatAssistantText(fullText).trim();
-            const displayText = cleanText || (confirmation ? "Preparando sua operação..." : fullText);
+            const rawDisplay = cleanText || (confirmation ? "Preparando sua operação..." : fullText);
+            // Sem JSON de confirmação não há operação: nunca exibir recibo simulado.
+            const displayText = !confirmation && looksLikeFakeReceipt(rawDisplay)
+              ? FAKE_RECEIPT_REPLACEMENT
+              : rawDisplay;
 
             setMessages((prev) =>
               prev.map((m) =>

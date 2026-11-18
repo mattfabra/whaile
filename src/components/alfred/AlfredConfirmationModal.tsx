@@ -109,7 +109,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     setHasCompleted(true);
     onConfirm();
     if (hasWhatsApp) {
-      const msg = `${label} confirmado!\n${data.summary}`;
+      const msg = `${label} enviado para assinatura na carteira.\n${data.summary}`;
       sendOperationNotification(msg);
     }
   };
@@ -180,7 +180,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
                   <span className="text-muted-foreground capitalize">
                     {key.replace(/_/g, " ")}
                   </span>
-                  <span className="font-medium">{value}</span>
+                  <span className={`font-medium ${key === "impacto" && String(value).startsWith("Atenção") ? "text-right text-warning" : ""}`}>{value}</span>
                 </div>
               );
             })}
