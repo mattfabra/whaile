@@ -5,7 +5,7 @@ import { SwapSubmitButton } from "./SwapSubmitButton";
 import { AssetRiskNotice, getAssetRiskKind, useAssetRiskAck } from "@/components/legal/AssetRiskNotice";
 import { CryptoPrice } from "@/services/crypto/types";
 import { QuoteResult } from "@/services/solana/jupiterService";
-import { assessPriceImpact } from "@/lib/swap/priceImpactGuard";
+import { assessPriceImpact, marketUsdPrice } from "@/lib/swap/priceImpactGuard";
 import { PriceImpactNotice } from "./PriceImpactNotice";
 
 interface SwapActionSectionProps {
@@ -44,8 +44,8 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         priceImpactFraction: jupiterQuote.priceImpact,
         inputAmount: jupiterQuote.inputAmount,
         outputAmount: jupiterQuote.outputAmount,
-        inputPriceUsd: fromCryptoPrice,
-        outputPriceUsd: toCryptoPrice,
+        inputPriceUsd: marketUsdPrice(prices, fromCrypto),
+        outputPriceUsd: marketUsdPrice(prices, toCrypto),
       })
     : null;
   return (

@@ -15,4 +15,11 @@ describe("assessPriceImpact", () => {
   it("libera impacto baixo", () => {
     expect(assessPriceImpact({ priceImpactFraction: 0.002 }).level).toBe("ok");
   });
+  it("libera BTC→USDT com liquidez (caso do print: 0,03%)", () => {
+    const r = assessPriceImpact({ priceImpactFraction: 0.0003, inputAmount: 0.00078603, inputPriceUsd: 63100, outputAmount: 49.6, outputPriceUsd: 1 });
+    expect(r.level).toBe("ok");
+  });
+  it("sem preço de mercado confiável, decide só pelo impacto", () => {
+    expect(assessPriceImpact({ priceImpactFraction: 0.0003, inputAmount: 1, inputPriceUsd: 0, outputAmount: 49.6, outputPriceUsd: 1 }).level).toBe("ok");
+  });
 });

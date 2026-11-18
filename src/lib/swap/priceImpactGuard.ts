@@ -6,6 +6,14 @@
  */
 export const PRICE_IMPACT_WARN_PCT = 3;
 export const PRICE_IMPACT_BLOCK_PCT = 10;
+/** Market-value loss only blocks when clearly disproportionate; reference prices can be imprecise. */
+export const VALUE_LOSS_BLOCK_PCT = 50;
+
+/** Independent market USD price by symbol (never a quote-derived ratio). */
+export function marketUsdPrice(prices: Array<{ symbol: string; price: number }> | undefined, symbol: string): number {
+  const p = prices?.find((x) => x.symbol?.toUpperCase() === symbol?.toUpperCase())?.price;
+  return typeof p === "number" && Number.isFinite(p) && p > 0 ? p : 0;
+}
 
 export type PriceImpactLevel = "ok" | "warning" | "blocked";
 
@@ -40,8 +48,13 @@ export function assessPriceImpact(params: {
     valueLossPct = Math.max(0, Math.min(100, (1 - outUsd / inUsd) * 100));
   }
   const worstPct = Math.max(impactPct, valueLossPct ?? 0);
+  const loss = valueLossPct ?? 0;
   const level: PriceImpactLevel =
-    worstPct > PRICE_IMPACT_BLOCK_PCT ? "blocked" : worstPct > PRICE_IMPACT_WARN_PCT ? "warning" : "ok";
+    impactPct > PRICE_IMPACT_BLOCK_PCT || loss > VALUE_LOSS_BLOCK_PCT
+      ? "blocked"
+      : impactPct > PRICE_IMPACT_WARN_PCT || loss > PRICE_IMPACT_BLOCK_PCT
+        ? "warning"
+        : "ok";
   return { level, impactPct, valueLossPct, worstPct };
 }
 

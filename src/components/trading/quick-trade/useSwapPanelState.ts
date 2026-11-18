@@ -1,3 +1,4 @@
+import { marketUsdPrice } from "@/lib/swap/priceImpactGuard";
 import { requestMintPrices } from '@/services/solana/mintPriceCache';
 import { jupiterService } from '@/services/solana/jupiterService';
 /**
@@ -184,13 +185,13 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       fromCryptoName,
       toCryptoName,
       priceImpact: jupiterQuote.priceImpact,
-      inputPriceUsd: fromCryptoPrice,
-      outputPriceUsd: toCryptoPrice,
+      inputPriceUsd: marketUsdPrice(prices, fromCrypto),
+      outputPriceUsd: marketUsdPrice(prices, toCrypto),
     });
   }, [
     parsedAmount, isSufficientBalance, fromCrypto, toCrypto,
     prices, fromCryptoBalance, onchainAssets, onConfirm,
-    isAssetsLoading, jupiterQuote, fromCryptoPrice, toCryptoPrice,
+    isAssetsLoading, jupiterQuote,
   ]);
 
   const isLoading = isPricesLoading || isCalculating || isAssetsLoading || isLoadingQuote;
