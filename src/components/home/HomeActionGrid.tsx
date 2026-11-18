@@ -160,7 +160,7 @@ export const HomeActionGrid: React.FC = () => {
                   {card.title}
                 </h4>
                 <p
-                  className={`mt-1 leading-snug text-muted-foreground lg:mt-0 lg:truncate ${
+                  className={`home-action-value mt-1 leading-snug text-muted-foreground lg:mt-0 lg:truncate ${
                     activeId ? "text-xs lg:text-[10px]" : "text-sm lg:text-xs"
                   }`}
                 >

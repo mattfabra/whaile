@@ -33,7 +33,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
     const up = (symbol || "").toUpperCase();
     const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
     const mintLogo = mint ? resolveToken(mint).logoURI : undefined;
-    const preferredLogo = up === 'ONDO' || up === 'AAVE' ? getLogoForSymbol(up) : undefined;
+    const preferredLogo = up === 'ONDO' || up === 'UNI' || up === 'AAVE' ? getLogoForSymbol(up) : undefined;
     const list = [xstockLogo, preferredLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );
@@ -92,7 +92,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
       )}
 
       {error ? (
-        <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-bold`}>
+        <div className={`${sizeClasses} flex items-center justify-center text-xs font-bold`}>
           {symbol ? (
             <span className="text-[0.55rem] leading-none text-primary">{symbol.replace(/^\$/, "").charAt(0).toUpperCase()}</span>
           ) : (
@@ -104,7 +104,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
           key={image}
           src={image}
           alt={symbol}
-          className={`${sizeClasses} aspect-square shrink-0 rounded-full object-contain ${symbol.toUpperCase() === 'ONDO' ? 'dark:invert' : ''}`}
+          className={`${sizeClasses} aspect-square shrink-0 object-contain`}
           style={{ opacity: loading ? 0 : 1 }}
           onLoad={handleLoad}
           onError={handleError}

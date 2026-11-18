@@ -41,3 +41,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Exchange accounts are isolated BYOK accounts: only exchange-accounts may decrypt AES-GCM owner/provider-bound credentials; service-only tables and verified JWT ownership isolate access. Prepare/approve stay server-blocked until provider contract, permission and concurrency checks are validated. Existing Solana/WhatsApp execution stays untouched.
 - Chat Swap preloads its existing module and mounts valuation hooks after the drawer entrance; token search stays below its input with visualViewport-limited scrolling to avoid keyboard occlusion.
 - Initialize the installed browser Buffer implementation before app imports; explicit package-file resolution avoids builtin externalization in the preview without changing SDK operations.
+- Keep header backdrop filtering on a separate pointer-inert layer, not the header containing dialogs, so fixed panels retain their viewport anchor.

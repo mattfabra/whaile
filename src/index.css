@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+.header-top-blur {
+  background: hsl(var(--background) / 0.32);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent);
+  mask-image: linear-gradient(to bottom, black 70%, transparent);
+}
+
+.home-action-value {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+@media (max-width: 767px) {
+  .home-action-card .home-action-value { font-size: 12px; }
+}
+
+@keyframes apple-refresh-rotation { to { transform: rotate(360deg); } }
+.apple-refresh-spinning { animation: apple-refresh-rotation 900ms steps(12) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .apple-refresh-spinning { animation: none; }
+}
+
 @keyframes whaile-loading-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.72; }
@@ -344,6 +367,7 @@
 
   .home-content {
     padding: var(--home-content-gap) 1rem;
+    padding-top: 0.5rem;
   }
 
   .home-action-card {

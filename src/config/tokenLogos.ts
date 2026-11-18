@@ -1,4 +1,5 @@
-import ondoAsset from '@/assets/ondo-official.asset.json';
+import ondoAsset from '@/assets/ondo-white.asset.json';
+import uniAsset from '@/assets/uni-white.asset.json';
 import moneroAsset from '@/assets/monero-official.png.asset.json';
 import aaveAsset from '@/assets/aave-hd.svg.asset.json';
 import nearAsset from '@/assets/near-official.asset.json';
@@ -32,7 +33,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   MATIC: "https://assets.coingecko.com/coins/images/4713/small/polygon.png",
   AVAX: "https://assets.coingecko.com/coins/images/12559/small/Avalanche_Circle_RedWhite_Trans.png",
   LINK: "https://assets.coingecko.com/coins/images/877/small/chainlink-new-logo.png",
-  UNI: "https://assets.coingecko.com/coins/images/12504/small/uniswap-logo.png",
+  UNI: uniAsset.url,
   LTC: "https://assets.coingecko.com/coins/images/2/small/litecoin.png",
   TRX: "https://assets.coingecko.com/coins/images/1094/small/tron-logo.png",
   ATOM: "https://assets.coingecko.com/coins/images/1481/small/cosmos_hub.png",

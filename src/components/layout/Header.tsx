@@ -23,7 +23,7 @@ import {
 const abbreviateAddress = (addr: string) =>
   addr ? `${addr.slice(0, 4)}...${addr.slice(-4)}` : '';
 
-const mobileFlowControl = "group relative isolate shrink-0 overflow-hidden rounded-full transition-[color,border-color,background-color,transform,border-radius] duration-700 ease-out before:absolute before:left-1/2 before:top-1/2 before:-z-10 before:h-4 before:w-4 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:bg-primary before:opacity-0 before:transition-[width,height,opacity] before:duration-700 before:ease-out hover:rounded-md hover:border-transparent hover:text-primary-foreground hover:before:h-48 hover:before:w-48 hover:before:opacity-100 focus-visible:rounded-md focus-visible:text-primary-foreground focus-visible:before:h-48 focus-visible:before:w-48 focus-visible:before:opacity-100 active:scale-95 active:rounded-md active:text-primary-foreground active:before:h-48 active:before:w-48 active:before:opacity-100 [&>*]:transition-transform [&>*]:duration-700 [&>*]:ease-out hover:[&>*]:translate-x-0.5 md:hover:[&>*]:translate-x-1 focus-visible:[&>*]:translate-x-0.5 md:focus-visible:[&>*]:translate-x-1 active:[&>*]:translate-x-0.5 md:active:[&>*]:translate-x-1 motion-reduce:transition-none motion-reduce:before:transition-none motion-reduce:[&>*]:transition-none";
+const mobileFlowControl = "relative shrink-0 overflow-hidden !rounded-full transition-colors duration-200 motion-reduce:transition-none";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -89,8 +89,9 @@ export const Header = () => {
 
   return (
     <>
-    <header className={`fixed inset-x-0 top-0 box-content h-16 pt-[env(safe-area-inset-top)] border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 ${walletPanelOpen ? 'z-[40]' : 'z-40'}`}>
-      <div className="mx-auto flex h-full w-full max-w-full items-center gap-3 pl-3 lg:max-w-7xl lg:pl-6">
+    <header className={`fixed inset-x-0 top-0 box-content h-16 pt-[env(safe-area-inset-top)] ${walletPanelOpen ? 'z-[40]' : 'z-40'}`}>
+      <div aria-hidden="true" className="header-top-blur pointer-events-none absolute inset-0 -bottom-3" />
+      <div className="relative mx-auto flex h-full w-full max-w-full items-center gap-3 pl-3 lg:max-w-7xl lg:pl-6">
           {/* Brand */}
           <h1 className="shrink-0 text-lg font-bold sm:text-xl">Whaile</h1>
 
@@ -115,7 +116,7 @@ export const Header = () => {
             ) : (
               <>
                 {/* Solana network indicator */}
-                <div className="flex h-11 shrink-0 items-center justify-center gap-1 rounded-md border border-border bg-muted/50 px-2 md:h-8 md:gap-1.5" title="Rede Solana">
+                <div className="flex h-11 shrink-0 items-center justify-center gap-1 px-1 md:h-8 md:gap-1.5" title="Rede Solana">
                   <img
                     src="https://assets.coingecko.com/coins/images/4128/small/solana.png"
                     alt="Solana"

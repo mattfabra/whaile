@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 
 const THRESHOLD = 64;
 const MAX_PULL = 110;
@@ -77,14 +76,18 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
   const springTransition = dragging ? "none" : "transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease";
 
   return (
-    <div className="relative pt-4 lg:pt-8">
+    <div className="relative">
       <div
         aria-hidden={!refreshing}
         className="pointer-events-none absolute inset-x-0 -top-3 z-10 flex justify-center"
         style={{ opacity: refreshing ? 1 : progress, transform: `translateY(${-12 * (1 - progress)}px)`, transition: springTransition }}
       >
         <span className="flex h-8 w-8 items-center justify-center">
-          <WhaileAvatar size={32} busy={refreshing} interactive={false} />
+          <span className={`apple-refresh-indicator relative h-5 w-5 text-muted-foreground ${refreshing ? "apple-refresh-spinning" : ""}`} aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <span key={index} className="absolute left-1/2 top-0 h-1.5 w-0.5 origin-[50%_10px] rounded-full bg-current" style={{ transform: `translateX(-50%) rotate(${index * 30}deg)`, opacity: (index + 1) / 12 }} />
+            ))}
+          </span>
         </span>
         {refreshing && <span className="sr-only" role="status">Atualizando saldos</span>}
       </div>

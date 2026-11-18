@@ -1,5 +1,13 @@
 # Roadmap
 
+## Ajustes visuais Home (18/11)
+- [x] Cabeçalho flutuante com blur, pills estáveis e Solana sem fundo
+- [x] Aproximar saldo do cabeçalho e impedir letras isoladas nos cartões, removendo folga do aviso vazio somente na Home
+- [x] Logos diretos sem moldura e UNI/ONDO oficiais com fundo branco na imagem
+- [x] Indicador estilo Apple ao atualizar e mascote no carregamento do gráfico
+- [x] Oito testes de gesto/cálculos aprovados; Home pública conferida em desktop/mobile, pills com raio estável e sem erros
+- [ ] Conferência em conta conectada/iPhone físico: sessão externa não gerenciável e aparelho indisponível
+
 ## Pesquisa, Swap fluido e corretoras (17/11)
 - [x] Remover moldura duplicada e ampliar gráfico de pesquisa
 - [x] Busca sempre para baixo, campo visível acima do teclado e lista com rolagem limitada

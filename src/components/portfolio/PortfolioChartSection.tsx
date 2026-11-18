@@ -1,6 +1,6 @@
 import React from "react";
 import { PortfolioLineChart } from "./PortfolioLineChart";
-import { PortfolioChartSpinner } from "./PortfolioChartSpinner";
+import { WhaileLoading } from "@/components/whaile/WhaileLoading";
 import { Tabs } from "@/components/ui/tabs";
 import { FluidTabs } from "@/components/ui/fluid-tabs";
 import type { PortfolioHistoryPeriod } from "@/hooks/usePortfolioValueHistory";
@@ -27,7 +27,7 @@ export const PortfolioChartSection = ({
   <div className="mt-3">
     <div className="h-[250px] w-full lg:h-[290px]">
       {isLoading && data.length === 0 ? (
-        <PortfolioChartSpinner />
+        <div className="flex h-full items-center justify-center"><WhaileLoading /></div>
       ) : (
         <PortfolioLineChart data={data} isLoading={false} />
       )}

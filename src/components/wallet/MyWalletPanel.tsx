@@ -33,7 +33,7 @@ const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
         alt={symbol}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="w-8 h-8 rounded-full object-contain bg-background shrink-0"
+        className="w-8 h-8 object-contain shrink-0"
       />
     );
   }

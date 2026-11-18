@@ -4,6 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
 import { NumberPuff } from "@/components/ui/number-puff";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { WhaileLoading } from "@/components/whaile/WhaileLoading";
 
 interface HistoricalDataPoint {
   name: string;
@@ -50,7 +51,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
   }, [data]);
 
   if (isLoading && data.length === 0) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Carregando histórico...</div>;
+    return <div className="flex h-full items-center justify-center"><WhaileLoading /></div>;
   }
 
   if (!chart) {

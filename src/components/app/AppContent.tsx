@@ -44,7 +44,7 @@ export const AppContent = () => {
       <NotificationListeners />
       <AlfredSnapshotPublisher />
       <AccountSync />
-      <div className="container mx-auto px-4 py-4">
+      <div className={`container mx-auto px-4 ${location.pathname === '/' || location.pathname === '/index' ? 'py-0' : 'py-4'}`}>
         <TestnetBanner />
       </div>
       <LazyRoutes />
