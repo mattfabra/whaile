@@ -14,6 +14,11 @@ export interface TradeDetails {
   availableBalance: number;
   fromCryptoName?: string;
   toCryptoName?: string;
+  /** Jupiter price impact as a fraction (0.01 = 1%). */
+  priceImpact?: number;
+  /** Market value of input/output in USD, when known. */
+  inputPriceUsd?: number;
+  outputPriceUsd?: number;
 }
 
 export interface TradeResult {

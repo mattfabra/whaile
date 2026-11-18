@@ -183,11 +183,14 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       availableBalance: fromCryptoBalance,
       fromCryptoName,
       toCryptoName,
+      priceImpact: jupiterQuote.priceImpact,
+      inputPriceUsd: fromCryptoPrice,
+      outputPriceUsd: toCryptoPrice,
     });
   }, [
     parsedAmount, isSufficientBalance, fromCrypto, toCrypto,
     prices, fromCryptoBalance, onchainAssets, onConfirm,
-    isAssetsLoading, jupiterQuote,
+    isAssetsLoading, jupiterQuote, fromCryptoPrice, toCryptoPrice,
   ]);
 
   const isLoading = isPricesLoading || isCalculating || isAssetsLoading || isLoadingQuote;

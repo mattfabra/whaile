@@ -1,3 +1,4 @@
+import { jupiterImpactToPercent } from "@/lib/swap/priceImpactGuard";
 
 import React, { useMemo } from "react";
 import { PriceInfoProps } from "../types";
@@ -110,9 +111,9 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
 
       {calculationResult.isJupiter && calculationResult.priceImpact > 0 && (
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Margem de variação do preço:</span>
-          <span className={calculationResult.priceImpact > 1 ? 'text-destructive' : ''}>
-            {calculationResult.priceImpact.toFixed(2)}%
+          <span className="text-muted-foreground">Impacto de preço:</span>
+          <span className={jupiterImpactToPercent(calculationResult.priceImpact) > 3 ? 'text-destructive' : ''}>
+            {jupiterImpactToPercent(calculationResult.priceImpact).toFixed(2)}%
           </span>
         </div>
       )}

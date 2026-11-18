@@ -16,6 +16,8 @@ import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { watchSignature } from "@/utils/solanaConfirm";
+import { assessPriceImpact } from "@/lib/swap/priceImpactGuard";
+import { PriceImpactNotice } from "./PriceImpactNotice";
 
 const EXECUTION_TIMEOUT_MS = 30000;
 const ALLOW_CLOSE_AFTER_MS = 15000;
@@ -39,6 +41,18 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
   const txToast = useTransactionToast();
+
+  const isSwapImpactTracked = typeof tradeDetails.priceImpact === "number";
+  const impact = isSwapImpactTracked
+    ? assessPriceImpact({
+        priceImpactFraction: tradeDetails.priceImpact,
+        inputAmount: tradeDetails.fromAmount,
+        outputAmount: tradeDetails.toAmount,
+        inputPriceUsd: tradeDetails.inputPriceUsd,
+        outputPriceUsd: tradeDetails.outputPriceUsd,
+      })
+    : null;
+  const impactBlocked = impact?.level === "blocked";
 
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
   const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
@@ -108,6 +122,18 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
       if (!quote || !quote.rawQuote) {
         toast.error("Não foi possível obter cotação. Tente novamente.");
+        return;
+      }
+
+      const freshImpact = assessPriceImpact({
+        priceImpactFraction: quote.priceImpact,
+        inputAmount: quote.inputAmount,
+        outputAmount: quote.outputAmount,
+        inputPriceUsd: tradeDetails.inputPriceUsd,
+        outputPriceUsd: tradeDetails.outputPriceUsd,
+      });
+      if (freshImpact.level === "blocked") {
+        toast.error("Swap bloqueado: impacto de preço muito alto. O par está sem liquidez suficiente no momento.");
         return;
       }
 
@@ -283,6 +309,8 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
             </div>
           </div>
 
+          {impact && <PriceImpactNotice assessment={impact} />}
+
           {isExecuting && executionStep && (
             <p className="text-xs text-muted-foreground text-center">{executionStep}</p>
           )}
@@ -303,7 +331,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               Cancelar
             </Button>
           )}
-          <Button onClick={handleConfirm} disabled={isExecuting} className="flex-1">
+          <Button onClick={handleConfirm} disabled={isExecuting || impactBlocked} className="flex-1">
             {isExecuting ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || 'Processando...'}</>
             ) : getTradeActionLabel()}
