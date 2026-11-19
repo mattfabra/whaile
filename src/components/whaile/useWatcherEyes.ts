@@ -19,7 +19,10 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     if (group) { group.style.animation = 'none'; group.style.translate = 'none'; }
     let bounds = host.getBoundingClientRect();
     const measure = () => { bounds = host.getBoundingClientRect(); };
-    const resize = new ResizeObserver(measure);
+    let boundsDirty = false;
+    let lastMeasure = 0;
+    let pendingPointer: { x: number; y: number } | null = null;
+    const resize = new ResizeObserver(() => { boundsDirty = true; });
     resize.observe(host);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = true;
@@ -37,6 +40,15 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
       if (!visible || document.hidden || reduced.matches) return;
       const dt = previous ? Math.min((now - previous) / 1000, 1 / 30) : 1 / 60;
       previous = now;
+      // Coalesce pointer events, read before SVG writes, never measure on scroll.
+      if (pendingPointer) {
+        if (boundsDirty || now - lastMeasure >= 120) {
+          measure(); lastMeasure = now; boundsDirty = false;
+        }
+        target.x = clamp((pendingPointer.x - bounds.left - bounds.width / 2) / Math.max(bounds.width * 2, 1), -0.92, 0.92);
+        target.y = clamp((pendingPointer.y - bounds.top - bounds.height / 2) / Math.max(bounds.height * 2, 1), -0.92, 0.92);
+        pendingPointer = null;
+      }
       clock += dt;
       const xs = springStep(x, vx, target.x, dt), ys = springStep(y, vy, target.y, dt);
       x = xs.position; vx = xs.velocity; y = ys.position; vy = ys.velocity;
@@ -60,16 +72,15 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     };
     const pointer = (e: PointerEvent) => {
       if (!interactive || !visible || document.hidden) return;
-      target.x = clamp((e.clientX - bounds.left - bounds.width / 2) / Math.max(bounds.width * 2, 1), -0.92, 0.92);
-      target.y = clamp((e.clientY - bounds.top - bounds.height / 2) / Math.max(bounds.height * 2, 1), -0.92, 0.92);
+      if (e.type === 'pointerdown') boundsDirty = true;
+      pendingPointer = { x: e.clientX, y: e.clientY };
     };
-    const reset = () => { target.x = 0; target.y = 0; };
+    const reset = () => { pendingPointer = null; target.x = 0; target.y = 0; };
     const observer = new IntersectionObserver(entries => { visible = entries[0]?.isIntersecting ?? false; update(); });
     observer.observe(host);
     window.addEventListener('pointermove', pointer, { passive: true });
     window.addEventListener('pointerdown', pointer, { passive: true });
     window.addEventListener('pointercancel', reset, { passive: true });
-    window.addEventListener('scroll', measure, { passive: true, capture: true });
     document.addEventListener('visibilitychange', update);
     reduced.addEventListener('change', update);
     update();
@@ -78,7 +89,6 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
       window.removeEventListener('pointermove', pointer);
       window.removeEventListener('pointerdown', pointer);
       window.removeEventListener('pointercancel', reset);
-      window.removeEventListener('scroll', measure, true);
       document.removeEventListener('visibilitychange', update);
       reduced.removeEventListener('change', update);
       eyes.forEach(eye => { eye.style.transform = ''; eye.style.animation = ''; });

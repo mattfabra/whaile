@@ -37,7 +37,21 @@ const HistoryResponse = React.memo(({ content }: { content: string }) => (
 ));
 HistoryResponse.displayName = "HistoryResponse";
 
-const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading, speaking, children }: {
+/** Compare only presentation identities, without serializing chart/card payloads. */
+function sameMessageCard(previous: React.ReactNode, next: React.ReactNode): boolean {
+  if (previous === next) return true;
+  if (!React.isValidElement(previous) || !React.isValidElement(next)) return false;
+  if (previous.type !== next.type || previous.key !== next.key) return false;
+  const a = previous.props as { symbol?: string; visual?: ReturnType<typeof detectChatVisual> };
+  const b = next.props as typeof a;
+  if (previous.type === ChatMarketCard) return a.symbol === b.symbol;
+  if (previous.type !== ChatVisualCard || !a.visual || !b.visual) return false;
+  if (a.visual.kind !== b.visual.kind) return false;
+  return a.visual.kind !== 'compare' || (b.visual.kind === 'compare' &&
+    a.visual.symbols[0] === b.visual.symbols[0] && a.visual.symbols[1] === b.visual.symbols[1]);
+}
+
+export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading, speaking, children }: {
   msg: import('@/hooks/useAlfredChat').AlfredMessage;
   speak: (id: string, text: string) => void;
   loading: boolean;
@@ -45,7 +59,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading,
   children?: React.ReactNode;
 }) {
   return (
-            <div className={cn("flex min-w-0", msg.role === "user" ? "justify-end" : "justify-start")}>
+            <div className={cn("flex min-w-0", !msg.isStreaming && "[content-visibility:auto] [contain-intrinsic-size:auto_120px]", msg.role === "user" ? "justify-end" : "justify-start")}>
               <div className="flex min-w-0 max-w-[90%] flex-col items-start">
               <div
                 className={cn(
@@ -106,8 +120,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading,
             </div>
   );
 }, (previous, next) => previous.msg === next.msg && previous.speak === next.speak && previous.loading === next.loading && previous.speaking === next.speaking &&
-  React.isValidElement(previous.children) === React.isValidElement(next.children) &&
-  (!React.isValidElement(previous.children) || (React.isValidElement(next.children) && previous.children.type === next.children.type && JSON.stringify(previous.children.props) === JSON.stringify(next.children.props))));
+  sameMessageCard(previous.children, next.children));
 
 const SUGGESTION_CHIPS = [
   { label: "Trocar SOL por USDC", message: "Quero trocar SOL por USDC" },
@@ -310,7 +323,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}
+          style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain", transform: "translateZ(0)", contain: "content", willChange: "scroll-position" }}
           className={cn(
               "min-h-0 overflow-y-auto px-1 py-2 space-y-3",
              isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"

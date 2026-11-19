@@ -2,10 +2,12 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
-import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
+import { AlfredChatPanel, ChatMessageRow } from "@/components/alfred/AlfredChatPanel";
+import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
 
 const mocks = vi.hoisted(() => ({
   draw: vi.fn(), lookAt: vi.fn(), initializeWelcome: vi.fn(), sendMessage: vi.fn(),
+  cardDraw: vi.fn(),
 }));
 vi.mock("@blobatar/react", () => ({
   Blobatar: React.forwardRef((props: { expression: unknown }, _ref) => {
@@ -33,6 +35,7 @@ vi.mock("@/components/ui/response-stream", () => ({ ResponseStream: () => null }
 vi.mock("@/components/ui/border-beam", () => ({
   BorderBeam: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
+vi.mock('@/components/alfred/ChatVisualCards', () => ({ ChatVisualCard: ({ visual }: { visual: unknown }) => { mocks.cardDraw(visual); return null; } }));
 
 describe("chat typing stays independent of the mascot", () => {
   beforeEach(() => {
@@ -141,5 +144,35 @@ describe("chat typing stays independent of the mascot", () => {
     fireEvent.pointerMove(window, { clientX: 5, clientY: 5 });
     expect(frames).not.toHaveBeenCalled();
     expect(mocks.lookAt).not.toHaveBeenCalled();
+  });
+
+  it('performs no mascot layout reads for a burst of scroll events', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
+    render(<WhaileAvatar />);
+    const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    for (let i = 0; i < 100; i++) fireEvent.scroll(window);
+    act(() => frames[0](200));
+    expect(measure).not.toHaveBeenCalled();
+    fireEvent.pointerDown(window, { clientX: 50, clientY: 60 });
+    expect(measure).not.toHaveBeenCalled();
+    act(() => frames[1](216));
+    expect(measure).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips equivalent cards but updates changed symbols and keys without serialization', () => {
+    const msg = { id: 'row', role: 'assistant' as const, content: 'Resumo', timestamp: new Date() };
+    const speak = vi.fn();
+    const row = (symbols: [string, string], key = 'compare') => <ChatMessageRow msg={msg} speak={speak} loading={false} speaking={false}><ChatVisualCard key={key} visual={{ kind: 'compare', symbols }} /></ChatMessageRow>;
+    const { rerender } = render(row(['SOL', 'BTC']));
+    const serialize = vi.spyOn(JSON, 'stringify');
+    const initial = mocks.cardDraw.mock.calls.length;
+    rerender(row(['SOL', 'BTC']));
+    expect(mocks.cardDraw).toHaveBeenCalledTimes(initial);
+    expect(serialize).not.toHaveBeenCalled();
+    rerender(row(['SOL', 'ETH']));
+    expect(mocks.cardDraw).toHaveBeenCalledTimes(initial + 1);
+    rerender(row(['SOL', 'ETH'], 'replacement'));
+    expect(mocks.cardDraw).toHaveBeenCalledTimes(initial + 2);
   });
 });

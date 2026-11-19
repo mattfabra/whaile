@@ -1,5 +1,12 @@
 # Roadmap
 
+## Fluidez de rolagem do chat (19/11)
+- [x] Remover medição global no scroll; medir ponteiro no RAF com intervalo de 120ms e invalidação por resize/pointerdown
+- [x] Conter somente área rolável e mensagens concluídas; preservar streaming e janelas de confirmação fora do wrapper transformado
+- [x] Comparar tipo/chave/símbolos dos cards sem serialização; 25 testes aprovados
+- [x] Histórico isolado com 30 mensagens longas rolou 4000px sem medições do mascote, erros ou overflow em desktop/mobile
+- [ ] Validar 60 FPS no Safari do iPhone com chat conectado: aparelho indisponível e sessão externa não gerenciável
+
 ## Mascote e visuais do chat (19/11)
 - [x] Olhos esféricos com mola, perspectiva e piscar em RAF, pausados fora da tela
 - [x] Gráfico interativo limpo com guia, ponto e períodos em pílula
