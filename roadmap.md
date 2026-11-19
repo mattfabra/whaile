@@ -1,5 +1,13 @@
 # Roadmap
 
+## Diagnóstico patrimonial determinístico (19/11)
+- [x] Calcular composição, caixa ocioso e concentração sem preços inventados ou dupla contagem; valores parciais não geram percentuais
+- [x] Integrar snapshot e publicação por carteira; preservar base de custo e operações
+- [x] Injetar contexto numérico validado e postura informativa não prescritiva
+- [x] Card de diagnóstico com atalhos de navegação e aviso fiscal condicional
+- [x] 34 testes aprovados; card isolado conferido desktop/mobile com valores de teste, sem erros; alfred-chat publicado
+- [ ] Validar diagnóstico e atalhos com conta real conectada e Safari no iPhone: sessão externa não gerenciável e aparelho indisponível
+
 ## Fluidez de rolagem do chat (19/11)
 - [x] Remover medição global no scroll; medir ponteiro no RAF com intervalo de 120ms e invalidação por resize/pointerdown
 - [x] Conter somente área rolável e mensagens concluídas; preservar streaming e janelas de confirmação fora do wrapper transformado

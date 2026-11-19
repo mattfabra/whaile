@@ -15,6 +15,7 @@ import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { subscribeToPortfolioUpdate } from "@/utils/portfolioEvents";
 import { publishPortfolioPnl } from '@/services/alfred/portfolioPnl';
+import { publishPortfolioAnalytics } from '@/services/alfred/portfolioAnalytics';
 
 export const AlfredSnapshotPublisher = () => {
   const { user } = useAuth();
@@ -46,6 +47,7 @@ export const AlfredSnapshotPublisher = () => {
 
     const force = publishedTick.current !== opTick;
     if (snapshot.portfolioPnl) publishPortfolioPnl(address, snapshot.portfolioPnl);
+    if (snapshot.portfolioAnalytics) publishPortfolioAnalytics(address, snapshot.portfolioAnalytics);
     publishedTick.current = opTick;
 
     void publishAlfredSnapshot({ userId: user.id, walletAddress: address, snapshot, force });

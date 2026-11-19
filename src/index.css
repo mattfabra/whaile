@@ -94,6 +94,10 @@
     --sentiment-greed: 92 58% 65%;
     --sentiment-extreme-greed: 158 70% 43%;
     --sentiment-indicator: 0 0% 100%;
+    --wealth-crypto: 219 88% 73%;
+    --wealth-rwa: 43 55% 64%;
+    --wealth-stables: 0 0% 77%;
+    --wealth-yield: 158 50% 56%;
     
     --border: 240 6% 13%;
     --input: 0 0% 24%;

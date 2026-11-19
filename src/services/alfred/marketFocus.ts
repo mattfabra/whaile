@@ -25,6 +25,7 @@ export function detectMarketFocus(userText: string, assistantText: string): stri
 export type ChatVisual =
   | { kind: 'compare'; symbols: [string, string] }
   | { kind: 'apy' }
+  | { kind: 'wealth' }
   | { kind: 'macro' };
 
 const isOperation = (t: string) => /confirmation_required|fromAmount|preparei|assinar|confirme|transação enviada/i.test(t);
@@ -33,6 +34,7 @@ const isOperation = (t: string) => /confirmation_required|fromAmount|preparei|as
 export function detectChatVisual(userText: string, assistantText: string): ChatVisual | null {
   if (isOperation(assistantText)) return null;
   const u = userText;
+  if (/carteira|patrim[oô]nio|aloca[çc][ãa]o|composi[çc][ãa]o|rebalance|dinheiro parado|caixa ocioso|concentra[çc][ãa]o/i.test(u)) return { kind: 'wealth' };
   if (/compar|\bvs\.?\b|versus|ou .*melhor|diferen[çc]a entre/i.test(u)) {
     const found = assets.filter(a => mentions(u, a)).map(a => a.symbol);
     const unique = [...new Set(found)];

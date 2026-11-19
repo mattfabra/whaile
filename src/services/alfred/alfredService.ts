@@ -27,6 +27,7 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
 
 // Stream Whaile via SSE
 export interface UserAssetsSnapshot {
+  portfolioAnalytics?: import('./portfolioAnalytics').PortfolioAnalytics;
   portfolioPnl?: import('./portfolioPnl').PortfolioPnl;
   walletStatus?: "connected" | "loading" | "disconnected";
   solBalance: number;

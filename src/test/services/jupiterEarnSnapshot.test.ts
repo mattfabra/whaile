@@ -33,4 +33,12 @@ describe('Jupiter portfolio and chat parity', () => {
     expect(snapshot.portfolioPnl?.totalBrl).toBeNull();
     expect(snapshot.portfolioPnl?.assets.some(a => a.id === JUPITER_EARN.receipt)).toBe(false);
   });
+  it('adds read-only analytics without changing wallet totals or counting receipt twice', () => {
+    const snapshot = buildAlfredUserAssets({ ...input, earn: { ...input.earn, jupiterEarnReadUnavailable: false } });
+    expect(snapshot.portfolioTotals?.totalUsd).toBe(7.4);
+    expect(snapshot.portfolioAnalytics?.totalUsd).toBe(7.4);
+    expect(snapshot.portfolioAnalytics?.classes.find(c => c.key === 'yield')?.valueUsd).toBe(2.4);
+    expect(snapshot.portfolioAnalytics?.idleCash.valueUsd).toBe(5);
+    expect(snapshot.portfolioAnalytics?.complete).toBe(true);
+  });
 });

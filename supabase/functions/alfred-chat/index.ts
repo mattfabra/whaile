@@ -5,6 +5,7 @@ import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
 import { pickClaudeModel, isDirectCommand } from "./modelRouter.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
+import { formatWealthContext } from './wealthContext.ts';
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
 const DAILY_AI_MESSAGE_CAP = 250;
@@ -1622,6 +1623,7 @@ async function fetchUsdBrl(): Promise<string> {
 // --- User Assets (real-time on-chain snapshot) ---
 
 interface UserAssetsSnapshot {
+  portfolioAnalytics?: unknown;
   portfolioPnl?: { scope: string; complete: boolean; totalBrl: number | null; totalPct: number | null; assets: Array<{ id: string; symbol: string; currentBrl: number | null; costBrl: number | null; pnlBrl: number | null; pnlPct: number | null }> };
   solBalance?: number;
   tokens?: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
@@ -1989,10 +1991,16 @@ async function buildUserAssetsContext(
     block += `\n\n[AVISO: cotações temporariamente indisponíveis — mostre apenas os saldos sem inventar valores em USD/BRL]`;
   }
 
+  block += formatWealthContext(assets.portfolioAnalytics);
   return block;
 }
 
 const ASSETS_PROMPT_ADDITION = `
+\n## Diagnóstico patrimonial informativo, grounding numérico estrito
+- Utilize ESTRITAMENTE o bloco ANÁLISE PATRIMONIAL DETERMINÍSTICA para classes, percentuais, caixa ocioso, concentração e HHI. Não recalcule nem invente números, percentuais, custos ou alocação. Arredonde somente para apresentação. Se ausente/incompleto, explique a limitação; não use preços ou notícias para preencher lacunas.
+- Postura consultiva, nunca se apresente como consultor autorizado, gestor, private banker habilitado ou serviço regulado pela CVM. A Resolução CVM 19 não é autorização da plataforma. Ofereça informação, diagnósticos, trade-offs e riscos, não ordens prescritivas como "compre X" ou "venda Y", nem alocação ideal sem dados de objetivos/perfil.
+- Ao analisar patrimônio e havendo alerta de caixa ocioso ou concentração alta, aponte educadamente o diagnóstico numérico do bloco. Apresente alternativas disponíveis para o usuário avaliar: USDY (risco de emissor/resgate/câmbio), staking (risco de SOL/protocolo), rebalanceamento via Swap (taxas, impacto e volatilidade). Manter caixa também atende necessidades de liquidez. Não aplicar esta proatividade em saudações ou pedidos transacionais.
+- Projeção de 4,5–5% a.a. é cenário hipotético bruto, não taxa vigente ou lucro real. Não concluir isenção fiscal pelo saldo; limite de R$ 35.000 é condicional e não cobre todo ativo/rendimento. Nenhum diagnóstico executa operações: confirmações existentes, assinatura Privy ou carteira externa e comprovação on-chain permanecem obrigatórias, sem recibos simulados.
 
 ATIVOS DO USUÁRIO — REGRAS CRÍTICAS:
 Você recebe a seção "ATIVOS DO USUÁRIO (tempo real on-chain)" no contexto. Use APENAS esses valores quando o usuário perguntar sobre seus ativos, saldos ou valor do portfólio. NUNCA invente saldos.

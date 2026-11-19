@@ -1,5 +1,6 @@
 import React from 'react';
 import { FearGreedGauge } from './FearGreedGauge';
+import { WealthDiagnosticCard } from './WealthDiagnosticCard';
 import { TokenStatsWidget } from '@/components/trading/market/TokenStatsWidget';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
@@ -62,6 +63,7 @@ const MacroCard = () => {
 };
 
 export const ChatVisualCard = React.memo(({ visual }: { visual: ChatVisual }) => {
+  if (visual.kind === 'wealth') return <WealthDiagnosticCard />;
   if (visual.kind === 'compare') return <CompareCard symbols={visual.symbols} />;
   if (visual.kind === 'apy') return <ApyCard />;
   return <MacroCard />;

@@ -9,6 +9,8 @@ import type { UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { getLiveApyRates } from "@/hooks/useLiveApyRates";
 import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 import { calculatePortfolioPnl } from './portfolioPnl';
+import { calculatePortfolioAnalytics } from './portfolioAnalytics';
+import { analyticsHoldings } from './analyticsHoldings';
 
 export interface BuildUserAssetsInput {
   walletStatus: UserAssetsSnapshot["walletStatus"];
@@ -171,7 +173,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     : 0;
   const positionsUsd = earn.summary?.totalCurrentUsd || 0;
 
-  return {
+  const snapshot: UserAssetsSnapshot = {
     portfolioPnl: isReady ? calculatePortfolioPnl([
       ...(solBalance > 0 ? [{ id: 'native:SOL', symbol: 'SOL', currentBrl: brlRate > 0 && solPrice > 0 ? solBalance * solPrice * brlRate : null, costBrl: input.walletCostBrlByMint?.SOL }] : []),
       ...tokens.filter(t => t.amount > 0 && t.mint !== JUPITER_EARN.receipt).map(t => ({ id: t.mint, symbol: t.symbol || t.mint, currentBrl: brlRate > 0 && priceBySymbol(t.symbol || '') > 0 ? tokenUsd(t.symbol || '', t.amount) * brlRate : null, costBrl: input.walletCostBrlByMint?.[t.mint] })),
@@ -213,4 +215,9 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
       totalBrl: (walletUsd + positionsUsd) * brlRate,
     },
   };
+  if (isReady) {
+    snapshot.portfolioAnalytics = calculatePortfolioAnalytics(analyticsHoldings(snapshot, priceBySymbol), brlRate,
+      earn.isReady !== false && !snapshot.positions?.jupiterEarnReadUnavailable && !snapshot.positions?.kaminoJlpReadUnavailable);
+  }
+  return snapshot;
 }
