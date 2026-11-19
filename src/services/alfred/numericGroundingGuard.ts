@@ -99,6 +99,14 @@ export function checkNumericGrounding(text: string, snapshot: UserAssetsSnapshot
   return { valid: true, checked };
 }
 
+/** Keeps verified sentences and drops only those with unverified numbers. */
 export function groundPortfolioResponse(text: string, snapshot: UserAssetsSnapshot | undefined, question: string) {
-  return checkNumericGrounding(text, snapshot, question).valid ? text : NUMERIC_GROUNDING_REPLACEMENT;
+  if (checkNumericGrounding(text, snapshot, question).valid) return text;
+  let removed = 0;
+  const kept = text.split('\n').map(paragraph => paragraph.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú*])/u)
+    .filter(sentence => { const ok = checkNumericGrounding(sentence, snapshot, question).valid; if (!ok) removed++; return ok; })
+    .join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const hasContent = kept.replace(/[^\p{L}]/gu, '').length > 40;
+  if (!removed || !hasContent) return NUMERIC_GROUNDING_REPLACEMENT;
+  return `${kept}\n\nOs valores exatos estão no diagnóstico patrimonial abaixo.`;
 }

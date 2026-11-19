@@ -28,4 +28,9 @@ describe('numeric grounding against the wallet snapshot', () => {
     expect(groundPortfolioResponse(raw, snapshot, 'Minha carteira')).toBe(raw);
   });
   it('leaves independent market data outside portfolio guarding', () => expect(checkNumericGrounding('Bitcoin está em US$ 99.000,00.', snapshot, 'Qual preço do Bitcoin?').checked).toBe(0));
+  it('keeps verified sentences and drops only the invented one', () => {
+    const out = groundPortfolioResponse('Seu patrimônio total: R$ 1.000,00. Classe cripto: R$ 999,00. Sua carteira está bem distribuída entre ativos diferentes e com boa liquidez.', snapshot, 'Minha carteira');
+    expect(out).toContain('R$ 1.000,00');
+    expect(out).not.toContain('999');
+  });
 });

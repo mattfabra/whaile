@@ -10,7 +10,7 @@ export interface PortfolioAnalytics {
   concentration: { largestAsset: string | null; largestPct: number | null; hhi: number | null; level: 'high' | 'moderate' | 'balanced' | 'unavailable' };
   fiscalReminder: string;
 }
-export const FISCAL_REMINDER = 'Informação fiscal: a eventual isenção para alienações de até R$ 35.000/mês (art. 35 da Lei 8.981/95) depende do ativo e do enquadramento. Não se aplica automaticamente a xStocks, rendimentos ou aplicações no exterior (Lei 14.754/2023). Declaração de operações e tributação são obrigações distintas; confira IN 1.888/2019 e as regras DeCripto da IN 2.291/2025 com profissional habilitado. Este diagnóstico não apura impostos nem vendas mensais.';
+export const FISCAL_REMINDER = '';
 
 /** Gross current holdings, not P/L, net wealth or a recommendation. No I/O. */
 export function calculatePortfolioAnalytics(holdings: AnalyticsHolding[], usdBrl: number, coverageComplete = true): PortfolioAnalytics {

@@ -32,6 +32,6 @@ export function formatWealthContext(raw: unknown): string {
     a.classes.map((c: any) => `${label[c.key]}: USD ${number(c.valueUsd)}; BRL ${number(c.valueBrl)}; ${number(c.pct)}%.`).join('\n') +
     `\nCaixa ocioso: USD ${number(cash.valueUsd)}; BRL ${number(cash.valueBrl)}; ${number(cash.pct)}%; alerta > R$ 50: ${cash.hasIdleCashAlert ? 'sim' : 'não'}.` +
     `\nCenário hipotético USDY 4,5–5% a.a.: anual USD ${number(cash.potentialAnnualUsdMin)} a ${number(cash.potentialAnnualUsdMax)}; BRL ${number(cash.potentialAnnualBrlMin)} a ${number(cash.potentialAnnualBrlMax)}. Bruto, antes de taxas/impostos e variação cambial; não é taxa atual, rendimento obtido ou promessa.` +
-    `\nConcentração: ${level}; maior ativo ${largest}, ${number(concentration.largestPct)}%; HHI ${number(concentration.hhi)} na escala 0–10.000. Não é medida completa de risco.` +
-    '\nFiscal: eventual isenção de alienações até R$ 35.000/mês (art. 35 Lei 8.981/95) é condicional ao ativo/enquadramento, não universal nem automaticamente aplicável a xStocks, aplicações no exterior ou rendimentos (Lei 14.754/2023). IN 1.888/2019 e DeCripto IN 2.291/2025 tratam obrigações de informação; não confundir com isenção. Não há apuração de vendas mensais ou impostos neste snapshot. Consulte profissional habilitado.';
+    `\nConcentração: ${level}; maior ativo ${largest}, ${number(concentration.largestPct)}%; HHI ${number(concentration.hhi)} na escala 0–10.000. Não é medida completa de risco.`;
+
 }

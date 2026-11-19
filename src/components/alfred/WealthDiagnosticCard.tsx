@@ -29,7 +29,7 @@ export const WealthDiagnosticCard = React.memo(function WealthDiagnosticCard() {
     {data.concentration.hhi !== null && <p className="mt-1 text-[10px] text-muted-foreground">HHI {data.concentration.hhi.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}/10.000. Mede concentração, não todos os riscos.</p>}
     {data.idleCash.hasIdleCashAlert && <div className="mt-3 border-t border-border pt-3"><p className="text-xs font-medium text-warning">Caixa sem rendimento: {money(data.idleCash.valueBrl)} ({percent(data.idleCash.pct)})</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Cenário ilustrativo USDY a 4,5–5% a.a.: {money(data.idleCash.potentialAnnualBrlMin)} a {money(data.idleCash.potentialAnnualBrlMax)} em um ano, antes de taxas, impostos e variação cambial. Taxa hipotética, não cotação atual nem garantia. Aplicar reduz o caixa disponível e envolve riscos.</p></div>}
     <div className="mt-3 flex flex-wrap gap-2"><Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => navigate('/earn?tab=realyield')}><ArrowUpRight className="h-3.5 w-3.5" />Ver rendimentos</Button><Button variant="ghost" size="sm" className="gap-1 text-xs" onPointerEnter={() => { void preloadSwap().catch(() => {}); }} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setSwapOpen(true); }}><ArrowLeftRight className="h-3.5 w-3.5" />Abrir Swap</Button></div>
-    <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">{data.fiscalReminder}</p>
+    {data.fiscalReminder ? <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">{data.fiscalReminder}</p> : null}
     {swapOpen && <Suspense fallback={null}><SwapDialog open={swapOpen} onOpenChange={setSwapOpen} /></Suspense>}
   </section>;
 });

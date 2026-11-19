@@ -1,4 +1,4 @@
-export const CHAT_PAGE_SIZE = 30;
+export const CHAT_PAGE_SIZE = 12;
 export function chronologicalPage<T>(rowsDescending: T[]): T[] {
   return rowsDescending.slice(0, CHAT_PAGE_SIZE).reverse();
 }
