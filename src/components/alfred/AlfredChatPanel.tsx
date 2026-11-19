@@ -37,6 +37,78 @@ const HistoryResponse = React.memo(({ content }: { content: string }) => (
 ));
 HistoryResponse.displayName = "HistoryResponse";
 
+const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading, speaking, children }: {
+  msg: import('@/hooks/useAlfredChat').AlfredMessage;
+  speak: (id: string, text: string) => void;
+  loading: boolean;
+  speaking: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+            <div className={cn("flex min-w-0", msg.role === "user" ? "justify-end" : "justify-start")}>
+              <div className="flex min-w-0 max-w-[90%] flex-col items-start">
+              <div
+                className={cn(
+                  "min-w-0 max-w-full rounded-2xl px-3 py-2 text-sm break-words",
+                  msg.role === "user"
+                    ? "bg-primary text-primary-foreground rounded-br-md"
+                    : "bg-muted text-foreground rounded-bl-md border border-border"
+                )}
+              >
+                {msg.role === "assistant" ? (
+                  <div className="max-w-none">
+                    {msg.isStreaming && !msg.content ? (
+                      <AITextLoading />
+                    ) : msg.isStreaming ? (
+                      <ResponseStream textStream={msg.content || ""}>
+                        {(text) => (
+                          <MessageResponse
+                            isAnimating
+                            className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
+                          >
+                            {text}
+                          </MessageResponse>
+                        )}
+                      </ResponseStream>
+                    ) : (
+                      <HistoryResponse content={msg.content || ""} />
+                    )}
+                    {msg.isStreaming && msg.isPreparingOperation && !!msg.content && (
+                      <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Preparando a operação
+                      </div>
+                    )}
+                    {!msg.isStreaming && !!msg.content && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={() => speak(msg.id, msg.content)}
+                        className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                        aria-label="Ouvir a resposta do Whaile"
+                      >
+                        {loading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Volume2 className={cn("h-3.5 w-3.5", speaking && "text-primary")} />
+                        )}
+                        {speaking ? "Parar" : "Ouvir"}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <span>{msg.content}</span>
+                )}
+              </div>
+              {children}
+              </div>
+            </div>
+  );
+}, (previous, next) => previous.msg === next.msg && previous.speak === next.speak && previous.loading === next.loading && previous.speaking === next.speaking &&
+  React.isValidElement(previous.children) === React.isValidElement(next.children) &&
+  (!React.isValidElement(previous.children) || (React.isValidElement(next.children) && previous.children.type === next.children.type && JSON.stringify(previous.children.props) === JSON.stringify(next.children.props))));
+
 const SUGGESTION_CHIPS = [
   { label: "Trocar SOL por USDC", message: "Quero trocar SOL por USDC" },
   { label: "Qual o melhor rendimento hoje?", message: "Qual o melhor rendimento hoje?" },
@@ -80,6 +152,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const {
     messages,
+    visibleMessages = messages,
+    viewingOlderMessages, hasOlderMessages, loadingOlderMessages, loadOlderMessages, showRecentMessages,
     isLoading,
     sendMessage,
     confirmationData,
@@ -106,6 +180,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   // Launchers externos (barra compacta, atalhos) abrem o Whaile via evento
   useEffect(() => {
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const defer = (callback: () => void, delay: number) => {
+      const timer = setTimeout(() => { timers.delete(timer); callback(); }, delay);
+      timers.add(timer);
+    };
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
       setIsExpanded(true);
@@ -114,15 +193,15 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       const send: boolean = !!detail.send;
       if (msg) {
         if (send) {
-          setTimeout(() => sendMessage(msg), 50);
+          defer(() => sendMessage(msg), 50);
         } else {
           setInputValue(msg);
-          setTimeout(() => inputRef.current?.focus({ preventScroll: true }), FOCUS_DELAY());
+          defer(() => inputRef.current?.focus({ preventScroll: true }), FOCUS_DELAY());
         }
       }
     };
     window.addEventListener("alfred:open", handler as EventListener);
-    return () => window.removeEventListener("alfred:open", handler as EventListener);
+    return () => { window.removeEventListener("alfred:open", handler as EventListener); timers.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendMessage, onRequestOpen]);
 
@@ -132,6 +211,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     const el = scrollRef.current;
     if (!el) return;
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (el.scrollTop < 16 && !stickToBottomRef.current && hasOlderMessages && !loadingOlderMessages) void loadOlderMessages?.();
   };
   const lastMsg = messages[messages.length - 1];
   const lastIsUser = lastMsg?.role === "user";
@@ -140,21 +220,22 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   }, [messages.length, lastIsUser]);
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || !stickToBottomRef.current) return;
+    if (!el || viewingOlderMessages || !stickToBottomRef.current) return;
     const raf = requestAnimationFrame(() => {
       el.scrollTop = el.scrollHeight;
     });
     return () => cancelAnimationFrame(raf);
-  }, [messages]);
+  }, [messages, viewingOlderMessages]);
 
   useEffect(() => {
     if (isExpanded && scrollRef.current) {
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
           stickToBottomRef.current = true;
         }
       });
+      return () => cancelAnimationFrame(frame);
     }
   }, [isExpanded]);
 
@@ -194,8 +275,17 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
-  const latestUserText = [...messages].reverse().find(m => m.role === 'user')?.content || '';
-  const latestAssistant = [...messages].reverse().find(m => m.role === 'assistant');
+  const { latestUserText, latestAssistant } = React.useMemo(() => {
+    let latestUserText = '';
+    let latestAssistant: typeof messages[number] | undefined;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i];
+      if (!latestUserText && message.role === 'user') latestUserText = message.content;
+      if (!latestAssistant && message.role === 'assistant') latestAssistant = message;
+      if (latestUserText && latestAssistant) break;
+    }
+    return { latestUserText, latestAssistant };
+  }, [messages]);
   const marketSymbol = React.useMemo(() =>
     latestAssistant && !latestAssistant.isStreaming && !confirmationData
       ? detectMarketFocus(latestUserText, latestAssistant.content || '') : null,
@@ -226,64 +316,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
              isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
           )}
         >
-          {messages.map((msg) => (
-            <div key={msg.id} className={cn("flex min-w-0", msg.role === "user" ? "justify-end" : "justify-start")}>
-              <div className="flex min-w-0 max-w-[90%] flex-col items-start">
-              <div
-                className={cn(
-                  "min-w-0 max-w-full rounded-2xl px-3 py-2 text-sm break-words",
-                  msg.role === "user"
-                    ? "bg-primary text-primary-foreground rounded-br-md"
-                    : "bg-muted text-foreground rounded-bl-md border border-border"
-                )}
-              >
-                {msg.role === "assistant" ? (
-                  <div className="max-w-none">
-                    {msg.isStreaming && !msg.content ? (
-                      <AITextLoading />
-                    ) : msg.isStreaming ? (
-                      <ResponseStream textStream={msg.content || ""}>
-                        {(text) => (
-                          <MessageResponse
-                            isAnimating
-                            className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
-                          >
-                            {text}
-                          </MessageResponse>
-                        )}
-                      </ResponseStream>
-                    ) : (
-                      <HistoryResponse content={msg.content || ""} />
-                    )}
-                    {msg.isStreaming && msg.isPreparingOperation && !!msg.content && (
-                      <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Preparando a operação
-                      </div>
-                    )}
-                    {!msg.isStreaming && !!msg.content && (
-                      <button
-                        type="button"
-                        onClick={() => speak(msg.id, msg.content)}
-                        className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-                        aria-label="Ouvir a resposta da Whaile"
-                      >
-                        {loadingId === msg.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Volume2 className={cn("h-3.5 w-3.5", speakingId === msg.id && "text-primary")} />
-                        )}
-                        {speakingId === msg.id ? "Parar" : "Ouvir"}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <span>{msg.content}</span>
-                )}
-              </div>
+          {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
+          {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
+          {visibleMessages.map((msg) => (
+            <ChatMessageRow key={msg.id} msg={msg} speak={speak} loading={loadingId === msg.id} speaking={speakingId === msg.id}>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
-              </div>
-            </div>
+            </ChatMessageRow>
           ))}
           {EXCHANGE_ACCOUNTS_ENABLED && exchangeChat.entries.map(entry => (
             <div key={entry.id} className="space-y-3">

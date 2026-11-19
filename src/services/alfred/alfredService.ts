@@ -6,10 +6,11 @@ export interface ChatMessage {
 }
 
 async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const sessionResult = await Promise.race([
       supabase.auth.getSession(),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); }),
     ]);
 
     if (!sessionResult || !("data" in sessionResult)) {
@@ -19,11 +20,14 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
     return sessionResult.data?.session?.access_token;
   } catch {
     return undefined;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
 // Stream Whaile via SSE
 export interface UserAssetsSnapshot {
+  portfolioPnl?: import('./portfolioPnl').PortfolioPnl;
   walletStatus?: "connected" | "loading" | "disconnected";
   solBalance: number;
   tokens: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
@@ -146,6 +150,7 @@ export async function streamAlfred(
   onComplete: (fullText: string) => void,
   onError: (error: string) => void
 ): Promise<void> {
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
     const accessToken = await getAccessTokenWithTimeout();
 
@@ -177,7 +182,7 @@ export async function streamAlfred(
       return;
     }
 
-    const reader = response.body?.getReader();
+    reader = response.body?.getReader();
     if (!reader) {
       onError("Stream não disponível");
       return;
@@ -259,6 +264,8 @@ export async function streamAlfred(
     onComplete(fullText);
   } catch (e) {
     onError((e as Error).message);
+  } finally {
+    if (reader) { await reader.cancel().catch(() => {}); reader.releaseLock(); }
   }
 }
 

@@ -1621,6 +1621,7 @@ async function fetchUsdBrl(): Promise<string> {
 // --- User Assets (real-time on-chain snapshot) ---
 
 interface UserAssetsSnapshot {
+  portfolioPnl?: { scope: string; complete: boolean; totalBrl: number | null; totalPct: number | null; assets: Array<{ id: string; symbol: string; currentBrl: number | null; costBrl: number | null; pnlBrl: number | null; pnlPct: number | null }> };
   solBalance?: number;
   tokens?: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
   positions?: {
@@ -1966,6 +1967,16 @@ async function buildUserAssetsContext(
 
 
   // Consolidated accumulated earnings (across staking + liquidity fees + RWA + lending)
+  const pnl = assets.portfolioPnl;
+  block += `\n\nP/L NÃO REALIZADO: diferença entre valor atual e custo histórico das unidades atuais. Não é lucro realizado, variação de 24h nem projeção APY. Nunca inferir custo ausente ou chamar rendimento das posições de P/L total.`;
+  if (pnl) {
+    block += pnl.complete && Number.isFinite(pnl.totalBrl) && Number.isFinite(pnl.totalPct)
+      ? `\nP/L total: ${fmtBrl(pnl.totalBrl as number)} (${(pnl.totalPct as number).toFixed(2)}%).`
+      : `\nP/L total indisponível: base de custo incompleta. Explique essa limitação ao usuário.`;
+    for (const asset of pnl.assets) {
+      block += `\n- ${asset.symbol} [${asset.id}]: ${asset.pnlBrl !== null && asset.pnlPct !== null && Number.isFinite(asset.pnlBrl) && Number.isFinite(asset.pnlPct) ? `${fmtBrl(asset.pnlBrl)} (${asset.pnlPct.toFixed(2)}%)` : 'P/L indisponível, custo ou preço ausente'}`;
+    }
+  } else block += `\nP/L indisponível neste snapshot. Não inventar.`;
   if (totalEarningsUsd > 0) {
     block += `\n\nRENDIMENTO ACUMULADO TOTAL (todas as posições): ${fmtUsd(totalEarningsUsd)} (${fmtBrl(totalEarningsUsd * usdBrlRate)})`;
   } else {

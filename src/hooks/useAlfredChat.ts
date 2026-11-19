@@ -18,6 +18,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { generateAlfredOperationReceipt } from "@/utils/alfredOperationReceipt";
 import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
+import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory } from '@/services/alfred/chatHistory';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -307,7 +308,21 @@ export interface AlfredExecutionResult {
 }
 
 export function useAlfredChat() {
-  const [messages, setMessages] = useState<AlfredMessage[]>([]);
+  const [messages, setMessageState] = useState<AlfredMessage[]>([]);
+  const historyWindowShifted = useRef(false);
+  const setMessages = useCallback((update: React.SetStateAction<AlfredMessage[]>) => {
+    setMessageState(previous => {
+      const next = typeof update === 'function' ? update(previous) : update;
+      if (next.length > CHAT_PAGE_SIZE) historyWindowShifted.current = true;
+      return boundedLiveHistory(next);
+    });
+  }, []);
+  const [olderMessages, setOlderMessages] = useState<AlfredMessage[] | null>(null);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const historyCursor = useRef<{ at: string; id: string } | null>(null);
+  const historyBusy = useRef(false);
+  const historyGeneration = useRef(0);
   const [isLoading, setIsLoading] = useState(false);
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   // Operation currently being executed on-chain. While it's set, any new
@@ -397,8 +412,16 @@ export function useAlfredChat() {
   // Load existing conversation from Supabase (or create a session) once user is known
   useEffect(() => {
     const userId = user?.id;
-    if (!userId) return;
-    if (historyLoadedRef.current === userId) return;
+    const generation = ++historyGeneration.current;
+    sessionIdRef.current = null;
+    historyWindowShifted.current = false;
+    setMessages([]);
+    setOlderMessages(null);
+    setHasOlderMessages(false);
+    historyCursor.current = null;
+    historyBusy.current = false;
+    setLoadingOlderMessages(false);
+    if (!userId) { sessionIdRef.current = null; historyLoadedRef.current = null; setMessages([]); return; }
     historyLoadedRef.current = userId;
 
     (async () => {
@@ -426,17 +449,27 @@ export function useAlfredChat() {
           sessionId = created.id;
         }
 
-        sessionIdRef.current = sessionId!;
+        if (!sessionId || generation !== historyGeneration.current) return;
+        sessionIdRef.current = sessionId;
 
         // Load messages
         const { data: msgs } = await supabase
           .from('conversation_messages')
           .select('id, role, content, created_at')
           .eq('session_id', sessionId)
-          .order('created_at', { ascending: true });
+          .in('role', ['user', 'assistant'])
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(CHAT_PAGE_SIZE + 1);
+
+        if (generation !== historyGeneration.current) return;
+        setHasOlderMessages((msgs?.length ?? 0) > CHAT_PAGE_SIZE);
+        const page = chronologicalPage(msgs || []);
+        const oldest = page[0];
+        historyCursor.current = oldest ? { at: oldest.created_at, id: oldest.id } : null;
 
         if (msgs && msgs.length > 0) {
-          const cleaned = msgs
+          const cleaned = page
             .filter((m: any) => m.role === 'user' || m.role === 'assistant')
             .map((m: any) => {
               const raw = m.content || '';
@@ -467,7 +500,65 @@ export function useAlfredChat() {
         console.error('[Whaile] Failed to load conversation history:', e);
       }
     })();
+    return () => { historyGeneration.current++; };
   }, [user?.id]);
+
+  const loadOlderMessages = useCallback(async () => {
+    const sid = sessionIdRef.current;
+    let cursor = historyCursor.current;
+    if (!sid || !cursor || historyBusy.current || (!hasOlderMessages && !historyWindowShifted.current)) return;
+    const generation = historyGeneration.current;
+    historyBusy.current = true;
+    setLoadingOlderMessages(true);
+    try {
+      // Re-anchor after recent messages evict older ones; synthetic local IDs
+      // must never be used as database cursors.
+      if (historyWindowShifted.current) {
+        const { data: recent, error: recentError } = await supabase.from('conversation_messages')
+          .select('id, created_at').eq('session_id', sid).in('role', ['user', 'assistant'])
+          .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(CHAT_PAGE_SIZE);
+        if (recentError) throw recentError;
+        const oldest = chronologicalPage(recent || [])[0];
+        if (!oldest || generation !== historyGeneration.current) return;
+        cursor = { at: oldest.created_at, id: oldest.id };
+        historyWindowShifted.current = false;
+      }
+      const { data, error } = await supabase.from('conversation_messages')
+        .select('id, role, content, created_at').eq('session_id', sid)
+        .in('role', ['user', 'assistant'])
+        .or(`created_at.lt.${cursor.at},and(created_at.eq.${cursor.at},id.lt.${cursor.id})`)
+        .order('created_at', { ascending: false }).order('id', { ascending: false })
+        .limit(CHAT_PAGE_SIZE + 1);
+      if (error) throw error;
+      if (generation !== historyGeneration.current) return;
+      const page = chronologicalPage(data || []);
+      const oldest = page[0];
+      historyCursor.current = oldest ? { at: oldest.created_at, id: oldest.id } : cursor;
+      setHasOlderMessages((data?.length ?? 0) > CHAT_PAGE_SIZE);
+      setOlderMessages(page.map(m => ({ id: m.id, role: m.role as 'user' | 'assistant', content: m.role === 'assistant' ? stripJsonFromText(m.content || '') : m.content || '', timestamp: new Date(m.created_at) })).filter(m => m.content.trim()));
+    } catch {
+      if (generation === historyGeneration.current) toast.error('Não consegui carregar as mensagens anteriores. Tente novamente.');
+    } finally {
+      if (generation === historyGeneration.current) { historyBusy.current = false; setLoadingOlderMessages(false); }
+    }
+  }, [hasOlderMessages]);
+  const showRecentMessages = useCallback(() => {
+    setOlderMessages(null);
+    // Local messages may use synthetic ids: reset cursor from the next database read.
+    historyCursor.current = null;
+    historyWindowShifted.current = false;
+    const sid = sessionIdRef.current;
+    const generation = historyGeneration.current;
+    if (!sid) return;
+    void supabase.from('conversation_messages').select('id, created_at').eq('session_id', sid)
+      .in('role', ['user', 'assistant']).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(CHAT_PAGE_SIZE + 1)
+      .then(({ data }) => {
+        if (generation !== historyGeneration.current) return;
+        const oldest = chronologicalPage(data || [])[0];
+        historyCursor.current = oldest ? { at: oldest.created_at, id: oldest.id } : null;
+        setHasOlderMessages((data?.length ?? 0) > CHAT_PAGE_SIZE);
+      });
+  }, []);
 
   // Persist a single message (best effort)
   const persistMessage = useCallback(async (role: 'user' | 'assistant', content: string) => {
@@ -686,6 +777,7 @@ export function useAlfredChat() {
   const sendMessage = useCallback(
     async (text: string, opts?: { voiceMode?: boolean }) => {
       if (!text.trim() || isLoading) return;
+      setOlderMessages(null);
 
       const userMsg: AlfredMessage = {
         id: genId(),
@@ -1026,6 +1118,12 @@ export function useAlfredChat() {
 
   return {
     messages,
+    visibleMessages: olderMessages ?? messages,
+    viewingOlderMessages: olderMessages !== null,
+    hasOlderMessages: hasOlderMessages || historyWindowShifted.current,
+    loadingOlderMessages,
+    loadOlderMessages,
+    showRecentMessages,
     isLoading,
     sendMessage,
     confirmationData,

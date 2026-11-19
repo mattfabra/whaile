@@ -42,3 +42,5 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Chat Swap preloads its existing module and mounts valuation hooks after the drawer entrance; token search stays below its input with visualViewport-limited scrolling to avoid keyboard occlusion.
 - Initialize the installed browser Buffer implementation before app imports; explicit package-file resolution avoids builtin externalization in the preview without changing SDK operations.
 - Keep header backdrop filtering on a separate pointer-inert layer, not the header containing dialogs, so fixed panels retain their viewport anchor.
+- Wallet P/L is read-only unrealized current-value minus known historical BRL cost for current units; unknown bases suppress totals, never substitute market change or APY. Share the canonical snapshot with the UI without extra position readers.
+- Chat history uses bounded 30-message pages, separate recent/context state and keyset cursors; only the latest ten messages reach the model. TTS URLs are instance-owned and revoked on every release; pause invisible avatars and coalesce gaze with animation frames.

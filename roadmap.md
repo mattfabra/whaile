@@ -1,5 +1,13 @@
 # Roadmap
 
+## Carteira P/L e memória do chat (19/11)
+- [x] Expor P/L comprovável no snapshot e cabeçalho, sem linhas individuais ou custos inventados; contexto alfred-chat publicado
+- [x] Limitar histórico inicial e páginas a 30 mensagens; manter contexto recente separado e carregar anteriores por cursor
+- [x] Revogar URLs TTS ao terminar/interromper/desmontar, abortar áudio pendente e desconectar nós/contextos; pausar mascote invisível e coalescer ponteiro por frame; memoizar mensagens
+- [x] Testes locais de P/L, áudio, histórico, digitação e respostas aprovados; tela pública sem erros
+- [ ] Apurar P/L total real: tokens on-chain não têm base de custo histórica em BRL nas estruturas atuais; dados desconhecidos aparecem indisponíveis, sem reconstruir ou alterar operações
+- [ ] Verificar conversa/carteira conectadas e reinício no iPhone físico: sessão externa não gerenciável neste ambiente e aparelho indisponível
+
 ## Ajustes visuais Home (18/11)
 - [x] Cabeçalho flutuante com blur, pills estáveis e Solana sem fundo
 - [x] Aproximar saldo do cabeçalho e impedir letras isoladas nos cartões, removendo folga do aviso vazio somente na Home

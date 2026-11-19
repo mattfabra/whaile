@@ -14,6 +14,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { subscribeToPortfolioUpdate } from "@/utils/portfolioEvents";
+import { publishPortfolioPnl } from '@/services/alfred/portfolioPnl';
 
 export const AlfredSnapshotPublisher = () => {
   const { user } = useAuth();
@@ -44,6 +45,7 @@ export const AlfredSnapshotPublisher = () => {
     });
 
     const force = publishedTick.current !== opTick;
+    if (snapshot.portfolioPnl) publishPortfolioPnl(address, snapshot.portfolioPnl);
     publishedTick.current = opTick;
 
     void publishAlfredSnapshot({ userId: user.id, walletAddress: address, snapshot, force });

@@ -112,4 +112,30 @@ describe("chat typing stays independent of the mascot", () => {
     expect(mocks.draw).toHaveBeenCalledTimes(initialDraws);
     expect(mocks.lookAt).not.toHaveBeenCalled();
   });
+
+  it('coalesces pointer tracking into one frame and cancels it on unmount', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const { unmount } = render(<WhaileAvatar />);
+    for (let i = 0; i < 100; i++) fireEvent.pointerMove(window, { clientX: i, clientY: i });
+    expect(frames).toHaveLength(1);
+    expect(mocks.lookAt).not.toHaveBeenCalled();
+    act(() => frames[0](16));
+    expect(mocks.lookAt).toHaveBeenCalledTimes(1);
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 200 });
+    unmount();
+    expect(cancel).toHaveBeenCalledWith(2);
+  });
+
+  it('ignores tracking while the tab is hidden', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    render(<WhaileAvatar />);
+    hidden.mockReturnValue(true);
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+    const frames = vi.spyOn(window, 'requestAnimationFrame');
+    fireEvent.pointerMove(window, { clientX: 5, clientY: 5 });
+    expect(frames).not.toHaveBeenCalled();
+    expect(mocks.lookAt).not.toHaveBeenCalled();
+  });
 });

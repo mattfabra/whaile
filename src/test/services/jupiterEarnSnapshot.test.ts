@@ -24,4 +24,13 @@ describe('Jupiter portfolio and chat parity', () => {
     expect(snapshot.positions?.rwa?.[0].daysActive).toBeUndefined();
     expect(snapshot.positions?.jupiterEarnReadUnavailable).toBe(true);
   });
+  it('exposes known wallet P/L by mint and suppresses a total with unknown position cost', () => {
+    const snapshot = buildAlfredUserAssets({ ...input, walletCostBrlByMint: { [JUPITER_EARN.asset]: 20 } });
+    const asset = snapshot.portfolioPnl?.assets.find(a => a.id === JUPITER_EARN.asset);
+    expect(asset?.currentBrl).toBe(25);
+    expect(asset?.pnlBrl).toBe(5);
+    expect(asset?.pnlPct).toBe(25);
+    expect(snapshot.portfolioPnl?.totalBrl).toBeNull();
+    expect(snapshot.portfolioPnl?.assets.some(a => a.id === JUPITER_EARN.receipt)).toBe(false);
+  });
 });

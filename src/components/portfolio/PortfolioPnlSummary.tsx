@@ -1,0 +1,15 @@
+import { useSyncExternalStore } from 'react';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { readPortfolioPnl, subscribePortfolioPnl } from '@/services/alfred/portfolioPnl';
+
+export function PortfolioPnlSummary() {
+  const { walletAddress } = useUnifiedWallet();
+  const pnl = useSyncExternalStore(subscribePortfolioPnl, () => readPortfolioPnl(walletAddress), () => null);
+  const available = pnl?.totalBrl != null && pnl.totalPct != null;
+  return <div className="space-y-1 text-sm" aria-label="Lucro ou prejuízo da carteira">
+    <p className="text-muted-foreground">P/L não realizado</p>
+    {available ? <p className={pnl.totalBrl >= 0 ? 'text-success' : 'text-destructive'}>
+      {pnl.totalBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} ({pnl.totalPct.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%)
+    </p> : <p className="text-muted-foreground">Indisponível: base de custo incompleta</p>}
+  </div>;
+}

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
@@ -54,7 +54,11 @@ export function useAlfredVoiceInput() {
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const pcmRef = useRef<Float32Array[]>([]);
 
+  const mounted = useRef(true);
+  const generation = useRef(0);
+  const requestRef = useRef<AbortController | null>(null);
   const cleanup = useCallback(() => {
+    if (nodeRef.current) nodeRef.current.onaudioprocess = null;
     nodeRef.current?.disconnect();
     sourceRef.current?.disconnect();
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -65,11 +69,21 @@ export function useAlfredVoiceInput() {
     ctxRef.current = null;
   }, []);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; generation.current++; requestRef.current?.abort(); cleanup(); pcmRef.current = []; };
+  }, [cleanup]);
+
   const start = useCallback(async () => {
+    if (streamRef.current) return;
+    const ticket = ++generation.current;
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current || ticket !== generation.current) { stream.getTracks().forEach(t => t.stop()); return; }
+      streamRef.current = stream;
       const ctx = new AudioContext();
+      ctxRef.current = ctx;
       const source = ctx.createMediaStreamSource(stream);
       const node = ctx.createScriptProcessor(4096, 1, 1);
       pcmRef.current = [];
@@ -85,11 +99,16 @@ export function useAlfredVoiceInput() {
       nodeRef.current = node;
       setIsRecording(true);
     } catch {
+      cleanup();
+      if (!mounted.current) return;
       setError("Não consegui acessar o microfone. Verifique a permissão do navegador.");
     }
-  }, []);
+  }, [cleanup]);
 
   const cancel = useCallback(() => {
+    generation.current++;
+    requestRef.current?.abort();
+    setIsTranscribing(false);
     cleanup();
     pcmRef.current = [];
     setIsRecording(false);
@@ -110,6 +129,9 @@ export function useAlfredVoiceInput() {
       return null;
     }
 
+    const ticket = generation.current;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsTranscribing(true);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -118,15 +140,18 @@ export function useAlfredVoiceInput() {
       form.append("file", blob, "recording.wav");
 
       const res = await fetch(FN_URL, {
+        signal: controller.signal,
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: form,
       });
+      if (!mounted.current || ticket !== generation.current) return null;
       if (!res.ok) {
         setError("Não consegui entender o áudio. Tente novamente.");
         return null;
       }
       const json = await res.json();
+      if (!mounted.current || ticket !== generation.current) return null;
       const text = String(json?.text ?? "").trim();
       if (!text) {
         setError("Não captei nenhuma fala. Tente novamente.");
@@ -134,10 +159,11 @@ export function useAlfredVoiceInput() {
       }
       return text;
     } catch {
+      if (!mounted.current || ticket !== generation.current) return null;
       setError("Falha ao transcrever o áudio.");
       return null;
     } finally {
-      setIsTranscribing(false);
+      if (mounted.current && ticket === generation.current) setIsTranscribing(false);
     }
   }, [cleanup, isRecording]);
 

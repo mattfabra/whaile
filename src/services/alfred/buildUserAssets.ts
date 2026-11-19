@@ -8,6 +8,7 @@
 import type { UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { getLiveApyRates } from "@/hooks/useLiveApyRates";
 import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
+import { calculatePortfolioPnl } from './portfolioPnl';
 
 export interface BuildUserAssetsInput {
   walletStatus: UserAssetsSnapshot["walletStatus"];
@@ -21,6 +22,8 @@ export interface BuildUserAssetsInput {
   lendingPositions: any[];
   // deno-lint-ignore no-explicit-any
   borrowSnap: any;
+  /** Historical BRL cost for current units, only when independently known. */
+  walletCostBrlByMint?: Record<string, number>;
 }
 
 const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.5 };
@@ -169,6 +172,15 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
   const positionsUsd = earn.summary?.totalCurrentUsd || 0;
 
   return {
+    portfolioPnl: isReady ? calculatePortfolioPnl([
+      ...(solBalance > 0 ? [{ id: 'native:SOL', symbol: 'SOL', currentBrl: brlRate > 0 && solPrice > 0 ? solBalance * solPrice * brlRate : null, costBrl: input.walletCostBrlByMint?.SOL }] : []),
+      ...tokens.filter(t => t.amount > 0 && t.mint !== JUPITER_EARN.receipt).map(t => ({ id: t.mint, symbol: t.symbol || t.mint, currentBrl: brlRate > 0 && priceBySymbol(t.symbol || '') > 0 ? tokenUsd(t.symbol || '', t.amount) * brlRate : null, costBrl: input.walletCostBrlByMint?.[t.mint] })),
+      ...stakingEnriched.map((p: any, i: number) => ({ id: `staking:${i}`, symbol: p.type, currentBrl: brlRate > 0 ? p.valueBrl : null, costBrl: earn.stakingPositions[i]?.investedBrl })),
+      ...liquidityEnriched.map((p: any) => ({ id: `liquidity:${p.pool}`, symbol: p.pool, currentBrl: brlRate > 0 ? p.valueBrl : null, costBrl: p.investedBrl })),
+      ...rwaEnriched.map((p: any, i: number) => ({ id: `rwa:${i}`, symbol: p.asset, currentBrl: brlRate > 0 ? p.currentValueBrl : null, costBrl: null })),
+      ...lendingEnriched.map((p: any, i: number) => ({ id: `lending:${i}`, symbol: p.token, currentBrl: brlRate > 0 ? p.valueBrl : null, costBrl: null })),
+      ...farmingEnriched.map((p: any, i: number) => ({ id: `farming:${i}`, symbol: p.pool, currentBrl: brlRate > 0 ? p.valueBrl : null, costBrl: null })),
+    ]) : undefined,
     walletStatus,
     solBalance: isReady ? solBalance : 0,
     tokens: isReady

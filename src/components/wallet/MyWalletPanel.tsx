@@ -22,6 +22,7 @@ import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
 import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
 import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
+import { PortfolioPnlSummary } from '@/components/portfolio/PortfolioPnlSummary';
 
 const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
   const [failed, setFailed] = useState(false);
@@ -317,6 +318,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
       {view === 'main' && (
         <div className={topSpacing}>
+          <PortfolioPnlSummary />
           <div className="space-y-2">
             <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">

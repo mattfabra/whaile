@@ -27,6 +27,9 @@ export const WhaileAvatar = React.memo(function WhaileAvatar({
   const [reaction, setReaction] = useState<AvatarExpression>(idle);
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const reactionTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [active, setActive] = useState(!document.hidden);
+  const activeRef = useRef(!document.hidden);
+  const pointerFrame = useRef<number | null>(null);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
 
   const aim = (point: { x: number; y: number }) => {
@@ -48,23 +51,51 @@ export const WhaileAvatar = React.memo(function WhaileAvatar({
     eyes.style.transition = "translate 90ms ease-out";
   };
 
-  useEffect(() => () => {
-    if (reactionTimer.current) clearTimeout(reactionTimer.current);
+  useEffect(() => {
+    let visible = true;
+    const update = () => {
+      const running = visible && !document.hidden;
+      activeRef.current = running;
+      setActive(running);
+      if (!running) {
+        if (pointerFrame.current !== null) cancelAnimationFrame(pointerFrame.current);
+        pointerFrame.current = null;
+        if (reactionTimer.current) clearTimeout(reactionTimer.current);
+        setReaction(idle);
+      }
+    };
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+      visible = entries[0]?.isIntersecting ?? false;
+      update();
+    });
+    if (wrapperRef.current) observer?.observe(wrapperRef.current);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', update);
+      if (pointerFrame.current !== null) cancelAnimationFrame(pointerFrame.current);
+      if (reactionTimer.current) clearTimeout(reactionTimer.current);
+    };
   }, []);
 
+  const scheduleAim = (point: { x: number; y: number }) => {
+    if (!interactive || !activeRef.current) return;
+    lastPointer.current = point;
+    if (pointerFrame.current !== null) return;
+    pointerFrame.current = requestAnimationFrame(() => {
+      pointerFrame.current = null;
+      if (activeRef.current && lastPointer.current) aim(lastPointer.current);
+    });
+  };
   useEffect(() => {
-    if (!interactive) return;
-
-    const followPointer = (event: PointerEvent) => {
-      lastPointer.current = { x: event.clientX, y: event.clientY };
-      aim(lastPointer.current);
-    };
-
-    window.addEventListener("pointermove", followPointer, { passive: true });
-    return () => window.removeEventListener("pointermove", followPointer);
-  }, [interactive, lookAt]);
+    if (!interactive || !active) return;
+    const followPointer = (event: PointerEvent) => scheduleAim({ x: event.clientX, y: event.clientY });
+    window.addEventListener('pointermove', followPointer, { passive: true });
+    return () => window.removeEventListener('pointermove', followPointer);
+  }, [interactive, active, lookAt]);
 
   const react = (expression: AvatarExpression, duration = 900) => {
+    if (!interactive || !activeRef.current) return;
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
     setReaction(expression);
     reactionTimer.current = setTimeout(() => setReaction(idle), duration);
@@ -73,16 +104,16 @@ export const WhaileAvatar = React.memo(function WhaileAvatar({
   return (
     <span
       ref={wrapperRef}
-      className={cn("inline-flex shrink-0 touch-manipulation items-center justify-center", className)}
+      className={cn("inline-flex shrink-0 touch-manipulation items-center justify-center", !active && "[&_*]:![animation-play-state:paused]", className)}
       style={{ width: size, height: size }}
       onPointerDown={(event) => {
         lastPointer.current = { x: event.clientX, y: event.clientY };
-        aim(lastPointer.current);
+        scheduleAim(lastPointer.current);
         react(surprised);
       }}
       onPointerMove={(event) => {
         lastPointer.current = { x: event.clientX, y: event.clientY };
-        aim(lastPointer.current);
+        scheduleAim(lastPointer.current);
       }}
       onPointerUp={() => react(happy)}
       onPointerCancel={() => setReaction(idle)}

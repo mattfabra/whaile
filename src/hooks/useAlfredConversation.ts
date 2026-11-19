@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { PcmStreamPlayer, pipeSseSpeech, unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
+import { PcmStreamPlayer, pipeSseSpeech, unlockVoiceAudio, closeVoiceAudioContext } from "@/lib/voice/pcmPlayer";
 
 const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
 const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-tts`;
@@ -102,6 +102,9 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   const drainingRef = useRef(false);
   const playerRef = useRef<PcmStreamPlayer | null>(null);
   const speakTokenRef = useRef(0);
+  const speechRequests = useRef(new Set<AbortController>());
+  const transcriptionRequest = useRef<AbortController | null>(null);
+  const responseControllers = useRef(new WeakMap<Response, AbortController>());
 
   const onTranscriptRef = useRef(onTranscript);
   const onErrorRef = useRef(onError);
@@ -126,6 +129,8 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   /* --------------------------- Fala (TTS) --------------------------- */
 
   const stopSpeech = useCallback(() => {
+    speechRequests.current.forEach(controller => controller.abort());
+    speechRequests.current.clear();
     speakTokenRef.current += 1;
     queueRef.current = [];
     turnClosedRef.current = true;
@@ -136,10 +141,13 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
 
   const fetchSpeechStream = useCallback(
     async (chunk: string, previousText: string, nextText: string): Promise<Response | null> => {
+      const controller = new AbortController();
+      speechRequests.current.add(controller);
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         const token = sessionData.session?.access_token;
         const res = await fetch(TTS_URL, {
+          signal: controller.signal,
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -148,12 +156,16 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
           body: JSON.stringify({ text: chunk, stream: true, previousText, nextText }),
         });
         if (!res.ok) {
+          speechRequests.current.delete(controller);
           const detail = await res.text().catch(() => "");
           console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
           return null;
         }
+        responseControllers.current.set(res, controller);
         return res;
       } catch (e) {
+        speechRequests.current.delete(controller);
+        if (controller.signal.aborted) return null;
         console.error("[voice] TTS erro de rede:", e);
         return null;
       }
@@ -224,11 +236,16 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         if (!res) continue;
         previousText = block;
 
-        const audioChunks = await pipeSseSpeech(
+        let audioChunks = 0;
+        try { audioChunks = await pipeSseSpeech(
           res,
           player,
           () => token !== speakTokenRef.current || !activeRef.current
-        );
+        ); } finally {
+          const controller = responseControllers.current.get(res);
+          if (controller) speechRequests.current.delete(controller);
+          responseControllers.current.delete(res);
+        }
         if (audioChunks === 0 && token === speakTokenRef.current) {
           console.error("[voice] TTS terminou sem nenhum chunk de áudio");
           onErrorRef.current?.("A voz do Whaile não recebeu áudio. Tente novamente.");
@@ -280,12 +297,16 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   /* --------------------------- Escuta (STT) -------------------------- */
 
   const transcribe = useCallback(async (blob: Blob): Promise<string | null> => {
+    const controller = new AbortController();
+    transcriptionRequest.current?.abort();
+    transcriptionRequest.current = controller;
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       const form = new FormData();
       form.append("file", blob, "recording.wav");
       const res = await fetch(STT_URL, {
+        signal: controller.signal,
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: form,
@@ -296,11 +317,14 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
       return text || null;
     } catch {
       return null;
+    } finally {
+      if (transcriptionRequest.current === controller) transcriptionRequest.current = null;
     }
   }, []);
 
   const teardownMic = useCallback(() => {
     try {
+      if (nodeRef.current) nodeRef.current.onaudioprocess = null;
       nodeRef.current?.disconnect();
       sourceRef.current?.disconnect();
     } catch {
@@ -325,6 +349,11 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         streamRef.current = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
+      }
+      if (!activeRef.current) {
+        streamRef.current?.getTracks().forEach(t => t.stop());
+        streamRef.current = null;
+        return;
       }
       const ctx = new AudioContext();
       if (ctx.state === "suspended") await ctx.resume().catch(() => {});
@@ -450,7 +479,11 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   /* ----------------------------- Controles ---------------------------- */
 
   const releaseAll = useCallback(() => {
+    activeRef.current = false;
+    transcriptionRequest.current?.abort();
+    transcriptionRequest.current = null;
     stopSpeech();
+    closeVoiceAudioContext();
     teardownMic();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;

@@ -8,6 +8,11 @@
  * fala contínua que começa a tocar no primeiro chunk.
  */
 let sharedCtx: AudioContext | null = null;
+export function closeVoiceAudioContext(): void {
+  const ctx = sharedCtx;
+  sharedCtx = null;
+  if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
+}
 
 /**
  * Um único AudioContext para toda a sessão, destravado no clique do usuário.
@@ -32,6 +37,7 @@ export async function unlockVoiceAudio(sampleRate = 24000): Promise<void> {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
+    source.onended = () => { source.disconnect(); source.buffer = null; };
     source.start(0);
   } catch {
     /* noop */
@@ -121,7 +127,7 @@ export class PcmStreamPlayer {
     this.playhead += buffer.duration;
 
     this.sources.add(source);
-    source.onended = () => this.sources.delete(source);
+    source.onended = () => { this.sources.delete(source); source.disconnect(); source.buffer = null; source.onended = null; };
   }
 
   push(incoming: Uint8Array): void {
@@ -178,7 +184,10 @@ export class PcmStreamPlayer {
     this.stopped = true;
     for (const source of this.sources) {
       try {
+        source.onended = null;
         source.stop();
+        source.disconnect();
+        source.buffer = null;
       } catch {
         /* noop */
       }
@@ -249,6 +258,7 @@ export async function pipeSseSpeech(
     }
     if (buffer.trim()) consumeEvent(buffer);
   } finally {
+    await reader.cancel().catch(() => {});
     reader.releaseLock?.();
     player.endBlock();
   }

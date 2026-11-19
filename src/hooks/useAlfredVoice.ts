@@ -1,40 +1,62 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-tts`;
 
-const cache = new Map<string, string>();
+
 
 export function useAlfredVoice() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const stop = useCallback(() => {
+  const urlRef = useRef<string | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const generation = useRef(0);
+  const speakingRef = useRef<string | null>(null);
+  const dispose = useCallback(() => {
+    generation.current++;
+    requestRef.current?.abort();
+    requestRef.current = null;
     if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
       audioRef.current.pause();
-      audioRef.current.currentTime = 0;
+      audioRef.current.removeAttribute("src");
+      audioRef.current.load();
       audioRef.current = null;
     }
-    setSpeakingId(null);
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = null;
   }, []);
+  useEffect(() => dispose, [dispose]);
+
+  const stop = useCallback(() => {
+    dispose();
+    setLoadingId(null);
+    speakingRef.current = null;
+    setSpeakingId(null);
+  }, [dispose]);
 
   const speak = useCallback(
     async (id: string, text: string) => {
-      if (speakingId === id) {
+      if (speakingRef.current === id) {
         stop();
         return;
       }
       stop();
       if (!text?.trim()) return;
 
+      const ticket = generation.current;
+      const controller = new AbortController();
+      requestRef.current = controller;
       setLoadingId(id);
       try {
-        let url = cache.get(id);
-        if (!url) {
+        {
           const { data: sessionData } = await supabase.auth.getSession();
           const token = sessionData.session?.access_token;
           const res = await fetch(FN_URL, {
+            signal: controller.signal,
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -44,23 +66,24 @@ export function useAlfredVoice() {
           });
           if (!res.ok) throw new Error("tts failed");
           const blob = await res.blob();
-          url = URL.createObjectURL(blob);
-          cache.set(id, url);
+          if (ticket !== generation.current) return;
+          urlRef.current = URL.createObjectURL(blob);
         }
 
-        const audio = new Audio(url);
+        if (!urlRef.current || ticket !== generation.current) return;
+        const audio = new Audio(urlRef.current);
         audioRef.current = audio;
-        audio.onended = () => setSpeakingId(null);
-        audio.onerror = () => setSpeakingId(null);
+        audio.onended = stop;
+        audio.onerror = stop;
         await audio.play();
-        setSpeakingId(id);
+        if (ticket === generation.current) { speakingRef.current = id; setSpeakingId(id); }
       } catch {
-        setSpeakingId(null);
+        if (ticket === generation.current) stop();
       } finally {
-        setLoadingId(null);
+        if (ticket === generation.current) setLoadingId(null);
       }
     },
-    [speakingId, stop]
+    [stop]
   );
 
   return { speak, stop, speakingId, loadingId };
