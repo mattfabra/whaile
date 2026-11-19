@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@blobatar/react", () => ({
   Blobatar: React.forwardRef((props: { expression: unknown }, _ref) => {
     mocks.draw(props.expression);
-    return <svg><g className="mo-eyes" /></svg>;
+    return <svg><g className="mo-eyes"><g className="mo-eye"><path /></g><g className="mo-eye"><path /></g></g></svg>;
   }),
 }));
 vi.mock("@blobatar/react/gaze", () => ({
@@ -35,7 +35,10 @@ vi.mock("@/components/ui/border-beam", () => ({
 }));
 
 describe("chat typing stays independent of the mascot", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(SVGElement.prototype, 'getBBox', { configurable: true, value: () => ({ x: 40, y: 40, width: 4, height: 10 }) });
+  });
   afterEach(() => vi.restoreAllMocks());
 
   it("does not redraw or measure the avatar when its parent draft changes", () => {
@@ -122,7 +125,8 @@ describe("chat typing stays independent of the mascot", () => {
     expect(frames).toHaveLength(1);
     expect(mocks.lookAt).not.toHaveBeenCalled();
     act(() => frames[0](16));
-    expect(mocks.lookAt).toHaveBeenCalledTimes(1);
+    expect(mocks.lookAt).not.toHaveBeenCalled();
+    expect(document.querySelector(".mo-eye > path")?.getAttribute("style")).toContain("scale(");
     fireEvent.pointerMove(window, { clientX: 200, clientY: 200 });
     unmount();
     expect(cancel).toHaveBeenCalledWith(2);

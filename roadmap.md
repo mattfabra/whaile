@@ -1,5 +1,12 @@
 # Roadmap
 
+## Mascote e visuais do chat (19/11)
+- [x] Olhos esféricos com mola, perspectiva e piscar em RAF, pausados fora da tela
+- [x] Gráfico interativo limpo com guia, ponto e períodos em pílula
+- [x] Medo e Ganância com arco segmentado, dados históricos reais e gatilho de mercado geral; orientação informativa alfred-chat publicada
+- [x] Remover contorno azul apenas do campo de digitação; 30 testes aprovados e visuais isolados conferidos com dados reais em desktop/mobile, sem erros ou overflow
+- [ ] Conferir chat em conta conectada e Safari no iPhone físico: sessão externa não gerenciável e aparelho indisponível
+
 ## Carteira P/L e memória do chat (19/11)
 - [x] Expor P/L comprovável no snapshot e cabeçalho, sem linhas individuais ou custos inventados; contexto alfred-chat publicado
 - [x] Limitar histórico inicial e páginas a 30 mensagens; manter contexto recente separado e carregar anteriores por cursor

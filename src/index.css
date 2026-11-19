@@ -88,6 +88,12 @@
 
     --warning: 38 62% 52%;
     --warning-foreground: 0 0% 8%;
+    --sentiment-extreme-fear: 350 60% 35%;
+    --sentiment-fear: 8 86% 65%;
+    --sentiment-neutral: 45 95% 60%;
+    --sentiment-greed: 92 58% 65%;
+    --sentiment-extreme-greed: 158 70% 43%;
+    --sentiment-indicator: 0 0% 100%;
     
     --border: 240 6% 13%;
     --input: 0 0% 24%;

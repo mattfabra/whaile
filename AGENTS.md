@@ -30,6 +30,7 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Jupiter quote reads share only concurrent identical requests and transparently retry throttling with bounded short waits; completed quotes are never cached for confirmation, and read-only fallback never changes transaction execution.
 - Signing-time Jupiter quotes use the priority lane (skip background queue and cooldown, short retries on throttling, defer background reads) so confirmations from WhatsApp links are not starved by valuation polling.
 - Keep WhaileAvatar memoized and independent of chat draft text and per-keystroke events so typing never triggers mascot renders or layout measurements; preserve pointer reactions and busy expressions.
+- Watcher eyes project onto a sphere and spring in a single visibility-gated RAF driver; preserve Blobatar body/expressions. Chat chart styling is opt-in; sentiment uses timestamped Alternative.me history, never fabricated samples.
 
 - Keep one BorderBeam instance across Home chat states and animate height without shared-layout scaling; defer welcome initialization until opening settles to avoid rasterizing heavy content during expansion.
 - Drawers disable Vaul repositionInputs and anchor above the keyboard from a single visualViewport inset in DrawerContent; Vaul's repositioning raced Safari's first-focus scroll and ejected the sheet. Headers scroll with their content.

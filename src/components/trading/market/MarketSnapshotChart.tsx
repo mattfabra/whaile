@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -30,9 +30,11 @@ interface MarketSnapshotChartProps {
   symbol: string;
   name?: string;
   className?: string;
+  chat?: boolean;
 }
 
-export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotChartProps) => {
+export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: MarketSnapshotChartProps) => {
+  const periodId = useId();
   const reduced = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
   const [periodIndex, setPeriodIndex] = useState(1);
@@ -69,8 +71,10 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
 
   const stamps = useMemo(() => shownPoints.map((point) => point.timestamp), [shownPoints]);
 
-  const min = Math.min(...data) * 0.97;
-  const max = Math.max(...data) * 1.02;
+  const low = Math.min(...data), high = Math.max(...data);
+  const pad = Math.max((high - low) * 0.1, Math.abs(low) * 0.0001);
+  const min = chat ? low - pad : low * 0.97;
+  const max = chat ? high + pad : high * 1.02;
   const x = (i: number) => 8 + (i / Math.max(1, data.length - 1)) * (W - 16);
   const y = (v: number) => 8 + (1 - (v - min) / (max - min || 1)) * (H - 18);
   const path = data.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
@@ -104,7 +108,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
     const ts = stamps[i];
     if (!ts) return "";
     const d = new Date(ts);
-    return period.label === "1D"
+    return period.range === "24h"
       ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
       : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
   };
@@ -140,7 +144,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
-          className="h-[220px] w-full touch-none sm:h-[300px]"
+          className={chat ? "h-[150px] w-full touch-none" : "h-[220px] w-full touch-none sm:h-[300px]"}
           preserveAspectRatio="none"
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -155,7 +159,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
           role="img"
           aria-label={`Preço de ${symbol}`}
         >
-          {[0.33, 0.66].map((p) => (
+          {!chat && [0.33, 0.66].map((p) => (
             <line
               key={p}
               x1="8"
@@ -172,6 +176,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
             fill="none"
             stroke={color}
             strokeWidth="1.8"
+            vectorEffect="non-scaling-stroke"
+            strokeLinejoin="round"
             strokeLinecap="round"
             initial={reduced ? false : { pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
@@ -179,8 +185,8 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
           />}
           {hover != null && data.length > 1 && (
             <>
-              <line x1={x(active)} x2={x(active)} y1="8" y2={H - 10} stroke={HAIRLINE} />
-              <circle cx={x(active)} cy={y(price)} r="3" fill={color} stroke={SURFACE} strokeWidth="1.5" />
+              <line x1={x(active)} x2={x(active)} y1="8" y2={H - 10} stroke={HAIRLINE} vectorEffect="non-scaling-stroke" strokeDasharray="3 4" />
+              <ellipse cx={x(active)} cy={y(price)} rx={chat ? 5 : 3} ry={chat ? 7 : 3} fill={color} stroke={SURFACE} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
             </>
           )}
         </svg>
@@ -188,7 +194,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
           <div
             className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[9px] tabular-nums"
             style={{
-              left: `${((x(active) / W) * 100).toFixed(1)}%`,
+              left: `${Math.max(12, Math.min(88, (x(active) / W) * 100)).toFixed(1)}%`,
               background: SURFACE,
               borderColor: HAIRLINE,
               color: TEXT_MUTED,
@@ -201,7 +207,7 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
       </div>
 
       <div className="pb-2 pt-4">
-        <div className="flex items-center justify-between gap-1">
+        <div className={chat ? "flex items-center gap-1 rounded-full bg-muted/50 p-1" : "flex items-center justify-between gap-1"}>
           {PERIODS.map((item, index) => {
             const isActive = index === periodIndex;
             return (
@@ -213,19 +219,20 @@ export const MarketSnapshotChart = ({ symbol, name, className }: MarketSnapshotC
                   setPeriodIndex(index);
                   setHover(null);
                 }}
-                className="relative rounded-md px-2 py-1.5 text-[10px] font-semibold transition-colors"
+                aria-pressed={isActive}
+                className={chat ? "relative h-8 min-w-0 flex-1 rounded-full px-2 text-[10px] font-semibold transition-colors" : "relative rounded-md px-2 py-1.5 text-[10px] font-semibold transition-colors"}
                 style={{
                   color: isActive ? TEXT : TEXT_MUTED,
-                  background: isActive ? "hsl(var(--muted))" : "transparent",
+                  background: !chat && isActive ? "hsl(var(--muted))" : "transparent",
                 }}
               >
-                {item.label}
+                <span className="relative z-10">{chat ? ["24H", "7D", "30D", "90D"][index] : item.label}</span>
                 {isActive && (
                   <motion.span
-                    layoutId="msnap-period-tab"
-                    className="absolute inset-x-1.5 -bottom-[5px] h-[3px] rounded-t-full"
-                    style={{ background: color }}
-                    transition={{ type: "spring", stiffness: 400, damping: 34 }}
+                    layoutId={`msnap-period-${periodId}`}
+                    className={chat ? "absolute inset-0 rounded-full bg-accent" : "absolute inset-x-1.5 -bottom-[5px] h-[3px] rounded-t-full"}
+                    style={chat ? undefined : { background: color }}
+                    transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 34 }}
                   />
                 )}
               </Button>

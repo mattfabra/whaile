@@ -332,7 +332,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
 
-      <div className="flex min-w-0 shrink-0 items-end gap-1 rounded-2xl border border-input bg-muted/50 p-1 transition-shadow focus-within:ring-2 focus-within:ring-primary">
+      <div className="flex min-w-0 shrink-0 items-end gap-1 rounded-2xl border border-border bg-muted/50 p-1">
         <Textarea
           ref={inputRef}
           value={inputValue}

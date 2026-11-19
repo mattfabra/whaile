@@ -38,7 +38,7 @@ export function detectChatVisual(userText: string, assistantText: string): ChatV
     const unique = [...new Set(found)];
     if (unique.length === 2) return { kind: 'compare', symbols: [unique[0], unique[1]] };
   }
-  if (/medo|gan[aâ]ncia|fear|greed|term[oô]metro|d[oó]lar hoje|cota[çc][ãa]o do d[oó]lar|humor do mercado|sentimento do mercado|macro/i.test(u)) return { kind: 'macro' };
+  if (/medo|gan[aâ]ncia|fear|greed|term[oô]metro|d[oó]lar hoje|cota[çc][ãa]o do d[oó]lar|humor do mercado|sentimento.*mercado|como est[aá] o mercado|mercado hoje|panorama.*mercado|macro/i.test(u)) return { kind: 'macro' };
   if (/renda real|apy|taxas? de rendimento|quanto rende|rendimentos?|usdy|syrup/i.test(u) && !/simul/i.test(u)) return { kind: 'apy' };
   return null;
 }
