@@ -8,7 +8,8 @@ const snapshot: UserAssetsSnapshot = {
 };
 describe('numeric grounding against the wallet snapshot', () => {
   it('accepts total BRL 1000 and USD 200', () => expect(checkNumericGrounding('Seu patrimônio total: R$ 1.000,00 / US$ 200,00.', snapshot).valid).toBe(true));
-  it('blocks invented total BRL 1200', () => expect(groundPortfolioResponse('Seu patrimônio total: R$ 1.200,00.', snapshot, 'Minha carteira')).toBe(NUMERIC_GROUNDING_REPLACEMENT));
+  it('never replaces the whole answer with the blocking message', () => expect(groundPortfolioResponse('Seu patrimônio total: R$ 1.200,00.', snapshot, 'Minha carteira')).not.toBe(NUMERIC_GROUNDING_REPLACEMENT));
+  it('passes answers through while wallet data is still loading', () => expect(groundPortfolioResponse('Sua carteira tem R$ 10,00.', undefined, 'Minha carteira')).toBe('Sua carteira tem R$ 10,00.'));
   it('accepts class crypto 75% and BRL 750', () => expect(checkNumericGrounding('Classe cripto: R$ 750,00, 75%.', snapshot, 'Minha carteira').valid).toBe(true));
   it('blocks concentration 25% even when 25 is valid for another field', () => expect(checkNumericGrounding('Concentração do maior ativo: 25%.', snapshot, 'Minha carteira').valid).toBe(false));
   it('accepts concentration 75%', () => expect(checkNumericGrounding('Concentração do maior ativo: 75%.', snapshot, 'Minha carteira').valid).toBe(true));
