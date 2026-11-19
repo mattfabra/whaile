@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { declaredMemoryContext } from './userMemoryService';
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -174,7 +175,7 @@ export async function streamAlfred(
     const response = await fetch(url, {
       method: "POST",
       headers,
-      body: JSON.stringify(params),
+      body: JSON.stringify({ ...params, declaredPreferences: declaredMemoryContext(params.userId) }),
     });
 
     if (!response.ok) {

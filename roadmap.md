@@ -1,5 +1,13 @@
 # Roadmap
 
+## Clareza, números, memória e radar (19/11)
+- [x] Linguagem simples e enquadramento neutro no prompt, sem alterar contratos de operação; alfred-chat publicado
+- [x] Guard conservador de moedas, percentuais e quantidades pessoais contra snapshot antes de exibir/salvar; JSON operacional preservado e valores não comprováveis suprimidos
+- [x] Preferências declaradas locais por conta, com origem/data, consulta e exclusão explícita no chat; sem inferência ou sincronização com WhatsApp
+- [x] Radar opt-in no chat com sentimento real e notícias recentes de resultados de até três xStocks, sem calendário, notificações externas ou datas inventadas
+- [x] 46 testes aprovados e build OK; salvar, consultar e limpar memória conferidos na interface isolada desktop/mobile, sem erros ou overflow
+- [ ] Conferir respostas com conta/carteira real conectada e Safari físico: autenticação externa não gerenciável neste ambiente e aparelho indisponível
+
 ## Diagnóstico patrimonial determinístico (19/11)
 - [x] Calcular composição, caixa ocioso e concentração sem preços inventados ou dupla contagem; valores parciais não geram percentuais
 - [x] Integrar snapshot e publicação por carteira; preservar base de custo e operações

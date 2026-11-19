@@ -26,6 +26,7 @@ vi.mock("@/hooks/useAlfredOperationExecutor", () => ({
   useAlfredOperationExecutor: () => ({ execute: vi.fn(), isExecuting: false }),
 }));
 vi.mock("@/contexts/UnifiedWalletContext", () => ({ useUnifiedWallet: () => ({ isLoading: false }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock("@/hooks/useAlfredModalExecution", () => ({ useAlfredModalExecution: () => vi.fn() }));
 vi.mock("@/hooks/useAlfredVoice", () => ({ useAlfredVoice: () => ({ speak: vi.fn() }) }));
 vi.mock("@/components/alfred/AlfredConfirmationModal", () => ({ AlfredConfirmationModal: () => null }));

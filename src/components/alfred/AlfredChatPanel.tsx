@@ -24,6 +24,8 @@ import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
 import { useExchangeChat } from "@/hooks/useExchangeChat";
 import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
+import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
+import { useAuth } from '@/contexts/AuthContext';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -159,6 +161,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const [inputValue, setInputValue] = useState("");
+  const { user } = useAuth();
+  const { tokens: memoryTokens = [] } = useUnifiedWallet();
   const exchangeChat = useExchangeChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -331,6 +335,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         >
           {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
           {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
+          <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
           {visibleMessages.map((msg) => (
             <ChatMessageRow key={msg.id} msg={msg} speak={speak} loading={loadingId === msg.id} speaking={speakingId === msg.id}>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}

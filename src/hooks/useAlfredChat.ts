@@ -2,6 +2,7 @@ import { looksLikeFakeReceipt, FAKE_RECEIPT_REPLACEMENT } from "@/lib/alfred/fak
 import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { hidePartialOperationPayload } from "@/services/alfred/streamPayloadFilter";
+import { groundPortfolioResponse, hasOperationPayload, isPortfolioQuestion } from '@/services/alfred/numericGroundingGuard';
 import { useLocation } from "react-router-dom";
 import { getAlfredPageContext } from "@/config/alfredPages";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
@@ -908,8 +909,10 @@ export function useAlfredChat() {
           },
           // onToken
           (_token, fullText) => {
+            // Buffer patrimonial prose until verification; preserve operation JSON.
+            if (isPortfolioQuestion(text) && !hasOperationPayload(fullText)) return;
             const { visible, preparing } = hidePartialOperationPayload(stripJsonFromText(fullText));
-            const displayText = formatAssistantText(visible);
+            const displayText = groundPortfolioResponse(formatAssistantText(visible), userAssets, text);
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
@@ -948,7 +951,7 @@ export function useAlfredChat() {
             // Sem JSON de confirmação não há operação: nunca exibir recibo simulado.
             const displayText = !confirmation && looksLikeFakeReceipt(rawDisplay)
               ? FAKE_RECEIPT_REPLACEMENT
-              : rawDisplay;
+              : hasOperationPayload(fullText) ? rawDisplay : groundPortfolioResponse(rawDisplay, userAssets, text);
 
             setMessages((prev) =>
               prev.map((m) =>

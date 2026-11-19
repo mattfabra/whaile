@@ -46,3 +46,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Keep header backdrop filtering on a separate pointer-inert layer, not the header containing dialogs, so fixed panels retain their viewport anchor.
 - P/L requires historical BRL cost; wealth analytics reuse canonical valuations without receipt duplication. Missing prices suppress proportions. Publish by wallet; validate numeric context. Cards only navigate; preserve signing and execution.
 - Chat history uses bounded 30-message pages, separate recent/context state and keyset cursors; only the latest ten messages reach the model. TTS URLs are instance-owned and revoked on every release; pause invisible avatars and coalesce gaze with animation frames.
+- Memory is explicit, local and owner-scoped; radar is opt-in and read-only.
