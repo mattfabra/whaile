@@ -40,7 +40,7 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName
  * repositioning is disabled because it races with Safari's first-focus
  * viewport scroll and ejects the sheet off screen.
  */
-function useKeyboardInset() {
+function useKeyboardInset(contentRef: React.RefObject<HTMLElement>) {
   const [inset, setInset] = React.useState({ bottom: 0, height: 0 })
   React.useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null
@@ -49,7 +49,10 @@ function useKeyboardInset() {
     const update = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+        // Only react when focus is inside this open drawer; closed drawers and page inputs are untouched.
+        const node = contentRef.current
+        const owns = !!node && node.isConnected && node.contains(document.activeElement)
+        const bottom = owns ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0
         const height = bottom > 0 ? Math.round(vv.height) : 0
         setInset((prev) => (prev.bottom === bottom && prev.height === height ? prev : { bottom, height }))
         if (bottom > 0 && window.scrollY !== 0) window.scrollTo(0, 0)
@@ -57,11 +60,15 @@ function useKeyboardInset() {
     }
     vv.addEventListener("resize", update)
     vv.addEventListener("scroll", update)
+    document.addEventListener("focusin", update)
+    document.addEventListener("focusout", update)
     update()
     return () => {
       cancelAnimationFrame(frame)
       vv.removeEventListener("resize", update)
       vv.removeEventListener("scroll", update)
+      document.removeEventListener("focusin", update)
+      document.removeEventListener("focusout", update)
     }
   }, [])
   return inset
@@ -71,7 +78,13 @@ const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
 >(({ className, children, style, ...props }, ref) => {
-  const inset = useKeyboardInset()
+  const contentRef = React.useRef<HTMLDivElement | null>(null)
+  const setRefs = React.useCallback((node: HTMLDivElement | null) => {
+    contentRef.current = node
+    if (typeof ref === "function") ref(node)
+    else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node
+  }, [ref])
+  const inset = useKeyboardInset(contentRef)
   const keyboardStyle: React.CSSProperties | undefined = inset.bottom > 0
     ? {
         bottom: inset.bottom,
@@ -83,7 +96,7 @@ const DrawerContent = React.forwardRef<
   <DrawerPortal>
     <DrawerOverlay />
     <DrawerPrimitive.Content
-      ref={ref}
+      ref={setRefs}
       className={cn(
         "fixed inset-x-0 bottom-0 z-[9999] mt-24 flex h-auto max-h-[90dvh] flex-col rounded-t-[10px] border bg-background pb-[env(safe-area-inset-bottom,1rem)]",
         className

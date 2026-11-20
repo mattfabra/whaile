@@ -34,4 +34,6 @@ describe('numeric grounding against the wallet snapshot', () => {
     expect(out).toContain('R$ 1.000,00');
     expect(out).not.toContain('999');
   });
+  it('keeps a SOL holding line rounded to 6 decimals', () => expect(checkNumericGrounding('Você tem 2,000000 SOL.', { ...snapshot, solBalance: 2.0000004 }, 'Qual o meu saldo?').valid).toBe(true));
+  it('keeps per-holding values without a known reference', () => expect(groundPortfolioResponse('Você tem 2 SOL, cerca de R$ 850,00.', snapshot, 'Qual o meu saldo?')).toBe('Você tem 2 SOL, cerca de R$ 850,00.'));
 });

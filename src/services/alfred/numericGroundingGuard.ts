@@ -44,7 +44,9 @@ export function checkNumericGrounding(text: string, snapshot: UserAssetsSnapshot
       const token = snapshot?.tokens.find(t => t.symbol?.toLowerCase() === symbol.toLowerCase());
       const expected = symbol.toUpperCase() === 'SOL' ? snapshot?.solBalance : token?.amount;
       if (token || symbol.toUpperCase() === 'SOL') {
-        if (expected === undefined || Math.abs(parseNumber(quantity[1]) - expected) > 1e-8) return { valid: false, checked, reason: 'quantity_mismatch' };
+        const stated = parseNumber(quantity[1]); const dec = (quantity[1].split(/[.,]/)[1]?.length ?? 0);
+        if (expected === undefined) continue;
+        if (Math.abs(stated - expected) > Math.max(.5 * 10 ** -Math.min(dec, 8) + 1e-8, Math.abs(expected) * .005)) return { valid: false, checked, reason: 'quantity_mismatch' };
         checked++;
       }
     }
@@ -62,6 +64,7 @@ export function checkNumericGrounding(text: string, snapshot: UserAssetsSnapshot
       }
       continue;
     }
+    let lenient = false;
     let expected: Record<'brl' | 'usd' | 'pct' | 'qty', Array<number | null | undefined>> = { brl: [], usd: [], pct: [], qty: [] };
     const classKey = /criptomoedas|classe cripto/i.test(line) ? 'crypto' : /ativos reais|classe rwa|a[çc][õo]es tokenizadas/i.test(line) ? 'rwa' : /em rendimento|classe yield/i.test(line) ? 'yield' : /caixa|stablecoins|dinheiro parado/i.test(line) ? 'stables' : null;
     const cl = analytics?.classes.find(c => c.key === classKey);
@@ -75,10 +78,13 @@ export function checkNumericGrounding(text: string, snapshot: UserAssetsSnapshot
     } else if (/total|patrim[oô]nio|portf[oó]lio|carteira.*(?:vale|valor)|saldo.*carteira/i.test(line)) {
       expected.brl = [snapshot?.portfolioTotals?.totalBrl]; expected.usd = [snapshot?.portfolioTotals?.totalUsd];
     } else {
+      lenient = true;
       for (const t of snapshot?.tokens ?? []) {
         if (t.symbol && new RegExp(`\\b${t.symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(line)) {
           const costAsset = pnl?.assets.find(a => a.id === t.mint);
-          expected.brl.push(costAsset?.currentBrl);
+          const tk = t as { valueBrl?: number; valueUsd?: number; priceBrl?: number; priceUsd?: number };
+          expected.brl.push(costAsset?.currentBrl, tk.valueBrl, tk.priceBrl);
+          expected.usd.push(tk.valueUsd, tk.priceUsd);
         }
       }
       for (const position of [...(snapshot?.positions?.staking ?? []), ...(snapshot?.positions?.rwa ?? []), ...(snapshot?.positions?.lending ?? [])]) {
@@ -92,7 +98,9 @@ export function checkNumericGrounding(text: string, snapshot: UserAssetsSnapshot
       }
     }
     for (const claim of cited) {
-      if (!matches(claim, expected[claim.unit])) return { valid: false, checked, reason: 'snapshot_mismatch_or_missing' };
+      // Holdings without a known reference (e.g. SOL value, market prices) are not proof of invention.
+      if (lenient && !expected[claim.unit].some(v => typeof v === 'number' && Number.isFinite(v))) continue;
+      if (!matches(claim, expected[claim.unit]) && !expected[claim.unit].some(v => typeof v === 'number' && Math.abs(v - claim.value) <= Math.abs(v) * .01)) return { valid: false, checked, reason: 'snapshot_mismatch_or_missing' };
       checked++;
     }
   }

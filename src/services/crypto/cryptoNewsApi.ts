@@ -50,7 +50,8 @@ export const fetchCryptoNews = (symbol: string): Promise<ProcessedNewsArticle[]>
   const request = (async (): Promise<ProcessedNewsArticle[]> => {
     try {
       const base = import.meta.env.VITE_SUPABASE_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co';
-      const response = await fetch(`${base}/functions/v1/market-news?symbol=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(16000) });
+      const anon = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+      const response = await fetch(`${base}/functions/v1/market-news?symbol=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(16000), headers: { apikey: anon, Authorization: `Bearer ${anon}` } });
       if (!response.ok) return [];
       const data = await response.json();
       const articles = Array.isArray(data.articles) ? data.articles.filter(isRealNewsArticle).slice(0, 8) : [];
