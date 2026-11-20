@@ -115,13 +115,13 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
 
   return (
     <div
-      className={`w-full max-w-none ${className || ""}`}
+      className={`w-full max-w-none ${chat ? "[contain:layout_paint]" : ""} ${className || ""}`}
     >
       <div className="flex items-start justify-between pb-3 pt-2">
         <div className="min-w-0 flex-1">
           <div className="mt-1.5 flex min-h-[44px] flex-col justify-start tabular-nums">
             <span className="whitespace-nowrap text-[22px] font-semibold leading-7 text-foreground">
-              {price > 0 ? <span className="inline-flex items-baseline gap-1"><span>{brl ? "R$" : "US$"}</span><NumberPuff value={price * (brl || 1)}><AnimateNumber value={price * (brl || 1)} locale="pt-BR" blur={3} duration={reduced ? 0 : hover != null ? 180 : 450} format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /></NumberPuff></span> : "Cotação indisponível"}
+              {price > 0 ? <span className="inline-flex items-baseline gap-1"><span>{brl ? "R$" : "US$"}</span>{chat ? <span>{(price * (brl || 1)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 })}</span> : <NumberPuff value={price * (brl || 1)}><AnimateNumber value={price * (brl || 1)} locale="pt-BR" blur={3} duration={reduced ? 0 : hover != null ? 180 : 450} format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /></NumberPuff>}</span> : "Cotação indisponível"}
             </span>
             <span className={`min-h-4 text-[11px] font-semibold leading-4 transition-colors duration-300 ${positive ? "text-success" : "text-destructive"}`}>
               {data.length > 1 && (
@@ -144,10 +144,10 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
-          className={chat ? "h-[150px] w-full touch-none" : "h-[220px] w-full touch-none sm:h-[300px]"}
+          className={chat ? "h-[150px] w-full touch-pan-y select-none" : "h-[220px] w-full touch-none sm:h-[300px]"}
           preserveAspectRatio="none"
           onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
+            if (!chat) event.currentTarget.setPointerCapture(event.pointerId);
             onMove(event);
           }}
           onPointerMove={onMove}
@@ -179,7 +179,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"
             strokeLinecap="round"
-            initial={reduced ? false : { pathLength: 0, opacity: 0 }}
+            initial={reduced || chat ? false : { pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
             transition={{ duration: 0.65, ease: EASE }}
           />}
@@ -227,7 +227,8 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
                 }}
               >
                 <span className="relative z-10">{chat ? ["24H", "7D", "30D", "90D"][index] : item.label}</span>
-                {isActive && (
+                {isActive && chat && <span className="absolute inset-0 rounded-full bg-accent" />}
+                {isActive && !chat && (
                   <motion.span
                     layoutId={`msnap-period-${periodId}`}
                     className={chat ? "absolute inset-0 rounded-full bg-accent" : "absolute inset-x-1.5 -bottom-[5px] h-[3px] rounded-t-full"}

@@ -450,3 +450,7 @@ html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+/* Chat cards: no filters, shadows or transitions competing with WebKit scroll compositing. */
+.chat-message-row svg, .chat-message-row svg * { filter: none !important; }
+.chat-message-row [class*="shadow"] { box-shadow: none !important; }
+.whaile-scroll-paused .chat-message-row * { transition: none !important; pointer-events: none; }
