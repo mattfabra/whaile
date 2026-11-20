@@ -26,6 +26,8 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     resize.observe(host);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = true;
+    let scrolling = false;
+    let resumeTimer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     let previous = 0;
     let clock = 0;
@@ -37,7 +39,7 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     const radius = 18;
     const tick = (now: number) => {
       frame = 0;
-      if (!visible || document.hidden || reduced.matches) return;
+      if (!interactive || scrolling || !visible || document.hidden || reduced.matches) return;
       const dt = previous ? Math.min((now - previous) / 1000, 1 / 30) : 1 / 60;
       previous = now;
       // Coalesce pointer events, read before SVG writes, never measure on scroll.
@@ -67,11 +69,26 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     };
     const update = () => {
       cancelAnimationFrame(frame); frame = 0; previous = 0;
-      if (visible && !document.hidden && !reduced.matches) { measure(); frame = requestAnimationFrame(tick); }
-      if (reduced.matches) eyes.forEach(eye => { eye.style.transform = 'none'; });
+      if (interactive && !scrolling && visible && !document.hidden && !reduced.matches) { boundsDirty = true; frame = requestAnimationFrame(tick); }
+      if (reduced.matches || !interactive) eyes.forEach(eye => { eye.style.transform = 'none'; });
+    };
+    // Capture nested inertial scrolling without reading layout or updating React.
+    const pauseForScroll = () => {
+      if (!interactive) return;
+      scrolling = true;
+      cancelAnimationFrame(frame); frame = 0; previous = 0;
+      pendingPointer = null;
+      host.classList.add('whaile-scroll-paused');
+      if (resumeTimer) clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(() => {
+        scrolling = false;
+        host.classList.remove('whaile-scroll-paused');
+        vx = 0; vy = 0;
+        update();
+      }, 180);
     };
     const pointer = (e: PointerEvent) => {
-      if (!interactive || !visible || document.hidden) return;
+      if (!interactive || scrolling || !visible || document.hidden) return;
       if (e.type === 'pointerdown') boundsDirty = true;
       pendingPointer = { x: e.clientX, y: e.clientY };
     };
@@ -81,11 +98,17 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     window.addEventListener('pointermove', pointer, { passive: true });
     window.addEventListener('pointerdown', pointer, { passive: true });
     window.addEventListener('pointercancel', reset, { passive: true });
+    window.addEventListener('scroll', pauseForScroll, { passive: true, capture: true });
+    window.addEventListener('touchmove', pauseForScroll, { passive: true, capture: true });
     document.addEventListener('visibilitychange', update);
     reduced.addEventListener('change', update);
     update();
     return () => {
       cancelAnimationFrame(frame); observer.disconnect(); resize.disconnect();
+      if (resumeTimer) clearTimeout(resumeTimer);
+      host.classList.remove('whaile-scroll-paused');
+      window.removeEventListener('scroll', pauseForScroll, true);
+      window.removeEventListener('touchmove', pauseForScroll, true);
       window.removeEventListener('pointermove', pointer);
       window.removeEventListener('pointerdown', pointer);
       window.removeEventListener('pointercancel', reset);

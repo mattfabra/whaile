@@ -148,17 +148,38 @@ describe("chat typing stays independent of the mascot", () => {
   });
 
   it('performs no mascot layout reads for a burst of scroll events', () => {
+    vi.useFakeTimers();
+    try {
     const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
     render(<WhaileAvatar />);
     const measure = vi.spyOn(Element.prototype, 'getBoundingClientRect');
     for (let i = 0; i < 100; i++) fireEvent.scroll(window);
+    expect(cancel).toHaveBeenCalledWith(1);
     act(() => frames[0](200));
     expect(measure).not.toHaveBeenCalled();
     fireEvent.pointerDown(window, { clientX: 50, clientY: 60 });
     expect(measure).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(179));
+    expect(frames).toHaveLength(1);
+    fireEvent.touchMove(window);
+    act(() => vi.advanceTimersByTime(179));
+    expect(frames).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(frames).toHaveLength(2);
+    expect(measure).not.toHaveBeenCalled();
+    fireEvent.pointerDown(window, { clientX: 50, clientY: 60 });
     act(() => frames[1](216));
     expect(measure).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('does not run gaze frames when eye tracking is switched off', () => {
+    const frames = vi.spyOn(window, 'requestAnimationFrame');
+    render(<WhaileAvatar interactive={false} />);
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 100 });
+    expect(frames).not.toHaveBeenCalled();
   });
 
   it('skips equivalent cards but updates changed symbols and keys without serialization', () => {

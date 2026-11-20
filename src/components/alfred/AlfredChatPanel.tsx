@@ -26,6 +26,7 @@ import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
 import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
 import { useAuth } from '@/contexts/AuthContext';
+import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -61,7 +62,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
   children?: React.ReactNode;
 }) {
   return (
-            <div className={cn("flex min-w-0", !msg.isStreaming && "[content-visibility:auto] [contain-intrinsic-size:auto_120px]", msg.role === "user" ? "justify-end" : "justify-start")}>
+            <div className={cn("chat-message-row flex min-w-0", msg.role === "user" ? "justify-end" : "justify-start")}>
               <div className="flex min-w-0 max-w-[90%] flex-col items-start">
               <div
                 className={cn(
@@ -162,6 +163,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const [inputValue, setInputValue] = useState("");
   const { user } = useAuth();
+  const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
   const { tokens: memoryTokens = [] } = useUnifiedWallet();
   const exchangeChat = useExchangeChat();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -315,8 +317,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
       {!isFloating && isExpanded && (
-        <div className="flex items-start justify-between border-b border-border">
-          <WhaileAvatar size={72} busy={isLoading} />
+        <div className="flex shrink-0 items-center justify-between border-b border-border">
+          <div className="flex min-w-0 items-center gap-2">
+            <WhaileAvatar size={72} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+            <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
+          </div>
           <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
             <X className="h-4 w-4" />
           </Button>
@@ -335,7 +340,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         >
           {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
           {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
-          <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
           {visibleMessages.map((msg) => (
             <ChatMessageRow key={msg.id} msg={msg} speak={speak} loading={loadingId === msg.id} speaking={speakingId === msg.id}>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
@@ -461,7 +465,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 className="flex h-full w-full cursor-text items-center gap-3 pl-3 pr-2 hover:border-primary/40"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
-                  <WhaileAvatar size={40} busy={isLoading} />
+                  <WhaileAvatar size={40} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-base text-muted-foreground md:text-sm">Fale com o Whaile...</span>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground md:h-8 md:w-8"><ArrowUp className="h-5 w-5 md:h-4 md:w-4" /></span>

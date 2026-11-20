@@ -1,5 +1,12 @@
 # Roadmap
 
+## Rolagem e preferências do chat (20/11)
+- [x] Remover alturas virtuais das mensagens e pausar animação dos olhos durante scroll/touchmove, retomando após 180ms sem eventos; histórico e operações preservados
+- [x] Fixar preferências ao lado do mascote nos dois cabeçalhos, com alvo 44px, controles de memória, radar e olhar; radar dentro do painel, fora da lista de mensagens
+- [x] Liberar quique nativo da Home preservando PullToRefresh e chat fixo
+- [x] 19 testes aprovados e build OK; controles reais isolados conferidos desktop/mobile, sem overflow ou erros
+- [ ] Conferir chat completo conectado e 60 FPS/quique no Safari físico: sessão externa não gerenciável, aparelho indisponível e prévia completa impedida por erro anterior de exportação de Buffer; inicialização não alterada por estar fora do escopo solicitado
+
 ## Clareza, números, memória e radar (19/11)
 - [x] Linguagem simples e enquadramento neutro no prompt, sem alterar contratos de operação; alfred-chat publicado
 - [x] Guard conservador de moedas, percentuais e quantidades pessoais contra snapshot antes de exibir/salvar; JSON operacional preservado e valores não comprováveis suprimidos

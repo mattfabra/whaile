@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
+import { useAuth } from '@/contexts/AuthContext';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 
 /** Rotas onde a bolha não deve aparecer (Home já tem o chat embutido). */
 const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
@@ -12,6 +16,9 @@ const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
 export const AlfredFloatingWidget: React.FC = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const { user } = useAuth();
+  const { tokens = [] } = useUnifiedWallet();
+  const preferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
 
   const hidden = HIDDEN_PATHS.includes(location.pathname.replace(/\/+$/, "") || "/");
 
@@ -37,7 +44,7 @@ export const AlfredFloatingWidget: React.FC = () => {
             "bottom-[calc(0.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
           )}
         >
-          <WhaileAvatar size={96} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28" />
+          <WhaileAvatar size={96} interactive={preferences.eyeTracking !== false} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28" />
         </Button>
       )}
 
@@ -56,8 +63,9 @@ export const AlfredFloatingWidget: React.FC = () => {
           <div className="shrink-0 border-b border-border bg-muted/40 px-3 py-2">
             <p className="mb-1 text-center text-xs leading-snug text-muted-foreground">O Whaile é uma IA e pode cometer erros. Confira as respostas e os valores antes de confirmar.</p>
             <div className="flex min-w-0 items-center justify-between">
-              <div className="flex min-w-0 items-center">
-                <WhaileAvatar size={56} />
+              <div className="flex min-w-0 items-center gap-2">
+                <WhaileAvatar size={56} interactive={preferences.eyeTracking !== false} />
+                <ChatMemoryOptions owner={user?.id} tokens={tokens} />
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <Button

@@ -442,5 +442,11 @@
 }
 @media (prefers-reduced-motion: reduce) { .slide-shimmer { animation: none; } }
 
-/* Home: rolagem natural no iOS, sem quique competindo com o puxar para atualizar */
-html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: none; }
+/* Native page rubber-band; the chat keeps its own contained touch scroller. */
+html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
+
+.whaile-scroll-paused * { animation-play-state: paused !important; }
+.chat-message-row, .chat-message-row * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

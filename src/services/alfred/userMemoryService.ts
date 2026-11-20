@@ -1,7 +1,7 @@
 export type PreferenceKey = 'profile' | 'horizon' | 'interests';
 export interface DeclaredPreference { key: PreferenceKey; value: string; source: 'user_declared'; declaredAt: string }
-export interface UserMemory { version: 1; preferences: DeclaredPreference[]; radar: { sentiment: boolean; earnings: boolean; consentAt: string | null } }
-const empty: UserMemory = { version: 1, preferences: [], radar: { sentiment: false, earnings: false, consentAt: null } };
+export interface UserMemory { version: 1; enabled?: boolean; eyeTracking?: boolean; preferences: DeclaredPreference[]; radar: { sentiment: boolean; earnings: boolean; consentAt: string | null } }
+const empty: UserMemory = { version: 1, enabled: true, eyeTracking: true, preferences: [], radar: { sentiment: false, earnings: false, consentAt: null } };
 const listeners = new Set<() => void>();
 const cache = new Map<string, UserMemory>();
 const keyFor = (owner: string) => `whaile:declared-memory:v1:${owner}`;
@@ -21,7 +21,7 @@ export function readUserMemory(owner: string | null | undefined): UserMemory {
     if (raw?.version === 1 && Array.isArray(raw.preferences)) {
       const preferences = raw.preferences.filter((p: DeclaredPreference) => p && Object.prototype.hasOwnProperty.call(choices, p.key) && choices[p.key].includes(p.value) && p.source === 'user_declared' && Number.isFinite(Date.parse(p.declaredAt))).slice(0, 10);
       const consent = typeof raw.radar?.consentAt === 'string' && Number.isFinite(Date.parse(raw.radar.consentAt));
-      data = { version: 1, preferences, radar: { sentiment: consent && raw.radar?.sentiment === true, earnings: consent && raw.radar?.earnings === true, consentAt: consent ? raw.radar.consentAt : null } };
+      data = { version: 1, enabled: raw.enabled !== false, eyeTracking: raw.eyeTracking !== false, preferences, radar: { sentiment: consent && raw.radar?.sentiment === true, earnings: consent && raw.radar?.earnings === true, consentAt: consent ? raw.radar.consentAt : null } };
     }
   } catch { /* Invalid local preferences are never injected. */ }
   cache.set(owner, data);
@@ -55,7 +55,12 @@ export function clearUserMemory(owner: string) {
   cache.set(owner, empty);
   listeners.forEach(listener => listener());
 }
+export function setChatPreference(owner: string, key: 'enabled' | 'eyeTracking', enabled: boolean) {
+  if (!owner) throw new Error('Entre na sua conta para salvar preferências.');
+  write(owner, { ...readUserMemory(owner), [key]: enabled });
+}
 export const subscribeUserMemory = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export function declaredMemoryContext(owner: string | undefined) {
-  return readUserMemory(owner).preferences.map(p => ({ key: p.key, value: p.value, source: p.source, declaredAt: p.declaredAt }));
+  const memory = readUserMemory(owner);
+  return memory.enabled === false ? [] : memory.preferences.map(p => ({ key: p.key, value: p.value, source: p.source, declaredAt: p.declaredAt }));
 }
