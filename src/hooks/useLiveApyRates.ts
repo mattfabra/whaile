@@ -30,23 +30,32 @@ export const FALLBACK_APY: LiveApyRates = {
 };
 
 const CLIENT_TTL_MS = 5 * 60 * 1000;
+const FAILURE_COOLDOWN_MS = 60_000;
 let cache: { at: number; rates: LiveApyRates } | null = null;
 let inflight: Promise<LiveApyRates> | null = null;
+let retryAfter = 0;
 
 export async function getLiveApyRates(): Promise<LiveApyRates> {
   const now = Date.now();
   if (cache && now - cache.at < CLIENT_TTL_MS) return cache.rates;
+  if (now < retryAfter) return cache?.rates ?? FALLBACK_APY;
   if (inflight) return inflight;
   inflight = (async () => {
     try {
       const { data, error } = await supabase.functions.invoke('apy-rates', { body: {} });
-      if (error) throw error;
+      // Supabase returns temporary HTTP errors as data. Do not throw them into
+      // preview error telemetry or let each remounted consumer retry immediately.
+      if (error) {
+        retryAfter = Date.now() + FAILURE_COOLDOWN_MS;
+        return cache?.rates ?? FALLBACK_APY;
+      }
       const rates = (data as LiveApyRates) ?? FALLBACK_APY;
       cache = { at: Date.now(), rates };
+      retryAfter = 0;
       return rates;
     } catch (e) {
-      console.warn('[useLiveApyRates] failed, using fallback:', e);
-      return FALLBACK_APY;
+      retryAfter = Date.now() + FAILURE_COOLDOWN_MS;
+      return cache?.rates ?? FALLBACK_APY;
     } finally {
       inflight = null;
     }

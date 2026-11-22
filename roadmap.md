@@ -1,5 +1,10 @@
 # Roadmap
 
+## Erro temporário 429 na prévia (22/11)
+- [x] Leituras de APY tratam erros temporários sem lançar exceção, preservam a última leitura e compartilham pausa de 60s antes de tentar novamente; taxas e operações inalteradas
+- [x] 10 testes específicos aprovados; build OK; navegador com respostas 429 não registrou exceção nem tela vazia, mostrou o acesso normal de usuário desconectado em desktop/mobile
+- [ ] Conferir o estado autenticado que originou o relato: logs de runtime/rede não disponibilizados e autenticação externa não gerenciável no ambiente
+
 ## Ajustes aprovados (22/11)
 - [x] P/L local da interface com custo interno registrado, referência explicitamente identificada do primeiro saldo observado e transferência de custo em swaps posteriores com assinatura verificada; não retrocalcular compras antigas pelo câmbio atual
 - [x] Logos circulares, AAVE oficial e remoção dos ícones Info solicitados
