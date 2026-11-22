@@ -1,7 +1,7 @@
 import ondoAsset from '@/assets/ondo-white.asset.json';
 import uniAsset from '@/assets/uni-white.asset.json';
 import moneroAsset from '@/assets/monero-official.png.asset.json';
-import aaveAsset from '@/assets/aave-hd.svg.asset.json';
+import aaveAsset from '@/assets/aave-official.png.asset.json';
 import nearAsset from '@/assets/near-official.asset.json';
 import zcashAsset from '@/assets/zcash-official.asset.json';
 

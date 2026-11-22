@@ -17,6 +17,7 @@ import { ChevronDown, Link2 } from "lucide-react";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { formatCurrency } from "../utils/formatters";
+import { CryptoLogo } from '@/components/common/CryptoLogo';
 
 interface CryptoSelectorProps {
   selectedCrypto: string;
@@ -62,13 +63,7 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
           className="w-full justify-between"
         >
           <div className="flex items-center">
-            {selectedCryptoData?.image && (
-              <img 
-                src={selectedCryptoData.image} 
-                alt={selectedCrypto} 
-                className="w-5 h-5 mr-2 rounded-full"
-              />
-            )}
+            {selectedCrypto && <CryptoLogo symbol={selectedCrypto} image={selectedCryptoData?.image} size="sm" className="mr-2" />}
             <span>{selectedCrypto}</span>
             {isOnChain && selectedCrypto && (
               <Link2 className="ml-1.5 h-3 w-3 text-success" />
@@ -96,13 +91,7 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
                   className="flex items-center justify-between"
                 >
                   <div className="flex items-center">
-                    {crypto.image && (
-                      <img 
-                        src={crypto.image} 
-                        alt={crypto.symbol} 
-                        className="w-5 h-5 mr-2 rounded-full"
-                      />
-                    )}
+                    <CryptoLogo symbol={crypto.symbol} image={crypto.image} size="sm" className="mr-2" />
                     <div>
                       <div className="flex items-center gap-1">
                         {crypto.symbol}

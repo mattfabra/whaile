@@ -59,7 +59,7 @@ export function LendingAmountInput({
       )}
       {invalidAmount && (
         <p className="text-xs text-destructive">
-          {parseFloat(amount) <= 0 ? "Insira um valor maior que zero." : "Saldo insuficiente."}
+          {parseFloat(amount) <= 0 ? "Insira um valor maior que zero." : `Saldo insuficiente de ${token} para emprestar.`}
         </p>
       )}
     </div>

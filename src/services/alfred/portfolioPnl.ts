@@ -7,6 +7,8 @@ export interface PnlAsset {
   pnlPct: number | null;
 }
 export interface PortfolioPnl {
+  usesReference?: boolean;
+  referenceAt?: string;
   scope: 'unrealized';
   complete: boolean;
   totalBrl: number | null;

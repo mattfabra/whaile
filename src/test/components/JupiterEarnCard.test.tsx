@@ -13,6 +13,18 @@ vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('@/utils/operationReceipt', () => ({ emitOperationReceipt: vi.fn() }));
 beforeEach(() => { vi.clearAllMocks(); mock.execute.mockResolvedValue({ success: true, txSignature: 'fixture' }); });
 describe('Jupiter manual and chat review flow', () => {
+  it('blocks confirmation above the wallet balance and allows it again after correction', async () => {
+    render(<JupiterEarnCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '6' } });
+    expect((screen.getByRole('button', { name: 'Confirmar empréstimo' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
+    expect(mock.execute).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '5' } });
+    expect((screen.getByRole('button', { name: 'Confirmar empréstimo' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
+    await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('deposit', '5'));
+  });
   it('never executes a deposit merely by opening the review and passes exact user amount after confirmation', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));

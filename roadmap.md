@@ -1,11 +1,21 @@
 # Roadmap
 
+## Ajustes aprovados (22/11)
+- [x] P/L local da interface com custo interno registrado, referência explicitamente identificada do primeiro saldo observado e transferência de custo em swaps posteriores com assinatura verificada; não retrocalcular compras antigas pelo câmbio atual
+- [x] Logos circulares, AAVE oficial e remoção dos ícones Info solicitados
+- [x] Cache de sessão do chat por proprietário, sem reiniciar boas-vindas antes de carregar o histórico; confirmações e execução nunca restauradas pelo cache
+- [x] Atualização por gesto silenciosa, datas 90D distintas e fallback real de candles Jupiter com timeout
+- [x] Aviso de saldo insuficiente e bloqueio visual na confirmação de Emprestar, preservando contratos, callbacks e resgates de Kamino/Jupiter
+- [x] 99 testes em 15 arquivos aprovados; build OK; Home pública desktop/mobile sem erros ou overflow; AAVE e AAPLx circulares carregadas; cache de mensagens com datas preservado após navegação
+- [x] Corrigir falha anterior de exportação CommonJS de Buffer na prévia usando alias do polyfill existente, sem alterar SDKs ou operações
+- [ ] Validar P/L, chat e empréstimos com carteira real e Safari físico: autenticação externa não gerenciável neste ambiente e aparelho indisponível; referências novas são locais por conta/carteira, não uma reconstrução fiscal de compras anteriores
+
 ## Rolagem e preferências do chat (20/11)
 - [x] Remover alturas virtuais das mensagens e pausar animação dos olhos durante scroll/touchmove, retomando após 180ms sem eventos; histórico e operações preservados
 - [x] Fixar preferências ao lado do mascote nos dois cabeçalhos, com alvo 44px, controles de memória, radar e olhar; radar dentro do painel, fora da lista de mensagens
 - [x] Liberar quique nativo da Home preservando PullToRefresh e chat fixo
 - [x] 19 testes aprovados e build OK; controles reais isolados conferidos desktop/mobile, sem overflow ou erros
-- [ ] Conferir chat completo conectado e 60 FPS/quique no Safari físico: sessão externa não gerenciável, aparelho indisponível e prévia completa impedida por erro anterior de exportação de Buffer; inicialização não alterada por estar fora do escopo solicitado
+- [ ] Conferir chat completo conectado e 60 FPS/quique no Safari físico: sessão externa não gerenciável e aparelho indisponível; falha anterior de Buffer corrigida em 22/11
 
 ## Clareza, números, memória e radar (19/11)
 - [x] Linguagem simples e enquadramento neutro no prompt, sem alterar contratos de operação; alfred-chat publicado
@@ -42,7 +52,7 @@
 - [x] Limitar histórico inicial e páginas a 30 mensagens; manter contexto recente separado e carregar anteriores por cursor
 - [x] Revogar URLs TTS ao terminar/interromper/desmontar, abortar áudio pendente e desconectar nós/contextos; pausar mascote invisível e coalescer ponteiro por frame; memoizar mensagens
 - [x] Testes locais de P/L, áudio, histórico, digitação e respostas aprovados; tela pública sem erros
-- [ ] Apurar P/L total real: tokens on-chain não têm base de custo histórica em BRL nas estruturas atuais; dados desconhecidos aparecem indisponíveis, sem reconstruir ou alterar operações
+- [x] Exibir P/L de referência aprovado em 22/11, identificado como estimado desde o primeiro saldo observado; custo de aquisição externo anterior continua desconhecido, sem inventar apuração fiscal
 - [ ] Verificar conversa/carteira conectadas e reinício no iPhone físico: sessão externa não gerenciável neste ambiente e aparelho indisponível
 
 ## Ajustes visuais Home (18/11)

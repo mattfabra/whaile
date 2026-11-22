@@ -22,9 +22,9 @@ function toIsoDate(d: Date) {
   return d.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
 }
 
-function formatLabel(date: Date, period: PortfolioHistoryPeriod): string {
+export function formatPortfolioHistoryLabel(date: Date, period: PortfolioHistoryPeriod): string {
   if (period === 90) {
-    return date.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(".", "");
+    return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "2-digit", timeZone: "UTC" }).replace(".", "");
   }
   return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
@@ -148,7 +148,7 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
       d.setUTCDate(today.getUTCDate() - i);
       const key = toIsoDate(d);
       if (byDate.has(key)) {
-        lastValue = byDate.get(key)!;
+        lastValue = byDate.get(key) ?? null;
       }
       if (i === 0 && Number.isFinite(portfolioValue) && portfolioValue > 0) {
         // Always pin last point to live value
@@ -158,7 +158,7 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
         continue; // skip leading empty days until we have a value
       }
       points.push({
-        name: formatLabel(d, period),
+        name: formatPortfolioHistoryLabel(d, period),
         timestamp: d.getTime(),
         value: lastValue,
       });
@@ -168,7 +168,7 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
     if (points.length === 0 && Number.isFinite(portfolioValue) && portfolioValue > 0) {
       const d = new Date();
       points.push({
-        name: formatLabel(d, period),
+        name: formatPortfolioHistoryLabel(d, period),
         timestamp: d.getTime(),
         value: Number(portfolioValue.toFixed(2)),
       });

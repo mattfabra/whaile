@@ -10,6 +10,7 @@ import { emitOperationReceipt } from '@/utils/operationReceipt';
 import { usdcUnits, JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 import type { EarnAction } from '@/services/solana/jupiterEarn';
 import { Loader2, TrendingUp } from 'lucide-react';
+import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boolean }) {
@@ -24,6 +25,7 @@ export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boo
   const walletBalance = product.position ? Number(product.position.walletAssets) / 1e6 : null;
   const money = balance !== null && price && rate ? (balance * price * rate).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Indisponível';
   const amountNumber = Number(amount.replace(',', '.'));
+  const depositUi = lendingUiBalance(amountNumber, walletBalance, product.loading || product.stale);
   const annualRate = product.position?.annualRate;
   const estimatedYear = action === 'deposit' && amountNumber > 0 && price && rate && annualRate != null && Number.isFinite(annualRate)
     ? amountNumber * price * rate * annualRate / 100 : null;
@@ -74,7 +76,8 @@ export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boo
           <p className="text-xs text-muted-foreground">Mantenha 0,01 SOL para taxas de rede. A criação de contas pode exigir SOL adicional. Taxa Whaile: 5% sobre rendimento positivo confirmado, quando houver registro do investimento para calcular.</p>
           <p className="text-xs text-muted-foreground">Rendimento variável e não garantido. O resgate depende do saldo disponível e dos limites do Jupiter.</p>
           {(formError || product.error) && <p role="alert" className="text-sm text-destructive">{formError || product.error}</p>}
-          <Button className="w-full" disabled={unavailable || product.busy || Boolean(product.pending) || (action !== 'redeem' && !amount)} onClick={() => void confirm()}>{product.busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Aguardando confirmação</> : action === 'deposit' ? 'Confirmar empréstimo' : 'Confirmar resgate'}</Button>
+          {action === 'deposit' && depositUi.insufficient && <p role="alert" className="text-sm text-destructive">Saldo insuficiente de USDC para emprestar.</p>}
+          <Button className="w-full" disabled={unavailable || product.busy || Boolean(product.pending) || (action !== 'redeem' && !amount) || (action === 'deposit' && depositUi.disabled)} onClick={() => void confirm()}>{product.busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Aguardando confirmação</> : action === 'deposit' ? 'Confirmar empréstimo' : 'Confirmar resgate'}</Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -30,6 +30,7 @@ import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 import { WhaileLoading } from '@/components/whaile/WhaileLoading';
+import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -63,7 +64,7 @@ const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
 };
 
 export function KaminoLendingTab() {
-  const { address, isConnected } = useUnifiedWallet();
+  const { address, isConnected, solBalance, tokens, isLoadingBalance } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
 
@@ -79,6 +80,10 @@ export function KaminoLendingTab() {
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawIsAll, setWithdrawIsAll] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const depositBalance = depositModal === 'SOL' ? solBalance : depositModal
+    ? tokens.filter(t => t.mint === KAMINO_TOKENS[depositModal]?.mint).reduce((sum, t) => sum + t.amount, 0)
+    : null;
+  const depositUi = lendingUiBalance(Number(depositAmount), depositBalance, isLoadingBalance || !isConnected);
 
   useEffect(() => {
     const load = async () => {
@@ -494,7 +499,7 @@ export function KaminoLendingTab() {
               )}
               {depositAmount && parseFloat(depositAmount) > 0 && usdBrlRate && (
                 <p className="text-xs text-muted-foreground">
-                  ≈ {formatBrl(parseFloat(depositAmount) * (prices[depositModal!] || 1) * (usdBrlRate || 5.5))}
+                  ≈ {formatBrl(parseFloat(depositAmount) * (prices[depositModal || ''] || 1) * (usdBrlRate || 5.5))}
                 </p>
               )}
             </div>
@@ -525,7 +530,8 @@ export function KaminoLendingTab() {
               </div>
             )}
 
-            <Button className="w-full" onClick={handleDeposit} disabled={isDepositing || !depositAmount}>
+            {depositUi.insufficient && <p role="alert" className="text-sm text-destructive">Saldo insuficiente de {depositModal} para emprestar.</p>}
+            <Button className="w-full" onClick={handleDeposit} disabled={isDepositing || depositUi.disabled}>
               {isDepositing
                 ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</>
                 : 'Confirmar empréstimo'}

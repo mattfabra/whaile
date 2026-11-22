@@ -1,15 +1,16 @@
 import { getXStockBySymbol } from '@/config/xstocks';
+import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 
 import { CryptoPrice } from './types';
 
 const COINGECKO_API_URL = 'https://api.coingecko.com/api/v3';
 const PRICE_FETCH_TIMEOUT_MS = 6_000;
 
-const fetchWithTimeout = async (url: string): Promise<Response> => {
+const fetchWithTimeout = async (url: string, options?: RequestInit): Promise<Response> => {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), PRICE_FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { signal: controller.signal });
+    return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     window.clearTimeout(timer);
   }
@@ -174,7 +175,7 @@ export const fetchJupiterMintHistory = async (mint: string, days: number): Promi
   const d = Number.isFinite(days) && days > 0 ? days : 1;
   const [interval, candles] = d <= 1 ? ['15_MINUTE', 96] : d <= 7 ? ['1_HOUR', 168] : d <= 30 ? ['4_HOUR', 180] : ['1_DAY', Math.min(d, 365)];
   const url = `https://datapi.jup.ag/v2/charts/${encodeURIComponent(mint)}?interval=${interval}&to=${Date.now()}&candles=${candles}&type=price&quote=usd`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`Jupiter chart ${res.status}`);
   const data = await res.json();
   const list = Array.isArray(data?.candles) ? data.candles : [];
@@ -195,7 +196,7 @@ export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
     // Use Supabase Edge Function proxy to bypass CORS
     const proxyUrl = `https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/crypto-price-proxy?symbol=${encodeURIComponent(symbol)}&days=${days}${mintParam}`;
     
-    const response = await fetch(proxyUrl, {
+    const response = await fetchWithTimeout(proxyUrl, {
       headers: {
         'Content-Type': 'application/json'
       }
@@ -218,7 +219,19 @@ export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
 
     return data;
   } catch (error) {
-    console.error('Error fetching price history:', error);
+    // Read-only fallback for CoinGecko/proxy failures, including throttling.
+    // Resolve actual Solana identity, not a guessed provider symbol.
+    const upper = symbol.toUpperCase();
+    let mint = getXStockBySymbol(symbol)?.mint || SOLANA_KNOWN_TOKENS.find(t => t.symbol.toUpperCase() === upper)?.address;
+    if (!mint) {
+      const { jupiterService } = await import('@/services/solana/jupiterService');
+      mint = jupiterService.getTokenMint(symbol) ?? undefined;
+    }
+    if (mint) {
+      const prices = await fetchJupiterMintHistory(mint, days).catch(() => []);
+      if (prices.length > 0) return { prices, market_caps: [], total_volumes: [] };
+    }
+    console.warn('Histórico indisponível nas fontes reais:', error);
     throw error;
   }
 };

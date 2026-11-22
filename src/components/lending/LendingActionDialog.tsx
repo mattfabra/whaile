@@ -14,6 +14,7 @@ import { LiquidityInfo } from "./dialog/LiquidityInfo";
 import { LendingAmountInput } from "./dialog/LendingAmountInput";
 import { ProjectedEarnings } from "./dialog/ProjectedEarnings";
 import { useLendingDialog } from "./dialog/useLendingDialog";
+import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
 
 interface LendingActionDialogProps {
   token: string;
@@ -41,6 +42,7 @@ export function LendingActionDialog({
     handleMaxClick,
     handleConfirm
   } = useLendingDialog(token, onClose);
+  const depositUi = lendingUiBalance(Number(amount), maxAmount);
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -79,7 +81,7 @@ export function LendingActionDialog({
           </Button>
           <Button 
             onClick={handleConfirm} 
-            disabled={invalidAmount || amount === "" || loading}>
+            disabled={invalidAmount || depositUi.disabled || loading}>
             {loading && <Spinner className="mr-2 h-4 w-4" />}
             {loading ? "Processando..." : "Confirmar operação"}
           </Button>

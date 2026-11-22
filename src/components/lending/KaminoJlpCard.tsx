@@ -11,6 +11,7 @@ import { usdcUnits } from '@/services/solana/jupiterEarnRules';
 import type { JlpAction } from '@/services/solana/kaminoJlp';
 import { Loader2 } from 'lucide-react';
 import Decimal from 'decimal.js';
+import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 export function KaminoJlpCard({ request, onConfirmed, disabled = false }: { request?: { action: JlpAction; amount: string }; onConfirmed?: (signature: string) => Promise<void>; disabled?: boolean } = {}) {
@@ -23,6 +24,7 @@ export function KaminoJlpCard({ request, onConfirmed, disabled = false }: { requ
   const [acknowledged, setAcknowledged] = useState(false);
   const [review, setReview] = useState<{ wallet: string | null | undefined; obligation: string | undefined } | null>(null);
   const balance = product.position ? Number(product.position.assets) / 1e6 : null;
+  const depositUi = lendingUiBalance(Number(amount.replace(',', '.')), product.position ? Number(product.position.walletAssets) / 1e6 : null, product.loading || product.stale);
   const price = getPriceBySymbol('USDC')?.price;
   const money = balance !== null && price && rate ? (balance * price * rate).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Indisponível';
   const open = (next: JlpAction, value = '') => { setAction(next); setAmount(value); setAcknowledged(false); setFormError(null); setReview({ wallet: product.address, obligation: product.position?.obligation }); };
@@ -64,7 +66,8 @@ export function KaminoJlpCard({ request, onConfirmed, disabled = false }: { requ
       <p className="text-xs text-muted-foreground">Mantenha 0,01 SOL além das taxas e da criação da posição. Taxa Whaile: 5% sobre rendimento positivo verificável; indisponível sem base confirmada.</p>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={acknowledged} onChange={e => { setAcknowledged(e.target.checked); setReview({ wallet: product.address, obligation: product.position?.obligation }); }} disabled={product.busy || unavailable} className="mt-1 accent-primary" />Revisei o mercado JLP, a quantia e os riscos.</label>
       {(formError || product.error) && <p role="alert" className="text-sm text-destructive">{formError || product.error}</p>}
-      <Button className="w-full" disabled={unavailable || product.busy || Boolean(product.pending) || !acknowledged || (action === 'deposit' && !product.position?.depositEnabled) || (action !== 'redeem' && !amount)} onClick={() => void confirm()}>{product.busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Aguardando confirmação</> : 'Confirmar e assinar'}</Button>
+      {action === 'deposit' && depositUi.insufficient && <p role="alert" className="text-sm text-destructive">Saldo insuficiente de USDC para emprestar.</p>}
+      <Button className="w-full" disabled={unavailable || product.busy || Boolean(product.pending) || !acknowledged || (action === 'deposit' && (!product.position?.depositEnabled || depositUi.disabled)) || (action !== 'redeem' && !amount)} onClick={() => void confirm()}>{product.busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Aguardando confirmação</> : 'Confirmar e assinar'}</Button>
     </div></DialogContent></Dialog>
   </>;
 }

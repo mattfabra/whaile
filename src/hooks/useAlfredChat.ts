@@ -19,7 +19,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { generateAlfredOperationReceipt } from "@/utils/alfredOperationReceipt";
 import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
-import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory } from '@/services/alfred/chatHistory';
+import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession, writeChatSession, mergeChatHistory } from '@/services/alfred/chatHistory';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -309,7 +309,14 @@ export interface AlfredExecutionResult {
 }
 
 export function useAlfredChat() {
-  const [messages, setMessageState] = useState<AlfredMessage[]>([]);
+  const { user, profile } = useAuth();
+  const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
+  const cacheOwner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
+  const activeCacheOwner = useRef(cacheOwner);
+  const cacheHydrating = useRef(true);
+  const cacheSavedTurn = useRef('');
+  const [messages, setMessageState] = useState<AlfredMessage[]>(() => readChatSession(cacheOwner));
+  const [historyReady, setHistoryReady] = useState(() => !user?.id || readChatSession(cacheOwner).length > 0);
   const historyWindowShifted = useRef(false);
   const setMessages = useCallback((update: React.SetStateAction<AlfredMessage[]>) => {
     setMessageState(previous => {
@@ -333,14 +340,12 @@ export function useAlfredChat() {
   const pendingConfirmationRef = useRef<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
 
-  const { user, profile } = useAuth();
   // Página atual — o Whaile usa isso para responder com consciência de contexto
   const location = useLocation();
   const pageContextRef = useRef(getAlfredPageContext(location.pathname));
   useEffect(() => {
     pageContextRef.current = getAlfredPageContext(location.pathname);
   }, [location.pathname]);
-  const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
   const { prices: cryptoPrices } = useCryptoPrices();
   const earn = usePositionsSnapshot();
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
@@ -416,13 +421,18 @@ export function useAlfredChat() {
     const generation = ++historyGeneration.current;
     sessionIdRef.current = null;
     historyWindowShifted.current = false;
-    setMessages([]);
+    activeCacheOwner.current = cacheOwner;
+    cacheHydrating.current = true;
+    cacheSavedTurn.current = '';
+    const cached = readChatSession(cacheOwner);
+    setMessages(cached);
+    setHistoryReady(!userId || cached.length > 0);
     setOlderMessages(null);
     setHasOlderMessages(false);
     historyCursor.current = null;
     historyBusy.current = false;
     setLoadingOlderMessages(false);
-    if (!userId) { sessionIdRef.current = null; historyLoadedRef.current = null; setMessages([]); return; }
+    if (!userId) { sessionIdRef.current = null; historyLoadedRef.current = null; return; }
     historyLoadedRef.current = userId;
 
     (async () => {
@@ -493,16 +503,29 @@ export function useAlfredChat() {
               return !(prev && prev.role === m.role && prev.content === m.content);
             });
 
-          // Full replacement — never concatenate history onto local state.
-          setMessages(cleaned);
+          // Preserve recently sent local messages while the remote write catches up.
+          setMessages(local => mergeChatHistory(cleaned, local));
         }
 
       } catch (e) {
         console.error('[Whaile] Failed to load conversation history:', e);
+      } finally {
+        if (generation === historyGeneration.current) setHistoryReady(true);
       }
     })();
     return () => { historyGeneration.current++; };
-  }, [user?.id]);
+  }, [user?.id, cacheOwner]);
+
+  useEffect(() => {
+    if (activeCacheOwner.current !== cacheOwner) return;
+    if (cacheHydrating.current) { cacheHydrating.current = false; return; }
+    // Save the user message immediately, but never serialize each streamed token.
+    const lastComplete = [...messages].reverse().find(m => !m.isStreaming);
+    const turn = lastComplete ? `${lastComplete.id}:${lastComplete.content}` : '';
+    if (messages.some(m => m.isStreaming) && cacheSavedTurn.current === turn) return;
+    cacheSavedTurn.current = turn;
+    writeChatSession(cacheOwner, messages);
+  }, [cacheOwner, messages]);
 
   const loadOlderMessages = useCallback(async () => {
     const sid = sessionIdRef.current;
@@ -583,7 +606,7 @@ export function useAlfredChat() {
 
   // Welcome message on first open (only when no history exists)
   const initializeWelcome = useCallback(() => {
-    if (messages.length > 0) return;
+    if (!historyReady || messages.length > 0) return;
 
     const welcomeMsg = `Olá ${profileDisplayName}! Sou o Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?`;
 
@@ -595,7 +618,7 @@ export function useAlfredChat() {
         timestamp: new Date(),
       },
     ]);
-  }, [messages.length, profileDisplayName]);
+  }, [historyReady, messages.length, profileDisplayName]);
 
   useEffect(() => {
     setMessages((prev) => {

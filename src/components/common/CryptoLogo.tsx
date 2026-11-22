@@ -84,7 +84,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   const sizeClasses = getSize();
 
   return (
-    <div className={`relative aspect-square shrink-0 ${sizeClasses} ${className}`}>
+    <div className={`relative aspect-square shrink-0 ${sizeClasses} ${className} !rounded-full overflow-hidden`}>
       {loading && !error && (
         <div className="absolute inset-0">
           <Skeleton className={`${sizeClasses} rounded-full`} />
@@ -104,7 +104,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
           key={image}
           src={image}
           alt={symbol}
-          className={`${sizeClasses} aspect-square shrink-0 object-contain`}
+          className={`${sizeClasses} aspect-square shrink-0 rounded-full overflow-hidden object-contain`}
           style={{ opacity: loading ? 0 : 1 }}
           onLoad={handleLoad}
           onError={handleError}

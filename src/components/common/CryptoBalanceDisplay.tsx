@@ -2,7 +2,6 @@
 import React from "react";
 import { formatCryptoBalance } from "@/utils/cryptoFormatters";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Info } from "lucide-react";
 
 interface CryptoBalanceDisplayProps {
   value: number;
@@ -32,9 +31,6 @@ export const CryptoBalanceDisplay: React.FC<CryptoBalanceDisplayProps> = ({
       {beforeSymbol}
       {displayValue}
       {afterSymbol}
-      {needsTooltip && (
-        <Info className="inline h-3 w-3 ml-1 text-muted-foreground" />
-      )}
     </span>
   );
 

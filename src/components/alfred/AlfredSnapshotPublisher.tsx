@@ -16,6 +16,9 @@ import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { subscribeToPortfolioUpdate } from "@/utils/portfolioEvents";
 import { publishPortfolioPnl } from '@/services/alfred/portfolioPnl';
 import { publishPortfolioAnalytics } from '@/services/alfred/portfolioAnalytics';
+import { readReferenceLedger, writeReferenceLedger, reconcileReferencePnl, applyReferenceSwaps, type ReferenceHolding } from '@/services/alfred/portfolioReference';
+import { readInternalSwaps } from '@/services/alfred/portfolioInternalSwaps';
+import { analyticsHoldings } from '@/services/alfred/analyticsHoldings';
 
 export const AlfredSnapshotPublisher = () => {
   const { user } = useAuth();
@@ -46,11 +49,62 @@ export const AlfredSnapshotPublisher = () => {
     });
 
     const force = publishedTick.current !== opTick;
-    if (snapshot.portfolioPnl) publishPortfolioPnl(address, snapshot.portfolioPnl);
+    let cancelled = false;
+    if (snapshot.portfolioPnl) {
+      const owner = `${user.id}:${address}`;
+      const canonicalIds = new Set(analyticsHoldings(snapshot, symbol => symbol === 'SOL' ? earn.solPrice :
+        ['USDC', 'USDT'].includes(symbol) ? 1 : cryptoPrices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price ?? 0).map(h => h.id));
+      const holdings: ReferenceHolding[] = snapshot.portfolioPnl.assets.filter(asset =>
+        asset.id.includes(':') || canonicalIds.has(asset.id)).map(asset => {
+        let amount = asset.id === 'native:SOL' ? solBalance : tokens.find(t => t.mint === asset.id)?.amount;
+        let id = asset.id;
+        let costBrl = asset.costBrl;
+        const [kind, index] = asset.id.split(':');
+        if (kind === 'staking') {
+          const p = earn.stakingPositions[Number(index)];
+          id = `staking:${p?.type ?? index}`;
+          amount = p?.tokenBalance;
+        } else if (kind === 'rwa') {
+          const p = earn.rwaPositions[Number(index)];
+          id = `rwa:${p?.productKey ?? index}`;
+          amount = p?.balance;
+          // Reuse existing frozen BRL records. No extra position readers or FX conversion.
+          try {
+            const records = JSON.parse(localStorage.getItem('whaile:invested-basis') || '{}');
+            const recorded = records[`${address.toLowerCase()}::${id}`];
+            if (typeof recorded === 'number' && Number.isFinite(recorded) && recorded > 0) costBrl = recorded;
+            const assetKey = ({ 'ondo-dr': 'ONDO-USDY-DR', maple: 'MAPLE-SYRUPUSDC', gold: 'PAXOS-PAXG-GOLD' } as Record<string, string>)[p?.productKey ?? ''];
+            if (assetKey) {
+              const deposits = JSON.parse(localStorage.getItem('whaile:rwa-cost-basis:v1') || '{}')[`${address.toLowerCase()}::${assetKey}`];
+              if (Array.isArray(deposits) && deposits.length > 0 && deposits.every(d => typeof d.brl === 'number' && Number.isFinite(d.brl) && d.brl > 0 && typeof d.tx === 'string' && d.tx.length > 0)) {
+                costBrl = deposits.reduce((sum, d) => sum + d.brl, 0);
+              }
+            }
+          } catch { /* Unknown cost gets an explicitly labelled observation reference. */ }
+        } else if (kind === 'lending') {
+          const p = snapshot.positions?.lending?.[Number(index)];
+          id = `lending:${p?.productKey ?? p?.token ?? index}:${p?.obligation ?? ''}`;
+          amount = p?.amount;
+        } else if (kind === 'liquidity' || kind === 'farming') {
+          // Existing frozen position cost takes priority; no unit-price inference for pairs.
+          amount = 1;
+        }
+        return { id, symbol: asset.symbol, amount: amount ?? 1, currentBrl: asset.currentBrl, costBrl };
+      });
+      void (async () => {
+        const previous = readReferenceLedger(owner);
+        const swaps = previous ? await readInternalSwaps(user.id, address, previous, opTick).catch(() => []) : [];
+        if (cancelled) return;
+        const result = reconcileReferencePnl(holdings, previous ? applyReferenceSwaps(previous, swaps) : null, new Date().toISOString());
+        writeReferenceLedger(owner, result.ledger);
+        publishPortfolioPnl(address, { ...result.pnl, usesReference: result.usesReference, referenceAt: result.ledger.startedAt });
+      })();
+    }
     if (snapshot.portfolioAnalytics) publishPortfolioAnalytics(address, snapshot.portfolioAnalytics);
     publishedTick.current = opTick;
 
     void publishAlfredSnapshot({ userId: user.id, walletAddress: address, snapshot, force });
+    return () => { cancelled = true; };
   }, [
     user?.id,
     address,

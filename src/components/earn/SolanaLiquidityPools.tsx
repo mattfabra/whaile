@@ -3,9 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info, AlertTriangle } from 'lucide-react';
+import { Wallet, RefreshCw, Droplets, ArrowDownUp, AlertTriangle } from 'lucide-react';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { LiquidityPoolInfo, LiquidityPoolKey, LIQUIDITY_SOL_BUFFER } from '@/services/solana/meteoraLiquidity';
 import { LiquidityZapInDialog } from './LiquidityZapInDialog';
@@ -134,19 +133,6 @@ export const SolanaLiquidityPools = () => {
                       ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
                       : 'Rendimento variável'}
                   </Badge>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-[240px] text-xs">
-                        {pool.apyLow && pool.apyHigh && pool.apyHigh > pool.apyLow
-                          ? `Nos últimos dias variou entre ${pool.apyLow.toFixed(1)}% e ${pool.apyHigh.toFixed(1)}% ao ano. `
-                          : ''}
-                        O rendimento vem das taxas das trocas feitas neste par e muda todo dia. Rendimento passado não garante rendimento futuro.
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
                 </div>
 
               </div>
