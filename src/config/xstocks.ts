@@ -6,6 +6,9 @@
  * Decimais: 8 (padrão xStocks). Fracionamento é permitido.
  */
 
+import micronLogo from '@/assets/micron-xstock.png.asset.json';
+import sandiskLogo from '@/assets/sandisk-xstock.png.asset.json';
+
 export interface XStock {
   symbol: string;        // Símbolo do token (ex: "AAPLx")
   ticker: string;        // Ticker da ação real (ex: "AAPL")
@@ -19,6 +22,16 @@ export interface XStock {
 // Se algum mint estiver incorreto/indisponível, findTokenBySymbol via Jupiter
 // enrichment resolve automaticamente pelo símbolo.
 export const XSTOCKS: XStock[] = [
+  {
+    symbol: 'MUx', ticker: 'MU', name: 'Micron Technology',
+    mint: 'XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav', decimals: 8,
+    logoURI: micronLogo.url,
+  },
+  {
+    symbol: 'SNDKx', ticker: 'SNDK', name: 'SanDisk',
+    mint: 'Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj', decimals: 8,
+    logoURI: sandiskLogo.url,
+  },
   {
     symbol: 'TTWOx',
     ticker: 'TTWO',

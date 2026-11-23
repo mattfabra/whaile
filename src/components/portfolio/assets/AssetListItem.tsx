@@ -6,6 +6,8 @@ import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
 import { MoneyDisplay } from "@/components/common/MoneyDisplay";
 import { Lock } from "lucide-react";
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { portfolioMarketChange, previousMarketValue } from '@/utils/portfolioMarketChange';
 
 interface AssetListItemProps {
   asset: Asset;
@@ -25,6 +27,10 @@ export const AssetListItem = ({
   lockedAmount
 }: AssetListItemProps) => {
   const { prices } = useCryptoPrices();
+  const { rate } = useUsdBrlRate();
+  const previous = previousMarketValue(currentValue, change);
+  const movement = rate && previous !== null
+    ? portfolioMarketChange(currentValue, previous, rate) : null;
 
   const cryptoInfo = prices.find(p => p.symbol === asset.symbol);
   
@@ -58,9 +64,9 @@ export const AssetListItem = ({
       <div className="min-w-0 shrink-0 text-right tabular-nums">
         <MoneyDisplay value={currentValue} symbol={asset.symbol} size="md" hideSecondary primaryClassName="font-semibold" />
         <div className="mt-0.5 flex items-center justify-end gap-1 text-sm">
-          {change !== undefined && Number.isFinite(change) && (
-            <span className={change >= 0 ? "text-success" : "text-destructive"}>
-              {change > 0 ? "+" : ""}{change.toFixed(2)}%
+          {movement && (
+            <span className={movement.amountBrl >= 0 ? "text-success" : "text-destructive"} title="Variação estimada de mercado em 24h">
+              {movement.amountBrl < 0 ? '-' : '+'}{Math.abs(movement.amountBrl).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </span>
           )}
         </div>

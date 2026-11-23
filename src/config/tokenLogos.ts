@@ -4,6 +4,8 @@ import moneroAsset from '@/assets/monero-official.png.asset.json';
 import aaveAsset from '@/assets/aave-token-round.png.asset.json';
 import nearAsset from '@/assets/near-official.asset.json';
 import zcashAsset from '@/assets/zcash-official.asset.json';
+import micronAsset from '@/assets/micron-xstock.png.asset.json';
+import sandiskAsset from '@/assets/sandisk-xstock.png.asset.json';
 
 /**
  * Fallback logos e cores de marca para tokens (cripto + ações tokenizadas).
@@ -53,6 +55,8 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   SYRUPUSDC: "https://assets.coingecko.com/coins/images/39325/small/syrup.png",
 
   // === Ações tokenizadas (xStocks) — imagens oficiais da Backed ===
+  MUX: micronAsset.url,
+  SNDKX: sandiskAsset.url,
   AAPLX: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png",
   TSLAX: "https://xstocks-metadata.backed.fi/logos/tokens/TSLAx.png",
   NVDAX: "https://xstocks-metadata.backed.fi/logos/tokens/NVDAx.png",

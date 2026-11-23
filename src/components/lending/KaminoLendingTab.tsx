@@ -31,6 +31,7 @@ import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 import { WhaileLoading } from '@/components/whaile/WhaileLoading';
 import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
+import { fetchLendingDisplayPrices } from '@/services/crypto/lendingDisplayPrices';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -90,7 +91,7 @@ export function KaminoLendingTab() {
       setLoading(true);
       const [reservesData, pricesData] = await Promise.all([
         fetchKaminoReserves(),
-        fetchTokenPrices(),
+        fetchLendingDisplayPrices(fetchTokenPrices),
       ]);
       setReserves(reservesData);
       setPrices(pricesData);
@@ -98,6 +99,15 @@ export function KaminoLendingTab() {
     };
     load();
   }, []);
+
+  useEffect(() => {
+    if (!depositModal) return;
+    let active = true;
+    void fetchLendingDisplayPrices(fetchTokenPrices).then(next => {
+      if (active) setPrices(next);
+    });
+    return () => { active = false; };
+  }, [depositModal]);
 
   // New USDC product cannot use the legacy mint-aggregated KTX builder.
   const LENDING_TOKENS_FILTERED = LENDING_TOKENS.filter((t) => t !== 'USDC');
@@ -121,9 +131,10 @@ export function KaminoLendingTab() {
     const reserve = reserves.find(r => r.token === depositModal);
     const apy = reserve?.supplyApy || 0;
     const effectiveApy = apy > 0 ? apy / 100 : 0.05;
-    const priceUsd = prices[depositModal] || 1;
+    const priceUsd = prices[depositModal];
+    if (!Number.isFinite(priceUsd) || !(priceUsd > 0) || !usdBrlRate) return null;
     const valueUsd = amount * priceUsd;
-    const brl = usdBrlRate || 5.5;
+    const brl = usdBrlRate;
 
     return {
       month1: valueUsd * (effectiveApy / 12) * brl,
@@ -371,8 +382,8 @@ export function KaminoLendingTab() {
         const copy = TOKEN_COPY[token];
         const apy = reserve?.supplyApy || 0;
         const position = positions.find(p => p.token === token);
-        const priceUsd = prices[token] || 1;
-        const brl = usdBrlRate || 5.5;
+        const priceUsd = prices[token];
+        const brl = usdBrlRate;
         const isActive = !!position && position.totalDeposited > 0;
 
         return (
@@ -412,7 +423,7 @@ export function KaminoLendingTab() {
                     <dt className="text-muted-foreground">Seu depósito</dt>
                     <dd className="font-semibold">
                       {position.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
-                      {usdBrlRate && (
+                      {brl && priceUsd > 0 && Number.isFinite(priceUsd) && (
                         <span className="text-muted-foreground font-normal">
                           {' '}(≈ {formatBrl(position.totalDeposited * priceUsd * brl)})
                         </span>
@@ -427,7 +438,7 @@ export function KaminoLendingTab() {
                       {position.principalKnown ? (
                         <>
                           +{position.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
-                          {usdBrlRate && (
+                          {brl && priceUsd > 0 && Number.isFinite(priceUsd) && (
                             <span className="text-muted-foreground font-normal">
                               {' '}(≈ {formatBrl(position.earningsAmount * priceUsd * brl)})
                             </span>
@@ -497,9 +508,11 @@ export function KaminoLendingTab() {
                   }
                 />
               )}
-              {depositAmount && parseFloat(depositAmount) > 0 && usdBrlRate && (
+              {depositAmount && parseFloat(depositAmount) > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  ≈ {formatBrl(parseFloat(depositAmount) * (prices[depositModal || ''] || 1) * (usdBrlRate || 5.5))}
+                  {usdBrlRate && Number.isFinite(prices[depositModal || '']) && prices[depositModal || ''] > 0
+                    ? `≈ ${formatBrl(parseFloat(depositAmount) * prices[depositModal || ''] * usdBrlRate)}`
+                    : 'Cotação em reais indisponível no momento.'}
                 </p>
               )}
             </div>

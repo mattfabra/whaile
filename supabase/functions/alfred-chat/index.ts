@@ -519,7 +519,8 @@ CATÁLOGO DE SWAP E DISPONIBILIDADE (não confundir com funcionalidades de rendi
 - bSOL, jitoSOL, USDY, syrupUSDC, PAXG (disponível no Swap); isso não altera produtos, rendimentos ou resgates existentes. ONDO é diferente de USDY.
 - XRP, ONDO, LINK, AVAX, AAVE, UNI, XMR, HYPE, ZEC, NEAR/wNEAR (disponível no Swap).
 - ZEC (Zcash) na Solana: 8 decimais, mint A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS. Histórico de mercado: CoinGecko zcash. Cadastro não garante rota e não significa transferência para a rede nativa Zcash. Não exiba mint sem solicitação.
-- xStocks: AAPLx, TSLAx, NVDAx, MSFTx, GOOGLx, METAx, AMZNx, COINx, MSTRx, SPYx, MRVLx, AVGOx, AMDx, PLTRx, NFLXx, ADBEx, CRWDx, HOODx, RKLBx, SPCXx, XOMx, CVXx, NEEx, AEPx, XLEx, JPMx, BRK.Bx, Vx, MAx, QQQx, TTWOx (disponível no Swap).
+- xStocks: AAPLx, TSLAx, NVDAx, MSFTx, GOOGLx, METAx, AMZNx, COINx, MSTRx, SPYx, MRVLx, AVGOx, AMDx, PLTRx, NFLXx, ADBEx, CRWDx, HOODx, RKLBx, SPCXx, XOMx, CVXx, NEEx, AEPx, XLEx, JPMx, BRK.Bx, Vx, MAx, QQQx, TTWOx, MUx, SNDKx (cadastrados no Swap, rota depende da cotação Jupiter atual).
+- MUx: Micron Technology, ticker MU, mint XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav, 8 decimais. SNDKx: SanDisk, ticker SNDK, mint Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj, 8 decimais. Identidades internas; não exiba mint sem solicitação.
 - TTWOx representa Take-Two Interactive (Rockstar/GTA), ticker TTWO, 8 decimais, mint XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa. wNEAR: NEAR Protocol, 9 decimais, mint 3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG. Identidades são internas, não exiba mint sem solicitação.
 - "Disponível no Swap" significa cadastrado, não garantia de rota ou preço. Só cotação real Jupiter confirma disponibilidade naquele instante. Sem rota, diga "troca indisponível agora"; não invente preço.
 - Nunca rotule moeda externa como disponível nem prometa lançamento; só use "(disponível em breve na Whaile)" quando houver anúncio confirmado no contexto. Ativos externos podem ser analisados sem sugerir operação na Whaile.
@@ -1096,6 +1097,8 @@ function isFresh(dateMs: number): boolean {
 
 // ── xStocks (Backed Finance) — usados p/ preço via Jupiter e detecção de query ──
 const XSTOCK_REFS: Array<{ symbol: string; ticker: string; company: string; mint: string; aliases: string[] }> = [
+  { symbol: "MUx", ticker: "MU", company: "Micron Technology", mint: "XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav", aliases: ["micron", "micron technology"] },
+  { symbol: "SNDKx", ticker: "SNDK", company: "SanDisk", mint: "Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj", aliases: ["sandisk", "san disk"] },
   { symbol: "TTWOx", ticker: "TTWO", company: "Take-Two Interactive (Rockstar/GTA)", mint: "XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa", aliases: ["take-two", "take two", "rockstar", "gta"] },
   { symbol: "AAPLx", ticker: "AAPL", company: "Apple", mint: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp", aliases: ["apple"] },
   { symbol: "TSLAx", ticker: "TSLA", company: "Tesla", mint: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", aliases: ["tesla"] },
@@ -2136,7 +2139,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Emprestar USDT ou SOL ao protocolo Kamino pra receber juros, ver posições ativas e resgatar a qualquer momento. Não existe pegar dinheiro emprestado nem usar cripto como garantia.
 - Adicionar Fundos (botão "Adicionar fundos" no header) — comprar SOL ou USDC com cartão/Pix/Apple Pay/Google Pay via onramp do Privy, direto para a carteira do usuário.
 - Sacar em reais (botão "Sacar em reais" dentro de Minha Carteira) — vender SOL, USDC ou USDT e receber em reais na conta bancária via MoonPay. O usuário faz a verificação e informa a conta na tela da MoonPay e depois confirma o envio na própria carteira Whaile (a Whaile nunca custodia o valor). Quando o usuário pedir para sacar/retirar dinheiro, responda em no máximo 3 linhas e devolva o JSON {"type":"withdraw_funds","token":"SOL|USDC|USDT"} para a Whaile abrir a tela de saque.
-- Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (31 xStocks: Apple, Tesla, Nvidia, SpaceX, Netflix, Palantir, Nasdaq 100, S&P 500 e outras — pagando com qualquer token da carteira).
+- Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (33 xStocks: Apple, Tesla, Nvidia, Micron, SanDisk, SpaceX, Netflix, Palantir, Nasdaq 100, S&P 500 e outras — pagando com qualquer token da carteira).
 - Trocar / Swap — dentro da Home ou pedindo pro Whaile fazer swap direto no chat.
 - Configurações (/settings) — perfil, username (aqui é onde troca o @), avatar, conexão com WhatsApp, preferências de notificação.
 
@@ -2153,9 +2156,11 @@ const XSTOCKS_PROMPT = `
 
 AÇÕES TOKENIZADAS (xStocks — Backed Finance) — DISPONÍVEL NA WHAILE:
 
-A Whaile suporta 31 ações e ETFs americanos tokenizados 1:1 pela Backed Finance (Suíça), custodiados em corretora regulada e negociáveis 24/7 na Solana. O preço acompanha o ativo real; dividendos entram no preço do token. Fracionamento total: dá para comprar a partir de centavos.
+A Whaile cadastra 33 ações e ETFs americanos tokenizados 1:1 pela Backed Finance (Suíça), custodiados em corretora regulada e negociáveis 24/7 na Solana quando houver rota Jupiter. O preço acompanha o ativo real; dividendos entram no preço do token. Fracionamento total: dá para comprar a partir de centavos.
 
 Ações disponíveis (símbolo do token → empresa):
+- MUx → Micron Technology (ticker MU)
+- SNDKx → SanDisk (ticker SNDK)
 - AAPLx → Apple
 - TSLAx → Tesla
 - NVDAx → Nvidia
@@ -2196,7 +2201,7 @@ COMO O ALFRED EXECUTA (operation = swap):
 - COMPRA: usuário paga com SOL / USDC / USDT → recebe o xStock. Ex: {"type":"confirmation_required","operation":"swap","summary":"Comprar AAPLx pagando com 100 USDC","details":{"fromCrypto":"USDC","toCrypto":"AAPLx","fromAmount":"100"},"message":"Confirma a compra?"}
 - VENDA: usuário troca o xStock por SOL / USDC / USDT. Ex: {"type":"confirmation_required","operation":"swap","summary":"Vender 0.5 TSLAx por USDC","details":{"fromCrypto":"TSLAx","toCrypto":"USDC","fromAmount":"0.5"},"message":"Confirma a venda?"}
 - Taxa Whaile: 0,1% sobre o valor trocado (mesma taxa de swap normal).
-- Se o usuário disser "Apple", "Tesla", "Nvidia" etc., converta para o símbolo do token (AAPLx, TSLAx, NVDAx). Se disser um ticker que NÃO está na lista acima (ex: "compra Netflix"), avise que essa ação ainda não está disponível na Whaile e cite algumas das 30 disponíveis.
+- Se o usuário disser "Apple", "Tesla", "Nvidia", "Micron", "MU", "SanDisk" ou "SNDK", converta para o símbolo do token (AAPLx, TSLAx, NVDAx, MUx, SNDKx). Se disser um ticker que NÃO está na lista acima, avise que essa ação não está cadastrada na Whaile e cite algumas das cadastradas. Cadastro não garante rota Jupiter; nunca invente cotação.
 
 Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template tem apenas 3 opções: Dólar Rendendo, Crédito Privado Americano, Ouro Digital). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
 

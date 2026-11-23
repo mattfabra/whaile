@@ -1,5 +1,12 @@
 # Roadmap
 
+## Cotação, xStocks e portfólio (23/11)
+- [x] Cotação visual de SOL usa preço observado da fonte principal, cache interno recente ou Jupiter; sem preço, mostra indisponibilidade em vez de US$ 1. Simulação e posições não exibem conversões inventadas; handlers, builders, assinatura e limites inalterados
+- [x] MUx e SNDKx com mints e 8 decimais aprovados no catálogo compartilhado e logos oficiais circulares; conhecimento alfred-chat publicado sem mudar contratos operacionais
+- [x] Resumo P/L removido somente do Portfólio Pessoal; ativos mostram movimento estimado de mercado em 24h em BRL, ganhos verdes/perdas vermelhas, sem fabricar baseline; Home 24h BRL e % mantida
+- [x] 68 testes aprovados em 7 arquivos; build OK; seletores reais isolados selecionaram MUx/SNDKx e carregaram logos circulares, celular sem overflow, ativos exibiram +R$ 59,50/-R$ 59,50 com dados controlados; prévia pública sem erros
+- [ ] Conferir empréstimo e portfólio com carteira real e Safari físico: autenticação externa não gerenciável e aparelho indisponível neste ambiente; nenhuma transação executada
+
 ## Erro temporário 429 na prévia (22/11)
 - [x] Leituras de APY tratam erros temporários sem lançar exceção, preservam a última leitura e compartilham pausa de 60s antes de tentar novamente; taxas e operações inalteradas
 - [x] 10 testes específicos aprovados; build OK; navegador com respostas 429 não registrou exceção nem tela vazia, mostrou o acesso normal de usuário desconectado em desktop/mobile

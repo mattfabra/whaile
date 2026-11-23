@@ -16,7 +16,6 @@ import { RealYieldBlock } from "./RealYieldBlock";
 import { MyLoansBlock } from "./MyLoansBlock";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
-import { PortfolioPnlSummary } from './PortfolioPnlSummary';
 
 // Show ANY non-zero on-chain balance. Local-mode dust cleanup uses LOCAL_DUST.
 const DUST_THRESHOLD = 0;
@@ -222,7 +221,6 @@ export const PersonalPortfolio: React.FC = () => {
   return (
     <div className="space-y-4">
       <section className="min-w-0">
-        <PortfolioPnlSummary />
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
           <h2 className="text-xl font-bold text-foreground">Portfólio Pessoal</h2>
           <div className="flex items-center gap-2 min-w-0">

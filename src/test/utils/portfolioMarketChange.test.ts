@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { portfolioMarketChange, previousMarketValue } from "@/utils/portfolioMarketChange";
 
 describe("portfolio market change", () => {
+  it("converts each asset's 24h gain to reais using current-minus-previous, not current times percent", () => {
+    const previous = previousMarketValue(110, 10);
+    expect(portfolioMarketChange(110, previous ?? 0, 5.95)?.amountBrl).toBeCloseTo(59.5);
+  });
+  it("converts each asset's 24h loss to a negative BRL amount", () => {
+    const previous = previousMarketValue(90, -10);
+    expect(portfolioMarketChange(90, previous ?? 0, 5.95)?.amountBrl).toBeCloseTo(-59.5);
+  });
+  it("does not invent a BRL gain when exchange rate is unavailable", () => {
+    expect(portfolioMarketChange(110, 100, 0)).toBeNull();
+  });
   it("shows R$10, not R$11, when R$100 becomes R$110", () => {
     expect(portfolioMarketChange(22, 20, 5)).toEqual({ amountBrl: 10, percent: 10 });
   });
