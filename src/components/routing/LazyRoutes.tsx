@@ -33,6 +33,7 @@ const SettingsPage = lazy(() => import('../../pages/Settings'));
 // Lazy load - Legal pages
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
+const RiskNotice = lazy(() => import('../../pages/RiskNotice'));
 const About = lazy(() => import('../../pages/About'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
 const Diagnostico = lazy(() => import('../../pages/Diagnostico'));
@@ -117,6 +118,7 @@ export const LazyRoutes = () => {
         {/* Legal pages */}
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/riscos" element={<RiskNotice />} />
         <Route path="/about" element={<About />} />
         <Route path="/sobre" element={<Navigate to="/about" replace />} />
         

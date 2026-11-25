@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ExportPrivyKeyButton } from "@/components/legal/ExportPrivyKeyButton";
 import { ExternalWalletLogo, getExternalWalletLabel } from "@/components/wallet/ExternalWalletLogo";
+import { LegalFooter } from "@/components/legal/LegalFooter";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
@@ -414,14 +415,14 @@ const Settings: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Sobre & Legal</CardTitle>
-            <CardDescription>Conheça a Whaile e nossas políticas</CardDescription>
+            <CardDescription>Conheça a whaile e nossas políticas</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             <button
               onClick={() => navigate('/about')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Sobre a Whaile
+              Sobre a whaile
             </button>
             <button
               onClick={() => navigate('/terms')}
@@ -435,9 +436,13 @@ const Settings: React.FC = () => {
             >
               Política de Privacidade
             </button>
-            <p className="text-xs text-muted-foreground text-center pt-2">
-              Whaile · Solana Mainnet · whailecripto@gmail.com
-            </p>
+            <button
+              onClick={() => navigate('/riscos')}
+              className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
+            >
+              Aviso de Riscos
+            </button>
+            <LegalFooter />
           </CardContent>
         </Card>
       </div>

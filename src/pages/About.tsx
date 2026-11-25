@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Wallet, TrendingUp, Coins, Landmark, Sparkles, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { LegalEmails } from '@/components/legal/LegalEmails';
-import { LEGAL_LAST_UPDATED, GENERAL_DISCLAIMER, RAMP_PARTNER_NOTICE } from '@/config/legal';
+import { LegalFooter } from '@/components/legal/LegalFooter';
 
 const Feature: React.FC<{ icon: React.ReactNode; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
   <div className="flex gap-3 p-4 rounded-lg border border-border bg-muted/30">
@@ -25,116 +24,106 @@ const About: React.FC = () => {
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-lg font-semibold text-foreground">Sobre a Whaile</h1>
+        <h1 className="text-lg font-semibold text-foreground">Sobre a whaile</h1>
       </div>
 
       <div className="container mx-auto py-6 px-4 max-w-3xl space-y-6 lg:max-w-5xl lg:px-6 lg:py-8">
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Whaile</CardTitle>
+            <CardTitle className="text-2xl">Sobre a whaile</CardTitle>
             <p className="text-sm text-muted-foreground">
-              O jeito mais simples de investir em cripto e DeFi, em português e em reais.
+              Cripto e DeFi na Solana, em português, sem complicação.
             </p>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm text-muted-foreground leading-relaxed">
-            <p>
-              A Whaile é uma plataforma brasileira de <strong>finanças descentralizadas</strong> construída
-              sobre a blockchain <strong>Solana</strong>. Nosso objetivo é remover a complexidade típica do
-              universo cripto, jargões em inglês, múltiplas carteiras, redes confusas, para que qualquer
-              pessoa possa participar de operações on-chain reais com a mesma facilidade de usar um app de banco.
-            </p>
-            <p>
-              A whaile é uma interface de software para protocolos descentralizados na blockchain Solana.
-              Todas as operações são <strong>reais e on-chain</strong>, liquidadas diretamente na Solana.
-              A whaile não realiza custódia de fundos e não tem acesso às chaves privadas dos usuários. As carteiras
-                integradas utilizam a infraestrutura da Privy com computação multipartidária (MPC) e ambientes de execução
-                segura (TEE), assegurando que apenas você autoriza transações ou exporta suas credenciais.
-            </p>
+          <CardContent className="space-y-6 text-sm text-muted-foreground leading-relaxed">
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-foreground">Nossa missão</h2>
+              <p>
+                A whaile existe para que qualquer pessoa no Brasil consiga usar cripto e finanças descentralizadas sem jargão em inglês, sem dezenas de carteiras e sem redes confusas. Você vê tudo em português, com valores em reais, e conta com a whaile IA para explicar cada passo.
+              </p>
+            </section>
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-foreground">O que é a whaile</h2>
+              <p>
+                A whaile é uma interface de software para protocolos descentralizados na blockchain Solana. Ela não guarda o seu dinheiro: as operações são liquidadas diretamente na blockchain, por meio de protocolos de terceiros, e os ativos ficam na sua carteira. A whaile não tem acesso às suas chaves privadas e não consegue movimentar, bloquear ou recuperar os seus fundos.
+              </p>
+            </section>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">O que você faz na Whaile</CardTitle>
+            <CardTitle className="text-lg">O que você pode fazer</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <Feature icon={<Wallet className="h-5 w-5" />} title="Carteira Whaile e carteiras externas">
-              Crie sua carteira whaile (MPC/TEE via Privy, sem seed phrase) ou conecte Phantom, Solflare, Backpack
-              e outras carteiras Solana.
+            <Feature icon={<Wallet className="h-5 w-5" />} title="Carteira">
+              crie a carteira whaile (infraestrutura Privy, com MPC/TEE e sem seed phrase) ou conecte Phantom, Solflare, Backpack e outras carteiras Solana.
             </Feature>
-            <Feature icon={<Coins className="h-5 w-5" />} title="Comprar tokens e ações tokenizadas">
-              Criptomoedas e xStocks, via Jupiter. xStocks são tokens da Backed Assets que acompanham o preço do
-              ativo subjacente (AAPLx acompanha Apple, TSLAx acompanha Tesla). {RAMP_PARTNER_NOTICE}
+            <Feature icon={<Coins className="h-5 w-5" />} title="Comprar tokens">
+              criptomoedas e xStocks via Jupiter. Os xStocks são tokens emitidos pela Backed Assets que acompanham o preço de ações (por exemplo, AAPLx acompanha a Apple). Eles não são ações e não dão direitos de acionista.
             </Feature>
             <Feature icon={<TrendingUp className="h-5 w-5" />} title="Staking líquido">
-              Renda em SOL com bSOL (BlazeStake) e jitoSOL (Jito), mantendo a liquidez do seu SOL.
+              bSOL (BlazeStake) e jitoSOL (Jito).
             </Feature>
-            <Feature icon={<Sparkles className="h-5 w-5" />} title="Liquidez com Zap-In">
-              Adicione liquidez em pools da Meteora DLMM pagando com um único token, a Whaile cuida dos swaps
-              e do depósito em uma única operação.
+            <Feature icon={<Sparkles className="h-5 w-5" />} title="Liquidez">
+              pools da Meteora DLMM com Zap-In, em que você deposita usando um único token.
             </Feature>
-            <Feature icon={<Landmark className="h-5 w-5" />} title="Emprestar (Lending)">
-              Exclusivamente fornecimento de liquidez para rendimento, via protocolos descentralizados de
-              terceiros. A modalidade de tomar emprestado com garantia não está em funcionamento e não é oferecida.
+            <Feature icon={<Landmark className="h-5 w-5" />} title="Emprestar (lending)">
+              depósitos em protocolos de terceiros, como Kamino e Jupiter Lend. Tomar emprestado não está disponível.
             </Feature>
-            <Feature icon={<ShieldCheck className="h-5 w-5" />} title="Renda Real (RWA)">
-              USDY emitido por ONDO Finance: Nota de Rendimento Lastreada em Ativos do Tesouro dos EUA;
-              syrupUSDC emitido por MAPLE: Token de Crédito Privado Americano; e
-              <strong> Ouro Digital</strong> via PAXG (Paxos, lastreado em ouro físico).
+            <Feature icon={<ShieldCheck className="h-5 w-5" />} title="RWA">
+              USDY (Ondo Finance), syrupUSDC (Maple) e PAXG (Paxos, lastreado em ouro).
             </Feature>
-            <Feature icon={<MessageCircle className="h-5 w-5" />} title="Whaile, seu co-piloto financeiro">
-              Uma IA que fala português, entende reais, resume o mercado, envia alertas e relatórios pelo
-              WhatsApp e executa operações mediante sua confirmação.
+            <Feature icon={<MessageCircle className="h-5 w-5" />} title="whaile IA">
+              uma assistente no app e no WhatsApp que explica, resume o mercado, envia alertas e prepara operações. Nada é executado sem a sua confirmação.
+            </Feature>
+            <Feature icon={<Coins className="h-5 w-5" />} title="Reais e Pix">
+              quando disponível, a conversão entre reais e cripto será feita por instituições parceiras, que cuidam da liquidação e da verificação cadastral (KYC).
             </Feature>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Nossas taxas</CardTitle>
+            <CardTitle className="text-lg">Como a whaile ganha dinheiro</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground space-y-2 leading-relaxed">
-            <p>Além das taxas de rede e dos protocolos parceiros, a Whaile cobra:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li><strong>0,1%</strong> em swaps e em operações de emprestar.</li>
-              <li><strong>5%</strong> sobre o rendimento gerado em Staking, Liquidez, Farming e RWA.</li>
-            </ul>
-            <p>Todos os valores são mostrados antes de você confirmar qualquer operação.</p>
+          <CardContent className="text-sm text-muted-foreground leading-relaxed">
+            <p>
+              Além das taxas da rede Solana e dos protocolos, a whaile cobra 0,1% sobre swaps e operações de emprestar e 5% sobre o rendimento gerado em staking, liquidez e RWA. Todos os valores aparecem antes de você confirmar.
+            </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Transparência e segurança</CardTitle>
+            <CardTitle className="text-lg">Transparência</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground space-y-2 leading-relaxed">
+          <CardContent className="text-sm text-muted-foreground space-y-4 leading-relaxed">
             <p>
-              A Whaile <strong>não é banco, corretora nem instituição financeira regulada</strong>. Somos uma
-              interface tecnológica para protocolos DeFi consolidados. Toda transação pode ser auditada
-              publicamente na blockchain Solana pelo endereço da sua carteira.
+              A whaile não é banco, corretora, gestora nem instituição financeira, e não garante rendimento. Preços e retornos variam com o mercado, e você pode perder o valor investido. Nada na whaile é recomendação de investimento. Toda transação pode ser conferida publicamente na blockchain Solana pelo endereço da sua carteira.
             </p>
             <p>
-              Leia também nossos <a href="/terms" className="text-primary hover:underline">Termos de Uso</a> e a
-              <a href="/privacy" className="text-primary hover:underline"> Política de Privacidade</a>.
+              Leia também: <a href="/terms" className="text-primary hover:underline">Termos de Uso</a> · <a href="/privacy" className="text-primary hover:underline">Política de Privacidade</a> · <a href="/riscos" className="text-primary hover:underline">Aviso de Riscos</a>.
             </p>
-            <p>{GENERAL_DISCLAIMER}</p>
-            <p>
-              Nomes, marcas e logotipos de terceiros (incluindo Solana, Jupiter, Kamino, Jito, BlazeStake, Meteora,
-              Backed Assets / xStocks, Ondo Finance / USDY, Maple Finance / syrupUSDC, Paxos / PAXG, Apple, Tesla e demais
-              empresas citadas) pertencem exclusivamente aos seus respectivos titulares e emissores.
-              </p>
-              <p>
-              A whaile exibe e permite acessar, via protocolos descentralizados como a Jupiter, tokens e contratos
-              inteligentes públicos existentes na rede Solana.
-              </p>
-              <p>
-              A disponibilização da interface não constitui parceria, endosso, afiliação, representação ou distribuição
-              pelos respectivos emissores ou marcas.
-              </p>
-            <p className="pt-2">Suporte e encarregado de privacidade: <LegalEmails /></p>
-            <p className="text-xs">{LEGAL_LAST_UPDATED}</p>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Quem somos</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground space-y-4 leading-relaxed">
+            <p>
+              whaile é uma marca de WHAILE DESENVOLVIMENTO DE SOFTWARE LTDA, CNPJ 69.329.533/0001-18, com sede em Rua Pais Leme, 215, Conj. 1713, Pinheiros, São Paulo/SP, CEP 05424-150.
+            </p>
+            <p>Contato: <a href="mailto:matfabra@whaile.com.br" className="text-primary hover:underline">matfabra@whaile.com.br</a></p>
+            <p>
+              Nomes e marcas de terceiros citados (Solana, Jupiter, Kamino, Jito, BlazeStake, Meteora, Backed/xStocks, Ondo, Maple, Paxos, Apple, Tesla e outros) pertencem aos seus titulares. Citá-los não indica parceria, endosso ou afiliação.
+            </p>
+            <p className="text-xs">Última atualização: 25 de novembro de 2026.</p>
+          </CardContent>
+        </Card>
+        <LegalFooter />
       </div>
     </div>
   );

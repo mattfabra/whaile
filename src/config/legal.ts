@@ -1,5 +1,5 @@
-export const LEGAL_LAST_UPDATED = "Última atualização: novembro de 2026.";
-export const LEGAL_EMAILS = ["matfabra@whaile.com.br", "whailecripto@gmail.com"] as const;
+export const LEGAL_LAST_UPDATED = "Última atualização: 25 de novembro de 2026.";
+export const LEGAL_EMAILS = ["matfabra@whaile.com.br"] as const;
 export const GENERAL_DISCLAIMER =
   "A whaile é uma interface de software. Não é instituição financeira nem garante rendimento. Preços e retornos são variáveis e dependem do mercado.";
 export const RAMP_PARTNER_NOTICE =

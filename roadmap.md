@@ -1,5 +1,12 @@
 # Roadmap
 
+## Textos legais e institucionais (25/11)
+- [x] Substituir integralmente /about, /terms e /privacy pelos textos aprovados, sem alterar o padrão visual
+- [x] Criar /riscos e incluir seus links em Configurações e nos rodapés legais
+- [x] Atualizar rodapés, dados societários e contato, removendo o e-mail antigo de todo o app
+- [x] Atualizar lang, títulos, descrições, URLs e keywords em index.html
+- [x] Verificar páginas, links, textos, meta tags, build e ausência do e-mail antigo, sem executar transações; quatro páginas e Configurações conferidas na prévia sem erros
+
 ## Cotação, xStocks e portfólio (23/11)
 - [x] Cotação visual de SOL usa preço observado da fonte principal, cache interno recente ou Jupiter; sem preço, mostra indisponibilidade em vez de US$ 1. Simulação e posições não exibem conversões inventadas; handlers, builders, assinatura e limites inalterados
 - [x] MUx e SNDKx com mints e 8 decimais aprovados no catálogo compartilhado e logos oficiais circulares; conhecimento alfred-chat publicado sem mudar contratos operacionais

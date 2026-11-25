@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { LegalEmails } from '@/components/legal/LegalEmails';
-import { LEGAL_LAST_UPDATED } from '@/config/legal';
+import { LegalFooter } from '@/components/legal/LegalFooter';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-2">
@@ -30,133 +29,139 @@ const PrivacyPolicy: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-2xl">Política de Privacidade</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Em conformidade com a LGPD (Lei nº 13.709/2018). {LEGAL_LAST_UPDATED}
+              Em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018). Última atualização: 25 de novembro de 2026.
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
             <Section title="1. Quem somos">
               <p>
-                A whaile é uma interface de software para protocolos descentralizados na blockchain Solana e é a controladora
-                dos dados pessoais tratados nesta plataforma. Suporte e encarregado de privacidade: <LegalEmails />.
+                A controladora dos dados pessoais tratados na whaile é WHAILE DESENVOLVIMENTO DE SOFTWARE LTDA, CNPJ 69.329.533/0001-18, com sede em Rua Pais Leme, 215, Conj. 1713, Pinheiros, São Paulo/SP, CEP 05424-150. O encarregado de dados pode ser contatado pelo e-mail <a href="mailto:matfabra@whaile.com.br" className="text-primary hover:underline">matfabra@whaile.com.br</a>.
               </p>
               <p>
-                A whaile não realiza custódia de fundos e não tem acesso às chaves privadas dos usuários. As carteiras
-                integradas utilizam a infraestrutura da Privy com computação multipartidária (MPC) e ambientes de execução
-                segura (TEE), assegurando que apenas você autoriza transações ou exporta suas credenciais.
+                A whaile não custodia fundos e não tem acesso às suas chaves privadas. As carteiras integradas usam a infraestrutura da Privy, com MPC e TEE, para que só você autorize transações ou exporte as suas credenciais.
               </p>
             </Section>
 
             <Section title="2. Dados que coletamos">
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Cadastro:</strong> e-mail e/ou identificador de login social (Google, Apple), nome de exibição e avatar escolhido.</li>
-                <li><strong>Carteira:</strong> endereço público Solana da Whaile Wallet (Privy MPC) ou da carteira externa conectada. <strong>Nunca coletamos chave privada, seed phrase ou senha da carteira.</strong></li>
-                <li><strong>WhatsApp (opcional):</strong> número informado por você para receber notificações e usar a Whaile.</li>
-                <li><strong>Preferências:</strong> alertas, notificações, idioma, tema, configurações da Whaile.</li>
-                <li><strong>Operações:</strong> histórico de swaps, empréstimos, staking, liquidez e RWAs realizados pela plataforma (dados também públicos na blockchain).</li>
-                <li><strong>Conversas com a Whaile:</strong> últimas mensagens armazenadas para manter contexto (limite de histórico curto).</li>
-                <li><strong>Técnicos:</strong> logs de acesso, endereço IP, tipo de dispositivo e navegador, para segurança e diagnóstico.</li>
+                <li><strong>Cadastro:</strong> e-mail e/ou identificador de login social (Google, Apple), nome de exibição e avatar.</li>
+                <li><strong>Carteira:</strong> endereço público Solana da carteira whaile ou da carteira externa conectada. Nunca coletamos chave privada, seed phrase ou senha.</li>
+                <li><strong>WhatsApp (opcional):</strong> o número que você informar.</li>
+                <li><strong>Preferências:</strong> alertas, notificações, idioma, tema e configurações da whaile IA.</li>
+                <li><strong>Operações:</strong> histórico de swaps, depósitos de lending, staking, liquidez e RWA feitos pela plataforma (esses dados também são públicos na blockchain).</li>
+                <li><strong>Conversas com a whaile IA:</strong> as últimas mensagens, guardadas para manter o contexto.</li>
+                <li><strong>Dados técnicos:</strong> logs de acesso, endereço IP, dispositivo e navegador, usados para segurança e diagnóstico.</li>
               </ul>
+              <p>Não envie à whaile IA seed phrase, senhas, documentos ou dados sensíveis.</p>
+              <p>
+                A whaile não coleta documentos de identidade. Quando disponíveis, Pix e cartão terão a verificação cadastral (KYC) feita pela instituição parceira, segundo a política de privacidade dela.
+              </p>
             </Section>
 
-            <Section title="3. Como usamos seus dados">
+            <Section title="3. Para que usamos">
               <ul className="list-disc pl-5 space-y-1">
-                <li>Autenticar você e proteger sua conta.</li>
-                <li>Exibir seu portfólio, posições ativas e histórico.</li>
-                <li>Permitir que a Whaile contextualize respostas e execute operações mediante sua confirmação.</li>
-                <li>Enviar notificações e relatórios via WhatsApp (quando ativado).</li>
-                <li>Prevenir fraude, abuso e uso indevido da plataforma.</li>
-                <li>Cumprir obrigações legais e regulatórias.</li>
+                <li>Autenticar você e proteger a sua conta.</li>
+                <li>Mostrar portfólio, posições e histórico.</li>
+                <li>Permitir que a whaile IA responda com contexto e prepare operações, que só são executadas com a sua confirmação.</li>
+                <li>Enviar notificações e relatórios pelo WhatsApp, se você ativar.</li>
+                <li>Prevenir fraude e abuso.</li>
+                <li>Cumprir obrigações legais.</li>
               </ul>
             </Section>
 
-            <Section title="4. Bases legais (LGPD)">
+            <Section title="4. Bases legais">
               <p>
-                Tratamos dados com base em: execução de contrato (Termos de Uso), consentimento (WhatsApp e notificações
-                opcionais), legítimo interesse (segurança e prevenção à fraude) e cumprimento de obrigação legal.
+                Tratamos dados com base na execução de contrato (Termos de Uso), no consentimento (WhatsApp e notificações opcionais), no legítimo interesse (segurança e prevenção à fraude) e no cumprimento de obrigação legal.
               </p>
             </Section>
 
-            <Section title="5. Compartilhamento com terceiros">
-              <p>Para funcionar, a Whaile utiliza provedores especializados. Ao usar a plataforma você reconhece o compartilhamento estritamente necessário com:</p>
+            <Section title="5. Com quem compartilhamos">
+              <p>Compartilhamos só o necessário com:</p>
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Supabase</strong>, banco de dados, autenticação e backend.</li>
-                <li><strong>Privy</strong>, carteira com MPC/TEE e autenticação social.</li>
-                <li><strong>Helius</strong>, RPC de acesso à blockchain Solana.</li>
-                <li><strong>Jupiter Aggregator</strong>, roteamento de swaps.</li>
-                <li><strong>Meteora, Kamino, Jito, BlazeStake, Ondo Finance, Paxos, Backed Finance</strong>, protocolos DeFi/RWA utilizados nas operações.</li>
-                <li><strong>Instituição parceira de Pix</strong>, conversões entre reais e ativos na Solana, responsável pela liquidação e pela verificação cadastral (KYC/AML). Cartão via MoonPay.</li>
-                <li><strong>Lovable</strong>, estatísticas de visitas do site (detalhadas abaixo).</li>
-                <li><strong>Z-API</strong>, envio e recebimento de mensagens no WhatsApp.</li>
-                <li><strong>Lovable AI Gateway</strong> e provedores de IA, processamento das mensagens da Whaile.</li>
-                <li><strong>AwesomeAPI / CoinGecko</strong>, cotações de câmbio e preços.</li>
+                <li><strong>Supabase:</strong> banco de dados, autenticação e backend.</li>
+                <li><strong>Privy:</strong> carteira MPC/TEE e login social.</li>
+                <li><strong>Helius:</strong> acesso RPC à Solana.</li>
+                <li><strong>Jupiter:</strong> roteamento de swaps e lending.</li>
+                <li><strong>Meteora, Kamino, Jito, BlazeStake, Ondo Finance, Maple, Paxos e Backed:</strong> protocolos usados nas operações (recebem dados on-chain, como o endereço da carteira).</li>
+                <li><strong>Z-API:</strong> envio e recebimento de mensagens no WhatsApp.</li>
+                <li><strong>Lovable AI Gateway e provedores de IA:</strong> processamento das mensagens da whaile IA.</li>
+                <li><strong>Lovable:</strong> hospedagem e estatísticas de visitas.</li>
+                <li><strong>AwesomeAPI e CoinGecko:</strong> cotações.</li>
+                <li><strong>Instituições parceiras de Pix e cartão (como MoonPay),</strong> quando disponíveis.</li>
               </ul>
-              <p>Não vendemos seus dados pessoais.</p>
+              <p>Não vendemos os seus dados pessoais.</p>
             </Section>
 
-            <Section title="6. Dados on-chain">
+            <Section title="6. Transferência internacional">
               <p>
-                Toda transação executada é registrada publicamente na blockchain Solana e pode ser consultada por qualquer
-                pessoa por meio do endereço da sua carteira. Isso é característico da tecnologia e está fora do controle da Whaile.
+                Alguns desses provedores ficam fora do Brasil. Nesses casos, a transferência segue o art. 33 da LGPD e é feita só na medida necessária para prestar o serviço.
               </p>
             </Section>
 
-            <Section title="7. Retenção">
+            <Section title="7. Dados on-chain">
               <p>
-                Mantemos seus dados enquanto sua conta estiver ativa e pelo prazo necessário para cumprir obrigações legais.
-                Você pode solicitar a exclusão a qualquer momento, ressalvados os dados que a lei nos obriga a preservar
-                e os registros públicos on-chain, que não podem ser apagados.
+                Toda transação fica registrada publicamente na blockchain Solana e pode ser consultada por qualquer pessoa pelo endereço da carteira. Esses registros não podem ser alterados nem apagados pela whaile.
               </p>
             </Section>
 
-            <Section title="8. Seus direitos (LGPD)">
-              <p>Você pode, a qualquer momento, solicitar:</p>
+            <Section title="8. Retenção">
+              <p>
+                Guardamos os dados enquanto a sua conta estiver ativa e pelo prazo exigido por lei. Você pode pedir a exclusão a qualquer momento, exceto dos dados que a lei manda guardar e dos registros on-chain.
+              </p>
+            </Section>
+
+            <Section title="9. Seus direitos">
+              <p>Você pode pedir:</p>
               <ul className="list-disc pl-5 space-y-1">
-                <li>Confirmação da existência de tratamento e acesso aos dados.</li>
-                <li>Correção de dados incompletos, inexatos ou desatualizados.</li>
-                <li>Anonimização, bloqueio ou eliminação de dados desnecessários.</li>
-                <li>Portabilidade dos dados.</li>
-                <li>Revogação do consentimento (por ex., desconectar WhatsApp em Configurações).</li>
+                <li>confirmação e acesso aos dados;</li>
+                <li>correção;</li>
+                <li>anonimização, bloqueio ou eliminação;</li>
+                <li>portabilidade;</li>
+                <li>informação sobre compartilhamento;</li>
+                <li>revogação do consentimento (por exemplo, desconectando o WhatsApp em Configurações).</li>
               </ul>
-              <p>Envie sua solicitação para <LegalEmails />.</p>
-            </Section>
-
-            <Section title="9. Segurança">
               <p>
-                Aplicamos criptografia em trânsito (HTTPS), políticas de acesso restrito (Row Level Security no banco),
-                autenticação social e MPC para custódia. Nenhum sistema é 100% seguro, então também recomendamos que você
-                proteja seu e-mail, dispositivo e credenciais de acesso.
+                Envie o pedido para <a href="mailto:matfabra@whaile.com.br" className="text-primary hover:underline">matfabra@whaile.com.br</a>. Responderemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).
               </p>
             </Section>
 
-            <Section title="10. Cookies">
+            <Section title="10. Segurança">
               <p>
-                Usamos armazenamento local (localStorage) para preferências de tema, sessão e cache. Não utilizamos cookies
-                de rastreamento publicitário de terceiros.
+                Usamos criptografia em trânsito (HTTPS), controle de acesso restrito no banco de dados (Row Level Security), login social e MPC para proteger as chaves da carteira. Nenhum sistema é 100% seguro. Proteja o seu e-mail, o seu dispositivo e as suas credenciais.
               </p>
             </Section>
 
-            <Section title="10.1 Estatísticas de visitas">
+            <Section title="11. Cookies e estatísticas">
               <p>
-                A Lovable, plataforma que hospeda o site, mede as visitas sem usar cookies, sem guardar nada no seu
-                dispositivo, sem manter endereços IP e sem identificar visitantes. Lovable collects this data for us.
-                {' '}<a href="https://lovable.dev/privacy" className="text-primary hover:underline">Lovable's privacy policy</a> explains how it handles it.
+                Usamos armazenamento local (localStorage) para tema, sessão e cache. Não usamos cookies de publicidade de terceiros.
               </p>
               <p>
-                São registradas as páginas visitadas, de onde você veio, país, navegador, sistema operacional e tipo de
-                dispositivo, tempo de permanência, velocidade de carregamento, erros e cliques em botões e links. Esses
-                dados são registrados para todos os visitantes. Dados detalhados ficam guardados por 90 dias e resumos
-                diários por um ano.
+                A Lovable, que hospeda o site, mede visitas sem cookies, sem guardar nada no seu dispositivo, sem manter endereço IP e sem identificar visitantes. São registrados:
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>páginas visitadas e origem da visita;</li>
+                <li>país, navegador, sistema e tipo de dispositivo;</li>
+                <li>tempo de permanência e velocidade de carregamento;</li>
+                <li>erros e cliques.</li>
+              </ul>
+              <p>
+                Os cliques são registrados para todos os visitantes. As páginas visitadas, o tempo de permanência, a velocidade de carregamento e os erros também são registrados para todos os visitantes, sem cookies e sem identificar ninguém.
+              </p>
+              <p>
+                Os dados detalhados ficam guardados por 90 dias e os resumos diários por um ano. A Lovable coleta esses dados para nós. A <a href="https://lovable.dev/privacy" className="text-primary hover:underline">política de privacidade da Lovable</a> explica como ela trata esses dados.
               </p>
             </Section>
 
-            <Section title="11. Alterações">
-              <p>
-                Podemos atualizar esta política. Alterações relevantes serão comunicadas na plataforma. O uso continuado
-                após a atualização implica ciência das mudanças.
-              </p>
+            <Section title="12. Menores de idade">
+              <p>A whaile não é destinada a menores de 18 anos e não trata dados deles de propósito.</p>
+            </Section>
+
+            <Section title="13. Alterações">
+              <p>Podemos atualizar esta Política e avisaremos as mudanças relevantes na plataforma.</p>
             </Section>
           </CardContent>
         </Card>
+        <LegalFooter />
       </div>
     </div>
   );
