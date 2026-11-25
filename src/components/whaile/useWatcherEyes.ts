@@ -27,6 +27,7 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = true;
     let scrolling = false;
+    const coarseScroll = window.matchMedia('(pointer: coarse)').matches;
     let resumeTimer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     let previous = 0;
@@ -85,7 +86,7 @@ export function useWatcherEyes(wrapper: RefObject<HTMLSpanElement>, interactive:
         host.classList.remove('whaile-scroll-paused');
         vx = 0; vy = 0;
         update();
-      }, 180);
+      }, coarseScroll ? 450 : 180);
     };
     const pointer = (e: PointerEvent) => {
       if (!interactive || scrolling || !visible || document.hidden) return;

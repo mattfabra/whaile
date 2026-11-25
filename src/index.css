@@ -454,3 +454,6 @@ html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
 .chat-message-row svg, .chat-message-row svg * { filter: none !important; }
 .chat-message-row [class*="shadow"] { box-shadow: none !important; }
 .whaile-scroll-paused .chat-message-row * { transition: none !important; pointer-events: none; }
+
+/* Chat aberto: animações da Home ao fundo ficam pausadas, exceto o próprio chat. */
+html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded *) { animation-play-state: paused !important; }

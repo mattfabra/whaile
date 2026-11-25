@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { ArrowUp, X, Volume2, Loader2 } from "lucide-react";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
@@ -226,12 +226,40 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   // Só acompanha o final se o usuário já estiver perto dele (~80px).
   const stickToBottomRef = useRef(true);
+  const userScrollingRef = useRef(false);
+  const scrollFrameRef = useRef(0);
+  const scrollIdleRef = useRef<ReturnType<typeof setTimeout>>();
+  const coarsePointer = useMemo(() => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches, []);
+  const scrollIdleMs = coarsePointer ? 450 : 200;
+  // Uma leitura de layout por quadro; mensagens antigas só carregam após a inércia parar.
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    if (el.scrollTop < 16 && !stickToBottomRef.current && hasOlderMessages && !loadingOlderMessages) void loadOlderMessages?.();
+    userScrollingRef.current = true;
+    if (!scrollFrameRef.current) el.classList.add("whaile-scroll-paused");
+    if (!scrollFrameRef.current) scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = 0;
+      const node = scrollRef.current;
+      if (node) stickToBottomRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80;
+    });
+    if (scrollIdleRef.current) clearTimeout(scrollIdleRef.current);
+    scrollIdleRef.current = setTimeout(() => {
+      userScrollingRef.current = false;
+      const node = scrollRef.current;
+      if (!node) return;
+      node.classList.remove("whaile-scroll-paused");
+      if (node.scrollTop < 16 && !stickToBottomRef.current && hasOlderMessages && !loadingOlderMessages) void loadOlderMessages?.();
+    }, scrollIdleMs);
   };
+  useEffect(() => () => {
+    cancelAnimationFrame(scrollFrameRef.current);
+    if (scrollIdleRef.current) clearTimeout(scrollIdleRef.current);
+  }, []);
+  useEffect(() => {
+    if (!isExpanded) return;
+    document.documentElement.classList.add("whaile-chat-open");
+    return () => document.documentElement.classList.remove("whaile-chat-open");
+  }, [isExpanded]);
   const lastMsg = messages[messages.length - 1];
   const lastIsUser = lastMsg?.role === "user";
   useEffect(() => {
@@ -239,7 +267,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   }, [messages.length, lastIsUser]);
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || viewingOlderMessages || !stickToBottomRef.current) return;
+    if (!el || viewingOlderMessages || !stickToBottomRef.current || userScrollingRef.current) return;
     const raf = requestAnimationFrame(() => {
       el.scrollTop = el.scrollHeight;
     });
@@ -332,7 +360,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain", transform: "translateZ(0)", contain: "content", willChange: "scroll-position" }}
+          onTouchStart={() => { userScrollingRef.current = true; }}
+          onTouchEnd={handleScroll}
+          style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain", contain: "paint" }}
           className={cn(
               "min-h-0 overflow-y-auto px-1 py-2 space-y-3",
              isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
@@ -444,6 +474,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           hueRange={25}
           duration={3}
           borderRadius={isExpanded ? 12 : 9999}
+          active={!coarsePointer && !isExpanded}
         >
           <div className={cn(
             "w-full overflow-hidden transition-[height] duration-[350ms] ease-out motion-reduce:transition-none",
