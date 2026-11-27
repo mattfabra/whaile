@@ -142,6 +142,23 @@ const MARKET_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 1 aviso por ativo a cada 6h
 const MARKET_REFERENCE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MARKET_MAX_USERS = 200;
 
+const brlFmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Alerta educativo de queda: nunca executa nada, só abre o Swap para o usuário revisar e assinar. */
+// deno-lint-ignore no-explicit-any
+export function buildDipMessage(symbol: string, dropPct: number, priceBRL: string, dca: any[]): string {
+  const link = `https://whaile.com.br/?action=swap&token=${encodeURIComponent(symbol)}`;
+  const dcaLine = dca.length
+    ? `Você tem ${dca.length === 1 ? "um aporte recorrente ativo" : `${dca.length} aportes recorrentes ativos`} (${dca.map((d) => `${brlFmt(Number(d.amount_brl) || 0)} ${d.frequency === "weekly" ? "por semana" : "por mês"} em ${d.label || "seu investimento"}`).join("; ")}). No DCA, o mesmo valor compra mais unidades quando o preço cai, o que reduz o preço médio ao longo do tempo.`
+    : `Na estratégia de aportes recorrentes (DCA), você investe o mesmo valor em datas fixas e, nas quedas, esse valor compra mais unidades. Se quiser, eu configuro um aporte recorrente para você.`;
+  return `*Queda forte no mercado*\n\n` +
+    `${symbol} caiu ${dropPct.toFixed(1)}% nas últimas horas e está em ${priceBRL}.\n\n` +
+    `${dcaLine}\n\n` +
+    `Se você tiver USDC parado na carteira, pode revisar uma compra aqui (nada é executado sem a sua assinatura):\n${link}\n\n` +
+    `Isto não é recomendação de investimento. Quedas podem continuar.\n\n` +
+    `Para parar estes avisos, é só me dizer "desliga o monitor de mercado".`;
+}
+
 // deno-lint-ignore no-explicit-any
 async function processMarketMoves(admin: any, prices: Record<string, number>, brlRate: number): Promise<number> {
   const now = Date.now();
@@ -210,9 +227,20 @@ async function processMarketMoves(admin: any, prices: Record<string, number>, br
         `Isto NAO e indicacao nem sugestao de investimento. Faca sua propria pesquisa.\n\n` +
         `Se quiser, eu te mostro como isso afeta a sua carteira — e so perguntar.`;
 
+      // Queda forte: contextualiza com o aporte recorrente (DCA) do usuário, se houver.
+      const dcaByUser = new Map<string, any[]>();
+      if (movePct < 0) {
+        const { data: dca } = await admin
+          .from("scheduled_investments")
+          .select("user_id, amount_brl, frequency, label")
+          .eq("status", "active")
+          .in("user_id", targets.map((t: any) => t.user_id));
+        for (const d of dca || []) dcaByUser.set(d.user_id, [...(dcaByUser.get(d.user_id) || []), d]);
+      }
+
       for (const p of profiles || []) {
         if (!p.whatsapp_number) continue;
-        await sendWhatsApp(p.whatsapp_number, message, p.user_id, "");
+        await sendWhatsApp(p.whatsapp_number, movePct < 0 ? buildDipMessage(symbol, Math.abs(movePct), priceBRL, dcaByUser.get(p.user_id) || []) : message, p.user_id, "");
         sent++;
       }
     }

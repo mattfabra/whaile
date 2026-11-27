@@ -8,7 +8,7 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { OutOfRangeNotice } from "@/components/liquidity/OutOfRangeNotice";
 
 const fmt = (n: number, d = 4) =>
-  n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
+  n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
 export const LiquidityPositionsBlock: React.FC = () => {
   const { liquidityPositions, solPrice, isReady, isDiscoveringLiquidity } = usePositionsSnapshot();

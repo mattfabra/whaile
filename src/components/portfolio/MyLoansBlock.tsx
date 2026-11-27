@@ -19,7 +19,7 @@ import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
 
 const fmt = (n: number, d = 2) =>
-  n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
+  n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
 // APY exibido vem da mesma fonte ao vivo usada na tela "Emprestar".
 

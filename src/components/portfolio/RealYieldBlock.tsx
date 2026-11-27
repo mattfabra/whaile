@@ -5,7 +5,7 @@ import { Landmark, ChevronRight } from "lucide-react";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 const fmt = (n: number, d = 2) =>
-  n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
+  n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
 const PRODUCT_LABEL: Record<string, string> = {
   "ondo-dr": "Dólar Rendendo",

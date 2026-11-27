@@ -1,4 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
+import { preloadSwap } from "@/components/trading/preloadSwap";
+
+const SwapDialog = lazy(() => preloadSwap().then(m => ({ default: m.SwapDialog })));
 import { Header } from "@/components/layout/Header";
 import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
@@ -24,6 +27,7 @@ const Index = () => {
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [withdrawToken, setWithdrawToken] = useState<'SOL' | 'USDC' | 'USDT'>('SOL');
 
+  const [swapToken, setSwapToken] = useState<string | null>(null);
   const location = useLocation();
 
   const wallet = useWallet();
@@ -110,9 +114,13 @@ const Index = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const action = params.get('action');
-    if (action !== 'add-funds' && action !== 'withdraw') return;
+    if (action !== 'add-funds' && action !== 'withdraw' && action !== 'swap') return;
     if (showOnboarding) return;
-    if (action === 'add-funds') {
+    if (action === 'swap') {
+      // Link de alerta: só abre o Swap com o token de destino; nada é preparado nem assinado.
+      const t = (params.get('token') || '').trim();
+      if (/^[A-Za-z0-9]{2,12}$/.test(t)) setSwapToken(t);
+    } else if (action === 'add-funds') {
       setAddFundsToken(params.get('token') === 'USDC' ? 'USDC' : 'SOL');
       setShowAddFunds(true);
     } else {
@@ -173,6 +181,7 @@ const Index = () => {
 
       <AddFundsModal open={showAddFunds} onOpenChange={setShowAddFunds} defaultToken={addFundsToken} />
       <WithdrawFundsModal open={showWithdraw} onOpenChange={setShowWithdraw} defaultToken={withdrawToken} />
+      {swapToken && <Suspense fallback={null}><SwapDialog open={!!swapToken} onOpenChange={o => { if (!o) setSwapToken(null); }} preselectedToken={swapToken} /></Suspense>}
     </div>
   );
 };

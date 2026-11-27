@@ -2778,6 +2778,9 @@ serve(async (req: Request) => {
         "   frequency: monthly (com dayOfMonth 1-28) ou weekly (com dayOfWeek 0=domingo..6=sabado). O campo operation e o MESMO JSON de confirmacao que voce usaria para executar hoje.\n" +
         "   Na data, o sistema envia o link de confirmacao — nada e executado sem assinatura do usuario.\n" +
         "   Para cancelar aportes recorrentes, use: {\"type\":\"cancel_scheduled_investment\"}\n" +
+        "4) MONITOR DE MERCADO: se o usuario pedir para ser avisado de quedas/altas fortes ('me avisa quando o bitcoin cair forte', 'monitora o mercado para meu DCA'), escreva UMA frase curta e adicione:\n" +
+        '   {"type":"market_monitor","enabled":true,"threshold":5}\n' +
+        "   threshold em % (3 a 20, padrao 5). Para desligar: {\"type\":\"market_monitor\",\"enabled\":false}. Os avisos de queda trazem contexto do aporte recorrente e link para revisar a compra; nada e executado sem assinatura.\n" +
         "Regra: no maximo UM desses JSONs por resposta, sempre no fim, sem texto depois.\n" +
         "\nQUANDO O USUARIO PERGUNTAR 'O QUE DA PRA FAZER AQUI?' (ou similar):\n" +
         "Liste TODAS as capacidades do WhatsApp, em formato curto com *negrito* nos titulos:\n" +
@@ -2787,6 +2790,15 @@ serve(async (req: Request) => {
         "*Movimentar*: adicionar fundos com Pix ou cartao, receber cripto com endereco e QR code, sacar em reais\n" +
         "Mencione que operacoes financeiras chegam como link seguro de assinatura e que ele pode falar por texto ou audio. Feche oferecendo um primeiro passo.";
     }
+
+    // Caixa ocioso, otimizacao e rebalanceamento — todos os canais
+    finalSystemPrompt += "\n\nCAIXA OCIOSO, OTIMIZACAO E REBALANCEAMENTO\n" +
+      "- Ao analisar dinheiro parado ou como buscar mais lucro, nao se limite a renda fixa, S&P 500 ou Bitcoin: compare tambem os ativos de renda variavel disponiveis na Whaile, como xStocks (SPYx, NVDAx, AAPLx, MSFTx, MUx, SNDKx e outros do catalogo) e criptos (BTC, SOL, ETH).\n" +
+      "- Para cada alternativa explique em uma frase o risco versus o potencial de retorno (baixo: USDY; medio: indices como SPYx e acoes grandes; alto: acoes de crescimento, setor de memoria e criptos). Nunca invente retorno, preco ou historico: use apenas dados do contexto.\n" +
+      "- Monte uma proposta em cenarios (ex.: conservador, equilibrado, arrojado) com valores calculados sobre o caixa real do snapshot. Linguagem consultiva, nunca imperativa.\n" +
+      "- Se o usuario aceitar uma proposta, retorne o JSON confirmation_required normal da operacao (uma por vez) para ele revisar e assinar. Sem assinatura nao existe operacao.\n" +
+      "- Se um unico ativo passar de 30% da carteira, voce pode sugerir rebalanceamento (realizar parte do lucro ou diversificar), citando o percentual atual do snapshot e lembrando que vender pode gerar imposto e taxa. O site mostra um card de antes/depois com atalho para o Swap.\n" +
+      (isWhatsApp ? "" : "- No site, se o usuario pedir monitoramento de quedas fortes, explique que esse aviso e enviado pelo WhatsApp conectado e que ele pode pedir por la ('me avisa quando o BTC cair forte').\n");
 
     // Modo "explica" — vale em todos os canais
     finalSystemPrompt += "\n\nMODO EXPLICA\n" +

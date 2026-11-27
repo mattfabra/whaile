@@ -671,6 +671,23 @@ export async function handleInbound(params: {
     }
   }
 
+  // Monitor de mercado (quedas/altas fortes) pedido em linguagem natural
+  {
+    const { json, clean: rest } = extractTypedJson(outbound, "market_monitor");
+    if (json) {
+      const enabled = json.enabled !== false;
+      const raw = Number(json.threshold);
+      const threshold = Number.isFinite(raw) ? Math.min(Math.max(raw, 3), 20) : 5;
+      const { error } = await admin.from("alfred_preferences").upsert(
+        { user_id: profile.user_id, market_alerts_enabled: enabled, market_alerts_threshold: threshold, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+      outbound = error
+        ? `${rest}\n\nNão consegui ajustar o monitor agora. Tente de novo em instantes.`.trim()
+        : `${rest}\n\n${enabled ? `Monitor ligado: aviso quando BTC, ETH ou SOL se moverem ${threshold}% ou mais, com contexto do seu aporte recorrente e link para revisar na whaile.` : "Monitor de mercado desligado."}`.trim();
+    }
+  }
+
   // Aportes recorrentes
   {
     const { json, clean: rest } = extractTypedJson(outbound, "schedule_investment");
