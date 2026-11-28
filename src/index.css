@@ -453,7 +453,8 @@ html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
 /* Chat cards: no filters, shadows or transitions competing with WebKit scroll compositing. */
 .chat-message-row svg, .chat-message-row svg * { filter: none !important; }
 .chat-message-row [class*="shadow"] { box-shadow: none !important; }
-.whaile-scroll-paused .chat-message-row * { transition: none !important; pointer-events: none; }
+/* Pause visual work only; touch-generated clicks must still reach chat controls. */
+.whaile-scroll-paused .chat-message-row * { transition: none !important; }
 
 /* Chat aberto: animações da Home ao fundo ficam pausadas, exceto o próprio chat. */
 html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded *) { animation-play-state: paused !important; }
