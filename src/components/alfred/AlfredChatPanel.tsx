@@ -50,6 +50,10 @@ function sameMessageCard(previous: React.ReactNode, next: React.ReactNode): bool
   if (previous.type === ChatMarketCard) return a.symbol === b.symbol;
   if (previous.type !== ChatVisualCard || !a.visual || !b.visual) return false;
   if (a.visual.kind !== b.visual.kind) return false;
+  if (a.visual.kind === 'simulation') return b.visual.kind === 'simulation' &&
+    a.visual.request.amountBrl === b.visual.request.amountBrl && a.visual.request.months === b.visual.request.months &&
+    a.visual.request.products.length === b.visual.request.products.length &&
+    a.visual.request.products.every((product, i) => b.visual?.kind === 'simulation' && product === b.visual.request.products[i]);
   return a.visual.kind !== 'compare' || (b.visual.kind === 'compare' &&
     a.visual.symbols[0] === b.visual.symbols[0] && a.visual.symbols[1] === b.visual.symbols[1]);
 }

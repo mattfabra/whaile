@@ -47,3 +47,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - UI P/L uses recorded BRL costs or labelled first-observation references; internal swaps carry cost only after signer verification. Keep reconstruction local and read-only; canonical chat/WhatsApp snapshots and execution remain unchanged.
 - Chat uses 12-message pages and owner-scoped session cache, never cached confirmations; latest ten reach the model. Preserve keyset cursors. TTS URLs are instance-owned and revoked on release; pause invisible avatars and coalesce gaze with frames.
 - Memory is explicit, local and owner-scoped; radar is opt-in and read-only.
+Read-only wealth helpers never prepare or execute trades.

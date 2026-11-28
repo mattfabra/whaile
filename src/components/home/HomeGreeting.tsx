@@ -10,6 +10,8 @@ import { AnimateNumber } from "@/components/ui/animated-blur-number";
 import { NumberPuff } from "@/components/ui/number-puff";
 import { Skeleton } from "@/components/ui/skeleton";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
+import { readPortfolioAnalytics, subscribePortfolioAnalytics } from '@/services/alfred/portfolioAnalytics';
+import { idleCashBriefing } from '@/services/alfred/readOnlyWealth';
 
 const greetingByHour = () => {
   const h = new Date().getHours();
@@ -24,7 +26,9 @@ const formatBRL = (v: number) =>
 export const HomeGreeting: React.FC = () => {
   const reduced = useReducedMotion();
   const { profile } = useAuth();
-  const { isConnected } = useUnifiedWallet();
+  const { isConnected, address, isLoadingBalance } = useUnifiedWallet();
+  const analytics = React.useSyncExternalStore(subscribePortfolioAnalytics, () => readPortfolioAnalytics(address), () => null);
+  const cashBriefing = isConnected && !isLoadingBalance && analytics?.complete ? idleCashBriefing(analytics.idleCash.valueBrl) : null;
   const { assets: onchainAssets, balancesReady } = useOnchainAssets();
   const { rate: brlRate } = useUsdBrlRate();
   const { summary, isReady: positionsReady } = usePositionsSnapshot();
@@ -97,6 +101,7 @@ export const HomeGreeting: React.FC = () => {
               <span className="text-sm text-muted-foreground">Variação indisponível</span>
             )}
           </div>
+          {cashBriefing && <p className="text-xs leading-relaxed text-muted-foreground">{cashBriefing}</p>}
         </>
       ) : (
         <>

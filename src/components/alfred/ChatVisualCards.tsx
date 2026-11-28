@@ -6,6 +6,7 @@ import { TokenStatsWidget } from '@/components/trading/market/TokenStatsWidget';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import type { ChatVisual } from '@/services/alfred/marketFocus';
+import { YieldSimulationCard } from './YieldSimulationCard';
 
 const shell = 'mt-2 w-full min-w-0 max-w-full rounded-lg border border-border bg-card p-3';
 const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}% a.a.`;
@@ -64,6 +65,7 @@ const MacroCard = () => {
 };
 
 export const ChatVisualCard = React.memo(({ visual }: { visual: ChatVisual }) => {
+  if (visual.kind === 'simulation') return <YieldSimulationCard request={visual.request} />;
   if (visual.kind === 'wealth') return <WealthDiagnosticCard />;
   if (visual.kind === 'rebalance') return <RebalanceCard />;
   if (visual.kind === 'idle') return <IdleCashCard />;

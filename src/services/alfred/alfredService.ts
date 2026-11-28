@@ -1,5 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { declaredMemoryContext } from './userMemoryService';
+import { buildReadOnlyAnswer, parseSimulationRequest } from './readOnlyWealth';
+import { getLiveApyRates } from '@/hooks/useLiveApyRates';
+import { readPortfolioPnl } from './portfolioPnl';
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -28,6 +31,7 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
 
 // Stream Whaile via SSE
 export interface UserAssetsSnapshot {
+  portfolioExposure?: import('./readOnlyWealth').PortfolioExposure;
   portfolioAnalytics?: import('./portfolioAnalytics').PortfolioAnalytics;
   portfolioPnl?: import('./portfolioPnl').PortfolioPnl;
   walletStatus?: "connected" | "loading" | "disconnected";
@@ -154,6 +158,13 @@ export async function streamAlfred(
 ): Promise<void> {
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
+    // Informational questions only; trades retain the original confirmation path.
+    const request = parseSimulationRequest(params.message);
+    const deterministic = buildReadOnlyAnswer(params.message, params.userAssets, request ? await getLiveApyRates() : undefined, readPortfolioPnl(params.walletAddress));
+    if (deterministic) {
+      onComplete(deterministic);
+      return;
+    }
     const accessToken = await getAccessTokenWithTimeout();
 
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;

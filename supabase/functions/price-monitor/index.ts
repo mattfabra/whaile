@@ -1,12 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { readUsdcCash, cashContext } from './usdcCash.ts';
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
 
 const MINT_MAP: Record<string, string> = {
   SOL: "So11111111111111111111111111111111111111112",
@@ -146,7 +143,7 @@ const brlFmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", cur
 
 /** Alerta educativo de queda: nunca executa nada, só abre o Swap para o usuário revisar e assinar. */
 // deno-lint-ignore no-explicit-any
-export function buildDipMessage(symbol: string, dropPct: number, priceBRL: string, dca: any[]): string {
+export function buildDipMessage(symbol: string, dropPct: number, priceBRL: string, dca: any[], cash = 'Saldo atual de USDC indisponível; confira sua carteira antes de revisar uma compra.'): string {
   const link = `https://whaile.com.br/?action=swap&token=${encodeURIComponent(symbol)}`;
   const dcaLine = dca.length
     ? `Você tem ${dca.length === 1 ? "um aporte recorrente ativo" : `${dca.length} aportes recorrentes ativos`} (${dca.map((d) => `${brlFmt(Number(d.amount_brl) || 0)} ${d.frequency === "weekly" ? "por semana" : "por mês"} em ${d.label || "seu investimento"}`).join("; ")}). No DCA, o mesmo valor compra mais unidades quando o preço cai, o que reduz o preço médio ao longo do tempo.`
@@ -154,15 +151,17 @@ export function buildDipMessage(symbol: string, dropPct: number, priceBRL: strin
   return `*Queda forte no mercado*\n\n` +
     `${symbol} caiu ${dropPct.toFixed(1)}% nas últimas horas e está em ${priceBRL}.\n\n` +
     `${dcaLine}\n\n` +
-    `Se você tiver USDC parado na carteira, pode revisar uma compra aqui (nada é executado sem a sua assinatura):\n${link}\n\n` +
+    `${cash}\nVocê pode revisar uma compra aqui (nada é executado sem a sua assinatura):\n${link}\n\n` +
     `Isto não é recomendação de investimento. Quedas podem continuar.\n\n` +
     `Para parar estes avisos, é só me dizer "desliga o monitor de mercado".`;
 }
 
 // deno-lint-ignore no-explicit-any
-async function processMarketMoves(admin: any, prices: Record<string, number>, brlRate: number): Promise<number> {
+async function processMarketMoves(admin: any, prices: Record<string, number>, brlRate: number, observedBrlRate: number | null): Promise<number> {
   const now = Date.now();
   let sent = 0;
+  const cashByWallet = new Map<string, number | null>();
+  const heliusKey = Deno.env.get('HELIUS_API_KEY');
 
   const { data: states } = await admin
     .from("market_alert_state")
@@ -218,7 +217,7 @@ async function processMarketMoves(admin: any, prices: Record<string, number>, br
     if (targets.length) {
       const { data: profiles } = await admin
         .from("profiles")
-        .select("user_id, whatsapp_number")
+        .select("user_id, whatsapp_number, wallet_address, wallet_verified")
         .in("user_id", targets.map((t: any) => t.user_id));
 
       const message =
@@ -240,7 +239,12 @@ async function processMarketMoves(admin: any, prices: Record<string, number>, br
 
       for (const p of profiles || []) {
         if (!p.whatsapp_number) continue;
-        await sendWhatsApp(p.whatsapp_number, movePct < 0 ? buildDipMessage(symbol, Math.abs(movePct), priceBRL, dcaByUser.get(p.user_id) || []) : message, p.user_id, "");
+        let cashAmount: number | null = null;
+        if (movePct < 0 && p.wallet_verified === true && p.wallet_address && heliusKey) {
+          if (!cashByWallet.has(p.wallet_address)) cashByWallet.set(p.wallet_address, await readUsdcCash(p.wallet_address, `https://mainnet.helius-rpc.com/?api-key=${heliusKey}`));
+          cashAmount = cashByWallet.get(p.wallet_address) ?? null;
+        }
+        await sendWhatsApp(p.whatsapp_number, movePct < 0 ? buildDipMessage(symbol, Math.abs(movePct), priceBRL, dcaByUser.get(p.user_id) || [], cashContext(cashAmount, prices.USDC, observedBrlRate)) : message, p.user_id, "");
         sent++;
       }
     }
@@ -406,11 +410,14 @@ serve(async (req: Request) => {
 
     // Fetch USD/BRL rate
     let brlRate = 5.70;
+    let observedBrlRate: number | null = null;
     try {
       const brlRes = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
       if (brlRes.ok) {
         const brlJson = await brlRes.json();
         brlRate = Number(brlJson?.USDBRL?.bid) || 5.70;
+        const observed = Number(brlJson?.USDBRL?.bid);
+        if (Number.isFinite(observed) && observed > 0) observedBrlRate = observed;
       }
     } catch {}
 
@@ -491,7 +498,7 @@ serve(async (req: Request) => {
     }
 
     const alertsTriggered = await processPriceAlerts(supabaseAdmin, prices, brlRate);
-    const marketAlerts = await processMarketMoves(supabaseAdmin, prices, brlRate);
+    const marketAlerts = await processMarketMoves(supabaseAdmin, prices, brlRate, observedBrlRate);
     // Envio de "Notícias que pode mexer o mercado" pausado a pedido do usuário.
     const newsAlerts = 0;
 

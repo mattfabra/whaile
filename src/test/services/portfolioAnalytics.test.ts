@@ -44,7 +44,8 @@ describe('Deterministic wealth diagnostics', () => {
   a.classes[0].pct=99;expect(formatWealthContext(a)).toContain('inválida');
  });
  it('detects wealth without interfering with confirmation cards',()=>{
-  expect(detectChatVisual('Minha carteira tem dinheiro parado?', 'Aqui está sua composição.')).toEqual({kind:'wealth'});
+  expect(detectChatVisual('Minha carteira tem dinheiro parado?', 'Aqui está sua composição.')).toEqual({kind:'idle'});
+  expect(detectChatVisual('Qual a composição da minha carteira?', 'Aqui está sua composição.')).toEqual({kind:'wealth'});
   expect(detectChatVisual('Minha carteira', 'confirmation_required')).toBeNull();
  });
 });

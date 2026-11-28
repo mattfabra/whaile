@@ -1,5 +1,13 @@
 # Roadmap
 
+## Frentes patrimoniais e DCA (28/11)
+- [x] Ler USDC canônico on-chain por carteira verificada nos alertas de queda, com conversão BRL observada e indisponibilidade explícita
+- [x] Simular rendimento determinístico por valor, produto e prazo, com APY observado e atalho apenas de revisão
+- [x] Responder composição dolarizada, cripto/ações e valorização com bases e cobertura explícitas
+- [x] Mostrar briefing compacto na Home: variação existente de 24h e caixa ocioso > R$ 50, preservando o histórico
+- [x] 69 testes locais e 2 testes Deno aprovados, incluindo cálculos, falhas de leitura e atalhos de revisão; build OK, sem transações
+- [ ] Validar chat e alerta WhatsApp com carteira real: autenticação externa não gerenciável neste ambiente; créditos esgotados antes da conferência visual adicional
+
 ## Textos legais e institucionais (25/11)
 - [x] Substituir integralmente /about, /terms e /privacy pelos textos aprovados, sem alterar o padrão visual
 - [x] Criar /riscos e incluir seus links em Configurações e nos rodapés legais

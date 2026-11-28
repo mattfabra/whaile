@@ -1,4 +1,5 @@
 import type { UserAssetsSnapshot } from './alfredService';
+import { isVerifiedReadOnlyAnswer } from './readOnlyWealth';
 
 export const NUMERIC_GROUNDING_REPLACEMENT = 'Não consegui conferir os números desta resposta com os dados atuais da sua carteira. Por segurança, não vou apresentar valores não comprovados. Você pode consultar o diagnóstico patrimonial ou tentar novamente após a atualização dos saldos.';
 export const isPortfolioQuestion = (text: string) => /(?:minha|meu|sua|seu)\s+(?:carteira|saldo|patrim[oô]nio|portf[oó]lio|rendimento|lucro|preju[ií]zo)|quanto (?:tenho|ganhei|rendeu)|composi[çc][ãa]o|aloca[çc][ãa]o|caixa ocioso|dinheiro parado|concentra[çc][ãa]o|p\/?l\b/i.test(text);
@@ -25,6 +26,7 @@ const matches = (claim: Claim, expected: Array<number | null | undefined>) => ex
 
 /** Conservative read-only guard. Operations remain byte-for-byte outside this path. */
 export function checkNumericGrounding(text: string, snapshot: UserAssetsSnapshot | undefined, question = ''): { valid: boolean; checked: number; reason?: string } {
+  if (isVerifiedReadOnlyAnswer(text, snapshot, question)) return { valid: true, checked: 1 };
   if (hasOperationPayload(text)) return { valid: true, checked: 0 };
   const personal = isPortfolioQuestion(question) || isPortfolioQuestion(text);
   if (!personal) return { valid: true, checked: 0 };

@@ -11,6 +11,7 @@ import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 import { calculatePortfolioPnl } from './portfolioPnl';
 import { calculatePortfolioAnalytics } from './portfolioAnalytics';
 import { analyticsHoldings } from './analyticsHoldings';
+import { calculateExposure } from './readOnlyWealth';
 
 export interface BuildUserAssetsInput {
   walletStatus: UserAssetsSnapshot["walletStatus"];
@@ -216,8 +217,10 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     },
   };
   if (isReady) {
-    snapshot.portfolioAnalytics = calculatePortfolioAnalytics(analyticsHoldings(snapshot, priceBySymbol), brlRate,
-      earn.isReady !== false && !snapshot.positions?.jupiterEarnReadUnavailable && !snapshot.positions?.kaminoJlpReadUnavailable);
+    const holdings = analyticsHoldings(snapshot, priceBySymbol);
+    const coverage = earn.isReady !== false && !snapshot.positions?.jupiterEarnReadUnavailable && !snapshot.positions?.kaminoJlpReadUnavailable;
+    snapshot.portfolioAnalytics = calculatePortfolioAnalytics(holdings, brlRate, coverage);
+    snapshot.portfolioExposure = calculateExposure(holdings, brlRate, coverage);
   }
   return snapshot;
 }

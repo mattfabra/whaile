@@ -1,5 +1,6 @@
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 import { XSTOCKS } from '@/config/xstocks';
+import { parseSimulationRequest, type SimulationRequest } from './readOnlyWealth';
 
 const assets = [
   { symbol: 'SOL', names: ['solana'] }, { symbol: 'BTC', names: ['bitcoin', 'wbtc'] },
@@ -23,6 +24,7 @@ export function detectMarketFocus(userText: string, assistantText: string): stri
   return focus.length === 1 && mentions(assistantText, focus[0]) ? focus[0].symbol : null;
 }
 export type ChatVisual =
+  | { kind: 'simulation'; request: SimulationRequest }
   | { kind: 'compare'; symbols: [string, string] }
   | { kind: 'apy' }
   | { kind: 'wealth' }
@@ -36,6 +38,8 @@ const isOperation = (t: string) => /confirmation_required|fromAmount|preparei|as
 export function detectChatVisual(userText: string, assistantText: string): ChatVisual | null {
   if (isOperation(assistantText)) return null;
   const u = userText;
+  const simulation = parseSimulationRequest(u);
+  if (simulation) return { kind: 'simulation', request: simulation };
   if (/rebalance|rebalancea|diversific|take ?profit|realizar lucro|concentra[çc][ãa]o/i.test(u)) return { kind: 'rebalance' };
   if (/dinheiro parado|caixa (?:ocioso|parado)|otimizar.*(?:patrim|carteira|lucro)|onde (?:investir|aplicar)|o que fa[çc]o com.*(?:usdc|caixa|dinheiro)/i.test(u)) return { kind: 'idle' };
   if (/carteira|patrim[oô]nio|aloca[çc][ãa]o|composi[çc][ãa]o|rebalance|dinheiro parado|caixa ocioso|concentra[çc][ãa]o/i.test(u)) return { kind: 'wealth' };
