@@ -7,6 +7,7 @@ import { jupiterService } from '@/services/solana/jupiterService';
 
 type CacheEntry = { price: number; ts: number };
 const TTL_MS = 60_000;
+const MAX_STALE_MS = 5 * 60_000;
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<number>>();
 
@@ -32,9 +33,10 @@ export async function getXStockUsdPrice(symbol: string): Promise<number> {
   const pending = inflight.get(key);
   if (pending) return pending;
   const p = fetchPrice(symbol).then((price) => {
-    cache.set(key, { price, ts: Date.now() });
+    if (Number.isFinite(price) && price > 0) cache.set(key, { price, ts: Date.now() });
     inflight.delete(key);
-    return price;
+    // A failed poll must not replace a recently observed quote with zero.
+    return price > 0 ? price : hit && Date.now() - hit.ts < MAX_STALE_MS ? hit.price : 0;
   });
   inflight.set(key, p);
   return p;

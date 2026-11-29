@@ -431,9 +431,9 @@ async function fetchPositions(
     }));
   }
 
-  const jupiter = await jupiterEarnSnapshot(wallet, usdBrl);
+  const jupiter = await jupiterEarnSnapshot(wallet, usdBrl, admin);
   if (jupiter.position) {
-    positions.rwa = [...(Array.isArray(positions.rwa) ? positions.rwa : []), jupiter.position];
+    positions.lending = [...(Array.isArray(positions.lending) ? positions.lending : []), jupiter.position];
   }
   if (jupiter.unavailable) positions.jupiterEarnReadUnavailable = true;
   const jlp = await kaminoJlpSnapshot(wallet, usdBrl, prices.USDC);
@@ -507,6 +507,16 @@ async function readCanonicalSnapshot(admin: any, walletAddress: string): Promise
       return null;
     }
     const snap = data.snapshot as ServerSnapshot;
+    // Normalize older canonical photos without revaluing or changing operations.
+    const legacy = Array.isArray(snap.positions?.rwa) ? snap.positions.rwa.filter((p: any) => p.productKey === 'jupiter-earn-usdc-main') : [];
+    if (legacy.length && snap.positions) {
+      snap.positions.rwa = snap.positions.rwa.filter((p: any) => p.productKey !== 'jupiter-earn-usdc-main');
+      const lending = Array.isArray(snap.positions.lending) ? snap.positions.lending : [];
+      snap.positions.lending = [...lending, ...legacy.filter(() => !lending.some((p: any) => p.productKey === 'jupiter-earn-usdc-main')).map((p: any) => ({
+        productKey: p.productKey, token: 'USDC', amount: p.amountUsdc, valueUsd: p.currentValueUsd, valueBrl: p.currentValueBrl,
+        apy: p.apy, principalKnown: false,
+      }))];
+    }
     if (snap?.walletStatus !== "connected") return null;
     console.log("[serverSnapshot] usando snapshot canônico do site");
     return snap;

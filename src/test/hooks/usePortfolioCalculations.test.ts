@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { usePortfolioCalculations } from "@/components/portfolio/hooks/usePortfolioCalculations";
 import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
 
-const state = vi.hoisted(() => ({ prices: [{ symbol: "SOL", price: 110, change24h: 10 }] }));
+const state = vi.hoisted(() => ({ prices: [{ symbol: "SOL", price: 110, change24h: 10 }] as Array<{ symbol: string; price: number; change24h: number; mint?: string }> }));
 vi.mock("@/contexts/WalletContext", () => ({ useWallet: () => ({ assets: [], stakingPositions: [], lendingPositions: [] }) }));
 vi.mock("@/contexts/UnifiedWalletContext", () => ({ useUnifiedWallet: () => ({ walletAddress: "wallet-test" }) }));
 vi.mock("@/services/crypto/priceHooks", () => ({ useCryptoPrices: () => ({ prices: state.prices, getPriceBySymbol: (symbol: string) => state.prices.find(p => p.symbol === symbol) }) }));
@@ -69,5 +69,14 @@ describe("portfolio valuation and market variation", () => {
     expect(result.current.portfolioValue).toBe(110);
     expect(result.current.previousPortfolioValue).toBeCloseTo(100);
     expect(result.current.portfolioChange).toBeCloseTo(10);
+  });
+  it('includes the full SPCXx and SNDKx quantities by mint, ignoring same-symbol foreign quotes', async () => {
+    const spacex = 'Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8';
+    const sandisk = 'Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj';
+    state.prices = [{ symbol: 'SPCXx', mint: 'foreign', price: 1, change24h: 0 }, { symbol: 'SPCXx', mint: spacex, price: 100, change24h: 0 }, { symbol: 'SNDKx', mint: sandisk, price: 80, change24h: 0 }];
+    const onchain = [{ symbol: 'SPCXx', name: 'SpaceX', address: spacex, amount: 12.345678, value: 0 }, { symbol: 'SNDKx', name: 'SanDisk', address: sandisk, amount: 2.5, value: 0 }];
+    const { result } = renderHook(() => usePortfolioCalculations({ onchainAssets: onchain, useOnchainOnly: true }));
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    expect(result.current.portfolioValue).toBeCloseTo(1434.5678);
   });
 });

@@ -19,34 +19,13 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { useRwaTokenPrices } from '@/hooks/rwa/useRwaTokenPrices';
 import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
-import { getLogoForSymbol, getBrandColor } from '@/config/tokenLogos';
+import { CryptoLogo } from '@/components/common/CryptoLogo';
+import { walletDisplayPrice } from '@/services/solana/walletDisplayPrice';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
 import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
 import { PortfolioPnlSummary } from '@/components/portfolio/PortfolioPnlSummary';
 
-const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
-  const [failed, setFailed] = useState(false);
-  const logo = getLogoForSymbol(symbol);
-  if (logo && !failed) {
-    return (
-      <img
-        src={logo}
-        alt={symbol}
-        loading="lazy"
-        onError={() => setFailed(true)}
-        className="w-8 h-8 object-contain shrink-0"
-      />
-    );
-  }
-  return (
-    <div
-      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-primary/10"
-      style={getBrandColor(symbol) ? { backgroundColor: `${getBrandColor(symbol)}20` } : undefined}
-    >
-      <span className="text-[10px] font-bold text-foreground">{(symbol || '?').slice(0, 3)}</span>
-    </div>
-  );
-};
+const TokenLogo: React.FC<{ symbol: string; mint?: string; logoURI?: string }> = ({ symbol, mint, logoURI }) => <CryptoLogo symbol={symbol} mint={mint} logoURI={logoURI} size="lg" />;
 
 
 
@@ -391,16 +370,16 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   const rwaPrice = getRwaUsdPrice(sym);
                   const usdPrice = isStable
                     ? 1
-                    : (rwaPrice ?? prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
+                    : walletDisplayPrice(token.mint, sym, prices, rwaPrice);
                   // Token de investimento sem cotação carregada: não mostrar
                   // valor errado (ex.: tratar USDY como US$ 1,00).
-                  const pricePending = isRwaToken(sym) && rwaPrice === null;
+                  const pricePending = isRwaToken(sym) && rwaPrice === null && !usdPrice;
                   const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
                   const usdValue = usdPrice ? token.amount * usdPrice : null;
                   return (
                     <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
                       <div className="flex items-center gap-3 min-w-0">
-                        <TokenLogo symbol={displaySymbol} />
+                        <TokenLogo symbol={displaySymbol} mint={token.mint} logoURI={resolved.logoURI} />
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
                           <p className="text-xs text-muted-foreground truncate">{displayName}</p>
@@ -419,14 +398,14 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                         </p>
                          {pricePending ? (
                           <div className="h-3 w-24 mt-1 ml-auto rounded bg-muted animate-pulse" />
-                        ) : usdValue !== null && usdPrice > 0 && (
+                        ) : usdValue !== null && usdPrice && usdPrice > 0 ? (
                           <p className="text-[11px] text-muted-foreground">
                             ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             {brlValue !== null && (
                               <span> · ≈ R$ {brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             )}
                           </p>
-                        )}
+                        ) : <p className="text-[11px] text-muted-foreground">Cotação indisponível</p>}
                       </div>
                     </div>
                   );

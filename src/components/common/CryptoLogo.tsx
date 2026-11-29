@@ -33,7 +33,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
     const up = (symbol || "").toUpperCase();
     const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
     const mintLogo = mint ? resolveToken(mint).logoURI : undefined;
-    const preferredLogo = up === 'ONDO' || up === 'UNI' || up === 'AAVE' ? getLogoForSymbol(up) : undefined;
+    const preferredLogo = ['ONDO', 'UNI', 'AAVE', 'JUP', 'JLUSDC', 'JUPSOL', 'JTO', 'JITOSOL', 'KMNO', 'KUSDC', 'KUSDT', 'KSOL'].includes(up) ? getLogoForSymbol(up) : undefined;
     const list = [xstockLogo, preferredLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );

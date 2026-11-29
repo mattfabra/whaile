@@ -138,9 +138,9 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   // Último preço válido de cada moeda, guardado no aparelho. Se a cotação
   // falhar por um instante (429, timeout), usamos esse valor real em vez de
   // tirar a moeda do total e derrubar o saldo.
-  const getRealPrice = (symbol: string): number | undefined => {
-    const key = symbol.toUpperCase();
-    const live = getPriceBySymbol(symbol)?.price;
+  const getRealPrice = (symbol: string, mint?: string): number | undefined => {
+    const key = mint ?? symbol.toUpperCase();
+    const live = mint ? prices.find(p => p.mint === mint && p.price > 0)?.price ?? prices.find(p => !p.mint && p.symbol.toUpperCase() === symbol.toUpperCase())?.price : getPriceBySymbol(symbol)?.price;
     const store = readLastPrices();
     if (typeof live === 'number' && Number.isFinite(live) && live > 0) {
       if (store[key]?.price !== live) {
@@ -182,8 +182,9 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     const nonZeroAssets = assets.filter(asset => asset.amount > 0);
 
     nonZeroAssets.forEach(asset => {
-      const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-      const currentPrice = getRealPrice(asset.symbol);
+      const mint = (asset as Asset & { address?: string }).address;
+      const priceData = mint ? prices.find(p => p.mint === mint) ?? prices.find(p => !p.mint && p.symbol.toUpperCase() === asset.symbol.toUpperCase()) : prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+      const currentPrice = getRealPrice(asset.symbol, mint);
 
       if (currentPrice === undefined) {
         missingPrice = true;

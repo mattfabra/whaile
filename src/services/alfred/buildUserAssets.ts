@@ -7,6 +7,8 @@
  */
 import type { UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { getLiveApyRates } from "@/hooks/useLiveApyRates";
+import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
+import { XSTOCKS } from '@/config/xstocks';
 import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 import { calculatePortfolioPnl } from './portfolioPnl';
 import { calculatePortfolioAnalytics } from './portfolioAnalytics';
@@ -20,7 +22,7 @@ export interface BuildUserAssetsInput {
   // Retorno de usePositionsSnapshot()
   // deno-lint-ignore no-explicit-any
   earn: any;
-  cryptoPrices: Array<{ symbol: string; price: number }>;
+  cryptoPrices: Array<{ symbol: string; price: number; mint?: string }>;
   // deno-lint-ignore no-explicit-any
   lendingPositions: any[];
   // deno-lint-ignore no-explicit-any
@@ -55,6 +57,8 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     if (upper === "USDC" || upper === "USDT") return 1;
     return cryptoPrices.find((p) => p.symbol.toUpperCase() === upper)?.price || 0;
   };
+  const identity = new Map([...SOLANA_KNOWN_TOKENS.map(t => [t.address, t.symbol] as const), ...XSTOCKS.map(t => [t.mint, t.symbol] as const)]);
+  const walletTokenUsd = (t: BuildUserAssetsInput['tokens'][number]) => t.amount * (cryptoPrices.find(p => p.mint === t.mint && p.price > 0)?.price ?? priceBySymbol(identity.get(t.mint) ?? t.symbol ?? ''));
   const tokenUsd = (sym: string, amt: number) => amt * priceBySymbol(sym);
 
   const stakingEnriched = (earn.stakingPositions || []).map((p: any) => {
@@ -119,7 +123,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     };
   });
 
-  const rwaEnriched = (earn.rwaPositions || []).map((r: any) => ({
+  const rwaEnriched = (earn.rwaPositions || []).filter((r: any) => r.productKey !== JUPITER_EARN.key).map((r: any) => ({
     asset: r.asset,
     productKey: r.productKey,
     amountUsdc: r.balance,
@@ -133,7 +137,8 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     yieldBrl: Number.isFinite(r.yieldUsd) ? r.yieldUsd * brlRate : undefined,
   }));
 
-  const lendingEnriched = [...(lendingPositions || []), ...(earn.lendingPositions || []).filter((p: any) => p.productKey === 'kamino-lending-usdc-jlp')]
+  const legacyJupiter = (earn.rwaPositions || []).filter((r: any) => r.productKey === JUPITER_EARN.key).map((r: any) => ({ productKey: JUPITER_EARN.key, token: 'USDC', amount: r.currentValueUsd ?? r.balance, apy: r.apy, principalKnown: false }));
+  const lendingEnriched = [...(lendingPositions || []), ...(earn.lendingPositions || []).filter((p: any) => p.productKey === 'kamino-lending-usdc-jlp' || p.productKey === JUPITER_EARN.key), ...legacyJupiter]
     .filter((d: any) => d.amount > 0)
     .map((d: any) => {
       const valueUsd = tokenUsd(d.token, d.amount);
@@ -141,6 +146,8 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
       // tratar o depósito inteiro como lucro.
       const earningsAmount = d.principalKnown === false ? 0 : d.earningsAmount || 0;
       const earningsUsd = tokenUsd(d.token, earningsAmount);
+      const isolated = d.productKey === JUPITER_EARN.key || d.productKey === 'kamino-lending-usdc-jlp';
+      const known = d.productKey === JUPITER_EARN.key && d.principalKnown && Number.isFinite(d.principal) && Number.isFinite(d.earningsAmount);
       return {
         productKey: d.productKey,
         obligation: d.obligation,
@@ -148,11 +155,15 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
         amount: d.amount,
         valueUsd,
         valueBrl: valueUsd * brlRate,
-        apy: d.productKey === 'kamino-lending-usdc-jlp' ? Number.isFinite(d.apy) ? d.apy : undefined : SUPPLY_APY[d.token],
-        principal: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : d.principal || 0,
-        earningsAmount: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : earningsAmount,
-        earningsUsd: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : earningsUsd,
-        earningsBrl: d.productKey === 'kamino-lending-usdc-jlp' ? undefined : earningsUsd * brlRate,
+        apy: isolated ? Number.isFinite(d.apy) ? d.apy : undefined : SUPPLY_APY[d.token],
+        principal: isolated ? known ? d.principal : undefined : d.principal || 0,
+        earningsAmount: isolated ? known ? d.earningsAmount : undefined : earningsAmount,
+        earningsUsd: isolated ? known ? tokenUsd(d.token, d.earningsAmount) : undefined : earningsUsd,
+        earningsBrl: isolated ? known && brlRate > 0 ? tokenUsd(d.token, d.earningsAmount) * brlRate : undefined : earningsUsd * brlRate,
+        firstDepositAt: d.productKey === JUPITER_EARN.key ? d.firstDepositAt ?? undefined : undefined,
+        daysActive: d.productKey === JUPITER_EARN.key ? d.daysActive ?? undefined : undefined,
+        principalKnown: d.productKey === JUPITER_EARN.key ? Boolean(known) : undefined,
+
       };
     });
 
@@ -170,14 +181,14 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     });
 
   const walletUsd = isReady
-    ? solBalance * solPrice + tokens.filter(t => t.mint !== JUPITER_EARN.receipt).reduce((s, t) => s + tokenUsd(t.symbol || "", t.amount), 0)
+    ? solBalance * solPrice + tokens.filter(t => t.mint !== JUPITER_EARN.receipt).reduce((s, t) => s + walletTokenUsd(t), 0)
     : 0;
   const positionsUsd = earn.summary?.totalCurrentUsd || 0;
 
   const snapshot: UserAssetsSnapshot = {
     portfolioPnl: isReady ? calculatePortfolioPnl([
       ...(solBalance > 0 ? [{ id: 'native:SOL', symbol: 'SOL', currentBrl: brlRate > 0 && solPrice > 0 ? solBalance * solPrice * brlRate : null, costBrl: input.walletCostBrlByMint?.SOL }] : []),
-      ...tokens.filter(t => t.amount > 0 && t.mint !== JUPITER_EARN.receipt).map(t => ({ id: t.mint, symbol: t.symbol || t.mint, currentBrl: brlRate > 0 && priceBySymbol(t.symbol || '') > 0 ? tokenUsd(t.symbol || '', t.amount) * brlRate : null, costBrl: input.walletCostBrlByMint?.[t.mint] })),
+      ...tokens.filter(t => t.amount > 0 && t.mint !== JUPITER_EARN.receipt).map(t => ({ id: t.mint, symbol: identity.get(t.mint) ?? t.symbol ?? t.mint, currentBrl: brlRate > 0 && walletTokenUsd(t) > 0 ? walletTokenUsd(t) * brlRate : null, costBrl: input.walletCostBrlByMint?.[t.mint] })),
       ...stakingEnriched.map((p: any, i: number) => ({ id: `staking:${i}`, symbol: p.type, currentBrl: brlRate > 0 ? p.valueBrl : null, costBrl: earn.stakingPositions[i]?.investedBrl })),
       ...liquidityEnriched.map((p: any) => ({ id: `liquidity:${p.pool}`, symbol: p.pool, currentBrl: brlRate > 0 ? p.valueBrl : null, costBrl: p.investedBrl })),
       ...rwaEnriched.map((p: any, i: number) => ({ id: `rwa:${i}`, symbol: p.asset, currentBrl: brlRate > 0 ? p.currentValueBrl : null, costBrl: null })),
@@ -187,7 +198,7 @@ export function buildAlfredUserAssets(input: BuildUserAssetsInput): UserAssetsSn
     walletStatus,
     solBalance: isReady ? solBalance : 0,
     tokens: isReady
-      ? tokens.filter(t => t.mint !== JUPITER_EARN.receipt).map((t) => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
+      ? tokens.filter(t => t.mint !== JUPITER_EARN.receipt).map((t) => ({ mint: t.mint, symbol: identity.get(t.mint) ?? t.symbol, amount: t.amount, decimals: t.decimals }))
       : [],
     positions: {
       jupiterEarnReadUnavailable: Boolean(earn.jupiterEarnReadUnavailable),

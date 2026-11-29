@@ -15,13 +15,14 @@ describe('Jupiter portfolio and chat parity', () => {
     expect(snapshot.portfolioTotals?.walletUsd).toBe(5);
     expect(snapshot.portfolioTotals?.positionsUsd).toBe(2.4);
     expect(snapshot.portfolioTotals?.totalUsd).toBe(7.4);
-    expect(snapshot.positions?.rwa?.[0].currentValueBrl).toBe(12);
+    expect(snapshot.positions?.rwa).toHaveLength(0);
+    expect(snapshot.positions?.lending?.[0].valueBrl).toBe(12);
   });
   it('preserves unavailable earnings, rate, duration and failed read rather than fabricated zeroes', () => {
     const snapshot = buildAlfredUserAssets(input);
-    expect(snapshot.positions?.rwa?.[0].yieldUsd).toBeUndefined();
-    expect(snapshot.positions?.rwa?.[0].apy).toBeUndefined();
-    expect(snapshot.positions?.rwa?.[0].daysActive).toBeUndefined();
+    expect(snapshot.positions?.lending?.[0].earningsUsd).toBeUndefined();
+    expect(snapshot.positions?.lending?.[0].apy).toBeUndefined();
+    expect(snapshot.positions?.lending?.[0].daysActive).toBeUndefined();
     expect(snapshot.positions?.jupiterEarnReadUnavailable).toBe(true);
   });
   it('exposes known wallet P/L by mint and suppresses a total with unknown position cost', () => {
@@ -40,5 +41,11 @@ describe('Jupiter portfolio and chat parity', () => {
     expect(snapshot.portfolioAnalytics?.classes.find(c => c.key === 'yield')?.valueUsd).toBe(2.4);
     expect(snapshot.portfolioAnalytics?.idleCash.valueUsd).toBe(5);
     expect(snapshot.portfolioAnalytics?.complete).toBe(true);
+  });
+  it('provides principal, age and signed accumulated earnings in lending, never RWA', () => {
+    const snapshot = buildAlfredUserAssets({ ...input, earn: { ...input.earn, rwaPositions: [], lendingPositions: [{ productKey: JUPITER_EARN.key, token: 'USDC', amount: 2.4, apy: 5, principal: 2, principalKnown: true, earningsAmount: .4, firstDepositAt: '2026-11-01T00:00:00Z', daysActive: 28 }] } });
+    expect(snapshot.positions?.rwa).toHaveLength(0);
+    expect(snapshot.positions?.lending?.[0]).toMatchObject({ principal: 2, earningsAmount: .4, earningsBrl: 2, firstDepositAt: '2026-11-01T00:00:00Z', daysActive: 28, apy: 5 });
+    expect(snapshot.portfolioTotals?.totalUsd).toBe(7.4);
   });
 });

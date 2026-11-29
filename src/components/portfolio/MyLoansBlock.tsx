@@ -17,6 +17,8 @@ import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
+import { useJupiterLendingBasis } from '@/hooks/positions/useJupiterLendingBasis';
+import { CryptoLogo } from '@/components/common/CryptoLogo';
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
@@ -32,6 +34,7 @@ export const MyLoansBlock: React.FC = () => {
   const { getPriceBySymbol } = useCryptoPrices();
   const liveApy = useLiveApyRates();
   const jupiter = useJupiterEarn();
+  const jupiterBasis = useJupiterLendingBasis(address, jupiter.position);
   const jlp = useKaminoJlp();
   const isolated = [
     { key: 'jupiter-earn-usdc-main', name: 'Jupiter Lend', position: jupiter.position },
@@ -56,8 +59,8 @@ export const MyLoansBlock: React.FC = () => {
   return (
     <Card className="bg-card shadow-md border-border">
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg flex items-center gap-2">
-          <HandCoins className="h-4 w-4 text-primary" />
+        <CardTitle className="text-lg flex items-start gap-2">
+          <HandCoins className="mt-1 h-4 w-4 shrink-0 text-primary" />
           Meus Empréstimos Ativos
         </CardTitle>
       </CardHeader>
@@ -65,9 +68,23 @@ export const MyLoansBlock: React.FC = () => {
         {isolated.map(p => {
           const amount = Number(p.position?.assets ?? 0) / 1e6;
           const price = getPriceBySymbol('USDC')?.price;
-          return <Button key={p.key} variant="ghost" className="h-auto w-full justify-between px-0 py-3 text-left" onClick={() => navigate(`/lending?tab=lending&product=${p.key}`)}>
-            <span className="min-w-0"><span className="block font-medium">Emprestando USDC · {p.name}</span><span className="block text-xs text-muted-foreground">{fmt(amount, 6)} USDC · {p.position?.annualRate != null ? `${fmt(p.position.annualRate, 1)}% a.a.` : 'Taxa indisponível'}</span></span>
-            <span className="ml-3 flex shrink-0 items-center gap-2">{price ? fmtMoney(amount * price) : 'Indisponível'}<ChevronRight className="h-4 w-4 text-muted-foreground" /></span>
+          const basis = p.key === 'jupiter-earn-usdc-main' ? jupiterBasis.data : null;
+          return <Button key={p.key} variant="ghost" className="h-auto w-full items-start justify-between gap-2 whitespace-normal px-0 py-3 text-left" onClick={() => navigate(`/lending?tab=lending&product=${p.key}`)}>
+            <span className="flex min-w-0 flex-1 items-start gap-2">
+              <CryptoLogo symbol={p.key === 'jupiter-earn-usdc-main' ? 'jlUSDC' : 'KMNO'} size="lg" />
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="block font-medium">Emprestando USDC · {p.name}</span>
+                <span className="block text-xs text-muted-foreground">{fmt(amount, 6)} USDC · {p.position?.annualRate != null ? `${fmt(p.position.annualRate, 1)}% a.a.` : 'Taxa indisponível'}</span>
+                <span className="block font-semibold tabular-nums">Valor atual: {price ? fmtMoney(amount * price) : 'Indisponível'}</span>
+                {p.key === 'jupiter-earn-usdc-main' && <>
+                  <span className="block text-xs text-muted-foreground">{basis?.principal != null ? `Principal: ${fmt(basis.principal, 6)} USDC` : 'Principal: histórico completo indisponível'}</span>
+                  <span className={`block text-xs ${basis?.earningsAmount != null && basis.earningsAmount >= 0 ? 'text-success' : 'text-muted-foreground'}`}>{basis?.earningsAmount != null ? `Rendimento acumulado: ${fmt(basis.earningsAmount, 6)} USDC${price ? ` (${fmtMoney(basis.earningsAmount * price)})` : ''}` : 'Rendimento acumulado indisponível'}</span>
+                  <span className="block text-xs text-muted-foreground">{basis?.daysActive != null && basis.firstDepositAt ? `Ativo há ${basis.daysActive} ${basis.daysActive === 1 ? 'dia' : 'dias'} · desde ${new Date(basis.firstDepositAt).toLocaleDateString('pt-BR')}` : 'Data do depósito indisponível'}</span>
+                  {basis?.earningsAmount != null && brlRate && <span className="block text-xs text-muted-foreground">Conversão pelo câmbio atual, sem incluir variação cambial.</span>}
+                </>}
+              </span>
+            </span>
+            <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
           </Button>;
         })}
         {deposits.map((d) => {

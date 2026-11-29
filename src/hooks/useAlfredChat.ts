@@ -1143,6 +1143,7 @@ export function useAlfredChat() {
   }, []);
 
   return {
+    lendingBriefPositions: earn.lendingPositions,
     messages,
     visibleMessages: olderMessages ?? messages,
     viewingOlderMessages: olderMessages !== null,

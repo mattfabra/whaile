@@ -15,17 +15,19 @@ describe('xStock 24h market data', () => {
     let release: (price: number) => void = () => {};
     vi.mocked(getXStockUsdPrice).mockClear().mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
     const pending = fetchXStockPrices();
+    await vi.waitFor(() => expect(getXStockUsdPrice).toHaveBeenCalledTimes(1));
     expect(getXStockUsdPrice).toHaveBeenCalledTimes(1);
     release(100);
     const prices = await pending;
     expect(getXStockUsdPrice).toHaveBeenCalledTimes(XSTOCKS.length);
     expect(prices).toHaveLength(XSTOCKS.length);
   });
-  it.each(XSTOCKS)('$symbol uses real movement matched by its mint, preserving quote valuation', async stock => {
+  it.each(XSTOCKS)('$symbol uses direct price and movement matched by its mint', async stock => {
     const data = Object.fromEntries(XSTOCKS.map(s => [s.mint, { usdPrice: 200, priceChange24h: s.mint === stock.mint ? 3.42 : -1.5 }]));
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => data })));
     const prices = await fetchXStockPrices();
-    expect(prices?.find(p => p.mint === stock.mint)).toMatchObject({ symbol: stock.symbol, price: 100, change24h: 3.42 });
+    expect(prices?.find(p => p.mint === stock.mint)).toMatchObject({ symbol: stock.symbol, price: 200, change24h: 3.42 });
+    expect(getXStockUsdPrice).not.toHaveBeenCalled();
   });
 
   it('preserves genuine zero and negative percentages without multiplying by 100', async () => {
@@ -48,5 +50,17 @@ describe('xStock 24h market data', () => {
       expect(Number.isNaN(price.change24h)).toBe(true);
       expect(previousMarketValue(price.price, price.change24h)).toBeNull();
     }
+  });
+  it('keeps a recently observed mint price when both current providers and quotes fail', async () => {
+    const stock = XSTOCKS.find(s => s.symbol === 'SNDKx');
+    if (!stock) throw new Error('SanDisk missing');
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ [stock.mint]: { usdPrice: 86.04 } }) })));
+    const first = await fetchXStockPrices();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Offline'); }));
+    vi.mocked(getXStockUsdPrice).mockResolvedValue(0);
+    const second = await fetchXStockPrices();
+    expect(second?.find(s => s.mint === stock.mint)?.price).toBe(86.04);
+    expect(second?.find(s => s.mint === stock.mint)?.lastUpdated).toBe(first?.find(s => s.mint === stock.mint)?.lastUpdated);
+    expect(Number.isNaN(second?.find(s => s.mint === stock.mint)?.change24h)).toBe(true);
   });
 });

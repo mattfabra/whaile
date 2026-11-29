@@ -79,7 +79,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       const known = SOLANA_KNOWN_TOKENS.find(k => k.address === token.mint);
       if (known?.isWrappedNative || known?.isInvestmentToken) continue;
       const sym = known?.symbol || token.symbol || resolveToken(token.mint).symbol;
-      const has = prices.some(p => p.symbol.toUpperCase() === sym.toUpperCase() && p.price > 0);
+      const has = prices.some(p => (p.mint ? p.mint === token.mint : p.symbol.toUpperCase() === sym.toUpperCase()) && p.price > 0);
       if (!has) { missing.push(token.mint); hints[token.mint] = sym; }
     }
     if (missing.length) void requestMintPrices(missing, hints);
@@ -113,8 +113,8 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       const symbol = known?.symbol || token.symbol || cached.symbol;
       const name = known?.name || (cached.name !== 'Unknown Token' ? cached.name : symbol);
       const decimals = known?.decimals || token.decimals;
-      const realPrice = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase() && p.price > 0)?.price
-        || prices.find(p => p.mint === token.mint && p.price > 0)?.price;
+      const realPrice = prices.find(p => p.mint === token.mint && p.price > 0)?.price
+        || prices.find(p => !p.mint && p.symbol.toUpperCase() === symbol.toUpperCase() && p.price > 0)?.price;
 
       if (token.amount > 0) {
         result.push({

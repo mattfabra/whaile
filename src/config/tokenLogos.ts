@@ -6,6 +6,11 @@ import nearAsset from '@/assets/near-official.asset.json';
 import zcashAsset from '@/assets/zcash-official.asset.json';
 import micronAsset from '@/assets/micron-xstock.png.asset.json';
 import sandiskAsset from '@/assets/sandisk-xstock.png.asset.json';
+import jitoAsset from '@/assets/jito-official.asset.json';
+import jitosolAsset from '@/assets/jitosol-official.asset.json';
+import jupiterAsset from '@/assets/jupiter-official.asset.json';
+import jupiterLendAsset from '@/assets/jupiter-lend-official.asset.json';
+import kaminoAsset from '@/assets/kamino-official.asset.json';
 
 /**
  * Fallback logos e cores de marca para tokens (cripto + ações tokenizadas).
@@ -45,9 +50,16 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   HYPE: "https://coin-images.coingecko.com/coins/images/50882/small/hyperliquid.jpg?1729431300",
   NEAR: nearAsset.url,
   WNEAR: nearAsset.url,
-  JUP: "https://assets.coingecko.com/coins/images/34188/small/jup.png",
+  JUP: jupiterAsset.url,
+  JLUSDC: jupiterLendAsset.url,
+  JUPSOL: jupiterAsset.url,
+  JTO: jitoAsset.url,
+  KMNO: kaminoAsset.url,
+  KUSDC: kaminoAsset.url,
+  KUSDT: kaminoAsset.url,
+  KSOL: kaminoAsset.url,
   BONK: "https://assets.coingecko.com/coins/images/28600/small/bonk.jpg",
-  JITOSOL: "https://assets.coingecko.com/coins/images/28046/small/JitoSOL-200.png",
+  JITOSOL: jitosolAsset.url,
   BSOL: "https://assets.coingecko.com/coins/images/26636/small/blazestake.png",
   MSOL: "https://assets.coingecko.com/coins/images/17752/small/mSOL.png",
   PAXG: "https://assets.coingecko.com/coins/images/9519/small/paxgold.png",

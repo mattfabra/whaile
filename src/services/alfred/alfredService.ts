@@ -105,6 +105,9 @@ export interface UserAssetsSnapshot {
       valueBrl?: number;
       apy?: number;
       principal?: number;
+      principalKnown?: boolean;
+      firstDepositAt?: string | null;
+      daysActive?: number;
       earningsAmount?: number;
       earningsUsd?: number;
       earningsBrl?: number;

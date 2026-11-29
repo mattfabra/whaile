@@ -29,6 +29,7 @@ import { LIQUIDITY_RENT_DEPOSIT_SOL } from "@/services/solana/liquidityRules";
 import { useLiquidityRangeAlerts } from "@/hooks/positions/useLiquidityRangeAlerts";
 import { previousMarketValue } from "@/utils/portfolioMarketChange";
 import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
+import { useJupiterLendingBasis } from './useJupiterLendingBasis';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 
 export interface LiquidityPositionLite {
@@ -120,6 +121,9 @@ export interface PositionsSnapshot {
     apy: number;
     principal: number;
     earningsAmount: number;
+    principalKnown?: boolean;
+    firstDepositAt?: string | null;
+    daysActive?: number | null;
   }>;
   summary: {
     totalCurrentUsd: number;
@@ -158,6 +162,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
   const jupiter = useJupiterEarn();
+  const jupiterBasis = useJupiterLendingBasis(address, jupiter.position);
   const jlp = useKaminoJlp();
   const kaminoLending = useKaminoLendingPositions(address);
   const liveApy = useLiveApyRates();
@@ -432,17 +437,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.variationUsd, gold.currentValueUsd);
     if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.variationUsd, protectedRwa.currentValueUsd);
     if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd);
-    const jupiterAssets = jupiter.position ? Number(jupiter.position.assets) / 1e6 : 0;
-    const usdcPrice = getPriceBySymbol('USDC')?.price;
-    if (jupiterAssets > 0 && usdcPrice && usdcPrice > 0) items.push({
-      id: `jupiter-earn-usdc-main:${address}`, productKey: 'jupiter-earn-usdc-main', asset: 'Jupiter Lend USDC',
-      balance: jupiterAssets, currentValueUsd: jupiterAssets * usdcPrice,
-      apy: jupiter.position?.annualRate ?? Number.NaN, firstDepositAt: null, daysActive: 0, yieldUsd: Number.NaN,
-    });
     return items;
   }, [
     address,
-    jupiter.position, getPriceBySymbol,
     ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.variationUsd, ondoDR.currentValueUsd,
     kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd,
     maple.balance, maple.apy, maple.firstDepositAt, maple.variationUsd, maple.currentValueUsd,
@@ -469,9 +466,16 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
           earningsAmount: Math.max(0, p.earningsAmount || 0),
         };
       });
+    if (jupiter.position && BigInt(jupiter.position.assets) > 0n) items.push({
+      id: `jupiter-earn-usdc-main:${address}`, productKey: 'jupiter-earn-usdc-main', token: 'USDC',
+      amount: Number(jupiter.position.assets) / 1e6, apy: jupiter.position.annualRate ?? NaN,
+      principal: jupiterBasis.data?.principal ?? NaN, principalKnown: jupiterBasis.data?.principal != null,
+      earningsAmount: jupiterBasis.data?.earningsAmount ?? NaN,
+      firstDepositAt: jupiterBasis.data?.firstDepositAt ?? null, daysActive: jupiterBasis.data?.daysActive ?? null,
+    });
     if (jlp.position && BigInt(jlp.position.assets) > 0n) items.push({ id: KAMINO_JLP.key, productKey: KAMINO_JLP.key, obligation: jlp.position.obligation, token: 'USDC', amount: Number(jlp.position.assets) / 1e6, apy: jlp.position.annualRate ?? NaN, principal: NaN, earningsAmount: NaN });
     return items;
-  }, [kaminoLending.positions, jlp.position, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
+  }, [address, jupiter.position, jupiterBasis.data, kaminoLending.positions, jlp.position, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
 
   const summary = useMemo(() => {
     // Valor "de mercado" das posições de liquidez = tokens na pool + taxas

@@ -1,5 +1,15 @@
 # Roadmap
 
+## Carteira e banker pessoal (29/11)
+- [x] Logos verificados de Jito/Jupiter/Kamino armazenados como assets e reutilizados em Minha Carteira, com fallback circular; operações de protocolos inalteradas
+- [x] Precificação direta por mint para xStocks, fallback de cotação e última observação recente; SPCXx/SNDKx consultados ao vivo na Jupiter v3; soma integral por mint testada
+- [x] Jupiter Lend reclassificado em Empréstimos no resumo e snapshots; card reorganizado para evitar colisões e exibir principal, rendimento e tempo ativo quando comprováveis
+- [x] Principal e data reconstruídos dos registros confirmados já persistidos, verificando deltas reais e continuidade dos recibos; histórico incompleto permanece indisponível
+- [x] Contexto compartilhado com Chat/WhatsApp e normalização de snapshots antigos; alfred-chat, whatsapp-webhook e morning-call publicados sem alterações de execução
+- [x] Aviso de caixa removido da Home; briefing educativo no chat com caixa, concentração e rendimento comprovado, resultados reais somente com acompanhamento ativado
+- [x] 112 testes em 10 arquivos aprovados, build OK e diff sem erros; nenhuma transação executada nem lógica Kamino alterada
+- [ ] Conferência visual mobile e fluxo conectado: créditos esgotados antes da conferência visual; carteira real indisponível porque a autenticação do Supabase externo não pode ser fornecida neste ambiente. Continuar conferência visual quando houver créditos.
+
 ## Frentes patrimoniais e DCA (28/11)
 - [x] Ler USDC canônico on-chain por carteira verificada nos alertas de queda, com conversão BRL observada e indisponibilidade explícita
 - [x] Simular rendimento determinístico por valor, produto e prazo, com APY observado e atalho apenas de revisão

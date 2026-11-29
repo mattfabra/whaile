@@ -27,6 +27,7 @@ import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
 import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
 import { useAuth } from '@/contexts/AuthContext';
 import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
+import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -168,12 +169,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const [inputValue, setInputValue] = useState("");
   const { user } = useAuth();
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
-  const { tokens: memoryTokens = [] } = useUnifiedWallet();
+  const { address: briefingWallet, tokens: memoryTokens = [] } = useUnifiedWallet();
   const exchangeChat = useExchangeChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const {
+    lendingBriefPositions,
     messages,
     visibleMessages = messages,
     viewingOlderMessages, hasOlderMessages, loadingOlderMessages, loadOlderMessages, showRecentMessages,
@@ -372,6 +374,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
              isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
           )}
         >
+          {!viewingOlderMessages && <BankerBriefing key={briefingWallet} wallet={briefingWallet} owner={user?.id} memory={chatPreferences} tokens={memoryTokens} positions={lendingBriefPositions} onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')} />}
           {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
           {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
           {visibleMessages.map((msg) => (
