@@ -8,12 +8,13 @@ vi.mock('@/hooks/useLiveApyRates', () => ({ useLiveApyRates: () => ({ fetchedAt:
 vi.mock('@/components/trading/preloadSwap', () => ({ preloadSwap: async () => ({ SwapDialog: (props: unknown) => { mocks.swap(props); return null; } }) }));
 describe('Yield simulation review controls', () => {
   beforeEach(() => { mocks.swap.mockClear(); mocks.observed = true; });
-  it('opens only the existing swap review with USDY selected', async () => {
-    render(<MemoryRouter><YieldSimulationCard request={{ amountBrl: 2000, months: 6, products: ['usdy'] }} /></MemoryRouter>);
+  it('routes USDY review to Real Yield without opening swap or executing', () => {
+    render(<MemoryRouter><Routes><Route path="/" element={<YieldSimulationCard request={{ amountBrl: 2000, months: 6, products: ['usdy'] }} />} /><Route path="/earn" element={<div role="status">Renda Real</div>} /></Routes></MemoryRouter>);
     expect(mocks.swap).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar no Swap' }));
-    await waitFor(() => expect(mocks.swap).toHaveBeenCalled());
-    expect(mocks.swap.mock.calls.at(-1)?.[0]).toMatchObject({ open: true, preselectedToken: 'USDY' });
+    expect(screen.getByRole('link', { name: 'Revisar depósito' }).getAttribute('href')).toBe('/earn?tab=realyield');
+    fireEvent.click(screen.getByRole('link', { name: 'Revisar depósito' }));
+    expect(screen.getByRole('status')).toBeDefined();
+    expect(mocks.swap).not.toHaveBeenCalled();
   });
   it('links Kamino to the existing lending page, not an execution callback', () => {
     render(<MemoryRouter><Routes><Route path="/" element={<YieldSimulationCard request={{ amountBrl: 2000, months: 6, products: ['kamino-sol'] }} />} /><Route path="/lending" element={<div role="status">Destino existente</div>} /></Routes></MemoryRouter>);

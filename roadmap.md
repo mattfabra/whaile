@@ -1,3 +1,10 @@
+# Ajustes do chat (30/11)
+- [x] Briefing após as mensagens; revisão USDY em Renda Real; nomes, liquidez e descrições factuais
+- [x] Cotações reais MUx/SNDKx confirmadas: impacto fracionário correto; referência prescaled corrige falso bloqueio SNDKx (multiplicador 8), mantendo limites de proteção
+- [x] Revisão fora do estado transitório de carregamento da carteira; altura estável na abertura; 36 testes aprovados
+- [ ] Publicar textos informativos de alfred-chat: ferramenta de publicação falhou duas vezes com erro interno
+- [ ] Conferência visual mobile/desktop: créditos esgotados; fluxo com carteira real também indisponível por autenticação externa
+
 # Roadmap
 
 ## Carteira e banker pessoal (29/11)

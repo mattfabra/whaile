@@ -28,6 +28,7 @@ import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
 import { useAuth } from '@/contexts/AuthContext';
 import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
+import { chatProductLabels } from '@/services/alfred/chatProductLabels';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -36,7 +37,7 @@ const FOCUS_DELAY = () =>
 /** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
 const HistoryResponse = React.memo(({ content }: { content: string }) => (
   <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
-    {content}
+    {chatProductLabels(content)}
   </MessageResponse>
 ));
 HistoryResponse.displayName = "HistoryResponse";
@@ -88,7 +89,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                             isAnimating
                             className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
                           >
-                            {text}
+                            {chatProductLabels(text)}
                           </MessageResponse>
                         )}
                       </ResponseStream>
@@ -106,7 +107,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                         variant="ghost"
                         size="sm"
                         type="button"
-                        onClick={() => speak(msg.id, msg.content)}
+                        onClick={() => speak(msg.id, chatProductLabels(msg.content))}
                         className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
                         aria-label="Ouvir a resposta do Whaile"
                       >
@@ -374,7 +375,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
              isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
           )}
         >
-          {!viewingOlderMessages && <BankerBriefing key={briefingWallet} wallet={briefingWallet} owner={user?.id} memory={chatPreferences} tokens={memoryTokens} positions={lendingBriefPositions} onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')} />}
           {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
           {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
           {visibleMessages.map((msg) => (
@@ -388,6 +388,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               <ExchangeChatCard entry={entry} onApprove={() => { void exchangeChat.approve(entry); }} onCancel={() => { void exchangeChat.cancel(entry); }} />
             </div>
           ))}
+          {!viewingOlderMessages && <BankerBriefing key={briefingWallet} wallet={briefingWallet} owner={user?.id} memory={chatPreferences} tokens={memoryTokens} positions={lendingBriefPositions} onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')} />}
         </div>
       )}
 

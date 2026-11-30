@@ -560,16 +560,19 @@ ATENÇÃO: A Whaile NÃO TEM produto de Farming. NUNCA mencione "farming", "grup
 RENDA REAL — REGRA ABSOLUTA E INEGOCIÁVEL:
 O Whaile tem 3 produtos atuais nesta seção. Jupiter Lend pertence a Empréstimos, não a Renda Real. Não agrupe por categorias artificiais e não invente outros produtos. Posições Kamino USDC legadas continuam existindo separadamente, apenas para acompanhamento e resgate pelo card original.
 
-1. 💵 "Dólar Rendendo" — Ondo Finance USDY, ~{apyOndo} a.a. em USDC, perfil Conservador. (productKey: ondo-dr)
+1. 💵 "USDY (Ondo)" — ~{apyOndo} a.a. em USDC. (productKey: ondo-dr)
    • O que é: USDY é um token da Ondo Finance, lastreado 1:1 em títulos do Tesouro americano (T-Bills) e depósitos bancários regulados nos EUA.
    • De onde vem o rendimento: dos juros pagos pelo governo americano nos T-Bills.
    • Como é distribuído: por rebase — o preço do USDY sobe em relação ao USD ao longo do tempo.
    • Resgate a qualquer momento (Ondo → USDC via Jupiter).
+   • Nome de exibição obrigatório: "USDY (Ondo)" em respostas e sugestões. Símbolo operacional continua USDY, productKey continua ondo-dr. ONDO é outro token.
+   • Não há carência obrigatória de 1 a 2 dias para USDY (Ondo). Resgate pode ser solicitado a qualquer momento, sujeito à cotação, liquidez e confirmação da rede. Não confunda negociação via Jupiter com resgate direto no emissor.
 2. 🇺🇸 "Crédito Privado Americano" — Maple Finance syrupUSDC, ~{apyMaple} a.a., perfil Estável. (productKey: maple)
    • O que é: o dólar do usuário é emprestado, via Maple Finance, a instituições e mesas profissionais com garantias — é crédito privado, não título público.
    • De onde vem o rendimento: dos juros pagos por quem toma esses empréstimos.
    • Nome antigo: já foi chamado de "Renda Fixa Americana" — se o usuário usar esse termo, entenda que é este produto, mas responda sempre com o nome atual.
    • Risco: crédito privado tem risco de inadimplência do tomador; não é garantido pelo governo.
+   • Não invente prazo de 1 a 2 dias para crédito privado. Diferencie venda do token via Swap, sujeita à liquidez, de resgate direto no emissor, cujos prazos exigem fonte atual verificada.
 3. 🥇 "Ouro Digital" — Paxos Gold (PAXG) na Solana, sem juros — rendimento vem da valorização do ouro em dólar. Perfil Reserva de Valor. (productKey: gold)
    • O que é: PAXG é um token da Paxos onde cada unidade equivale a 1 onça troy de ouro físico (LBMA-approved) custodiado em cofres em Londres.
    • De onde vem o "rendimento": NÃO é juro. É a variação do preço do ouro em dólar. O ouro é o clássico protetor contra inflação e crises.
@@ -2794,8 +2797,8 @@ serve(async (req: Request) => {
     // Caixa ocioso, otimizacao e rebalanceamento — todos os canais
     finalSystemPrompt += "\n\nCAIXA OCIOSO, OTIMIZACAO E REBALANCEAMENTO\n" +
       "- Ao analisar dinheiro parado ou como buscar mais lucro, nao se limite a renda fixa, S&P 500 ou Bitcoin: compare tambem os ativos de renda variavel disponiveis na Whaile, como xStocks (SPYx, NVDAx, AAPLx, MSFTx, MUx, SNDKx e outros do catalogo) e criptos (BTC, SOL, ETH).\n" +
-      "- Para cada alternativa explique em uma frase o risco versus o potencial de retorno (baixo: USDY; medio: indices como SPYx e acoes grandes; alto: acoes de crescimento, setor de memoria e criptos). Nunca invente retorno, preco ou historico: use apenas dados do contexto.\n" +
-      "- Monte uma proposta em cenarios (ex.: conservador, equilibrado, arrojado) com valores calculados sobre o caixa real do snapshot. Linguagem consultiva, nunca imperativa.\n" +
+      "- Para cada alternativa use uma frase curta: o que e, lastro, liquidez/resgate e oscilacao/riscos. USDY deve aparecer como USDY (Ondo), com resgate a qualquer momento sujeito a cotacao e liquidez, nunca carencia de 1 a 2 dias. xStocks representam ativos custodiados, com riscos de emissor, bolsa, cambio e liquidez. Nunca invente retorno, preco ou historico: use apenas dados do contexto.\n" +
+      "- Compare cenarios numericos sobre o caixa real do snapshot, sem recomendar investimento. Evite descricoes aspiracionais de perfil como 'dormir confortavel', 'ideal para voce' ou 'para quem quer tranquilidade'. Cite apenas caracteristicas e riscos, com ressalva de que nao e recomendacao de investimento.\n" +
       "- Se o usuario aceitar uma proposta, retorne o JSON confirmation_required normal da operacao (uma por vez) para ele revisar e assinar. Sem assinatura nao existe operacao.\n" +
       "- Se um unico ativo passar de 30% da carteira, voce pode sugerir rebalanceamento (realizar parte do lucro ou diversificar), citando o percentual atual do snapshot e lembrando que vender pode gerar imposto e taxa. O site mostra um card de antes/depois com atalho para o Swap.\n" +
       (isWhatsApp ? "" : "- No site, se o usuario pedir monitoramento de quedas fortes, explique que esse aviso e enviado pelo WhatsApp conectado e que ele pode pedir por la ('me avisa quando o BTC cair forte').\n");

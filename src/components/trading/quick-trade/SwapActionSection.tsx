@@ -16,6 +16,7 @@ interface SwapActionSectionProps {
   fromCryptoPrice: number;
   toCryptoPrice: number;
   prices: CryptoPrice[];
+  referencePrices: CryptoPrice[];
   onConfirm: () => void;
   isLoading?: boolean;
   canCalculate?: boolean;
@@ -31,6 +32,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   fromCryptoPrice,
   toCryptoPrice,
   prices,
+  referencePrices,
   onConfirm,
   isLoading = false,
   canCalculate = false,
@@ -44,8 +46,8 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         priceImpactFraction: jupiterQuote.priceImpact,
         inputAmount: jupiterQuote.inputAmount,
         outputAmount: jupiterQuote.outputAmount,
-        inputPriceUsd: marketUsdPrice(prices, fromCrypto),
-        outputPriceUsd: marketUsdPrice(prices, toCrypto),
+        inputPriceUsd: marketUsdPrice(referencePrices, fromCrypto),
+        outputPriceUsd: marketUsdPrice(referencePrices, toCrypto),
       })
     : null;
   return (

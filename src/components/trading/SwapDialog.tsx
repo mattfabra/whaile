@@ -50,7 +50,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent 
-        className="sm:max-w-[500px]"
+        className="h-[min(90dvh,760px)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[500px]"
         onPointerDownOutside={(e) => {
           // Prevent closing when clicking on dropdown elements
           const target = e.target as Element;
@@ -69,6 +69,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Comprar Tokens</DialogTitle>
         </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">
         {contentReady ? <SwapPanel onConfirm={handleSwapConfirm} initialToCrypto={preselectedToken} /> : (
           <div className="space-y-4" aria-label="Carregando Swap" aria-busy="true">
             <Skeleton className="h-28 w-full rounded-lg" />
@@ -76,6 +77,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
             <Skeleton className="h-10 w-full" />
           </div>
         )}
+        </div>
       </DialogContent>
 
       {/* Trading Confirmation Dialog */}

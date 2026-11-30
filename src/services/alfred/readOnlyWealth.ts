@@ -41,7 +41,7 @@ export function parseSimulationRequest(text: string): SimulationRequest | null {
 }
 
 export const simulationProducts: Record<SimulationProduct, { name: string; token: string; path?: string }> = {
-  usdy: { name: 'USDY', token: 'USDY' }, maple: { name: 'syrupUSDC', token: 'syrupUSDC' },
+  usdy: { name: 'USDY (Ondo)', token: 'USDY', path: '/earn?tab=realyield' }, maple: { name: 'syrupUSDC', token: 'syrupUSDC' },
   bsol: { name: 'bSOL', token: 'bSOL' }, jitosol: { name: 'jitoSOL', token: 'jitoSOL' },
   'kamino-sol': { name: 'Kamino SOL', token: 'SOL', path: '/lending' },
   'kamino-usdt': { name: 'Kamino USDT', token: 'USDT', path: '/lending' },
@@ -131,5 +131,5 @@ export function buildReadOnlyAnswer(question: string, snapshot: UserAssetsSnapsh
 
 export function idleCashBriefing(valueBrl: number | null | undefined): string | null {
   return typeof valueBrl === 'number' && Number.isFinite(valueBrl) && valueBrl > 50
-    ? `Você tem ${money(valueBrl)} em stablecoins sem rendimento. USDY e outras opções podem ser avaliadas, com riscos e taxas, antes de qualquer confirmação.` : null;
+    ? `Você tem ${money(valueBrl)} em stablecoins sem rendimento. USDY (Ondo) e outras opções podem ser avaliadas, com riscos e taxas, antes de qualquer confirmação.` : null;
 }

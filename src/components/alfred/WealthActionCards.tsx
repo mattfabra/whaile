@@ -5,6 +5,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { readPortfolioAnalytics, subscribePortfolioAnalytics } from '@/services/alfred/portfolioAnalytics';
 import { buildRebalancePlan, IDLE_CASH_ALTERNATIVES, REBALANCE_TARGET_PCT } from '@/services/alfred/rebalancePlan';
 import { preloadSwap } from '@/components/trading/preloadSwap';
+import { useNavigate } from 'react-router-dom';
 
 const SwapDialog = lazy(() => preloadSwap().then(m => ({ default: m.SwapDialog })));
 const shell = 'mt-2 w-full min-w-0 max-w-full rounded-lg border border-border bg-card p-3';
@@ -48,14 +49,15 @@ export const RebalanceCard = React.memo(function RebalanceCard() {
 export const IdleCashCard = React.memo(function IdleCashCard() {
   const { data, ready, isConnected } = useAnalytics();
   const [token, setToken] = useState<string | null>(null);
-  if (!ready || !data) return waiting(isConnected);
-  return <section aria-label="Caixa parado" className={shell}>
+  const navigate = useNavigate();
+  return <>{!ready || !data ? waiting(isConnected) : <section aria-label="Caixa parado" className={shell}>
     <h3 className="text-sm font-semibold text-foreground">Caixa parado: {money(data.idleCash.valueBrl)}</h3>
-    <p className="mt-1 text-xs text-muted-foreground">Alternativas disponíveis na whaile, do menor ao maior risco. Retorno não é garantido.</p>
+    <p className="mt-1 text-xs text-muted-foreground">Opções para comparar. Não é recomendação de investimento; retorno não é garantido.</p>
     <ul className="mt-2 divide-y divide-border">{IDLE_CASH_ALTERNATIVES.map(o => <li key={o.symbol} className="flex items-center justify-between gap-2 py-1.5">
-      <span className="min-w-0"><span className="block truncate text-xs text-foreground">{o.label}</span><span className="block truncate text-[10px] text-muted-foreground">{o.note} · <span className={riskTone[o.risk]}>risco {o.risk}</span></span></span>
-      <Button variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-xs" onPointerEnter={() => { void preloadSwap().catch(() => {}); }} onClick={() => setToken(o.symbol)}>Revisar</Button>
+      <span className="min-w-0"><span className="block text-xs text-foreground">{o.label}</span><span className="block text-[10px] leading-relaxed text-muted-foreground">{o.note} · <span className={riskTone[o.risk]}>risco {o.risk}</span></span></span>
+      <Button variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-xs" onPointerEnter={() => { if (!o.path) void preloadSwap().catch(() => {}); }} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); if (o.path) navigate(o.path); else setToken(o.symbol); }}>Revisar</Button>
     </li>)}</ul>
+  </section>}
     {token && <Suspense fallback={null}><SwapDialog open={!!token} onOpenChange={o => { if (!o) setToken(null); }} preselectedToken={token} /></Suspense>}
-  </section>;
+  </>;
 });

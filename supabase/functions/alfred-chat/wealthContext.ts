@@ -31,7 +31,7 @@ export function formatWealthContext(raw: unknown): string {
     `Cobertura: ${a.complete ? 'completa' : 'incompleta, somente valores conhecidos; não informar percentuais ou concentração'}. Patrimônio bruto (não desconta dívidas), não é P/L. Total USD ${number(a.totalUsd)}; BRL ${number(a.totalBrl)}.\n` +
     a.classes.map((c: any) => `${label[c.key]}: USD ${number(c.valueUsd)}; BRL ${number(c.valueBrl)}; ${number(c.pct)}%.`).join('\n') +
     `\nCaixa ocioso: USD ${number(cash.valueUsd)}; BRL ${number(cash.valueBrl)}; ${number(cash.pct)}%; alerta > R$ 50: ${cash.hasIdleCashAlert ? 'sim' : 'não'}.` +
-    `\nCenário hipotético USDY 4,5–5% a.a.: anual USD ${number(cash.potentialAnnualUsdMin)} a ${number(cash.potentialAnnualUsdMax)}; BRL ${number(cash.potentialAnnualBrlMin)} a ${number(cash.potentialAnnualBrlMax)}. Bruto, antes de taxas/impostos e variação cambial; não é taxa atual, rendimento obtido ou promessa.` +
+    `\nCenário hipotético USDY (Ondo) 4,5–5% a.a.: anual USD ${number(cash.potentialAnnualUsdMin)} a ${number(cash.potentialAnnualUsdMax)}; BRL ${number(cash.potentialAnnualBrlMin)} a ${number(cash.potentialAnnualBrlMax)}. Bruto, antes de taxas/impostos e variação cambial; não é taxa atual, rendimento obtido ou promessa.` +
     `\nConcentração: ${level}; maior ativo ${largest}, ${number(concentration.largestPct)}%; HHI ${number(concentration.hhi)} na escala 0–10.000. Não é medida completa de risco.`;
 
 }

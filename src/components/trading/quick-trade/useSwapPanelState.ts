@@ -1,6 +1,7 @@
 import { marketUsdPrice } from "@/lib/swap/priceImpactGuard";
 import { requestMintPrices } from '@/services/solana/mintPriceCache';
 import { jupiterService } from '@/services/solana/jupiterService';
+import { useSwapReferencePrices } from '@/hooks/useSwapReferencePrices';
 /**
  * HOOK: useSwapPanelState (v2 — rewritten)
  * 
@@ -27,6 +28,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   // Saldos on-chain reais
   const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets();
   const { prices, isLoading: isPricesLoading } = useCryptoPrices();
+  const referencePrices = useSwapReferencePrices(prices, fromCrypto, toCrypto);
 
   // Jupiter — cotações reais
   const { quote: jupiterQuote, isLoadingQuote, fetchQuote, clearQuote, quoteError, isJupiterAvailable } = useJupiterSwap();
@@ -185,12 +187,12 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       fromCryptoName,
       toCryptoName,
       priceImpact: jupiterQuote.priceImpact,
-      inputPriceUsd: marketUsdPrice(prices, fromCrypto),
-      outputPriceUsd: marketUsdPrice(prices, toCrypto),
+      inputPriceUsd: marketUsdPrice(referencePrices, fromCrypto),
+      outputPriceUsd: marketUsdPrice(referencePrices, toCrypto),
     });
   }, [
     parsedAmount, isSufficientBalance, fromCrypto, toCrypto,
-    prices, fromCryptoBalance, onchainAssets, onConfirm,
+    prices, referencePrices, fromCryptoBalance, onchainAssets, onConfirm,
     isAssetsLoading, jupiterQuote,
   ]);
 
@@ -205,6 +207,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     isSufficientBalance,
     fromCryptoBalance,
     prices,
+    referencePrices,
     handleAmountChange,
     handleSwapCryptos,
     handleMaxClick,

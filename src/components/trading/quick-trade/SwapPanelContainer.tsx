@@ -44,6 +44,7 @@ export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfir
           fromCryptoPrice={swapState.fromCryptoPrice}
           toCryptoPrice={swapState.toCryptoPrice}
           prices={swapState.prices}
+          referencePrices={swapState.referencePrices}
           onConfirm={swapState.handleConfirm}
           isLoading={swapState.isLoading}
           canCalculate={swapState.canCalculate}

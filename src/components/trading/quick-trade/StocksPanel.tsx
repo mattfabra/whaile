@@ -89,6 +89,7 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
         fromCryptoPrice={swap.fromCryptoPrice}
         toCryptoPrice={swap.toCryptoPrice}
         prices={swap.prices}
+        referencePrices={swap.referencePrices}
         onConfirm={swap.handleConfirm}
         isLoading={swap.isLoading}
         canCalculate={swap.canCalculate}
