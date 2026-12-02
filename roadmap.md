@@ -1,3 +1,9 @@
+# WhatsApp proativo e consentimento (02/12)
+- [ ] Registrar aceite explícito com data/versão, aviso na entrada e mascote padrão
+- [ ] Alertas somente com dados reais, opt-out “parar”, limite diário e resumo semanal em horário de Brasília
+- [ ] Cobrir eventos patrimoniais, mercado, educação e proteção com evidência; não incluir lembrete fiscal
+- [ ] Publicar, conferir agendamento/execuções e informar dependências reais de configuração
+
 # Ajustes do chat (30/11)
 - [x] Briefing após as mensagens; revisão USDY em Renda Real; nomes, liquidez e descrições factuais
 - [x] Cotações reais MUx/SNDKx confirmadas: impacto fracionário correto; referência prescaled corrige falso bloqueio SNDKx (multiplicador 8), mantendo limites de proteção
