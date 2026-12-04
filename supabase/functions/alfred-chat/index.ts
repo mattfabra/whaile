@@ -1933,17 +1933,25 @@ async function buildUserAssetsContext(
   if ((p as any).jupiterEarnReadUnavailable) posLines.push('Jupiter Lend: leitura indisponível ou em atualização. Não afirmar que a posição é zero ou inexistente. Totais podem estar incompletos; solicitar atualização antes de confirmar valores.');
   for (const d of p.lending || []) {
     if (d.amount > 0) {
-      const principal = (d as any).principal ?? 0;
-      const eAmt = (d as any).earningsAmount ?? 0;
-      const eUsd = (d as any).earningsUsd ?? 0;
-      const eBrl = (d as any).earningsBrl || eUsd * usdBrlRate;
-      totalEarningsUsd += eUsd;
-      const principalStr = principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : "";
-      const earnStr = eAmt > 0
-        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
-        : "";
+      const productKey = typeof (d as any).productKey === 'string' ? (d as any).productKey : '';
+      const isJupiter = productKey === 'jupiter-earn-usdc-main' || /jupiter/i.test(String((d as any).label ?? ''));
+      const venue = isJupiter ? 'Jupiter Lend' : 'Kamino';
+      const principalKnown = Boolean((d as any).principalKnown);
+      const principal = principalKnown && Number.isFinite((d as any).principal) ? Number((d as any).principal) : null;
+      const eAmt = principalKnown && Number.isFinite((d as any).earningsAmount) ? Number((d as any).earningsAmount) : null;
+      const eUsd = principalKnown && Number.isFinite((d as any).earningsUsd) ? Number((d as any).earningsUsd) : null;
+      const eBrl = eUsd != null ? ((d as any).earningsBrl ?? eUsd * usdBrlRate) : null;
+      const firstDepositAt = principalKnown && typeof (d as any).firstDepositAt === 'string' ? (d as any).firstDepositAt : null;
+      const daysActive = principalKnown && Number.isFinite((d as any).daysActive) ? Number((d as any).daysActive) : null;
+      if (eUsd != null && eUsd > 0) totalEarningsUsd += eUsd;
+      const principalStr = principal != null && principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : '';
+      const sinceStr = firstDepositAt ? ` | desde ${new Date(firstDepositAt).toLocaleDateString('pt-BR')}` : '';
+      const daysStr = daysActive != null ? ` | ${daysActive.toFixed(1)} dias ativo` : '';
+      const earnStr = eAmt != null && eAmt > 0 && eUsd != null
+        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)}${eBrl != null ? ` / ${fmtBrl4(eBrl)}` : ''})`
+        : principalKnown ? '' : ' | principal/data/ganho indisponíveis; não estimar lucro';
       posLines.push(
-        `- INVESTIMENTO — Emprestar (Kamino, ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
+        `- INVESTIMENTO — Emprestar (${venue}, ${d.token}${productKey ? `, ${productKey}` : ''}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${sinceStr}${daysStr}${earnStr} | resgatável a qualquer momento`
       );
     }
   }

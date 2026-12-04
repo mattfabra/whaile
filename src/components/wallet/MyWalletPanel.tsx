@@ -23,8 +23,6 @@ import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { walletDisplayPrice } from '@/services/solana/walletDisplayPrice';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
 import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
-import { PortfolioPnlSummary } from '@/components/portfolio/PortfolioPnlSummary';
-
 const TokenLogo: React.FC<{ symbol: string; mint?: string; logoURI?: string }> = ({ symbol, mint, logoURI }) => <CryptoLogo symbol={symbol} mint={mint} logoURI={logoURI} size="lg" />;
 
 
@@ -297,7 +295,6 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
       {view === 'main' && (
         <div className={topSpacing}>
-          <PortfolioPnlSummary />
           <div className="space-y-2">
             <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">

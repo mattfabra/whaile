@@ -27,11 +27,15 @@ export const BankerBriefing = React.memo(function BankerBriefing({ wallet, owner
   return <section aria-label="Briefing pessoal" className="space-y-2 border-b border-border pb-3 text-sm">
     <div className="flex items-center justify-between gap-2">
       <h3 className="font-medium">Seu briefing</h3>
-      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={expanded ? 'Recolher briefing' : 'Ver briefing completo'} onClick={() => setExpanded(v => !v)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
+      <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={expanded ? 'Recolher briefing' : 'Ver briefing completo'} onClick={() => setExpanded(v => !v)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
     </div>
-    {(expanded ? observations : observations.slice(0, 2)).map(line => <p key={line} className="leading-relaxed text-muted-foreground">{line}</p>)}
-    {(expanded ? news : news.slice(0, 1)).map(a => <a key={`${a.symbol}:${a.id}`} href={a.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-4">{a.symbol}: {a.title}<span className="block text-xs text-muted-foreground">{a.source} · {new Date(a.date).toLocaleDateString('pt-BR')}</span></a>)}
-    {analytics?.complete && analytics.idleCash.hasIdleCashAlert && <Button variant="ghost" size="sm" className="h-auto whitespace-normal px-0 text-primary" onClick={onExplore}><ChartNoAxesCombined className="mr-2 h-4 w-4 shrink-0" />Comparar cenários de caixa</Button>}
-    <p className="text-xs leading-relaxed text-muted-foreground">Informação educativa, não é recomendação de investimento. Rendimentos futuros não são garantidos.</p>
+    {expanded && (
+      <>
+        {observations.map(line => <p key={line} className="leading-relaxed text-muted-foreground">{line}</p>)}
+        {news.map(a => <a key={`${a.symbol}:${a.id}`} href={a.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-4">{a.symbol}: {a.title}<span className="block text-xs text-muted-foreground">{a.source} · {new Date(a.date).toLocaleDateString('pt-BR')}</span></a>)}
+        {analytics?.complete && analytics.idleCash.hasIdleCashAlert && <Button variant="ghost" size="sm" className="h-auto min-h-11 whitespace-normal px-0 text-primary" onClick={onExplore}><ChartNoAxesCombined className="mr-2 h-4 w-4 shrink-0" />Comparar cenários de caixa</Button>}
+        <p className="text-xs leading-relaxed text-muted-foreground">Não é recomendação de investimento. Rendimentos futuros não são garantidos. Criptoativos podem perder todo o valor.</p>
+      </>
+    )}
   </section>;
 });
