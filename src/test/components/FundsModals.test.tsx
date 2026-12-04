@@ -24,7 +24,9 @@ vi.mock('@/hooks/useMoonPayOfframp', () => ({ useMoonPayOfframp: () => ({ start:
 vi.mock('@/hooks/useUsdBrlRate', () => ({ useUsdBrlRate: () => ({ rate: 5 }) }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn().mockResolvedValue({ data: { configured: true } }) } } }));
-vi.mock('@/components/onramp/PixBridgePanel', () => ({ PixBridgePanel: () => null }));
+vi.mock('@/components/onramp/PixBridgePanel', () => ({
+  PixBridgePanel: () => <div>Sendo implementado</div>,
+}));
 
 describe('funds modal wallet data', () => {
   beforeEach(() => {
@@ -59,9 +61,16 @@ describe('funds modal wallet data', () => {
     expect(screen.getByTestId('funds-usdc-balance').textContent).not.toBe('8,270583');
   });
 
-  it('never starts a withdrawal merely by choosing the MoonPay alternative', () => {
+  it('shows Pix/cartão as being implemented and never starts MoonPay', () => {
     render(<WithdrawFundsModal open onOpenChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'MoonPay' }));
+    expect(screen.getByText('Sendo implementado')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'MoonPay' })).toBeNull();
     expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it('keeps the external-exchange withdrawal tutorial on the withdraw screen', () => {
+    render(<WithdrawFundsModal open onOpenChange={vi.fn()} />);
+    expect(screen.getByText(/Converter em reais fora do whaile/i)).toBeTruthy();
+    expect(screen.getByText(/rede Solana/i)).toBeTruthy();
   });
 });
