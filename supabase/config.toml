@@ -51,6 +51,9 @@ verify_jwt = false
 [functions.price-monitor]
 verify_jwt = false
 
+[functions.banker-proactive]
+verify_jwt = false
+
 
 [functions.telegram-webhook]
 verify_jwt = false
