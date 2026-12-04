@@ -18,8 +18,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const DISCLAIMER =
-  "\n\nIsso não é recomendação de investimento. A decisão e a assinatura são suas. Criptoativos podem perder todo o valor.\nPara parar estes avisos, responda *parar*.";
+const DISCLAIMER = "\n\n_Isso não é recomendação de investimento._";
+const STOP_HINT = "\nPara parar estes avisos, responda *parar*.";
 
 function brtParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -136,14 +136,16 @@ function dedupeProfilesByPhone<T extends {
 // deno-lint-ignore no-explicit-any
 function buildMessage(topic: Topic, ctx: any): string | null {
   const name = ctx.name || "você";
+  const close = DISCLAIMER + STOP_HINT;
+
   if (topic === "weekly_summary") {
     const total = ctx.totalBrl;
     if (!(typeof total === "number" && Number.isFinite(total) && total > 0)) return null;
     return (
       `🐳 *whaile · resumo da semana*\n\n` +
       `Oi, ${name}. Sua carteira está em torno de *R$ ${brl(total)}* agora.\n` +
-      `Use isso só como um marco — números mudam o tempo todo.` +
-      DISCLAIMER
+      `Serve como foto do momento: ajuda a ver se o tamanho da posição mudou — o valor sobe e desce o tempo todo.` +
+      close
     );
   }
   if (topic === "concentration") {
@@ -152,8 +154,8 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · concentração*\n\n` +
       `${name}, cerca de *${Math.round(top.pct)}%* do que aparece na carteira está em *${top.symbol}*.\n` +
-      `Só um aviso para você olhar a concentração — não é pedido para comprar ou vender.` +
-      DISCLAIMER
+      `Quando um ativo pesa muito, a carteira tende a acompanhar mais os movimentos dele (pra cima e pra baixo). Vale só olhar se essa concentração ainda faz sentido pro seu plano.` +
+      close
     );
   }
   if (topic === "usdbrl") {
@@ -162,20 +164,29 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · dólar*\n\n` +
       `O USDBRL está em torno de *R$ ${brl(rate)}* agora.\n` +
-      `Isso afeta o valor em reais do que você tem em dólar — sem recomendação nem previsão.` +
-      DISCLAIMER
+      `Dólar mais alto costuma aumentar o valor em reais de ativos cotados em USD; dólar mais baixo faz o contrário. Quem tem cripto/stable em dólar sente isso na conversão pra BRL.` +
+      close
     );
   }
   if (topic === "fear_greed") {
     const fg = ctx.fearGreed;
     if (fg == null) return null;
     if (fg > 25 && fg < 75) return null;
-    const label = fg <= 25 ? "medo extremo" : "ganância extrema";
+    if (fg <= 25) {
+      return (
+        `🐳 *whaile · Fear & Greed*\n\n` +
+        `O índice está em *${fg}* (*medo extremo*).\n` +
+        `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
+        `Em faixas baixas (abaixo de ~25), o mercado costuma estar mais pessimista — historicamente muita gente trata isso como momento de *estudar* oportunidades de compra com calma, não como ordem automática. Em pânico também há mais volatilidade e risco de cair mais.` +
+        close
+      );
+    }
     return (
       `🐳 *whaile · Fear & Greed*\n\n` +
-      `O índice está em *${fg}* (${label}).\n` +
-      `É um termômetro de sentimento do mercado, não um sinal de compra ou venda.` +
-      DISCLAIMER
+      `O índice está em *${fg}* (*ganância extrema*).\n` +
+      `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
+      `Em faixas altas (acima de ~75), o clima costuma ser de euforia — historicamente isso aparece perto de correções. Serve pra lembrar de revisar risco e tamanho de posição, não pra “sair vendendo tudo”.` +
+      close
     );
   }
   if (topic === "idle_cash") {
@@ -184,8 +195,8 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · caixa*\n\n` +
       `${name}, há cerca de *R$ ${brl(cash)}* em stablecoin ociosa na carteira.\n` +
-      `Cenários possíveis (só informação): manter liquidez, emprestar em protocolo (com risco) ou diversificar. A escolha é sua.` +
-      DISCLAIMER
+      `Caixa parado preserva liquidez e reduz oscilação; em troca, não busca rendimento. Alternativas comuns (com riscos próprios): emprestar em protocolo, diversificar ou manter reserva. A escolha e a assinatura são suas.` +
+      close
     );
   }
   if (topic === "portfolio_milestone") {
@@ -193,9 +204,9 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (!(total >= 1000)) return null;
     return (
       `🐳 *whaile · marco*\n\n` +
-      `${name}, sua carteira cruzou a faixa de *R$ ${brl(total)}* na leitura atual.\n` +
-      `Marcos ajudam a acompanhar — não são meta nem recomendação.` +
-      DISCLAIMER
+      `${name}, sua carteira está em torno de *R$ ${brl(total)}* na leitura atual.\n` +
+      `Marcos ajudam a acompanhar o tamanho da posição ao longo do tempo — não são meta nem sinal de comprar/vender.` +
+      close
     );
   }
   if (topic === "lending_rate") {
@@ -204,16 +215,16 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · rendimento*\n\n` +
       `Sua posição de emprestar em *${lend.token}* mostra APY estimado perto de *${lend.apy.toFixed(1)}%* a.a. (fonte do protocolo).\n` +
-      `Taxas mudam; isso não é garantia de rendimento.` +
-      DISCLAIMER
+      `Esse percentual muda com a demanda por empréstimo no protocolo e *não* é garantia de quanto você vai receber. Risco de smart contract e de liquidez continua existindo.` +
+      close
     );
   }
   if (topic === "education") {
     return (
       `🐳 *whaile · educação*\n\n` +
-      `${name}, lembrete rápido: na whaile você assina cada operação. A whaile IA informa e prepara; não recomenda.\n` +
-      `Se algo na carteira confundir, pergunte no chat ou aqui no WhatsApp.` +
-      DISCLAIMER
+      `${name}, na whaile cada operação só roda depois da sua assinatura.\n` +
+      `A IA informa, compara cenários e prepara o passo — você decide. Se algum termo ou número da carteira confundir, pergunta aqui ou no chat.` +
+      close
     );
   }
   return null;
@@ -230,8 +241,25 @@ serve(async (req: Request) => {
       if (guard) return guard;
     }
 
+    // Modo teste: { "testPhone": "5511...", "force": true, "topic": "fear_greed" }
+    // Sem testPhone o cron segue normal — não dispara broadcast ao só redeployar.
+    let body: { testPhone?: string; force?: boolean; topic?: string } = {};
+    try {
+      if (req.method === "POST") body = await req.json().catch(() => ({}));
+    } catch {
+      body = {};
+    }
+    const testPhone = normalizePhone(body.testPhone);
+    const forceTest = !!testPhone && body.force === true;
+    const forcedTopic = body.topic && [
+      "weekly_summary", "concentration", "usdbrl", "fear_greed",
+      "idle_cash", "portfolio_milestone", "lending_rate", "education",
+    ].includes(body.topic)
+      ? (body.topic as Topic)
+      : null;
+
     const { hour, weekday } = brtParts();
-    if (withinQuietHours(hour)) {
+    if (withinQuietHours(hour) && !forceTest) {
       return new Response(JSON.stringify({ skipped: "quiet_hours", hour }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -252,9 +280,16 @@ serve(async (req: Request) => {
       .limit(400);
 
     if (error) throw error;
-    const profiles = dedupeProfilesByPhone(profileRows || []);
+    let profiles = dedupeProfilesByPhone(profileRows || []);
+    if (testPhone) {
+      profiles = profiles.filter((p) => normalizePhone(p.whatsapp_number) === testPhone);
+    }
     if (!profiles.length) {
-      return new Response(JSON.stringify({ sent: 0, reason: "no_whatsapp_users" }), {
+      return new Response(JSON.stringify({
+        sent: 0,
+        reason: testPhone ? "test_phone_not_found" : "no_whatsapp_users",
+        testPhone: testPhone || undefined,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -337,7 +372,7 @@ serve(async (req: Request) => {
       };
 
       // Semanal (domingo): um resumo se ainda não enviou na janela
-      if (isSunday && hour >= 10 && hour < 12 && !hadWeekly) {
+      if (!forceTest && isSunday && hour >= 10 && hour < 12 && !hadWeekly) {
         const msg = buildMessage("weekly_summary", ctx);
         if (msg) {
           const ok = await sendWhatsApp(phone, msg, profile.user_id, profile.wallet_address);
@@ -357,7 +392,7 @@ serve(async (req: Request) => {
         continue;
       }
 
-      if (hadDaily) continue;
+      if (hadDaily && !forceTest) continue;
 
       const available: Topic[] = ["education"];
       if (ctx.topHolding && ctx.topHolding.pct >= 40) available.push("concentration");
@@ -367,10 +402,12 @@ serve(async (req: Request) => {
       if (ctx.totalBrl && ctx.totalBrl >= 1000) available.push("portfolio_milestone");
       if (ctx.lending?.apy && ctx.lending.apy > 0) available.push("lending_rate");
 
-      // Não repete tópico enviado a este número nos últimos 7 dias.
-      const fresh = available.filter((t) => !recentTopics.has(t));
+      // Não repete tópico enviado a este número nos últimos 7 dias (exceto force de teste).
+      const fresh = forceTest ? available : available.filter((t) => !recentTopics.has(t));
       const pool = fresh.length ? fresh : available;
-      const topic = pickDailyTopic(`${phone}:${dayKey}`, pool);
+      const topic = (forceTest && forcedTopic)
+        ? forcedTopic
+        : pickDailyTopic(`${phone}:${dayKey}`, pool);
       if (!topic) continue;
       const message = buildMessage(topic, ctx);
       if (!message) continue;
@@ -390,7 +427,14 @@ serve(async (req: Request) => {
       details.push({ userId: profile.user_id, kind: "daily", topic, phone });
     }
 
-    return new Response(JSON.stringify({ sent, details, hour, weekday }), {
+    return new Response(JSON.stringify({
+      sent,
+      details,
+      hour,
+      weekday,
+      testPhone: testPhone || undefined,
+      force: forceTest || undefined,
+    }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
