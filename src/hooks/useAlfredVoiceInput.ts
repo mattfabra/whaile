@@ -3,7 +3,27 @@ import { supabase } from "@/integrations/supabase/client";
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
 
-// Codifica PCM float em um WAV mono 16-bit completo (decodificável em qualquer navegador).
+function pickRecorderMime(): string | undefined {
+  if (typeof MediaRecorder === "undefined") return undefined;
+  const candidates = [
+    "audio/mp4",
+    "audio/aac",
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/ogg;codecs=opus",
+  ];
+  return candidates.find((t) => MediaRecorder.isTypeSupported(t));
+}
+
+function extensionForMime(mime: string): string {
+  if (mime.includes("mp4") || mime.includes("aac") || mime.includes("m4a")) return "m4a";
+  if (mime.includes("ogg")) return "ogg";
+  if (mime.includes("webm")) return "webm";
+  if (mime.includes("wav")) return "wav";
+  return "webm";
+}
+
+/** Encode PCM float as mono 16-bit WAV (fallback when MediaRecorder is unavailable). */
 function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   const length = chunks.reduce((s, c) => s + c.length, 0);
   const samples = new Float32Array(length);
@@ -49,54 +69,105 @@ export function useAlfredVoiceInput() {
   const [error, setError] = useState<string | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const mimeRef = useRef("audio/webm");
+
   const ctxRef = useRef<AudioContext | null>(null);
   const nodeRef = useRef<ScriptProcessorNode | null>(null);
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
   const pcmRef = useRef<Float32Array[]>([]);
+  const modeRef = useRef<"mediarecorder" | "pcm" | null>(null);
 
   const mounted = useRef(true);
   const generation = useRef(0);
   const requestRef = useRef<AbortController | null>(null);
+
   const cleanup = useCallback(() => {
+    try {
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      }
+    } catch {
+      // ignore
+    }
+    recorderRef.current = null;
     if (nodeRef.current) nodeRef.current.onaudioprocess = null;
     nodeRef.current?.disconnect();
     sourceRef.current?.disconnect();
+    gainRef.current?.disconnect();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     ctxRef.current?.close().catch(() => {});
     nodeRef.current = null;
     sourceRef.current = null;
+    gainRef.current = null;
     streamRef.current = null;
     ctxRef.current = null;
+    modeRef.current = null;
   }, []);
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; generation.current++; requestRef.current?.abort(); cleanup(); pcmRef.current = []; };
+    return () => {
+      mounted.current = false;
+      generation.current++;
+      requestRef.current?.abort();
+      cleanup();
+      pcmRef.current = [];
+      chunksRef.current = [];
+    };
   }, [cleanup]);
 
   const start = useCallback(async () => {
-    if (streamRef.current) return;
+    if (streamRef.current || recorderRef.current) return;
     const ticket = ++generation.current;
     setError(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!mounted.current || ticket !== generation.current) { stream.getTracks().forEach(t => t.stop()); return; }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      if (!mounted.current || ticket !== generation.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
+
+      const mime = pickRecorderMime();
+      if (mime && typeof MediaRecorder !== "undefined") {
+        mimeRef.current = mime;
+        chunksRef.current = [];
+        const recorder = new MediaRecorder(stream, { mimeType: mime });
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+        };
+        recorderRef.current = recorder;
+        modeRef.current = "mediarecorder";
+        recorder.start(250);
+        setIsRecording(true);
+        return;
+      }
+
+      // Fallback PCM path (desktop browsers without MediaRecorder mime support).
       const ctx = new AudioContext();
-      ctxRef.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume().catch(() => {});
       const source = ctx.createMediaStreamSource(stream);
       const node = ctx.createScriptProcessor(4096, 1, 1);
+      // Mute monitor path so iOS echoCancellation does not erase the user's voice.
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
       pcmRef.current = [];
       node.onaudioprocess = (e) => {
         pcmRef.current.push(new Float32Array(e.inputBuffer.getChannelData(0)));
       };
       source.connect(node);
-      node.connect(ctx.destination);
-
-      streamRef.current = stream;
+      node.connect(gain);
+      gain.connect(ctx.destination);
       ctxRef.current = ctx;
       sourceRef.current = source;
       nodeRef.current = node;
+      gainRef.current = gain;
+      modeRef.current = "pcm";
       setIsRecording(true);
     } catch {
       cleanup();
@@ -111,21 +182,48 @@ export function useAlfredVoiceInput() {
     setIsTranscribing(false);
     cleanup();
     pcmRef.current = [];
+    chunksRef.current = [];
     setIsRecording(false);
   }, [cleanup]);
 
-  /** Encerra a gravação e devolve o texto transcrito (ou null). */
   const stopAndTranscribe = useCallback(async (): Promise<string | null> => {
     if (!isRecording) return null;
-    const sampleRate = ctxRef.current?.sampleRate ?? 44100;
-    const chunks = pcmRef.current;
-    cleanup();
-    pcmRef.current = [];
-    setIsRecording(false);
+    const mode = modeRef.current;
+    let blob: Blob | null = null;
+    let filename = "recording.webm";
 
-    const blob = encodeWav(chunks, sampleRate);
-    if (blob.size < 4096) {
-      setError("Gravação muito curta. Segure o botão e fale novamente.");
+    if (mode === "mediarecorder" && recorderRef.current) {
+      const recorder = recorderRef.current;
+      blob = await new Promise<Blob | null>((resolve) => {
+        const finish = () => {
+          const type = mimeRef.current || recorder.mimeType || "audio/webm";
+          const parts = chunksRef.current;
+          chunksRef.current = [];
+          resolve(parts.length ? new Blob(parts, { type }) : null);
+        };
+        recorder.addEventListener("stop", finish, { once: true });
+        try {
+          if (recorder.state === "recording") recorder.requestData?.();
+          recorder.stop();
+        } catch {
+          finish();
+        }
+      });
+      filename = `recording.${extensionForMime(mimeRef.current)}`;
+      cleanup();
+      setIsRecording(false);
+    } else {
+      const sampleRate = ctxRef.current?.sampleRate ?? 44100;
+      const chunks = pcmRef.current;
+      cleanup();
+      pcmRef.current = [];
+      setIsRecording(false);
+      blob = encodeWav(chunks, sampleRate);
+      filename = "recording.wav";
+    }
+
+    if (!blob || blob.size < 2048) {
+      setError("Gravação muito curta. Toque no microfone, fale e toque de novo para parar.");
       return null;
     }
 
@@ -137,7 +235,7 @@ export function useAlfredVoiceInput() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       const form = new FormData();
-      form.append("file", blob, "recording.wav");
+      form.append("file", blob, filename);
 
       const res = await fetch(FN_URL, {
         signal: controller.signal,
@@ -147,20 +245,26 @@ export function useAlfredVoiceInput() {
       });
       if (!mounted.current || ticket !== generation.current) return null;
       if (!res.ok) {
-        setError("Não consegui entender o áudio. Tente novamente.");
+        const detail = await res.text().catch(() => "");
+        console.warn("[voice-input] stt failed", res.status, detail.slice(0, 200));
+        setError(
+          res.status === 429
+            ? "Muitas gravações seguidas. Espere um instante e tente de novo."
+            : "Não consegui transcrever o áudio. Fale um pouco mais perto e tente novamente.",
+        );
         return null;
       }
       const json = await res.json();
       if (!mounted.current || ticket !== generation.current) return null;
       const text = String(json?.text ?? "").trim();
       if (!text) {
-        setError("Não captei nenhuma fala. Tente novamente.");
+        setError("Não captei nenhuma fala. Toque, fale com clareza e toque de novo para parar.");
         return null;
       }
       return text;
     } catch {
       if (!mounted.current || ticket !== generation.current) return null;
-      setError("Falha ao transcrever o áudio.");
+      setError("Falha ao transcrever o áudio. Verifique a conexão e tente novamente.");
       return null;
     } finally {
       if (mounted.current && ticket === generation.current) setIsTranscribing(false);

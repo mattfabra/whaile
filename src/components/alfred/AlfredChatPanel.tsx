@@ -334,7 +334,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const syncComposerHeight = useCallback((el: HTMLTextAreaElement | null = inputRef.current) => {
     if (!el) return;
-    // Single-line baseline keeps Safari caret on the placeholder line; grow only when needed.
+    // Empty field must stay exactly 44px: Safari reports inflated scrollHeight and
+    // pushes the caret onto a second blank line under the placeholder.
+    if (!el.value) {
+      el.style.height = "44px";
+      el.scrollTop = 0;
+      return;
+    }
     el.style.height = "44px";
     const next = Math.min(el.scrollHeight, 128);
     el.style.height = `${Math.max(44, next)}px`;
@@ -437,25 +443,40 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       ? detectChatVisual(latestUserText, latestAssistant.content || '') : null,
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
+  const composerPlaceholder = privyLoading
+    ? "Carregando sua carteira..."
+    : ASK_PLACEHOLDER;
+  // Native textarea placeholders are vertically centered by WebKit independently of
+  // padding/line-height, which leaves the caret above/below the hint. Draw our own.
   const composer = (
     <div className="agentic-input-pill flex min-w-0 shrink-0 items-center gap-2 rounded-full px-2 py-1.5">
-      <Textarea
-        ref={inputRef}
-        value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        onFocus={() => !isExpanded && openSheet("half")}
-        placeholder={
-          privyLoading
-            ? "Carregando sua carteira..."
-            : ASK_PLACEHOLDER
-        }
-        rows={1}
-        enterKeyHint="send"
-        className="box-border min-h-[44px] max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 py-2.5 text-base leading-[1.25] text-foreground shadow-none placeholder:leading-[1.25] placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
-        style={{ height: 44 }}
-        disabled={isLoading || privyLoading || isRecording || isTranscribing}
-      />
+      <div className="relative min-w-0 flex-1">
+        {!inputValue && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-3 right-3 top-3 text-base leading-5 text-muted-foreground/70 md:text-sm"
+          >
+            {composerPlaceholder}
+          </span>
+        )}
+        <Textarea
+          ref={inputRef}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onFocus={() => !isExpanded && openSheet("half")}
+          placeholder=""
+          aria-label={composerPlaceholder}
+          rows={1}
+          enterKeyHint="send"
+          className={cn(
+            "block box-border h-11 min-h-[44px] max-h-32 w-full resize-none border-0 bg-transparent px-3 py-3 text-base leading-5 text-foreground shadow-none placeholder:text-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm",
+            inputValue ? "overflow-y-auto" : "overflow-hidden",
+          )}
+          style={{ height: 44 }}
+          disabled={isLoading || privyLoading || isRecording || isTranscribing}
+        />
+      </div>
       <Button
         type="button"
         size="icon"
