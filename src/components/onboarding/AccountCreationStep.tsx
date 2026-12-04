@@ -18,8 +18,8 @@ interface AccountCreationStepProps {
 export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComplete, autoLogin }) => {
   const { ready, authenticated, user, login } = usePrivy();
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  // Default on: quem entra já autoriza avisos; ainda pode desmarcar ou responder "parar".
-  const [whatsappConsent, setWhatsappConsent] = useState(true);
+  // Opt-in explícito: só quem marca o checkbox autoriza avisos do banker.
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [autoOpened, setAutoOpened] = useState(false);
 
   const persistAcceptanceAndLogin = () => {

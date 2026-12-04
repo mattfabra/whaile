@@ -32,8 +32,6 @@ export function buildAlfredWelcomeMessage(displayName?: string | null): string {
     "",
     "Quando uma operação precisar da sua assinatura, eu envio um link seguro para você confirmar na Whaile. Nada é executado sem você.",
     "",
-    "De vez em quando mando um resumo factual da carteira e do mercado por aqui. Se não quiser esses avisos, responda *parar*.",
-    "",
     "E se algo não fizer sentido, pergunte: 'o que é liquidez?' que eu explico rapidinho.",
     "",
     "Pode começar perguntando: quanto eu tenho investido?",

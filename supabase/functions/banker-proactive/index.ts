@@ -1,10 +1,9 @@
 /**
  * Private banker proativo via WhatsApp (Z-API).
- * Elegível: tem WhatsApp conectado e não pediu opt-out ("parar").
- * Conectar o número (ou entrar com consentimento padrão) registra consent_at.
- * Limites: 1 mensagem/dia + 1 resumo semanal por número (não por user_id —
- * o mesmo WhatsApp pode ter vários perfis); não repete o mesmo tópico em 7 dias;
- * só entre 8h–21h (America/Sao_Paulo).
+ * Elegível: WhatsApp conectado + consentimento explícito
+ * (whatsapp_messages_consent_at, via Termos/chat) e sem opt-out ("parar").
+ * Limites: 1 mensagem/dia + 1 resumo semanal por número (não por user_id);
+ * não repete o mesmo tópico em 7 dias; só entre 8h–21h (America/Sao_Paulo).
  * Envio marcado apenas após OK de send-whatsapp. Sem lembrete de IR.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -276,6 +275,7 @@ serve(async (req: Request) => {
         "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at",
       )
       .not("whatsapp_number", "is", null)
+      .not("whatsapp_messages_consent_at", "is", null)
       .is("whatsapp_messages_opted_out_at", null)
       .limit(400);
 
@@ -287,7 +287,7 @@ serve(async (req: Request) => {
     if (!profiles.length) {
       return new Response(JSON.stringify({
         sent: 0,
-        reason: testPhone ? "test_phone_not_found" : "no_whatsapp_users",
+        reason: testPhone ? "test_phone_not_found" : "no_consenting_users",
         testPhone: testPhone || undefined,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -305,6 +305,7 @@ serve(async (req: Request) => {
     for (const profile of profiles) {
       const phone = normalizePhone(profile.whatsapp_number);
       if (!phone) continue;
+      if (!profile.whatsapp_messages_consent_at) continue;
       if (profile.whatsapp_messages_opted_out_at) continue;
       // Mesmo número nunca recebe mais de uma mensagem nesta execução.
       if (phonesSentThisRun.has(phone)) continue;

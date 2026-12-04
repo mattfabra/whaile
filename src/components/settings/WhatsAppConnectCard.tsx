@@ -92,16 +92,11 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
       }
       if (!formatted.startsWith("55")) formatted = "55" + formatted;
 
-      // Conectar o número = opt-in dos avisos do banker (ainda dá para sair com "parar").
-      // wallet_address continua sendo de link_active_wallet / triggers.
-      const now = new Date().toISOString();
+      // Só grava o número. Avisos proativos exigem consentimento explícito
+      // (checkbox dos Termos / pedido no chat). wallet_address fica com link_active_wallet.
       const { error: dbError } = await supabase
         .from("profiles")
-        .update({
-          whatsapp_number: formatted,
-          whatsapp_messages_consent_at: now,
-          whatsapp_messages_opted_out_at: null,
-        } as any)
+        .update({ whatsapp_number: formatted } as any)
         .eq("user_id", userId);
 
       if (dbError) throw dbError;
