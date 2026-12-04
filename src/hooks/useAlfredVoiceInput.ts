@@ -32,6 +32,15 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+/** Apple Safari/iOS: native dictation. Elsewhere MediaRecorder+cloud is more reliable for tap-to-talk. */
+export function shouldPreferWebSpeech(ua = typeof navigator !== "undefined" ? navigator.userAgent : "", vendor = typeof navigator !== "undefined" ? navigator.vendor : "", maxTouchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0): boolean {
+  if (!ua && !vendor) return false;
+  const appleMobile = /iPhone|iPad|iPod/i.test(ua);
+  const ipadOs = /Macintosh/i.test(ua) && maxTouchPoints > 1;
+  const safariDesktop = /Safari/i.test(ua) && /Apple/i.test(vendor) && !/CriOS|FxiOS|EdgiOS|Chrome|Chromium|Android/i.test(ua);
+  return appleMobile || ipadOs || safariDesktop;
+}
+
 function pickRecorderMime(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;
   const candidates = [
@@ -92,9 +101,14 @@ function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
+function harvestTranscript(finalText: string, interim: string): string {
+  return `${finalText || ""} ${interim || ""}`.replace(/\s+/g, " ").trim();
+}
+
 /**
- * Prefer Apple/Safari Web Speech (native dictation engine) when available.
- * Fall back to MediaRecorder + alfred-stt cloud only when Web Speech is missing.
+ * Mic input for chat composer.
+ * - Apple: Web Speech (native), continuous + auto-restart until the user taps stop.
+ * - Android/desktop Chromium: MediaRecorder + alfred-stt (tap-to-talk is more reliable).
  */
 export function useAlfredVoiceInput() {
   const [isRecording, setIsRecording] = useState(false);
@@ -116,11 +130,22 @@ export function useAlfredVoiceInput() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptRef = useRef("");
   const interimRef = useRef("");
+  const wantListenRef = useRef(false);
+  const restartTimerRef = useRef<number | null>(null);
   const speechWaitersRef = useRef<Array<(text: string | null) => void>>([]);
+  /** After an empty Web Speech capture, force cloud path once. */
+  const preferCloudOnceRef = useRef(false);
 
   const mounted = useRef(true);
   const generation = useRef(0);
   const requestRef = useRef<AbortController | null>(null);
+
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current != null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
 
   const resolveSpeechWaiters = useCallback((text: string | null) => {
     const waiters = speechWaitersRef.current;
@@ -129,6 +154,8 @@ export function useAlfredVoiceInput() {
   }, []);
 
   const cleanupSpeech = useCallback(() => {
+    clearRestartTimer();
+    wantListenRef.current = false;
     const rec = recognitionRef.current;
     recognitionRef.current = null;
     if (!rec) return;
@@ -144,7 +171,7 @@ export function useAlfredVoiceInput() {
         // ignore
       }
     }
-  }, []);
+  }, [clearRestartTimer]);
 
   const cleanup = useCallback(() => {
     cleanupSpeech();
@@ -233,69 +260,115 @@ export function useAlfredVoiceInput() {
     setIsRecording(true);
   }, []);
 
+  const startWebSpeech = useCallback((): boolean => {
+    const SpeechRecognition = getSpeechRecognitionCtor();
+    if (!SpeechRecognition) return false;
+
+    try {
+      const recognition = new SpeechRecognition();
+      // continuous=true keeps listening until the user taps stop. With false,
+      // Chrome/Safari end after a short silence and the transcript was dropped
+      // before stopAndTranscribe ran — the "não captei nenhuma fala" bug.
+      recognition.lang = "pt-BR";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        let finalText = "";
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          const piece = result?.[0]?.transcript || "";
+          if (result?.isFinal) finalText += piece;
+          else interim += piece;
+        }
+        if (finalText) {
+          transcriptRef.current = harvestTranscript(transcriptRef.current, finalText);
+          interimRef.current = "";
+        } else {
+          interimRef.current = interim.trim();
+        }
+      };
+
+      recognition.onerror = (event) => {
+        const code = event.error || "";
+        // no-speech / aborted: common while waiting; onend will restart if still listening.
+        if (code === "aborted" || code === "no-speech" || code === "audio-capture") return;
+        console.warn("[voice-input] webspeech error", code);
+        if (code === "not-allowed") {
+          wantListenRef.current = false;
+          setError("Permissão do microfone negada. Ative o microfone nas configurações do navegador.");
+        } else if (code === "network") {
+          // Force cloud next time — Web Speech needs connectivity to the vendor STT.
+          preferCloudOnceRef.current = true;
+          wantListenRef.current = false;
+          setError("Reconhecimento de voz sem rede. Toque de novo para gravar e enviar o áudio.");
+        }
+      };
+
+      recognition.onend = () => {
+        if (!mounted.current) return;
+        // Keep listening across Chrome/Safari session boundaries until the user stops.
+        if (wantListenRef.current && modeRef.current === "webspeech" && recognitionRef.current === recognition) {
+          clearRestartTimer();
+          restartTimerRef.current = window.setTimeout(() => {
+            restartTimerRef.current = null;
+            if (!wantListenRef.current || recognitionRef.current !== recognition) return;
+            try {
+              recognition.start();
+            } catch (err) {
+              console.warn("[voice-input] webspeech restart failed", err);
+              wantListenRef.current = false;
+              setIsRecording(false);
+              const text = harvestTranscript(transcriptRef.current, interimRef.current);
+              resolveSpeechWaiters(text || null);
+              recognitionRef.current = null;
+              modeRef.current = null;
+            }
+          }, 60);
+          return;
+        }
+
+        setIsRecording(false);
+        const text = harvestTranscript(transcriptRef.current, interimRef.current);
+        resolveSpeechWaiters(text || null);
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
+        if (modeRef.current === "webspeech") modeRef.current = null;
+      };
+
+      recognitionRef.current = recognition;
+      modeRef.current = "webspeech";
+      wantListenRef.current = true;
+      // Sync start inside the click stack (required on iOS).
+      recognition.start();
+      setIsRecording(true);
+      return true;
+    } catch (error) {
+      console.warn("[voice-input] webspeech start failed, falling back to cloud:", error);
+      cleanupSpeech();
+      modeRef.current = null;
+      return false;
+    }
+  }, [cleanupSpeech, clearRestartTimer, resolveSpeechWaiters]);
+
   /**
-   * Prefer Web Speech (Apple engine on iOS Safari). Must be invoked from a
-   * user-gesture handler without awaiting first — Safari requires sync start().
+   * Must be invoked from a user-gesture handler without awaiting first on Apple —
+   * Safari requires sync SpeechRecognition.start() in the click stack.
    */
   const start = useCallback(async () => {
-    if (streamRef.current || recorderRef.current || recognitionRef.current) return;
+    if (streamRef.current || recorderRef.current || recognitionRef.current || wantListenRef.current) return;
     generation.current++;
     setError(null);
     transcriptRef.current = "";
     interimRef.current = "";
 
-    const SpeechRecognition = getSpeechRecognitionCtor();
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        recognition.lang = "pt-BR";
-        recognition.continuous = false;
-        recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
-        recognition.onresult = (event) => {
-          let finalText = "";
-          let interim = "";
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const piece = event.results[i]?.[0]?.transcript || "";
-            if (event.results[i]?.isFinal) finalText += piece;
-            else interim += piece;
-          }
-          if (finalText) {
-            transcriptRef.current = `${transcriptRef.current} ${finalText}`.trim();
-            interimRef.current = "";
-          } else {
-            interimRef.current = interim.trim();
-          }
-        };
-        recognition.onerror = (event) => {
-          const code = event.error || "";
-          if (code === "aborted" || code === "no-speech") return;
-          console.warn("[voice-input] webspeech error", code);
-          if (code === "not-allowed") {
-            setError("Permissão do microfone negada. Ative o microfone nas configurações do Safari.");
-          }
-        };
-        recognition.onend = () => {
-          if (!mounted.current) return;
-          if (modeRef.current === "webspeech") {
-            setIsRecording(false);
-            const text = `${transcriptRef.current} ${interimRef.current}`.trim();
-            resolveSpeechWaiters(text || null);
-            recognitionRef.current = null;
-            modeRef.current = null;
-          }
-        };
-        recognitionRef.current = recognition;
-        modeRef.current = "webspeech";
-        // Sync start inside the click stack (required on iOS).
-        recognition.start();
-        setIsRecording(true);
-        return;
-      } catch (error) {
-        console.warn("[voice-input] webspeech start failed, falling back to cloud:", error);
-        cleanupSpeech();
-        modeRef.current = null;
-      }
+    const forceCloud = preferCloudOnceRef.current;
+    preferCloudOnceRef.current = false;
+    const useWebSpeech = !forceCloud && shouldPreferWebSpeech() && !!getSpeechRecognitionCtor();
+
+    if (useWebSpeech) {
+      if (startWebSpeech()) return;
     }
 
     try {
@@ -305,7 +378,7 @@ export function useAlfredVoiceInput() {
       if (!mounted.current) return;
       setError("Não consegui acessar o microfone. Verifique a permissão do navegador.");
     }
-  }, [cleanup, cleanupSpeech, resolveSpeechWaiters, startCloudRecording]);
+  }, [cleanup, startCloudRecording, startWebSpeech]);
 
   const cancel = useCallback(() => {
     generation.current++;
@@ -321,30 +394,45 @@ export function useAlfredVoiceInput() {
   }, [cleanup, resolveSpeechWaiters]);
 
   const stopAndTranscribe = useCallback(async (): Promise<string | null> => {
-    if (!isRecording && modeRef.current !== "webspeech") return null;
     const mode = modeRef.current;
+    const leftover = harvestTranscript(transcriptRef.current, interimRef.current);
 
-    if (mode === "webspeech") {
+    // Recognition may have already ended; still deliver any captured text.
+    if (mode !== "webspeech" && !isRecording) {
+      if (leftover) {
+        transcriptRef.current = "";
+        interimRef.current = "";
+        return leftover;
+      }
+      return null;
+    }
+
+    if (mode === "webspeech" || wantListenRef.current) {
       setIsTranscribing(true);
+      wantListenRef.current = false;
+      clearRestartTimer();
       const text = await new Promise<string | null>((resolve) => {
         speechWaitersRef.current.push(resolve);
         try {
           recognitionRef.current?.stop();
         } catch {
-          resolveSpeechWaiters(`${transcriptRef.current} ${interimRef.current}`.trim() || null);
+          resolveSpeechWaiters(harvestTranscript(transcriptRef.current, interimRef.current) || null);
         }
         // Safety: if onend never fires (Safari quirk), resolve after a short wait.
         window.setTimeout(() => {
-          resolveSpeechWaiters(`${transcriptRef.current} ${interimRef.current}`.trim() || null);
-        }, 1500);
+          resolveSpeechWaiters(harvestTranscript(transcriptRef.current, interimRef.current) || null);
+        }, 1800);
       });
       if (mounted.current) setIsTranscribing(false);
       setIsRecording(false);
       recognitionRef.current = null;
       modeRef.current = null;
-      const cleaned = (text || "").trim();
+      const cleaned = (text || leftover || "").trim();
+      transcriptRef.current = "";
+      interimRef.current = "";
       if (!cleaned) {
-        setError("Não captei nenhuma fala. Toque, fale com clareza e toque de novo para parar.");
+        preferCloudOnceRef.current = true;
+        setError("Não captei a fala. Toque de novo — na próxima vou gravar o áudio direto.");
         return null;
       }
       return cleaned;
@@ -443,7 +531,7 @@ export function useAlfredVoiceInput() {
     } finally {
       if (mounted.current && ticket === generation.current) setIsTranscribing(false);
     }
-  }, [cleanup, isRecording, resolveSpeechWaiters]);
+  }, [cleanup, clearRestartTimer, isRecording, resolveSpeechWaiters]);
 
   return { isRecording, isTranscribing, error, start, stopAndTranscribe, cancel };
 }
