@@ -1366,6 +1366,7 @@ export type Database = {
           telegram_chat_id: number | null
           telegram_username: string | null
           terms_accepted_at: string | null
+          terms_version: string | null
           trusted_devices: Json | null
           two_factor_enabled: boolean | null
           updated_at: string | null
@@ -1373,6 +1374,8 @@ export type Database = {
           username: string | null
           wallet_address: string | null
           wallet_verified: boolean | null
+          whatsapp_messages_consent_at: string | null
+          whatsapp_messages_opted_out_at: string | null
           whatsapp_number: string | null
         }
         ComputedFields: never
@@ -1392,6 +1395,7 @@ export type Database = {
           telegram_chat_id?: number | null
           telegram_username?: string | null
           terms_accepted_at?: string | null
+          terms_version?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
@@ -1399,6 +1403,8 @@ export type Database = {
           username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+          whatsapp_messages_consent_at?: string | null
+          whatsapp_messages_opted_out_at?: string | null
           whatsapp_number?: string | null
         }
         Update: {
@@ -1417,6 +1423,7 @@ export type Database = {
           telegram_chat_id?: number | null
           telegram_username?: string | null
           terms_accepted_at?: string | null
+          terms_version?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
@@ -1424,6 +1431,8 @@ export type Database = {
           username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+          whatsapp_messages_consent_at?: string | null
+          whatsapp_messages_opted_out_at?: string | null
           whatsapp_number?: string | null
         }
         Relationships: []

@@ -4,6 +4,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RefreshCw } from 'lucide-react';
 import { getLogoForSymbol } from '@/config/tokenLogos';
+import { LiveNumber, useLiveAccrual } from '@/components/portfolio/LiveLendAmount';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 
 type Props = {
   title: string;
@@ -24,6 +27,11 @@ type Props = {
 
 export function LendingSupplyCard({ title, description, annualRate, balance, money, loading, stale, busy, connected, onRefresh, onDeposit, onWithdraw, notice, pending }: Props) {
   const active = balance !== null && balance > 0;
+  const liveBalance = useLiveAccrual(balance ?? 0, annualRate);
+  const { rate: brlRate } = useUsdBrlRate();
+  const { getPriceBySymbol } = useCryptoPrices();
+  const usdcPrice = Number(getPriceBySymbol('USDC')?.price) || 1;
+  const liveMoneyUsd = active ? liveBalance * usdcPrice : null;
   return (
     <Card className="p-5 space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -42,7 +50,22 @@ export function LendingSupplyCard({ title, description, annualRate, balance, mon
         <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Rendimento estimado</dt><dd className="font-medium">{annualRate != null && Number.isFinite(annualRate) ? `~${annualRate.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.` : loading ? 'Consultando...' : 'Indisponível'}</dd></div>
         <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Frequência</dt><dd className="font-medium">Diária</dd></div>
         <div className="flex items-center justify-between gap-3 py-1.5"><dt className="text-muted-foreground">Moeda</dt><dd className="font-medium">Dólar (USDC)</dd></div>
-        {active && <div className="flex items-start justify-between gap-3 py-1.5"><dt className="shrink-0 text-muted-foreground">Seu depósito</dt><dd className="text-right font-semibold">{balance.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} USDC{money !== 'Indisponível' && <span className="block font-normal text-muted-foreground">≈ {money}</span>}{stale && <span className="block font-normal text-muted-foreground">Última leitura</span>}</dd></div>}
+        {active && (
+          <div className="flex items-start justify-between gap-3 py-1.5">
+            <dt className="shrink-0 text-muted-foreground">Seu depósito</dt>
+            <dd className="text-right font-semibold">
+              <LiveNumber value={liveBalance} decimals={8} suffix="USDC" />
+              {liveMoneyUsd != null && brlRate ? (
+                <span className="block font-normal text-muted-foreground">
+                  ≈ <LiveNumber value={liveMoneyUsd * brlRate} decimals={2} prefix="R$" />
+                </span>
+              ) : money !== 'Indisponível' ? (
+                <span className="block font-normal text-muted-foreground">≈ {money}</span>
+              ) : null}
+              {stale && <span className="block font-normal text-muted-foreground">Última leitura</span>}
+            </dd>
+          </div>
+        )}
       </dl>
       {notice}
       {pending || <div className="flex gap-2">

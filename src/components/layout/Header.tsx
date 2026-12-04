@@ -12,6 +12,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/AuthContext";
 import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/responsive-dialog";
+import { syncAccentPresetToProfile, toggleAccentPreset } from "@/lib/theme/accentTheme";
+import { toast } from "sonner";
 
 import {
   DropdownMenu,
@@ -92,8 +94,19 @@ export const Header = () => {
     <header className={`fixed inset-x-0 top-0 box-content h-16 pt-[env(safe-area-inset-top)] ${walletPanelOpen ? 'z-[40]' : 'z-40'}`}>
       <div aria-hidden="true" className="header-top-blur pointer-events-none absolute inset-0 -bottom-3" />
       <div className="relative mx-auto flex h-full w-full max-w-full items-center gap-3 pl-3 lg:max-w-7xl lg:pl-6">
-          {/* Brand */}
-          <h1 className="shrink-0 text-lg font-bold sm:text-xl">Whaile</h1>
+          {/* Brand — toque alterna destaque azul/rosa */}
+          <button
+            type="button"
+            className="shrink-0 text-lg font-bold text-foreground sm:text-xl min-h-11 px-1 -ml-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Alternar cor de destaque da whaile"
+            onClick={() => {
+              const next = toggleAccentPreset();
+              void syncAccentPresetToProfile(next, profile?.user_id);
+              toast.message(next === "pink" ? "Destaque rosa" : "Destaque azul");
+            }}
+          >
+            whaile
+          </button>
 
           {/* Wallet section */}
           <nav aria-label="Controles da conta" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap py-2 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:justify-end lg:pr-6">

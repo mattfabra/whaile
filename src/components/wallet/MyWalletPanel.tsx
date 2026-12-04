@@ -23,6 +23,7 @@ import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { walletDisplayPrice } from '@/services/solana/walletDisplayPrice';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
 import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
+import { WalletAssetDetailSheet, type WalletAssetDetail } from '@/components/wallet/WalletAssetDetailSheet';
 const TokenLogo: React.FC<{ symbol: string; mint?: string; logoURI?: string }> = ({ symbol, mint, logoURI }) => <CryptoLogo symbol={symbol} mint={mint} logoURI={logoURI} size="lg" />;
 
 
@@ -97,6 +98,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [exchangeOpen, setExchangeOpen] = useState(false);
+  const [assetDetail, setAssetDetail] = useState<WalletAssetDetail | null>(null);
 
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('');
@@ -321,7 +323,23 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   <div className="h-4 w-20 rounded bg-muted animate-pulse" />
                 </div>
               ) : (
-              <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 text-left min-h-[44px] rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  const usdValue = solUsd != null && solUsd > 0 ? solBalance * solUsd : null;
+                  const change = prices.find((p) => p.symbol.toUpperCase() === 'SOL')?.change24h;
+                  setAssetDetail({
+                    id: 'native:SOL',
+                    symbol: 'SOL',
+                    name: 'Solana',
+                    amount: solBalance,
+                    usdValue,
+                    brlValue: usdValue != null && usdBrl ? usdValue * usdBrl : null,
+                    change24hPct: typeof change === 'number' && Number.isFinite(change) ? change : null,
+                  });
+                }}
+              >
                 <div className="flex items-center gap-3">
                   <TokenLogo symbol="SOL" />
                   <div>
@@ -339,7 +357,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                     </p>
                   </div>
                 )}
-              </div>
+              </button>
               )}
             </div>
           </div>
@@ -373,8 +391,26 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   const pricePending = isRwaToken(sym) && rwaPrice === null && !usdPrice;
                   const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
                   const usdValue = usdPrice ? token.amount * usdPrice : null;
+                  const change24h = prices.find(
+                    (p) => (p.mint && p.mint === token.mint) || (!p.mint && p.symbol.toUpperCase() === sym),
+                  )?.change24h;
                   return (
-                    <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                    <button
+                      type="button"
+                      key={token.mint || i}
+                      className="flex w-full items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border text-left min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => setAssetDetail({
+                        id: token.mint,
+                        symbol: displaySymbol,
+                        name: displayName,
+                        mint: token.mint,
+                        logoURI: resolved.logoURI,
+                        amount: token.amount,
+                        usdValue: usdValue != null && usdPrice && usdPrice > 0 ? usdValue : null,
+                        brlValue: brlValue != null && usdPrice && usdPrice > 0 ? brlValue : null,
+                        change24hPct: typeof change24h === 'number' && Number.isFinite(change24h) ? change24h : null,
+                      })}
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <TokenLogo symbol={displaySymbol} mint={token.mint} logoURI={resolved.logoURI} />
                         <div className="min-w-0">
@@ -404,7 +440,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                           </p>
                         ) : <p className="text-[11px] text-muted-foreground">Cotação indisponível</p>}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -609,6 +645,17 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           </p>
         </div>
       )}
+
+      <WalletAssetDetailSheet
+        open={!!assetDetail}
+        onOpenChange={(open) => { if (!open) setAssetDetail(null); }}
+        asset={assetDetail}
+        walletAddress={walletAddress}
+        onAskWhaile={(question) => {
+          onRequestClose?.();
+          window.dispatchEvent(new CustomEvent('alfred:open', { detail: { message: question, send: false, full: true } }));
+        }}
+      />
 
       {EXCHANGE_ACCOUNTS_ENABLED ? <ExchangeAccountsDialog open={exchangeOpen} onOpenChange={setExchangeOpen} /> : null}
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>

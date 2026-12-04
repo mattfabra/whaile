@@ -19,6 +19,14 @@ import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ExportPrivyKeyButton } from "@/components/legal/ExportPrivyKeyButton";
 import { ExternalWalletLogo, getExternalWalletLabel } from "@/components/wallet/ExternalWalletLogo";
 import { LegalFooter } from "@/components/legal/LegalFooter";
+import {
+  ACCENT_PRESETS,
+  persistAccentPreset,
+  readAccentPreset,
+  subscribeAccentPreset,
+  syncAccentPresetToProfile,
+  type AccentPreset,
+} from "@/lib/theme/accentTheme";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
@@ -53,6 +61,9 @@ const Settings: React.FC = () => {
 
   // Loading
   const [saving, setSaving] = useState(false);
+  const [accentPreset, setAccentPreset] = useState<AccentPreset>(() => readAccentPreset());
+
+  useEffect(() => subscribeAccentPreset(() => setAccentPreset(readAccentPreset())), []);
 
   // Load profile data on mount / profile change
   useEffect(() => {
@@ -411,7 +422,44 @@ const Settings: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* ── SEÇÃO 5: SOBRE & LEGAL ── */}
+        {/* ── SEÇÃO 5: APARÊNCIA ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Aparência</CardTitle>
+            <CardDescription>Cor de destaque da whaile (azul ou rosa)</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3">
+            {(Object.keys(ACCENT_PRESETS) as AccentPreset[]).map((preset) => {
+              const selected = accentPreset === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`min-h-11 rounded-xl border px-3 py-3 text-sm font-medium transition ${
+                    selected
+                      ? "border-primary bg-primary/15 text-foreground ring-2 ring-primary/40"
+                      : "border-border bg-muted/30 text-muted-foreground hover:bg-muted/60"
+                  }`}
+                  onClick={() => {
+                    persistAccentPreset(preset);
+                    setAccentPreset(preset);
+                    void syncAccentPresetToProfile(preset, user?.id ?? profile?.user_id);
+                    toast.success(preset === "pink" ? "Destaque rosa" : "Destaque azul");
+                  }}
+                >
+                  <span
+                    className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
+                    style={{ backgroundColor: ACCENT_PRESETS[preset].hex }}
+                    aria-hidden
+                  />
+                  {ACCENT_PRESETS[preset].label}
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        {/* ── SEÇÃO 6: SOBRE & LEGAL ── */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Sobre & Legal</CardTitle>

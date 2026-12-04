@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { ArrowUp, X, Volume2, Loader2 } from "lucide-react";
+import { ArrowUp, X, Volume2, Loader2, Mic } from "lucide-react";
+import { toast } from "sonner";
+import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -188,6 +190,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const [inputValue, setInputValue] = useState("");
+  const {
+    isRecording,
+    isTranscribing,
+    error: voiceError,
+    start: startVoice,
+    stopAndTranscribe,
+  } = useAlfredVoiceInput();
   const { user } = useAuth();
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
   const { address: briefingWallet, tokens: memoryTokens = [] } = useUnifiedWallet();
@@ -195,6 +204,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const dragRef = useRef<{ startY: number; mode: SheetMode } | null>(null);
+
+  useEffect(() => {
+    if (!voiceError) return;
+    toast.error(voiceError);
+  }, [voiceError]);
 
   const {
     lendingBriefPositions,
@@ -318,11 +332,24 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     }
   }, [isExpanded, sheetMode]);
 
+  const syncComposerHeight = useCallback((el: HTMLTextAreaElement | null = inputRef.current) => {
+    if (!el) return;
+    // Single-line baseline keeps Safari caret on the placeholder line; grow only when needed.
+    el.style.height = "44px";
+    const next = Math.min(el.scrollHeight, 128);
+    el.style.height = `${Math.max(44, next)}px`;
+  }, []);
+
+  useEffect(() => {
+    syncComposerHeight();
+  }, [inputValue, syncComposerHeight]);
+
   const handleSend = () => {
     if (!inputValue.trim()) return;
     // Explicit exchange requests use an isolated approval flow. All other messages keep their original path.
     if (!EXCHANGE_ACCOUNTS_ENABLED || !exchangeChat.handleMessage(inputValue)) sendMessage(inputValue);
     setInputValue("");
+    requestAnimationFrame(() => syncComposerHeight());
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -336,6 +363,25 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const handleChipClick = (msg: string) => {
     if (!isExpanded) openSheet("half");
     sendMessage(msg);
+  };
+
+  const handleMicToggle = async () => {
+    if (!isExpanded) openSheet("half");
+    if (isTranscribing) return;
+    if (isRecording) {
+      const text = await stopAndTranscribe();
+      if (!text) return;
+      setInputValue((prev) => {
+        const next = prev.trim() ? `${prev.trim()} ${text}` : text;
+        return next;
+      });
+      requestAnimationFrame(() => {
+        syncComposerHeight();
+        inputRef.current?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    await startVoice();
   };
 
   const onHandlePointerDown = (e: React.PointerEvent) => {
@@ -392,7 +438,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
   const composer = (
-    <div className="agentic-input-pill flex min-w-0 shrink-0 items-end gap-2 rounded-full px-2 py-1.5">
+    <div className="agentic-input-pill flex min-w-0 shrink-0 items-center gap-2 rounded-full px-2 py-1.5">
       <Textarea
         ref={inputRef}
         value={inputValue}
@@ -405,17 +451,32 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             : ASK_PLACEHOLDER
         }
         rows={1}
-        className={cn(
-          "min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 text-base text-foreground shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[44px] md:py-2.5 md:text-sm",
-          isFloating ? "min-h-[44px] py-2.5" : "min-h-11 py-3"
-        )}
-        disabled={isLoading || privyLoading}
+        enterKeyHint="send"
+        className="box-border min-h-[44px] max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 py-2.5 text-base leading-[1.25] text-foreground shadow-none placeholder:leading-[1.25] placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+        style={{ height: 44 }}
+        disabled={isLoading || privyLoading || isRecording || isTranscribing}
       />
       <Button
+        type="button"
         size="icon"
-        className="agentic-send-btn mb-0.5 mr-0.5 h-10 w-10 shrink-0 rounded-full md:h-9 md:w-9"
+        variant="ghost"
+        className={cn(
+          "h-11 w-11 shrink-0 rounded-full text-muted-foreground hover:text-foreground md:h-10 md:w-10",
+          isRecording && "bg-destructive/15 text-destructive animate-pulse",
+          isTranscribing && "opacity-70",
+        )}
+        onClick={() => { void handleMicToggle(); }}
+        disabled={isLoading || privyLoading || isTranscribing}
+        aria-label={isRecording ? "Parar gravação" : isTranscribing ? "Transcrevendo" : "Digitar por fala"}
+        aria-pressed={isRecording}
+      >
+        {isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+      </Button>
+      <Button
+        size="icon"
+        className="agentic-send-btn mr-0.5 h-11 w-11 shrink-0 rounded-full md:h-10 md:w-10"
         onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
-        disabled={isLoading || privyLoading}
+        disabled={isLoading || privyLoading || isRecording || isTranscribing}
         aria-label="Enviar"
       >
         <ArrowUp className="h-4 w-4" />

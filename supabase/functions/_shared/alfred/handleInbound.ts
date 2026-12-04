@@ -43,6 +43,8 @@ export interface InboundProfile {
   display_name?: string | null;
   username?: string | null;
   whatsapp_number?: string | null;
+  whatsapp_messages_consent_at?: string | null;
+  whatsapp_messages_opted_out_at?: string | null;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -535,6 +537,28 @@ export async function handleInbound(params: {
   }
 
   if (!userText) return;
+
+  // Opt-out de avisos proativos: "parar" (e sinônimos curtos)
+  const normalizedStop = userText
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim()
+    .toLowerCase();
+  if (
+    /^(parar|pare|stop|cancelar avisos|cancela avisos|desligar avisos|nao quero mais avisos)$/.test(
+      normalizedStop,
+    )
+  ) {
+    await admin
+      .from("profiles")
+      .update({ whatsapp_messages_opted_out_at: new Date().toISOString() })
+      .eq("user_id", profile.user_id);
+    await provider.sendText(
+      inbound.phone,
+      "Pronto — parei os avisos proativos da whaile neste WhatsApp. Operações e respostas quando você escrever continuam normais. Se quiser de novo, autorize nas Configurações ou no aceite dos Termos.",
+    );
+    return;
+  }
 
   const reserved = await saveMessage(admin, sessionId, "user", userText, inbound.providerMessageId, {
     channel,
