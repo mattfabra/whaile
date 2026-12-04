@@ -84,6 +84,13 @@ const parseTokenBalance = (tokenAmount: any, trustedDecimals?: number): { amount
 
   if (rawAmount) {
     const amount = parseRawTokenAmount(rawAmount, decimals);
+    // Token-2022 ScaledUiAmount (ex.: SNDKx 8x, NFLXx 10x, CRWDx 4x, SpaceX PreStocks 5x):
+    // a RPC já devolve uiAmountString com o multiplicador aplicado. Usa esse valor
+    // quando as casas decimais conferem e ele difere do bruto, sem escalar de novo.
+    const ui = typeof tokenAmount?.uiAmountString === 'string' ? parseFloat(tokenAmount.uiAmountString) : NaN;
+    if (Number.isFinite(amount) && Number.isFinite(ui) && rpcDecimals === decimals && amount > 0 && Math.abs(ui / amount - 1) > 1e-6) {
+      return { amount: ui, decimals };
+    }
     if (Number.isFinite(amount)) return { amount, decimals };
   }
 

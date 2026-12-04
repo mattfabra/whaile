@@ -12,4 +12,5 @@ export const SWAP_TOKEN_CATALOG = [
   { address: '98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g', symbol: 'HYPE', name: 'Hyperliquid', decimals: 9 },
   { address: 'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS', symbol: 'ZEC', name: 'Zcash', decimals: 8 },
   { address: '3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG', symbol: 'wNEAR', name: 'NEAR Protocol', decimals: 9 },
+  { address: 'PreANxuXjsy2pvisWWMNB6YaJNzr7681wJJr2rHsfTh', symbol: 'SPACEX', name: 'SpaceX PreStocks', decimals: 9 },
 ].map((token) => ({ ...token, logoURI: getLogoForSymbol(token.symbol) }));

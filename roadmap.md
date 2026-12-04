@@ -266,3 +266,8 @@
 - [x] Cards no chat: comparativo, APYs, termômetro macro
 - [ ] Cards no chat: carteira, simulador, notícia (aguardando pedido)
 - [x] SlideToConfirm nos modais RWA investir/resgatar
+
+# Ajustes 04/12
+- [x] Saldos Token-2022 com multiplicador (SNDKx, NFLXx, CRWDx, SpaceX PreStocks)
+- [x] Linha final dos gráficos sem corte
+- [x] price-monitor: Jupiter Price v3 e marcar enviado só após OK da Z-API

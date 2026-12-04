@@ -88,6 +88,7 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   CRWDX: "https://xstocks-metadata.backed.fi/logos/tokens/CRWDx.png",
   HOODX: "https://xstocks-metadata.backed.fi/logos/tokens/HOODx.png",
   RKLBX: "https://xstocks-metadata.backed.fi/logos/tokens/RKLBx.png",
+  SPACEX: "https://www.prestocks.com/logos/spacex.png",
   SPCXX: "https://xstocks-metadata.backed.fi/logos/tokens/SPCXx.png",
   XOMX: "https://xstocks-metadata.backed.fi/logos/tokens/XOMx.png",
   CVXX: "https://xstocks-metadata.backed.fi/logos/tokens/CVXx.png",

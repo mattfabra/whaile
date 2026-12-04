@@ -20,26 +20,29 @@ const MINT_MAP: Record<string, string> = {
 
 async function fetchPrices(): Promise<Record<string, number>> {
   const mintIds = Object.values(MINT_MAP).join(",");
-  const res = await fetch(`https://api.jup.ag/price/v2?ids=${mintIds}`);
+  // Jupiter Price v3: resposta indexada por mint com campo usdPrice.
+  let res = await fetch(`https://lite-api.jup.ag/price/v3?ids=${mintIds}`);
+  if (!res.ok) res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
   if (!res.ok) return {};
   const json = await res.json();
   const mintToSymbol = Object.fromEntries(Object.entries(MINT_MAP).map(([s, m]) => [m, s]));
   const prices: Record<string, number> = {};
-  for (const [mint, data] of Object.entries(json.data || {}) as any) {
+  for (const [mint, data] of Object.entries(json || {}) as any) {
     const symbol = mintToSymbol[mint];
-    if (symbol && data?.price) {
-      prices[symbol] = Number(data.price);
+    const usd = Number(data?.usdPrice);
+    if (symbol && Number.isFinite(usd) && usd > 0) {
+      prices[symbol] = usd;
     }
   }
   return prices;
 }
 
-async function sendWhatsApp(phone: string, message: string, userId: string | null, walletAddress: string) {
+async function sendWhatsApp(phone: string, message: string, userId: string | null, walletAddress: string): Promise<boolean> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   
   try {
-    await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
+    const res = await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -48,8 +51,11 @@ async function sendWhatsApp(phone: string, message: string, userId: string | nul
       },
       body: JSON.stringify({ phone, message, type: "order", userId, walletAddress }),
     });
+    if (!res.ok) console.error("send-whatsapp falhou:", res.status, await res.text());
+    return res.ok;
   } catch (e) {
     console.error("Failed to send WhatsApp:", e);
+    return false;
   }
 }
 
@@ -117,9 +123,10 @@ async function processPriceAlerts(admin: any, prices: Record<string, number>, br
       .eq("user_id", alert.user_id)
       .maybeSingle();
 
-    if (profile?.whatsapp_number) {
-      await sendWhatsApp(profile.whatsapp_number, message, alert.user_id, "");
-    }
+    // Sem WhatsApp, o alerta continua ativo; em falha, fica para a próxima rodada.
+    if (!profile?.whatsapp_number) continue;
+    const delivered = await sendWhatsApp(profile.whatsapp_number, message, alert.user_id, "");
+    if (!delivered) continue;
 
     await admin
       .from("price_alerts")

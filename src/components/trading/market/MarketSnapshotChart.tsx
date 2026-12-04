@@ -179,8 +179,8 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"
             strokeLinecap="round"
-            initial={reduced || chat ? false : { pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
+            initial={reduced || chat ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
             transition={{ duration: 0.65, ease: EASE }}
           />}
           {hover != null && data.length > 1 && (

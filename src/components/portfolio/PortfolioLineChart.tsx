@@ -135,8 +135,6 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
           clipPath="url(#portfolio-chart-reveal)"
-          className="portfolio-chart-draw"
-          pathLength={1}
         />
         {cursor && (
           <g className="pointer-events-none">
