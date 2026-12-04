@@ -132,7 +132,7 @@ const LendRow: React.FC<{ label: string; logo: string; token: string; amount: nu
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{label}{apy ? ` · ${fmt(apy, 1)}% a.a.` : ''}</span>
         <span className="flex items-baseline justify-between gap-x-2 whitespace-nowrap text-sm font-semibold text-foreground">
-          <LiveNumber value={live} decimals={6} suffix={token} />
+          <LiveNumber value={live} decimals={8} suffix={token} />
           {valueUsd != null && (brlRate ? <LiveNumber value={valueUsd * brlRate} decimals={2} prefix="R$" /> : <LiveNumber value={valueUsd} decimals={2} prefix="$" />)}
         </span>
         {liveEarnings != null && price && liveEarnings * price >= 0.005 && (
