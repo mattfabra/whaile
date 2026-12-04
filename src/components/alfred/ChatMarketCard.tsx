@@ -13,7 +13,7 @@ export const ChatMarketCard = React.memo(({ symbol }: { symbol: string }) => {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div className="mt-2 w-full min-w-0 max-w-full rounded-lg border border-border bg-card p-3">
+    <div className="agentic-user-pill mt-1 w-full min-w-0 max-w-full rounded-[22px] p-3">
       <MarketSnapshotChart symbol={symbol} chat />
       <Button variant="ghost" size="sm" className="mt-2 h-8 max-w-full gap-1.5 text-xs text-primary" onPointerEnter={() => { void preloadSwap().catch(() => {}); }} onFocus={() => { void preloadSwap().catch(() => {}); }} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setOpen(true); }}>
         Abrir no Swap <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
