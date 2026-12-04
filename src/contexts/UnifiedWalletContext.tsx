@@ -7,6 +7,11 @@ import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, resolveTokenAsync, loadJupiterTokenList, subscribeTokenCache } from '@/services/solana/jupiterTokenCache';
 import { getSolanaRpcUrl } from '@/services/solana/rpc';
 import { withTimeout } from '@/utils/asyncTimeout';
+import {
+  parseScaledUiMultiplier,
+  resolveScaledDisplayAmount,
+  rpcUiAlreadyScaled,
+} from '@/services/solana/scaledUiAmount';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -72,38 +77,49 @@ const parseRawTokenAmount = (rawAmount: string, decimals: number): number => {
   return Number(fraction ? `${whole}.${fraction}` : whole);
 };
 
-const parseTokenBalance = (tokenAmount: any, trustedDecimals?: number): { amount: number; decimals: number } => {
+const parseRpcUiAmount = (tokenAmount: any): number => {
+  if (typeof tokenAmount?.uiAmountString === 'string' && tokenAmount.uiAmountString.trim() !== '') {
+    const parsed = parseFloat(tokenAmount.uiAmountString);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (typeof tokenAmount?.uiAmount === 'number' && Number.isFinite(tokenAmount.uiAmount)) {
+    return tokenAmount.uiAmount;
+  }
+  return NaN;
+};
+
+const parseTokenBalance = (
+  tokenAmount: any,
+  trustedDecimals?: number,
+): { amount: number; decimals: number; rawAtoms: number; needsMintScale: boolean } => {
   const rpcDecimals = Number(tokenAmount?.decimals ?? NaN);
   const decimals = Number.isFinite(trustedDecimals) ? trustedDecimals! : Number.isFinite(rpcDecimals) ? rpcDecimals : 9;
 
-  const rawAmount = typeof tokenAmount?.amount === 'string'
+  const rawAmountStr = typeof tokenAmount?.amount === 'string'
     ? tokenAmount.amount
     : tokenAmount?.amount != null
       ? String(tokenAmount.amount)
       : '';
+  const rawAtoms = rawAmountStr ? Number(rawAmountStr) : NaN;
+  const unscaled = Number.isFinite(rawAtoms) ? parseRawTokenAmount(rawAmountStr, decimals) : NaN;
+  const rpcUi = parseRpcUiAmount(tokenAmount);
 
-  if (rawAmount) {
-    const amount = parseRawTokenAmount(rawAmount, decimals);
-    // Token-2022 ScaledUiAmount (ex.: SNDKx 8x, NFLXx 10x, CRWDx 4x, SpaceX PreStocks 5x):
-    // a RPC já devolve uiAmountString com o multiplicador aplicado. Usa esse valor
-    // quando as casas decimais conferem e ele difere do bruto, sem escalar de novo.
-    const ui = typeof tokenAmount?.uiAmountString === 'string' ? parseFloat(tokenAmount.uiAmountString) : NaN;
-    if (Number.isFinite(amount) && Number.isFinite(ui) && rpcDecimals === decimals && amount > 0 && Math.abs(ui / amount - 1) > 1e-6) {
-      return { amount: ui, decimals };
-    }
-    if (Number.isFinite(amount)) return { amount, decimals };
+  // Token-2022 ScaledUiAmount (ex.: SNDKx 8x, NFLXx 10x, CRWDx 4x, SpaceX PreStocks 5x):
+  // se a RPC já devolveu uiAmount escalado, usa e NÃO escala de novo.
+  if (Number.isFinite(unscaled) && Number.isFinite(rpcUi) && rpcUiAlreadyScaled(rawAtoms, decimals, rpcUi)) {
+    return { amount: rpcUi, decimals, rawAtoms, needsMintScale: false };
   }
 
-  if (typeof tokenAmount?.uiAmountString === 'string' && tokenAmount.uiAmountString.trim() !== '') {
-    const amount = parseFloat(tokenAmount.uiAmountString);
-    if (Number.isFinite(amount)) return { amount, decimals };
+  if (Number.isFinite(unscaled) && Number.isFinite(rawAtoms) && rawAtoms > 0) {
+    // RPC sem ui escalado (ou ausente): tenta ler o multiplicador do mint depois.
+    return { amount: Number.isFinite(rpcUi) ? rpcUi : unscaled, decimals, rawAtoms, needsMintScale: true };
   }
 
-  if (typeof tokenAmount?.uiAmount === 'number' && Number.isFinite(tokenAmount.uiAmount)) {
-    return { amount: tokenAmount.uiAmount, decimals };
+  if (Number.isFinite(rpcUi)) {
+    return { amount: rpcUi, decimals, rawAtoms: Number.isFinite(rawAtoms) ? rawAtoms : 0, needsMintScale: false };
   }
 
-  return { amount: 0, decimals };
+  return { amount: 0, decimals, rawAtoms: 0, needsMintScale: false };
 };
 
 /**
@@ -154,6 +170,7 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
   }
 
   const tokenMap = new Map<string, TokenInfo>();
+  const pendingScale: Array<{ mint: string; rawAtoms: number; decimals: number; rpcUi: number }> = [];
   const parsedAccounts = accountGroups.flatMap((group) =>
     group.value
       .map(({ account }) => (account.data as any)?.parsed?.info)
@@ -170,8 +187,12 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
       const rpcDecimals = Number(parsedInfo?.tokenAmount?.decimals ?? 9);
       const trustedDecimals = knownToken?.decimals ??
         (cached.name !== 'Unknown Token' && Number.isFinite(cached.decimals) ? cached.decimals : rpcDecimals);
-      const { amount, decimals } = parseTokenBalance(parsedInfo?.tokenAmount, trustedDecimals);
+      const { amount, decimals, rawAtoms, needsMintScale } = parseTokenBalance(parsedInfo?.tokenAmount, trustedDecimals);
       if (!Number.isFinite(amount) || amount <= 0) continue;
+
+      if (needsMintScale && Number.isFinite(rawAtoms) && rawAtoms > 0) {
+        pendingScale.push({ mint, rawAtoms, decimals, rpcUi: amount });
+      }
 
       const existing = tokenMap.get(mint);
 
@@ -181,6 +202,56 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
         decimals: knownToken?.decimals ?? cached.decimals ?? decimals,
         symbol: knownToken?.symbol ?? (cached.symbol.includes('...') ? existing?.symbol : cached.symbol),
       });
+  }
+
+  // Fallback: quando a RPC não escalou o uiAmount, lê ScaledUiAmount do mint
+  // (uma vez) e aplica o multiplicador. Nunca reescala o que já veio escalado.
+  if (pendingScale.length > 0) {
+    const uniqueMints = [...new Set(pendingScale.map((item) => item.mint))];
+    try {
+      const mintKeys = uniqueMints.map((mint) => new PublicKey(mint));
+      const mintInfos = await withTimeout(
+        connection.getMultipleAccountsInfo(mintKeys),
+        10_000,
+        'Multiplicadores ScaledUiAmount',
+      );
+      const multipliers = new Map<string, number>();
+      uniqueMints.forEach((mint, index) => {
+        const data = mintInfos[index]?.data;
+        const multiplier = parseScaledUiMultiplier(data instanceof Uint8Array ? data : data ? new Uint8Array(data) : null);
+        if (multiplier && multiplier > 0 && multiplier !== 1) multipliers.set(mint, multiplier);
+      });
+
+      if (multipliers.size > 0) {
+        // Recomputa por mint a partir do bruto + multiplicador (evita somar escala em cima de soma parcial).
+        const byMint = new Map<string, { rawAtoms: number; decimals: number; rpcUi: number }>();
+        for (const item of pendingScale) {
+          const prev = byMint.get(item.mint);
+          byMint.set(item.mint, {
+            rawAtoms: (prev?.rawAtoms ?? 0) + item.rawAtoms,
+            decimals: item.decimals,
+            rpcUi: (prev?.rpcUi ?? 0) + item.rpcUi,
+          });
+        }
+        for (const [mint, info] of byMint) {
+          const multiplier = multipliers.get(mint);
+          if (!multiplier) continue;
+          const existing = tokenMap.get(mint);
+          if (!existing) continue;
+          const scaled = resolveScaledDisplayAmount({
+            rawAmount: info.rawAtoms,
+            decimals: info.decimals,
+            rpcUiAmount: info.rpcUi,
+            mintMultiplier: multiplier,
+          });
+          if (Number.isFinite(scaled) && scaled > 0) {
+            tokenMap.set(mint, { ...existing, amount: scaled });
+          }
+        }
+      }
+    } catch {
+      // Sem mint/multiplicador: mantém o valor da RPC (já gravado no tokenMap).
+    }
   }
 
   return {

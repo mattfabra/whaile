@@ -1,7 +1,9 @@
 /**
  * HOOK FUNDAMENTAL: useOnchainAssets
- * 
+ *
  * ÚNICA FONTE DE VERDADE para saldos on-chain na Whaile DEX.
+ * Os `tokens` já vêm do UnifiedWalletContext com ScaledUiAmount aplicado
+ * no máximo uma vez (RPC ui escalado OU multiplicador do mint). Não reescalar aqui.
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
