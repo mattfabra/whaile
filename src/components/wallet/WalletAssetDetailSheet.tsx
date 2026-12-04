@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
-import { readReferenceLedger } from "@/services/alfred/portfolioReference";
+import { readReferenceLedger, type ReferenceLot } from "@/services/alfred/portfolioReference";
 import { cn } from "@/lib/utils";
 
 export type WalletAssetDetail = {
@@ -25,23 +25,45 @@ interface WalletAssetDetailSheetProps {
   onAskWhaile: (question: string) => void;
 }
 
+export type AssetCostBasis = ReferenceLot & { source: "swap" | "reference" };
+
+function findLot(
+  wallet: string | null | undefined,
+  assetId: string,
+  aliases: string[],
+  preferSwap: boolean,
+): AssetCostBasis | null {
+  if (!wallet) return null;
+  const ledger = readReferenceLedger(wallet);
+  if (!ledger) return null;
+  const keys = [assetId, ...aliases].filter(Boolean);
+  let reference: AssetCostBasis | null = null;
+  for (const key of keys) {
+    const lot = ledger.lots[key];
+    if (!lot || !(lot.amount > 0) || !(lot.costBrl > 0)) continue;
+    if (!lot.reference) return { ...lot, source: "swap" };
+    if (!reference) reference = { ...lot, source: "reference" };
+  }
+  return preferSwap ? null : reference;
+}
+
 /** Só custo de swaps feitos na whaile (lote não-referência). Depósitos externos: ocultar. */
 export function reliableSwapCost(
   wallet: string | null | undefined,
   assetId: string,
   aliases: string[] = [],
 ) {
-  if (!wallet) return null;
-  const ledger = readReferenceLedger(wallet);
-  if (!ledger) return null;
-  const keys = [assetId, ...aliases].filter(Boolean);
-  for (const key of keys) {
-    const lot = ledger.lots[key];
-    if (!lot || lot.reference) continue;
-    if (!(lot.amount > 0) || !(lot.costBrl > 0)) continue;
-    return lot;
-  }
-  return null;
+  const lot = findLot(wallet, assetId, aliases, true);
+  return lot?.source === "swap" ? lot : null;
+}
+
+/** Custo de swap verificado; se não houver, 1ª observação local (rotulada). */
+export function assetCostBasis(
+  wallet: string | null | undefined,
+  assetId: string,
+  aliases: string[] = [],
+): AssetCostBasis | null {
+  return findLot(wallet, assetId, aliases, false);
 }
 
 export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
@@ -51,10 +73,10 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
   walletAddress,
   onAskWhaile,
 }) => {
-  const cost = useMemo(
+  const basis = useMemo(
     () =>
       asset
-        ? reliableSwapCost(walletAddress, asset.id, [
+        ? assetCostBasis(walletAddress, asset.id, [
             asset.mint || "",
             asset.symbol,
             `native:${asset.symbol}`,
@@ -63,12 +85,13 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
     [asset, walletAddress],
   );
 
-  const avgCostBrl = cost && asset && asset.amount > 0 ? cost.costBrl / cost.amount : null;
-  /** Lucro/prejuízo total desde o custo confiável na whaile (não é só 24h). */
+  const avgCostBrl = basis && asset && asset.amount > 0 ? basis.costBrl / asset.amount : null;
+  /** Lucro/prejuízo total vs custo local (swap whaile ou 1ª observação). */
   const totalPnlBrl =
-    cost && asset?.brlValue != null && Number.isFinite(asset.brlValue)
-      ? asset.brlValue - cost.costBrl
+    basis && asset?.brlValue != null && Number.isFinite(asset.brlValue)
+      ? asset.brlValue - basis.costBrl
       : null;
+  const isReference = basis?.source === "reference";
 
   // Sheet already has “Perguntar ao whaile”; hide the fixed Home chat bar while open
   // so the bottom “Pergunte qualquer coisa…” pill does not stack under the modal.
@@ -140,28 +163,48 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
             )}
           </div>
 
-          {avgCostBrl != null && totalPnlBrl != null && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-muted/50 border border-border p-3">
-                <p className="text-[11px] text-muted-foreground">Preço médio (swaps whaile)</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-muted/50 border border-border p-3">
+              <p className="text-[11px] text-muted-foreground">
+                {isReference ? "Preço de referência" : "Preço médio"}
+              </p>
+              {avgCostBrl != null ? (
                 <p className="text-sm font-semibold tabular-nums">
                   R$ {avgCostBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                 </p>
-              </div>
-              <div className="rounded-xl bg-muted/50 border border-border p-3">
-                <p className="text-[11px] text-muted-foreground">Lucro total</p>
+              ) : (
+                <p className="text-sm text-muted-foreground">Indisponível</p>
+              )}
+              {isReference && (
+                <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                  Desde a 1ª observação na whaile (não é preço de compra).
+                </p>
+              )}
+            </div>
+            <div className="rounded-xl bg-muted/50 border border-border p-3">
+              <p className="text-[11px] text-muted-foreground">
+                {isReference ? "PL desde observação" : "PL total"}
+              </p>
+              {totalPnlBrl != null ? (
                 <p
                   className={cn(
-                    "text-sm font-semibold tabular-nums",
+                    "text-base font-semibold tabular-nums",
                     totalPnlBrl > 0 ? "text-emerald-400" : totalPnlBrl < 0 ? "text-destructive" : "text-foreground",
                   )}
                 >
                   {totalPnlBrl > 0 ? "+" : ""}
                   R$ {totalPnlBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
-              </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Indisponível</p>
+              )}
+              {!basis && (
+                <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                  Sem custo registrado nesta carteira.
+                </p>
+              )}
             </div>
-          )}
+          </div>
 
           <Button
             type="button"

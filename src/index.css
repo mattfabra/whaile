@@ -408,7 +408,7 @@
     height: var(--home-inline-chat-height);
   }
 
-  .home-chat-panel .home-chat-expanded {
+  .home-chat-panel .home-chat-expanded:not(.agentic-chat-sheet-full) {
     max-height: calc(100dvh - 5.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 }
@@ -488,6 +488,13 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
   background: rgba(12, 14, 18, 0.92);
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
 }
+/* Full Kuro-style: sem caixa/borda — só o blur contínuo + conteúdo do chat. */
+.agentic-chat-sheet.agentic-chat-sheet-full {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent;
+  box-shadow: none;
+}
 /* Spring-like sheet height (CSS height with dvh works; Motion cannot interpolate min()). */
 .agentic-sheet-motion {
   transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -548,7 +555,10 @@ html.whaile-asset-sheet-open .home-chat-dock {
 }
 
 @media (max-width: 767px) {
-  .home-chat-panel .home-chat-expanded {
+  .home-chat-panel .home-chat-expanded:not(.agentic-chat-sheet-full) {
     max-height: calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .home-chat-panel .home-chat-expanded.agentic-chat-sheet-full {
+    max-height: none;
   }
 }

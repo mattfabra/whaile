@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { toast } from "sonner";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
+import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 
 interface WhatsAppStepProps {
@@ -56,8 +57,8 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
     setIsLoading(true);
     try {
       const rawPhone = getRawDigits(phone);
-      const formattedPhone = rawPhone.startsWith("55") ? rawPhone : `55${rawPhone}`;
       let userId: string | null = null;
+      let formattedPhone: string | null = null;
 
       try {
         const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
@@ -65,20 +66,28 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
 
         if (userId) {
           const activeWallet = privyAddress || externalAccount || null;
-          const { error: profileError } = await supabase
-            .from("profiles")
-            .update({
-              whatsapp_number: formattedPhone,
-              ...(activeWallet ? { wallet_address: activeWallet } : {}),
-            } as any)
-            .eq("user_id", userId);
-
-          if (profileError) {
-            console.error("❌ [ONBOARDING] DB error:", profileError);
+          if (activeWallet) {
+            const { error: walletError } = await supabase
+              .from("profiles")
+              .update({ wallet_address: activeWallet } as any)
+              .eq("user_id", userId);
+            if (walletError) console.error("❌ [ONBOARDING] wallet update:", walletError);
           }
+
+          const claimed = await claimWhatsAppNumber(userId, rawPhone);
+          if (!claimed.ok) {
+            toast.error(claimed.message);
+            return;
+          }
+          formattedPhone = claimed.phone;
         }
       } catch (profileErr) {
         console.error("⚠️ [ONBOARDING] Falha ao preparar sessão/perfil:", profileErr);
+      }
+
+      if (!formattedPhone) {
+        toast.error("Não foi possível conectar o WhatsApp. Tente de novo.");
+        return;
       }
 
       // Send verification message — don't block if it fails
