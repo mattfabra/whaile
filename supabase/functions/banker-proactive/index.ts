@@ -6,7 +6,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { requireMachineCaller } from "../_shared/guard.ts";
+import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 
@@ -193,8 +193,12 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const denied = requireMachineCaller(req, corsHeaders);
-    if (denied) return denied;
+    // Cron do Dashboard usa Bearer anon (como morning-call); máquina usa x-cron-secret.
+    const machine = requireMachineCaller(req, corsHeaders);
+    if (machine) {
+      const guard = rateLimit(req, corsHeaders, { name: "banker-proactive", limit: 6, windowMs: 300_000 });
+      if (guard) return guard;
+    }
 
     const { hour, weekday } = brtParts();
     if (withinQuietHours(hour)) {
