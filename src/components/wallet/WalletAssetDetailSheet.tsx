@@ -26,12 +26,22 @@ interface WalletAssetDetailSheetProps {
 }
 
 /** Só custo de swaps feitos na whaile (lote não-referência). Depósitos externos: ocultar. */
-export function reliableSwapCost(wallet: string | null | undefined, assetId: string) {
+export function reliableSwapCost(
+  wallet: string | null | undefined,
+  assetId: string,
+  aliases: string[] = [],
+) {
   if (!wallet) return null;
-  const lot = readReferenceLedger(wallet)?.lots[assetId];
-  if (!lot || lot.reference) return null;
-  if (!(lot.amount > 0) || !(lot.costBrl > 0)) return null;
-  return lot;
+  const ledger = readReferenceLedger(wallet);
+  if (!ledger) return null;
+  const keys = [assetId, ...aliases].filter(Boolean);
+  for (const key of keys) {
+    const lot = ledger.lots[key];
+    if (!lot || lot.reference) continue;
+    if (!(lot.amount > 0) || !(lot.costBrl > 0)) continue;
+    return lot;
+  }
+  return null;
 }
 
 export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
@@ -42,12 +52,20 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
   onAskWhaile,
 }) => {
   const cost = useMemo(
-    () => (asset ? reliableSwapCost(walletAddress, asset.id) : null),
+    () =>
+      asset
+        ? reliableSwapCost(walletAddress, asset.id, [
+            asset.mint || "",
+            asset.symbol,
+            `native:${asset.symbol}`,
+          ])
+        : null,
     [asset, walletAddress],
   );
 
   const avgCostBrl = cost && asset && asset.amount > 0 ? cost.costBrl / cost.amount : null;
-  const pnlBrl =
+  /** Lucro/prejuízo total desde o custo confiável na whaile (não é só 24h). */
+  const totalPnlBrl =
     cost && asset?.brlValue != null && Number.isFinite(asset.brlValue)
       ? asset.brlValue - cost.costBrl
       : null;
@@ -112,7 +130,7 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
             )}
           </div>
 
-          {avgCostBrl != null && pnlBrl != null && (
+          {avgCostBrl != null && totalPnlBrl != null && (
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-muted/50 border border-border p-3">
                 <p className="text-[11px] text-muted-foreground">Preço médio (swaps whaile)</p>
@@ -121,15 +139,15 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
                 </p>
               </div>
               <div className="rounded-xl bg-muted/50 border border-border p-3">
-                <p className="text-[11px] text-muted-foreground">Lucro / prejuízo</p>
+                <p className="text-[11px] text-muted-foreground">Lucro total</p>
                 <p
                   className={cn(
                     "text-sm font-semibold tabular-nums",
-                    pnlBrl > 0 ? "text-emerald-400" : pnlBrl < 0 ? "text-destructive" : "text-foreground",
+                    totalPnlBrl > 0 ? "text-emerald-400" : totalPnlBrl < 0 ? "text-destructive" : "text-foreground",
                   )}
                 >
-                  {pnlBrl > 0 ? "+" : ""}
-                  R$ {pnlBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {totalPnlBrl > 0 ? "+" : ""}
+                  R$ {totalPnlBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
               </div>
             </div>

@@ -334,7 +334,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const syncComposerHeight = useCallback((el: HTMLTextAreaElement | null = inputRef.current) => {
     if (!el) return;
-    // Single-line baseline keeps Safari caret on the placeholder line; grow only when needed.
+    // Empty field must stay exactly 44px: Safari reports inflated scrollHeight and
+    // pushes the caret onto a second blank line under the placeholder.
+    if (!el.value) {
+      el.style.height = "44px";
+      return;
+    }
     el.style.height = "44px";
     const next = Math.min(el.scrollHeight, 128);
     el.style.height = `${Math.max(44, next)}px`;
@@ -452,7 +457,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         }
         rows={1}
         enterKeyHint="send"
-        className="box-border min-h-[44px] max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 py-2.5 text-base leading-[1.25] text-foreground shadow-none placeholder:leading-[1.25] placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+        className={cn(
+          "box-border h-11 min-h-[44px] max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 text-base text-foreground shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm",
+          inputValue
+            ? "py-2.5 leading-[1.25] placeholder:leading-[1.25]"
+            : "py-0 leading-[44px] placeholder:leading-[44px]",
+        )}
         style={{ height: 44 }}
         disabled={isLoading || privyLoading || isRecording || isTranscribing}
       />

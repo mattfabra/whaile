@@ -1,15 +1,33 @@
-import { useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
-import { hexToHslConverter } from '@/utils/themeUtils';
-import { useAuth } from '@/contexts/AuthContext';
+import { useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   ACCENT_PRESETS,
   applyAccentPreset,
   persistAccentPreset,
   readAccentPreset,
   type AccentPreset,
-} from '@/lib/theme/accentTheme';
+} from "@/lib/theme/accentTheme";
 
+function presetFromColor(color: unknown): AccentPreset | null {
+  if (typeof color !== "string") return null;
+  const hex = color.toLowerCase();
+  if (hex === ACCENT_PRESETS.pink.hex.toLowerCase() || hex === "#ec4899") return "pink";
+  if (
+    hex === ACCENT_PRESETS.blue.hex.toLowerCase() ||
+    hex === "#3b82f6" ||
+    hex === "#6ba3f7"
+  ) {
+    return "blue";
+  }
+  return null;
+}
+
+/**
+ * localStorage (`whaile_accent_preset`) is the immediate source of truth so a
+ * Home/Settings toggle survives route changes. Profile is only used when local
+ * has never been set (cross-device first paint).
+ */
 export const ThemeManager = () => {
   const location = useLocation();
   const { profile } = useAuth();
@@ -17,37 +35,24 @@ export const ThemeManager = () => {
   useEffect(() => {
     const applyTheme = () => {
       try {
+        const local = localStorage.getItem("whaile_accent_preset");
+        if (local === "pink" || local === "blue") {
+          applyAccentPreset(local);
+          return;
+        }
+
         const prefs = profile?.preferences as Record<string, unknown> | undefined;
-        const fromProfile = prefs?.accentPreset;
-        if (fromProfile === 'pink' || fromProfile === 'blue') {
+        const fromProfile =
+          prefs?.accentPreset === "pink" || prefs?.accentPreset === "blue"
+            ? (prefs.accentPreset as AccentPreset)
+            : presetFromColor(prefs?.customThemeColor);
+
+        if (fromProfile) {
           persistAccentPreset(fromProfile);
           return;
         }
 
-        const customColor = typeof prefs?.customThemeColor === 'string' ? prefs.customThemeColor : null;
-        if (customColor?.toLowerCase() === ACCENT_PRESETS.pink.hex.toLowerCase()) {
-          persistAccentPreset('pink');
-          return;
-        }
-        if (customColor?.toLowerCase() === ACCENT_PRESETS.blue.hex.toLowerCase() || customColor === '#3B82F6') {
-          persistAccentPreset('blue');
-          return;
-        }
-
-        const preset = readAccentPreset();
-        applyAccentPreset(preset);
-
-        // Preferências antigas de cor custom (fora do duo azul/rosa) ainda aplicam.
-        if (!localStorage.getItem('whaile_accent_preset') && customColor) {
-          const hslColor = hexToHslConverter(customColor);
-          const accentColor = typeof prefs?.accentColor === 'string' ? prefs.accentColor : null;
-          const hslAccent = accentColor ? hexToHslConverter(accentColor) : hslColor;
-          document.documentElement.style.setProperty('--primary', hslColor);
-          document.documentElement.style.setProperty('--accent', hslAccent);
-          document.documentElement.style.setProperty('--ring', hslColor);
-          document.documentElement.style.setProperty('--wealth-crypto', hslColor);
-          document.documentElement.setAttribute('data-theme', 'custom');
-        }
+        applyAccentPreset(readAccentPreset());
       } catch (error) {
         console.error("Error applying theme in ThemeManager:", error);
       }

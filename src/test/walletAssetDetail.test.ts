@@ -29,5 +29,6 @@ describe("reliableSwapCost", () => {
       },
     });
     expect(reliableSwapCost(wallet, "mintB")?.costBrl).toBe(50);
+    expect(reliableSwapCost(wallet, "other", ["mintB"])?.costBrl).toBe(50);
   });
 });
