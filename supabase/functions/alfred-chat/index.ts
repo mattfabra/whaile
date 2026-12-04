@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
-import { pickClaudeModel, isDirectCommand } from "./modelRouter.ts";
+import { pickClaudeModel, isDirectCommand, isMessagingChannel } from "./modelRouter.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 import { formatWealthContext } from './wealthContext.ts';
 
@@ -1061,8 +1061,27 @@ function hasMacroTerm(message: string): boolean {
   return MACRO_TERMS.some((t) => new RegExp(`(^|[^a-zà-ú])${t}([^a-zà-ú]|$)`, "i").test(q));
 }
 
-function needsWebSearch(message: string): boolean {
+function needsWebSearch(message: string, channel?: string | null): boolean {
   const lower = message.toLowerCase();
+  // WhatsApp/Telegram: só busca quando o usuário pede dado ao vivo
+  // (preço/notícia/evento). Conversas abertas ("estou de olho em moedas")
+  // não disparam Tavily + RSS + Google + tool rounds (~1–2 min).
+  if (isMessagingChannel(channel)) {
+    const messagingTriggers = [
+      'notícia', 'noticias', 'noticia', 'news',
+      'aconteceu', 'acontecendo', 'o que houve', 'o que aconteceu',
+      'preço', 'preco', 'cotação', 'cotacao', 'quanto tá', 'quanto ta', 'quanto está', 'quanto esta',
+      'hoje', 'agora', 'recente', 'última', 'ultima', 'ontem',
+      'hack', 'exploit', 'crash', 'despencou', 'disparou', 'rally',
+      'etf', 'sec', 'aprovação', 'aprovado', 'regulação', 'regulacao',
+    ];
+    if (messagingTriggers.some((t) => lower.includes(t))) return true;
+    if (hasMacroTerm(lower) && /(hoje|agora|recente|ontem)/.test(lower)) return true;
+    if (detectStockRefs(message).length > 0 && /(pre[cç]o|cota[cç]|quanto|hoje|agora|noticia|notícia)/.test(lower)) {
+      return true;
+    }
+    return false;
+  }
   if (hasMacroTerm(lower)) return true;
   const searchTriggers = [
     'notícia', 'noticias', 'noticia', 'news',
@@ -2387,7 +2406,11 @@ async function runWebSearchTool(query: string): Promise<string> {
   return out || "Nenhum resultado recente encontrado para esta busca.";
 }
 
-async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: { webSearch?: boolean }): Promise<Response> {
+async function callClaudeAsOpenAiStream(
+  messages: any[],
+  model: string,
+  opts?: { webSearch?: boolean; maxTokens?: number },
+): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
   const systemParts: string[] = [];
@@ -2431,7 +2454,13 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
   let toolRounds = 0;
 
   const openRound = async () => {
-    const payload: any = { model, max_tokens: 4096, system: systemBlocks, messages: msgs, stream: true };
+    const payload: any = {
+      model,
+      max_tokens: Math.max(256, Math.min(opts?.maxTokens ?? 4096, 4096)),
+      system: systemBlocks,
+      messages: msgs,
+      stream: true,
+    };
     if (tools) {
       payload.tools = tools;
       if (toolRounds >= MAX_TOOL_ROUNDS) payload.tool_choice = { type: "none" };
@@ -2613,8 +2642,9 @@ serve(async (req: Request) => {
       }
     };
 
-    const doSearch = message ? needsWebSearch(message) : false;
+    const doSearch = message ? needsWebSearch(message, channel) : false;
     const smallTalk = !doSearch && isSmallTalk(message, conversationHistory);
+    const messagingChannel = isMessagingChannel(channel);
 
     const usagePromise = userId
       ? timed("usage", supabaseAdmin.rpc("bump_ai_usage", {
@@ -2642,11 +2672,13 @@ serve(async (req: Request) => {
       : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" });
 
 
+    // WhatsApp/Telegram: uma fonte (Tavily) basta — empilhar RSS/GNews/CC
+    // e macro só atrasa a mensagem no canal que espera o SSE completo.
     const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
-    const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
-    const googlePromise = doSearch && message ? timed("gnews", fetchGoogleNews(message)) : Promise.resolve("");
-    const ccPromise = doSearch ? timed("cryptocompare", fetchCryptoCompareNews()) : Promise.resolve("");
-    const macroPromise = doSearch && message && isMarketDriverQuery(message)
+    const rssPromise = doSearch && !messagingChannel ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+    const googlePromise = doSearch && message && !messagingChannel ? timed("gnews", fetchGoogleNews(message)) : Promise.resolve("");
+    const ccPromise = doSearch && !messagingChannel ? timed("cryptocompare", fetchCryptoCompareNews()) : Promise.resolve("");
+    const macroPromise = doSearch && message && !messagingChannel && isMarketDriverQuery(message)
       ? timed("macro", fetchMacroSearch(message))
       : Promise.resolve("");
 
@@ -2765,41 +2797,27 @@ serve(async (req: Request) => {
     }
     if (isWhatsApp) {
       finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
-        "Voce esta respondendo via WhatsApp. O WhatsApp muda apenas a SINTAXE do texto, NUNCA a qualidade, a profundidade nem o conteudo da resposta.\n" +
-        "- PARIDADE TOTAL COM O SITE: a mesma pergunta feita no site e no WhatsApp deve receber a MESMA resposta em conteudo, analise, numeros, contexto e riqueza. Nada de versao resumida ou empobrecida\n" +
-        "- Para mercado, noticias, explicacoes e analises: escreva o texto completo, em paragrafos curtos separados por linha em branco, com bullets '•' quando houver 2+ itens e *negrito* nos termos-chave. Sem paredao de texto\n" +
-        "- Nao ha limite artificial de linhas. Seja objetivo, mas nunca corte informacao util. Respostas operacionais continuam curtas por natureza\n" +
-        "- Sintaxe do canal: sem headings (#), sem code blocks, sem links markdown, sem tabelas. Negrito e *assim* (um asterisco). Links vao em texto puro\n" +
-        "- Voce tem as MESMAS capacidades da Whaile no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
-        "- Numeros de saldo, investido e rendimento vem do snapshot desta conversa e devem bater EXATAMENTE com os cards do site. Nunca recalcule nem arredonde por conta propria\n" +
-        "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
-        "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
-        "- Se o usuario pedir alerta de preco, responda UMA frase curta e adicione no fim o JSON:\n" +
+        "Voce esta no WhatsApp. Respostas DEVEM ser curtas, diretas e em portugues facil.\n" +
+        "- MAXIMO 4 frases curtas (ou 5 bullets de 1 linha). Va direto ao ponto. Sem aula, sem ensaio, sem 'paredao'.\n" +
+        "- Mercado, noticias e 'estou de olho em X': diga o essencial (1 fato + 1 contexto + 1 pergunta curta). Sem analise longa.\n" +
+        "- Sintaxe: paragrafos curtos, bullets '•' se houver 2+ itens, *negrito* nos termos-chave. Sem headings (#), code blocks, tabelas ou links markdown.\n" +
+        "- Numeros de saldo/investido/rendimento vem do snapshot e devem bater EXATAMENTE com o site. Nunca recalcule.\n" +
+        "- Operacoes financeiras: UMA frase curta + JSON de confirmacao no fim (mesmo formato do site). Nada depois do JSON.\n" +
+        "- NUNCA peca chave privada, seed ou senha. Assinatura so na Whaile.\n" +
+        "- Alerta de preco: UMA frase + JSON no fim:\n" +
         '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
-        "  direction: below (cair abaixo) ou above (subir acima). currency: BRL ou USD. Nada depois do JSON\n" +
-        "\nRECURSOS EXCLUSIVOS DO WHATSAPP (use SEMPRE que o pedido se encaixar):\n" +
-        "1) RECEBER CRIPTO / MEU ENDERECO: se o usuario pedir o endereco da carteira, QR code, ou 'como recebo cripto', escreva UMA frase curta e adicione no fim:\n" +
-        '   {"type":"receive_address"}\n' +
-        "   O sistema envia o endereco e o QR code. NAO escreva o endereco voce mesmo.\n" +
-        "2) ADICIONAR FUNDOS: se o usuario quiser depositar/colocar dinheiro/comprar com Pix ou cartao, escreva UMA frase curta e adicione:\n" +
-        '   {"type":"add_funds","amountBRL":200,"token":"SOL"}\n' +
-        "   amountBRL so quando o usuario disser um valor; token padrao SOL. O sistema gera o link de deposito.\n" +
-        "3) APORTE RECORRENTE: se o usuario pedir para investir de forma recorrente ('todo dia 5 investe R$ 200 em dolar rendendo'), escreva UMA frase curta e adicione:\n" +
-        '   {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"Dolar Rendendo","operation":{ ...JSON confirmation_required canonico da operacao... }}\n' +
-        "   frequency: monthly (com dayOfMonth 1-28) ou weekly (com dayOfWeek 0=domingo..6=sabado). O campo operation e o MESMO JSON de confirmacao que voce usaria para executar hoje.\n" +
-        "   Na data, o sistema envia o link de confirmacao — nada e executado sem assinatura do usuario.\n" +
-        "   Para cancelar aportes recorrentes, use: {\"type\":\"cancel_scheduled_investment\"}\n" +
-        "4) MONITOR DE MERCADO: se o usuario pedir para ser avisado de quedas/altas fortes ('me avisa quando o bitcoin cair forte', 'monitora o mercado para meu DCA'), escreva UMA frase curta e adicione:\n" +
-        '   {"type":"market_monitor","enabled":true,"threshold":5}\n' +
-        "   threshold em % (3 a 20, padrao 5). Para desligar: {\"type\":\"market_monitor\",\"enabled\":false}. Os avisos de queda trazem contexto do aporte recorrente e link para revisar a compra; nada e executado sem assinatura.\n" +
-        "Regra: no maximo UM desses JSONs por resposta, sempre no fim, sem texto depois.\n" +
-        "\nQUANDO O USUARIO PERGUNTAR 'O QUE DA PRA FAZER AQUI?' (ou similar):\n" +
-        "Liste TODAS as capacidades do WhatsApp, em formato curto com *negrito* nos titulos:\n" +
-        "*Acompanhar*: saldo, portfólio, rendimento de cada posicao, cotacoes em tempo real, noticias resumidas\n" +
-        "*Investir e operar*: trocar tokens, comprar acoes tokenizadas, staking, adicionar/resgatar liquidez, Dolar Rendendo e Ouro Digital (Renda Real), emprestar cripto\n" +
-        "*Automatizar*: alertas de preco, alertas de movimentos bruscos, aviso de liquidez fora da faixa, aportes recorrentes, morning call diario\n" +
-        "*Movimentar*: adicionar fundos com Pix ou cartao, receber cripto com endereco e QR code, sacar em reais\n" +
-        "Mencione que operacoes financeiras chegam como link seguro de assinatura e que ele pode falar por texto ou audio. Feche oferecendo um primeiro passo.";
+        "  direction: below|above. currency: BRL|USD.\n" +
+        "\nRECURSOS DO WHATSAPP (no maximo UM JSON por resposta, sempre no fim):\n" +
+        '1) Endereco/QR: {"type":"receive_address"} — NAO escreva o endereco voce mesmo.\n' +
+        '2) Pix/cartao: {"type":"add_funds","amountBRL":200,"token":"SOL"} — amountBRL so se o usuario disser valor.\n' +
+        '3) Aporte recorrente: {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"...","operation":{...JSON confirmation_required...}}\n' +
+        "   frequency: monthly (dayOfMonth 1-28) ou weekly (dayOfWeek 0-6). Cancelar: {\"type\":\"cancel_scheduled_investment\"}\n" +
+        '4) Monitor: {"type":"market_monitor","enabled":true,"threshold":5} — threshold 3-20. Desligar: enabled false.\n' +
+        "\nSe perguntar 'o que da pra fazer aqui?', responda em 4 linhas curtas:\n" +
+        "*Acompanhar* saldo, cotacoes e noticias\n" +
+        "*Operar* swap, staking, renda real, emprestar\n" +
+        "*Automatizar* alertas e aportes recorrentes\n" +
+        "*Movimentar* Pix, QR e saque — fechando com 1 pergunta.";
     }
 
     // Caixa ocioso, otimizacao e rebalanceamento — todos os canais
@@ -2842,11 +2860,13 @@ serve(async (req: Request) => {
     ];
 
     if (conversationHistory?.length) {
-      // Histórico recente: mantém o contexto da conversa, evitando reenviar
-      // mensagens antigas muito longas que só aumentam o tempo de resposta.
-      for (const msg of conversationHistory.slice(-8)) {
-        const content = typeof msg.content === "string" && msg.content.length > 4000
-          ? msg.content.slice(-4000)
+      // WhatsApp/Telegram: menos histórico e cortes mais curtos — o canal
+      // espera o SSE inteiro antes de enviar a mensagem.
+      const histLimit = messagingChannel ? 4 : 8;
+      const histChars = messagingChannel ? 800 : 4000;
+      for (const msg of conversationHistory.slice(-histLimit)) {
+        const content = typeof msg.content === "string" && msg.content.length > histChars
+          ? msg.content.slice(-histChars)
           : msg.content;
         messages.push({
           role: msg.role === "assistant" ? "assistant" : "user",
@@ -2874,13 +2894,17 @@ serve(async (req: Request) => {
     }));
 
     // Motor único: Claude (Anthropic). Sem fallback para o gateway antigo.
-    // Haiku para operações e respostas diretas; Sonnet só para análises profundas.
-    const claudeModel = pickClaudeModel(String(message || ""), !!voiceMode);
-    console.log("[alfred-chat] modelo", claudeModel);
+    // Haiku para operações, voz e WhatsApp/Telegram; Sonnet só no site (análise profunda).
+    const claudeModel = pickClaudeModel(String(message || ""), !!voiceMode, channel);
+    console.log("[alfred-chat] modelo", claudeModel, { channel: channel || "web", doSearch, messagingChannel });
     let aiResponse: Response;
     try {
+      // No WhatsApp/Telegram: sem tool rounds nativos (o prefetch Tavily/RSS já
+      // enriqueceu o prompt quando doSearch=true). Tool loops dobram a latência.
+      const allowTools = !messagingChannel && !smallTalk && !voiceMode && !isDirectCommand(String(message || ""));
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel, {
-        webSearch: !smallTalk && !voiceMode && !isDirectCommand(String(message || "")),
+        webSearch: allowTools,
+        maxTokens: messagingChannel ? 700 : 4096,
       });
     } catch (e) {
       const errMsg = (e as Error).message || "";
