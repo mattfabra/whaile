@@ -9,6 +9,7 @@
 import { buildServerSnapshot } from "./serverSnapshot.ts";
 import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
 import { audioFormat } from "../audioFormat.ts";
+import { transcribeAudioFile } from "../transcribeAudio.ts";
 
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
@@ -61,32 +62,38 @@ export async function isDuplicate(admin: Admin, providerMessageId: string): Prom
 }
 
 export async function transcribeAudio(bytes: Uint8Array, mime: string): Promise<string> {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY");
-  if (!apiKey) return "";
   const startedAt = Date.now();
   try {
     const format = audioFormat(mime);
-    console.info('[handleInbound] transcription start', { mime: format.mime, extension: format.extension, bytes: bytes.byteLength });
-    const form = new FormData();
-    form.append("model", "openai/gpt-4o-mini-transcribe");
-    form.append("file", new File([new Blob([bytes as BlobPart])], `audio.${format.extension}`, { type: format.mime }));
-    form.append("language", "pt");
-
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: form,
+    console.info("[handleInbound] transcription start", {
+      mime: format.mime,
+      extension: format.extension,
+      bytes: bytes.byteLength,
     });
-    console.info('[handleInbound] transcription response', { status: res.status, durationMs: Date.now() - startedAt });
-    if (!res.ok) {
-      console.error("[handleInbound] transcrição falhou:", res.status);
+    const result = await transcribeAudioFile(
+      new Blob([bytes as BlobPart], { type: format.mime }),
+      `audio.${format.extension}`,
+      format.mime,
+    );
+    console.info("[handleInbound] transcription response", {
+      ok: result.ok,
+      durationMs: Date.now() - startedAt,
+    });
+    if (!result.ok) {
+      console.error("[handleInbound] transcrição falhou:", result.status, result.error);
       return "";
     }
-    const data = await res.json();
-    console.info('[handleInbound] transcription complete', { hasText: Boolean(data?.text?.trim()), durationMs: Date.now() - startedAt });
-    return String(data?.text || "").trim();
+    console.info("[handleInbound] transcription complete", {
+      provider: result.provider,
+      hasText: Boolean(result.text.trim()),
+      durationMs: Date.now() - startedAt,
+    });
+    return result.text.trim();
   } catch (e) {
-    console.error("[handleInbound] transcrição erro:", { errorType: e instanceof Error ? e.name : 'UnknownError', durationMs: Date.now() - startedAt });
+    console.error("[handleInbound] transcrição erro:", {
+      errorType: e instanceof Error ? e.name : "UnknownError",
+      durationMs: Date.now() - startedAt,
+    });
     return "";
   }
 }

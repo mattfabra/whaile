@@ -143,7 +143,8 @@ export function useAlfredVoiceInput() {
         };
         recorderRef.current = recorder;
         modeRef.current = "mediarecorder";
-        recorder.start(250);
+        // No timeslice on iOS — Safari often emits corrupt/empty fragments with start(250).
+        recorder.start();
         setIsRecording(true);
         return;
       }
@@ -234,23 +235,36 @@ export function useAlfredVoiceInput() {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
+      const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
       const form = new FormData();
       form.append("file", blob, filename);
 
       const res = await fetch(FN_URL, {
         signal: controller.signal,
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: {
+          ...(anonKey ? { apikey: anonKey } : {}),
+          Authorization: `Bearer ${token || anonKey || ""}`,
+        },
         body: form,
       });
       if (!mounted.current || ticket !== generation.current) return null;
       if (!res.ok) {
         const detail = await res.text().catch(() => "");
         console.warn("[voice-input] stt failed", res.status, detail.slice(0, 200));
+        let needsCredits = res.status === 402;
+        try {
+          const parsed = JSON.parse(detail);
+          needsCredits = needsCredits || parsed?.needsCredits === true;
+        } catch {
+          // ignore
+        }
         setError(
           res.status === 429
             ? "Muitas gravações seguidas. Espere um instante e tente de novo."
-            : "Não consegui transcrever o áudio. Fale um pouco mais perto e tente novamente.",
+            : needsCredits
+              ? "A transcrição por voz está sem créditos no momento. Digite sua pergunta ou recarregue a API de voz."
+              : "Não consegui transcrever o áudio. Fale um pouco mais perto e tente novamente.",
         );
         return null;
       }
