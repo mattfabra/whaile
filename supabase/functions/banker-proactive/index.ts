@@ -2,7 +2,9 @@
  * Private banker proativo via WhatsApp (Z-API).
  * Elegível: tem WhatsApp conectado e não pediu opt-out ("parar").
  * Conectar o número (ou entrar com consentimento padrão) registra consent_at.
- * Limites: 1 mensagem/dia + 1 resumo semanal; só entre 8h–21h (America/Sao_Paulo).
+ * Limites: 1 mensagem/dia + 1 resumo semanal por número (não por user_id —
+ * o mesmo WhatsApp pode ter vários perfis); não repete o mesmo tópico em 7 dias;
+ * só entre 8h–21h (America/Sao_Paulo).
  * Envio marcado apenas após OK de send-whatsapp. Sem lembrete de IR.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -102,6 +104,33 @@ function pickDailyTopic(seed: string, available: Topic[]): Topic | null {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   return available[h % available.length];
+}
+
+function normalizePhone(phone: string | null | undefined): string {
+  return String(phone || "").replace(/\D/g, "");
+}
+
+/** Um perfil por telefone: prefere quem tem carteira + consentimento mais recente. */
+function dedupeProfilesByPhone<T extends {
+  user_id: string;
+  whatsapp_number: string | null;
+  wallet_address?: string | null;
+  whatsapp_messages_consent_at?: string | null;
+}>(rows: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const row of rows) {
+    const phone = normalizePhone(row.whatsapp_number);
+    if (!phone) continue;
+    const prev = best.get(phone);
+    if (!prev) {
+      best.set(phone, row);
+      continue;
+    }
+    const score = (p: T) =>
+      (p.wallet_address ? 2 : 0) + (p.whatsapp_messages_consent_at ? 1 : 0);
+    if (score(row) > score(prev)) best.set(phone, row);
+  }
+  return [...best.values()];
 }
 
 // deno-lint-ignore no-explicit-any
@@ -213,17 +242,18 @@ serve(async (req: Request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
     );
 
-    const { data: profiles, error } = await admin
+    const { data: profileRows, error } = await admin
       .from("profiles")
       .select(
         "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at",
       )
       .not("whatsapp_number", "is", null)
       .is("whatsapp_messages_opted_out_at", null)
-      .limit(200);
+      .limit(400);
 
     if (error) throw error;
-    if (!profiles?.length) {
+    const profiles = dedupeProfilesByPhone(profileRows || []);
+    if (!profiles.length) {
       return new Response(JSON.stringify({ sent: 0, reason: "no_whatsapp_users" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -234,21 +264,40 @@ serve(async (req: Request) => {
     const dayKey = new Date().toISOString().slice(0, 10);
     const isSunday = weekday === "Sun";
     let sent = 0;
-    const details: Array<{ userId: string; kind: string; topic: string }> = [];
+    const details: Array<{ userId: string; kind: string; topic: string; phone: string }> = [];
+    const phonesSentThisRun = new Set<string>();
 
     for (const profile of profiles) {
-      if (!profile.whatsapp_number) continue;
+      const phone = normalizePhone(profile.whatsapp_number);
+      if (!phone) continue;
       if (profile.whatsapp_messages_opted_out_at) continue;
+      // Mesmo número nunca recebe mais de uma mensagem nesta execução.
+      if (phonesSentThisRun.has(phone)) continue;
 
       const sinceDay = new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString();
-      const { data: recentDaily } = await admin
+      const sinceTopic = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      // Dedup por telefone (não só user_id): perfis duplicados compartilham o WhatsApp.
+      const { data: recentByPhone } = await admin
         .from("banker_proactive_sends")
-        .select("id, kind")
-        .eq("user_id", profile.user_id)
-        .gte("sent_at", sinceDay);
+        .select("id, kind, topic, sent_at")
+        .eq("phone", phone)
+        .gte("sent_at", sinceTopic)
+        .order("sent_at", { ascending: false })
+        .limit(30);
 
-      const hadDaily = (recentDaily || []).some((r: { kind: string }) => r.kind === "daily");
-      const hadWeekly = (recentDaily || []).some((r: { kind: string }) => r.kind === "weekly");
+      const recent = recentByPhone || [];
+      const hadDaily = recent.some((r: { kind: string; sent_at: string }) =>
+        r.kind === "daily" && r.sent_at >= sinceDay
+      );
+      const hadWeekly = recent.some((r: { kind: string; sent_at: string }) =>
+        r.kind === "weekly" && r.sent_at >= sinceDay
+      );
+      const recentTopics = new Set(
+        recent
+          .filter((r: { kind: string }) => r.kind === "daily")
+          .map((r: { topic: string }) => r.topic)
+          .filter(Boolean),
+      );
 
       // deno-lint-ignore no-explicit-any
       let snapshot: any = null;
@@ -291,17 +340,18 @@ serve(async (req: Request) => {
       if (isSunday && hour >= 10 && hour < 12 && !hadWeekly) {
         const msg = buildMessage("weekly_summary", ctx);
         if (msg) {
-          const ok = await sendWhatsApp(profile.whatsapp_number, msg, profile.user_id, profile.wallet_address);
+          const ok = await sendWhatsApp(phone, msg, profile.user_id, profile.wallet_address);
           if (ok) {
+            phonesSentThisRun.add(phone);
             await admin.from("banker_proactive_sends").insert({
               user_id: profile.user_id,
               kind: "weekly",
               topic: "weekly_summary",
-              phone: profile.whatsapp_number,
+              phone,
               message_preview: msg.slice(0, 180),
             });
             sent++;
-            details.push({ userId: profile.user_id, kind: "weekly", topic: "weekly_summary" });
+            details.push({ userId: profile.user_id, kind: "weekly", topic: "weekly_summary", phone });
           }
         }
         continue;
@@ -317,23 +367,27 @@ serve(async (req: Request) => {
       if (ctx.totalBrl && ctx.totalBrl >= 1000) available.push("portfolio_milestone");
       if (ctx.lending?.apy && ctx.lending.apy > 0) available.push("lending_rate");
 
-      const topic = pickDailyTopic(`${profile.user_id}:${dayKey}`, available);
+      // Não repete tópico enviado a este número nos últimos 7 dias.
+      const fresh = available.filter((t) => !recentTopics.has(t));
+      const pool = fresh.length ? fresh : available;
+      const topic = pickDailyTopic(`${phone}:${dayKey}`, pool);
       if (!topic) continue;
       const message = buildMessage(topic, ctx);
       if (!message) continue;
 
-      const ok = await sendWhatsApp(profile.whatsapp_number, message, profile.user_id, profile.wallet_address);
+      const ok = await sendWhatsApp(phone, message, profile.user_id, profile.wallet_address);
       if (!ok) continue;
 
+      phonesSentThisRun.add(phone);
       await admin.from("banker_proactive_sends").insert({
         user_id: profile.user_id,
         kind: "daily",
         topic,
-        phone: profile.whatsapp_number,
+        phone,
         message_preview: message.slice(0, 180),
       });
       sent++;
-      details.push({ userId: profile.user_id, kind: "daily", topic });
+      details.push({ userId: profile.user_id, kind: "daily", topic, phone });
     }
 
     return new Response(JSON.stringify({ sent, details, hour, weekday }), {
