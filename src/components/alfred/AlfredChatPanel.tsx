@@ -39,8 +39,9 @@ type SheetMode = "collapsed" | "half" | "full";
 
 const HALF_HEIGHT =
   "min(52dvh, calc(100dvh - 9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))";
+/** Full: quase tela inteira — superfície contínua sobre o blur, sem “caixa” com borda. */
 const FULL_HEIGHT =
-  "min(calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), calc(100dvh - 4.25rem))";
+  "calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
 
 /** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
 const HistoryResponse = React.memo(({ content }: { content: string }) => (
@@ -195,7 +196,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const exchangeChat = useExchangeChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const dragRef = useRef<{ startY: number; mode: SheetMode } | null>(null);
+  const dragRef = useRef<{ startY: number; mode: SheetMode; moved: boolean } | null>(null);
+  const suppressCollapsedClickRef = useRef(false);
 
   const {
     lendingBriefPositions,
@@ -359,20 +361,40 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const onHandlePointerDown = (e: React.PointerEvent) => {
-    if (isFloating || sheetMode === "collapsed") return;
-    dragRef.current = { startY: e.clientY, mode: sheetMode };
+    if (isFloating) return;
+    dragRef.current = { startY: e.clientY, mode: sheetMode, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onHandlePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
     const delta = drag.startY - e.clientY;
+    if (Math.abs(delta) > 12) drag.moved = true;
+    if (drag.mode === "collapsed") {
+      // Pill colapsado: puxar pra cima abre half, mais alto abre full.
+      if (delta > 110) setSheetMode("full");
+      else if (delta > 40) setSheetMode("half");
+      return;
+    }
     if (delta > 56) setSheetMode("full");
     else if (delta < -56 && drag.mode === "full") setSheetMode("half");
     else if (delta < -110) setSheetMode("collapsed");
   };
   const onHandlePointerUp = () => {
+    const drag = dragRef.current;
+    if (drag?.mode === "collapsed" && drag.moved) {
+      // Evita o click do pill reabrir/resetar depois de um drag.
+      suppressCollapsedClickRef.current = true;
+      window.setTimeout(() => {
+        suppressCollapsedClickRef.current = false;
+      }, 280);
+    }
     dragRef.current = null;
+  };
+
+  const openFromCollapsedClick = () => {
+    if (suppressCollapsedClickRef.current) return;
+    openSheet("half");
   };
 
   // Voz: usuário fala (STT) e pode ouvir a resposta do Whaile (TTS).
@@ -461,17 +483,35 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     <div className="flex min-h-0 flex-1 flex-col">
       {!isFloating && isExpanded && (
         <div className="flex shrink-0 flex-col">
+          {sheetMode === "half" && (
+            <div
+              className="flex cursor-grab touch-none items-center justify-center pb-1 pt-2 active:cursor-grabbing"
+              onPointerDown={onHandlePointerDown}
+              onPointerMove={onHandlePointerMove}
+              onPointerUp={onHandlePointerUp}
+              onPointerCancel={onHandlePointerUp}
+              aria-label="Arrastar o chat"
+            >
+              <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
+            </div>
+          )}
           <div
-            className="flex cursor-grab touch-none items-center justify-center pb-1 pt-2 active:cursor-grabbing"
-            onPointerDown={onHandlePointerDown}
-            onPointerMove={onHandlePointerMove}
-            onPointerUp={onHandlePointerUp}
-            onPointerCancel={onHandlePointerUp}
-            aria-label="Arrastar o chat"
+            className={cn(
+              "flex items-center justify-between px-1",
+              sheetMode === "full" ? "cursor-grab touch-none pb-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] active:cursor-grabbing" : "pb-2",
+            )}
+            onPointerDown={
+              sheetMode === "full"
+                ? (e) => {
+                    if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
+                    onHandlePointerDown(e);
+                  }
+                : undefined
+            }
+            onPointerMove={sheetMode === "full" ? onHandlePointerMove : undefined}
+            onPointerUp={sheetMode === "full" ? onHandlePointerUp : undefined}
+            onPointerCancel={sheetMode === "full" ? onHandlePointerUp : undefined}
           >
-            <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
-          </div>
-          <div className="flex items-center justify-between px-1 pb-2">
             <div className="flex min-w-0 items-center gap-2">
               <WhaileAvatar size={sheetMode === "full" ? 56 : 44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
               <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
@@ -616,16 +656,18 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           saturation={1.1}
           hueRange={25}
           duration={3}
-          borderRadius={isExpanded ? 28 : 9999}
+          borderRadius={sheetMode === "full" ? 0 : isExpanded ? 28 : 9999}
           active={!coarsePointer && !isExpanded}
         >
           <div
             className={cn(
               "agentic-chat-sheet w-full overflow-hidden",
               !reduceMotion && "agentic-sheet-motion",
-              isExpanded
-                ? "home-chat-expanded rounded-t-[28px] border border-white/10 border-b-0"
-                : "home-inline-chat-input rounded-full border border-white/10"
+              sheetMode === "full"
+                ? "home-chat-expanded agentic-chat-sheet-full"
+                : isExpanded
+                  ? "home-chat-expanded rounded-t-[28px] border border-white/10 border-b-0"
+                  : "home-inline-chat-input rounded-full border border-white/10"
             )}
             style={{ height: heightForMode }}
           >
@@ -638,9 +680,18 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 role="button"
                 tabIndex={0}
                 aria-label="Abrir chat do Whaile"
-                onClick={() => openSheet("half")}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSheet("half"); } }}
-                className="flex h-full w-full cursor-text items-center gap-3 pl-3 pr-2"
+                onClick={openFromCollapsedClick}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openFromCollapsedClick();
+                  }
+                }}
+                onPointerDown={onHandlePointerDown}
+                onPointerMove={onHandlePointerMove}
+                onPointerUp={onHandlePointerUp}
+                onPointerCancel={onHandlePointerUp}
+                className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
                   <WhaileAvatar size={40} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />

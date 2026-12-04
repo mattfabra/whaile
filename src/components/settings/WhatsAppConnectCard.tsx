@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
+import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { registerActiveWallet } from "@/lib/wallet/registerActiveWallet";
 import { toast } from "sonner";
 
@@ -85,25 +86,17 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         return;
       }
 
-      let formatted = whatsappDigits;
-      if (formatted.length < 10) {
-        toast.error("Digite um número de WhatsApp válido com DDD");
+      // Um número por usuário. Consentimento de avisos é separado (Termos/chat).
+      const claimed = await claimWhatsAppNumber(userId, whatsappDigits);
+      if (!claimed.ok) {
+        toast.error(claimed.message);
         return;
       }
-      if (!formatted.startsWith("55")) formatted = "55" + formatted;
-
-      // Only whatsapp_number — wallet_address is owned by link_active_wallet / triggers.
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({ whatsapp_number: formatted } as any)
-        .eq("user_id", userId);
-
-      if (dbError) throw dbError;
 
       try {
         await supabase.functions.invoke("send-whatsapp", {
           body: {
-            phone: formatted,
+            phone: claimed.phone,
             message: buildAlfredWelcomeMessage(profile?.display_name || profile?.username),
             type: "verification",
             userId,
@@ -113,7 +106,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         console.error("[WhatsAppConnectCard] Envio da mensagem falhou (não bloqueante):", sendErr);
       }
 
-      setWhatsappSaved(formatted);
+      setWhatsappSaved(claimed.phone);
       setWhatsappInput("");
       await refreshProfile(userId);
       toast.success("WhatsApp conectado com sucesso!");

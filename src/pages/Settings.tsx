@@ -14,6 +14,7 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
+import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { toast } from "sonner";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ExportPrivyKeyButton } from "@/components/legal/ExportPrivyKeyButton";
@@ -221,28 +222,12 @@ const Settings: React.FC = () => {
       );
       return;
     }
-    let formatted = whatsappDigits;
-    if (formatted.length < 10) {
-      toast.error("Digite um número de WhatsApp válido com DDD");
-      return;
-    }
-    if (!formatted.startsWith("55")) {
-      formatted = "55" + formatted;
-    }
-
     setSavingWhatsApp(true);
     try {
-      console.log("📞 [SETTINGS] Salvando número:", formatted);
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({
-          whatsapp_number: formatted,
-        } as any)
-        .eq("user_id", userId);
-
-      if (dbError) {
-        console.error("❌ [SETTINGS] DB error:", dbError);
-        throw dbError;
+      const claimed = await claimWhatsAppNumber(userId, whatsappDigits);
+      if (!claimed.ok) {
+        toast.error(claimed.message);
+        return;
       }
 
       // Try to send verification — don't block if it fails
@@ -250,7 +235,7 @@ const Settings: React.FC = () => {
         console.log("📨 [SETTINGS] Enviando mensagem de verificação...");
         const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
-            phone: formatted,
+            phone: claimed.phone,
             message: buildAlfredWelcomeMessage(profile?.display_name || profile?.username),
             type: "verification",
             userId: userId,
@@ -264,7 +249,7 @@ const Settings: React.FC = () => {
         console.error("⚠️ [SETTINGS] Edge function error (não bloqueante):", sendErr);
       }
 
-      setWhatsappSaved(formatted);
+      setWhatsappSaved(claimed.phone);
       setWhatsappInput("");
       await refreshProfile(userId);
       toast.success("WhatsApp conectado com sucesso!");

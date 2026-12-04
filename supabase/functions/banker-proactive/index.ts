@@ -1,7 +1,9 @@
 /**
  * Private banker proativo via WhatsApp (Z-API).
- * Só usuários com consentimento (whatsapp_messages_consent_at) e sem opt-out.
- * Limites: 1 mensagem/dia + 1 resumo semanal; só entre 8h–21h (America/Sao_Paulo).
+ * Elegível: WhatsApp conectado + consentimento explícito
+ * (whatsapp_messages_consent_at, via Termos/chat) e sem opt-out ("parar").
+ * Limites: 1 mensagem/dia + 1 resumo semanal por número (não por user_id);
+ * não repete o mesmo tópico em 7 dias; só entre 8h–21h (America/Sao_Paulo).
  * Envio marcado apenas após OK de send-whatsapp. Sem lembrete de IR.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -15,8 +17,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const DISCLAIMER =
-  "\n\nIsso não é recomendação de investimento. A decisão e a assinatura são suas. Criptoativos podem perder todo o valor.\nPara parar estes avisos, responda *parar*.";
+const DISCLAIMER = "\n\n_Isso não é recomendação de investimento._";
+const STOP_HINT = "\nPara parar estes avisos, responda *parar*.";
 
 function brtParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -103,17 +105,46 @@ function pickDailyTopic(seed: string, available: Topic[]): Topic | null {
   return available[h % available.length];
 }
 
+function normalizePhone(phone: string | null | undefined): string {
+  return String(phone || "").replace(/\D/g, "");
+}
+
+/** Um perfil por telefone: prefere quem tem carteira + consentimento mais recente. */
+function dedupeProfilesByPhone<T extends {
+  user_id: string;
+  whatsapp_number: string | null;
+  wallet_address?: string | null;
+  whatsapp_messages_consent_at?: string | null;
+}>(rows: T[]): T[] {
+  const best = new Map<string, T>();
+  for (const row of rows) {
+    const phone = normalizePhone(row.whatsapp_number);
+    if (!phone) continue;
+    const prev = best.get(phone);
+    if (!prev) {
+      best.set(phone, row);
+      continue;
+    }
+    const score = (p: T) =>
+      (p.wallet_address ? 2 : 0) + (p.whatsapp_messages_consent_at ? 1 : 0);
+    if (score(row) > score(prev)) best.set(phone, row);
+  }
+  return [...best.values()];
+}
+
 // deno-lint-ignore no-explicit-any
 function buildMessage(topic: Topic, ctx: any): string | null {
   const name = ctx.name || "você";
+  const close = DISCLAIMER + STOP_HINT;
+
   if (topic === "weekly_summary") {
     const total = ctx.totalBrl;
     if (!(typeof total === "number" && Number.isFinite(total) && total > 0)) return null;
     return (
       `🐳 *whaile · resumo da semana*\n\n` +
       `Oi, ${name}. Sua carteira está em torno de *R$ ${brl(total)}* agora.\n` +
-      `Use isso só como um marco — números mudam o tempo todo.` +
-      DISCLAIMER
+      `Serve como foto do momento: ajuda a ver se o tamanho da posição mudou — o valor sobe e desce o tempo todo.` +
+      close
     );
   }
   if (topic === "concentration") {
@@ -122,8 +153,8 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · concentração*\n\n` +
       `${name}, cerca de *${Math.round(top.pct)}%* do que aparece na carteira está em *${top.symbol}*.\n` +
-      `Só um aviso para você olhar a concentração — não é pedido para comprar ou vender.` +
-      DISCLAIMER
+      `Quando um ativo pesa muito, a carteira tende a acompanhar mais os movimentos dele (pra cima e pra baixo). Vale só olhar se essa concentração ainda faz sentido pro seu plano.` +
+      close
     );
   }
   if (topic === "usdbrl") {
@@ -132,20 +163,29 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · dólar*\n\n` +
       `O USDBRL está em torno de *R$ ${brl(rate)}* agora.\n` +
-      `Isso afeta o valor em reais do que você tem em dólar — sem recomendação nem previsão.` +
-      DISCLAIMER
+      `Dólar mais alto costuma aumentar o valor em reais de ativos cotados em USD; dólar mais baixo faz o contrário. Quem tem cripto/stable em dólar sente isso na conversão pra BRL.` +
+      close
     );
   }
   if (topic === "fear_greed") {
     const fg = ctx.fearGreed;
     if (fg == null) return null;
     if (fg > 25 && fg < 75) return null;
-    const label = fg <= 25 ? "medo extremo" : "ganância extrema";
+    if (fg <= 25) {
+      return (
+        `🐳 *whaile · Fear & Greed*\n\n` +
+        `O índice está em *${fg}* (*medo extremo*).\n` +
+        `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
+        `Em faixas baixas (abaixo de ~25), o mercado costuma estar mais pessimista — historicamente muita gente trata isso como momento de *estudar* oportunidades de compra com calma, não como ordem automática. Em pânico também há mais volatilidade e risco de cair mais.` +
+        close
+      );
+    }
     return (
       `🐳 *whaile · Fear & Greed*\n\n` +
-      `O índice está em *${fg}* (${label}).\n` +
-      `É um termômetro de sentimento do mercado, não um sinal de compra ou venda.` +
-      DISCLAIMER
+      `O índice está em *${fg}* (*ganância extrema*).\n` +
+      `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
+      `Em faixas altas (acima de ~75), o clima costuma ser de euforia — historicamente isso aparece perto de correções. Serve pra lembrar de revisar risco e tamanho de posição, não pra “sair vendendo tudo”.` +
+      close
     );
   }
   if (topic === "idle_cash") {
@@ -154,8 +194,8 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · caixa*\n\n` +
       `${name}, há cerca de *R$ ${brl(cash)}* em stablecoin ociosa na carteira.\n` +
-      `Cenários possíveis (só informação): manter liquidez, emprestar em protocolo (com risco) ou diversificar. A escolha é sua.` +
-      DISCLAIMER
+      `Caixa parado preserva liquidez e reduz oscilação; em troca, não busca rendimento. Alternativas comuns (com riscos próprios): emprestar em protocolo, diversificar ou manter reserva. A escolha e a assinatura são suas.` +
+      close
     );
   }
   if (topic === "portfolio_milestone") {
@@ -163,9 +203,9 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (!(total >= 1000)) return null;
     return (
       `🐳 *whaile · marco*\n\n` +
-      `${name}, sua carteira cruzou a faixa de *R$ ${brl(total)}* na leitura atual.\n` +
-      `Marcos ajudam a acompanhar — não são meta nem recomendação.` +
-      DISCLAIMER
+      `${name}, sua carteira está em torno de *R$ ${brl(total)}* na leitura atual.\n` +
+      `Marcos ajudam a acompanhar o tamanho da posição ao longo do tempo — não são meta nem sinal de comprar/vender.` +
+      close
     );
   }
   if (topic === "lending_rate") {
@@ -174,16 +214,16 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     return (
       `🐳 *whaile · rendimento*\n\n` +
       `Sua posição de emprestar em *${lend.token}* mostra APY estimado perto de *${lend.apy.toFixed(1)}%* a.a. (fonte do protocolo).\n` +
-      `Taxas mudam; isso não é garantia de rendimento.` +
-      DISCLAIMER
+      `Esse percentual muda com a demanda por empréstimo no protocolo e *não* é garantia de quanto você vai receber. Risco de smart contract e de liquidez continua existindo.` +
+      close
     );
   }
   if (topic === "education") {
     return (
       `🐳 *whaile · educação*\n\n` +
-      `${name}, lembrete rápido: na whaile você assina cada operação. A whaile IA informa e prepara; não recomenda.\n` +
-      `Se algo na carteira confundir, pergunte no chat ou aqui no WhatsApp.` +
-      DISCLAIMER
+      `${name}, na whaile cada operação só roda depois da sua assinatura.\n` +
+      `A IA informa, compara cenários e prepara o passo — você decide. Se algum termo ou número da carteira confundir, pergunta aqui ou no chat.` +
+      close
     );
   }
   return null;
@@ -200,8 +240,25 @@ serve(async (req: Request) => {
       if (guard) return guard;
     }
 
+    // Modo teste: { "testPhone": "5511...", "force": true, "topic": "fear_greed" }
+    // Sem testPhone o cron segue normal — não dispara broadcast ao só redeployar.
+    let body: { testPhone?: string; force?: boolean; topic?: string } = {};
+    try {
+      if (req.method === "POST") body = await req.json().catch(() => ({}));
+    } catch {
+      body = {};
+    }
+    const testPhone = normalizePhone(body.testPhone);
+    const forceTest = !!testPhone && body.force === true;
+    const forcedTopic = body.topic && [
+      "weekly_summary", "concentration", "usdbrl", "fear_greed",
+      "idle_cash", "portfolio_milestone", "lending_rate", "education",
+    ].includes(body.topic)
+      ? (body.topic as Topic)
+      : null;
+
     const { hour, weekday } = brtParts();
-    if (withinQuietHours(hour)) {
+    if (withinQuietHours(hour) && !forceTest) {
       return new Response(JSON.stringify({ skipped: "quiet_hours", hour }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -212,7 +269,7 @@ serve(async (req: Request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
     );
 
-    const { data: profiles, error } = await admin
+    const { data: profileRows, error } = await admin
       .from("profiles")
       .select(
         "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at",
@@ -220,11 +277,19 @@ serve(async (req: Request) => {
       .not("whatsapp_number", "is", null)
       .not("whatsapp_messages_consent_at", "is", null)
       .is("whatsapp_messages_opted_out_at", null)
-      .limit(200);
+      .limit(400);
 
     if (error) throw error;
-    if (!profiles?.length) {
-      return new Response(JSON.stringify({ sent: 0, reason: "no_consenting_users" }), {
+    let profiles = dedupeProfilesByPhone(profileRows || []);
+    if (testPhone) {
+      profiles = profiles.filter((p) => normalizePhone(p.whatsapp_number) === testPhone);
+    }
+    if (!profiles.length) {
+      return new Response(JSON.stringify({
+        sent: 0,
+        reason: testPhone ? "test_phone_not_found" : "no_consenting_users",
+        testPhone: testPhone || undefined,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -234,21 +299,41 @@ serve(async (req: Request) => {
     const dayKey = new Date().toISOString().slice(0, 10);
     const isSunday = weekday === "Sun";
     let sent = 0;
-    const details: Array<{ userId: string; kind: string; topic: string }> = [];
+    const details: Array<{ userId: string; kind: string; topic: string; phone: string }> = [];
+    const phonesSentThisRun = new Set<string>();
 
     for (const profile of profiles) {
-      if (!profile.whatsapp_number || !profile.whatsapp_messages_consent_at) continue;
+      const phone = normalizePhone(profile.whatsapp_number);
+      if (!phone) continue;
+      if (!profile.whatsapp_messages_consent_at) continue;
       if (profile.whatsapp_messages_opted_out_at) continue;
+      // Mesmo número nunca recebe mais de uma mensagem nesta execução.
+      if (phonesSentThisRun.has(phone)) continue;
 
       const sinceDay = new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString();
-      const { data: recentDaily } = await admin
+      const sinceTopic = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      // Dedup por telefone (não só user_id): perfis duplicados compartilham o WhatsApp.
+      const { data: recentByPhone } = await admin
         .from("banker_proactive_sends")
-        .select("id, kind")
-        .eq("user_id", profile.user_id)
-        .gte("sent_at", sinceDay);
+        .select("id, kind, topic, sent_at")
+        .eq("phone", phone)
+        .gte("sent_at", sinceTopic)
+        .order("sent_at", { ascending: false })
+        .limit(30);
 
-      const hadDaily = (recentDaily || []).some((r: { kind: string }) => r.kind === "daily");
-      const hadWeekly = (recentDaily || []).some((r: { kind: string }) => r.kind === "weekly");
+      const recent = recentByPhone || [];
+      const hadDaily = recent.some((r: { kind: string; sent_at: string }) =>
+        r.kind === "daily" && r.sent_at >= sinceDay
+      );
+      const hadWeekly = recent.some((r: { kind: string; sent_at: string }) =>
+        r.kind === "weekly" && r.sent_at >= sinceDay
+      );
+      const recentTopics = new Set(
+        recent
+          .filter((r: { kind: string }) => r.kind === "daily")
+          .map((r: { topic: string }) => r.topic)
+          .filter(Boolean),
+      );
 
       // deno-lint-ignore no-explicit-any
       let snapshot: any = null;
@@ -288,26 +373,27 @@ serve(async (req: Request) => {
       };
 
       // Semanal (domingo): um resumo se ainda não enviou na janela
-      if (isSunday && hour >= 10 && hour < 12 && !hadWeekly) {
+      if (!forceTest && isSunday && hour >= 10 && hour < 12 && !hadWeekly) {
         const msg = buildMessage("weekly_summary", ctx);
         if (msg) {
-          const ok = await sendWhatsApp(profile.whatsapp_number, msg, profile.user_id, profile.wallet_address);
+          const ok = await sendWhatsApp(phone, msg, profile.user_id, profile.wallet_address);
           if (ok) {
+            phonesSentThisRun.add(phone);
             await admin.from("banker_proactive_sends").insert({
               user_id: profile.user_id,
               kind: "weekly",
               topic: "weekly_summary",
-              phone: profile.whatsapp_number,
+              phone,
               message_preview: msg.slice(0, 180),
             });
             sent++;
-            details.push({ userId: profile.user_id, kind: "weekly", topic: "weekly_summary" });
+            details.push({ userId: profile.user_id, kind: "weekly", topic: "weekly_summary", phone });
           }
         }
         continue;
       }
 
-      if (hadDaily) continue;
+      if (hadDaily && !forceTest) continue;
 
       const available: Topic[] = ["education"];
       if (ctx.topHolding && ctx.topHolding.pct >= 40) available.push("concentration");
@@ -317,26 +403,39 @@ serve(async (req: Request) => {
       if (ctx.totalBrl && ctx.totalBrl >= 1000) available.push("portfolio_milestone");
       if (ctx.lending?.apy && ctx.lending.apy > 0) available.push("lending_rate");
 
-      const topic = pickDailyTopic(`${profile.user_id}:${dayKey}`, available);
+      // Não repete tópico enviado a este número nos últimos 7 dias (exceto force de teste).
+      const fresh = forceTest ? available : available.filter((t) => !recentTopics.has(t));
+      const pool = fresh.length ? fresh : available;
+      const topic = (forceTest && forcedTopic)
+        ? forcedTopic
+        : pickDailyTopic(`${phone}:${dayKey}`, pool);
       if (!topic) continue;
       const message = buildMessage(topic, ctx);
       if (!message) continue;
 
-      const ok = await sendWhatsApp(profile.whatsapp_number, message, profile.user_id, profile.wallet_address);
+      const ok = await sendWhatsApp(phone, message, profile.user_id, profile.wallet_address);
       if (!ok) continue;
 
+      phonesSentThisRun.add(phone);
       await admin.from("banker_proactive_sends").insert({
         user_id: profile.user_id,
         kind: "daily",
         topic,
-        phone: profile.whatsapp_number,
+        phone,
         message_preview: message.slice(0, 180),
       });
       sent++;
-      details.push({ userId: profile.user_id, kind: "daily", topic });
+      details.push({ userId: profile.user_id, kind: "daily", topic, phone });
     }
 
-    return new Response(JSON.stringify({ sent, details, hour, weekday }), {
+    return new Response(JSON.stringify({
+      sent,
+      details,
+      hour,
+      weekday,
+      testPhone: testPhone || undefined,
+      force: forceTest || undefined,
+    }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
