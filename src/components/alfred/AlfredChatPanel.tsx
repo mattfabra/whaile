@@ -371,23 +371,26 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     sendMessage(msg);
   };
 
-  const handleMicToggle = async () => {
+  const handleMicToggle = () => {
     if (!isExpanded) openSheet("half");
     if (isTranscribing) return;
     if (isRecording) {
-      const text = await stopAndTranscribe();
-      if (!text) return;
-      setInputValue((prev) => {
-        const next = prev.trim() ? `${prev.trim()} ${text}` : text;
-        return next;
-      });
-      requestAnimationFrame(() => {
-        syncComposerHeight();
-        inputRef.current?.focus({ preventScroll: true });
-      });
+      void (async () => {
+        const text = await stopAndTranscribe();
+        if (!text) return;
+        setInputValue((prev) => {
+          const next = prev.trim() ? `${prev.trim()} ${text}` : text;
+          return next;
+        });
+        requestAnimationFrame(() => {
+          syncComposerHeight();
+          inputRef.current?.focus({ preventScroll: true });
+        });
+      })();
       return;
     }
-    await startVoice();
+    // Keep start() in the same user-gesture stack for iOS Web Speech (Apple STT).
+    void startVoice();
   };
 
   const onHandlePointerDown = (e: React.PointerEvent) => {
@@ -454,7 +457,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         {!inputValue && (
           <span
             aria-hidden
-            className="pointer-events-none absolute left-3 right-3 top-3 text-base leading-5 text-muted-foreground/70 md:text-sm"
+            className="pointer-events-none absolute left-3 right-12 top-3 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-5 text-muted-foreground/70 md:text-sm"
           >
             {composerPlaceholder}
           </span>
