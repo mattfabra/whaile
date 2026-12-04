@@ -39,9 +39,9 @@ type SheetMode = "collapsed" | "half" | "full";
 
 const HALF_HEIGHT =
   "min(52dvh, calc(100dvh - 9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))";
-/** Full: quase tela inteira — superfície contínua sobre o blur, sem “caixa” com borda. */
-const FULL_HEIGHT =
-  "calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
+/** Full: edge-to-edge. Safe-area só no padding do header/composer — não encolher a altura
+ * (senão sobra faixa vazia acima do mascote no iPhone). */
+const FULL_HEIGHT = "100dvh";
 
 /** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
 const HistoryResponse = React.memo(({ content }: { content: string }) => (
@@ -498,7 +498,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <div
             className={cn(
               "flex items-center justify-between px-1",
-              sheetMode === "full" ? "cursor-grab touch-none pb-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] active:cursor-grabbing" : "pb-2",
+              sheetMode === "full"
+                ? "cursor-grab touch-none pb-2 pt-[max(0.25rem,env(safe-area-inset-top,0px))] active:cursor-grabbing"
+                : "pb-2",
             )}
             onPointerDown={
               sheetMode === "full"

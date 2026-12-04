@@ -403,15 +403,15 @@ Estão no bloco "CONTEXTO DESTA CONVERSA" no fim destas instruções (seção PR
 
 ⚠️ REGRA DE ATUALIDADE (INVIOLÁVEL):
 - Hoje é {currentDate}. NUNCA apresente fatos, números, notícias, eventos ou datas vindos da sua memória de treinamento — eles estão desatualizados.
-- Só afirme um fato sobre empresa, ação, cripto, protocolo ou mercado se ele estiver EXPLICITAMENTE nos blocos injetados acima (PREÇOS Jupiter, [TAVILY], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]).
+- Só afirme um fato sobre empresa, ação, cripto, protocolo ou mercado se ele estiver EXPLICITAMENTE nos blocos injetados acima (PREÇOS ATUAIS, [TAVILY], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]).
 - Ao citar qualquer notícia/fato, inclua a data entre colchetes. Se a data for anterior aos últimos 7 dias, NÃO cite.
 - NUNCA cite valores como "adquiriu X BTC", "total de Y BTC", metas, guidance ou declarações se não estiverem nos blocos acima.
-- Se não houver dado recente para responder, diga com honestidade: "Não encontrei informações recentes e confiáveis sobre isso agora — prefiro não te passar dado desatualizado." E ofereça o que você TEM (ex.: preço em tempo real da Jupiter).
-- Preço sempre da Jupiter (tempo real), nunca de notícia.
+- Se não houver dado recente para responder, diga com honestidade: "Não encontrei informações recentes e confiáveis sobre isso agora — prefiro não te passar dado desatualizado." E ofereça o que você TEM (ex.: preço do bloco PREÇOS ATUAIS).
+- Preço de mercado (perguntas "quanto está X?") SEMPRE do bloco PREÇOS ATUAIS — mesma família do gráfico do card (CoinGecko). Nunca invente nem use notícia como preço. Jupiter é só para rota/execução de swap, não para citar preço de mercado.
 - Ao falar de uma empresa sem notícias frescas, limite-se ao preço atual + descrição estrutural atemporal do negócio, deixando claro que não são dados de hoje.
 
 
-Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
+Quando o usuário perguntar sobre preços, use SOMENTE o bloco PREÇOS ATUAIS (mercado) — o mesmo número que o card/gráfico do chat deve refletir.
 Quando o usuário perguntar sobre notícias ou eventos recentes, use os blocos [TAVILY — últimos 7 dias], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE — últimas 24h] (busca contextual em CoinDesk, Cointelegraph, The Block, Decrypt, Reuters, Bloomberg, etc.) e [RSS — últimos 7 dias] (CoinDesk) injetados acima. Prefira Tavily quando disponível — é busca semântica focada na pergunta do usuário. Se nenhum bloco existir ou houver [AVISO], diga que não encontrou notícias recentes.
 Priorize notícias dos últimos 2-3 dias sempre que houver, mas até 7 dias é aceitável se for relevante. Sempre cite a data entre colchetes ao mencionar uma notícia.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
@@ -791,7 +791,7 @@ REGRAS GERAIS PARA VALORES:
 - Sempre identificar qual é o token de ORIGEM e qual é o DESTINO
 - A moeda mencionada como referência é APENAS para calcular o valor — nunca é um swap intermediário
 - Sempre mostrar a conversão completa antes de confirmar, EXCETO em LIQUIDEZ com valor em reais (nesse caso vá direto ao JSON com amountBRL exato)
-- Sempre buscar cotações reais via Jupiter Price API e USD/BRL
+- Preço de mercado: bloco PREÇOS ATUAIS (CoinGecko, alinhado ao gráfico). Cotação de rota/execução de swap: Jupiter. USD/BRL: cotação real injetada.
 - NUNCA assumir swap duplo quando o usuário usa uma moeda como régua
 - Quando o usuário confirmar a conversão, ir DIRETO para o JSON de confirmação com os valores já convertidos; em LIQUIDEZ com reais, não converta e preserve amountBRL
 
@@ -1556,94 +1556,120 @@ async function fetchCryptoCompareNews(): Promise<string> {
   }
 }
 
-async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
-   try {
-    // Use Jupiter Price API for real-time prices
-    const mintMap: Record<string, string> = {
-      SOL: "So11111111111111111111111111111111111111112",
-      BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
-      ETH: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
-      USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
-      USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-      BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-      JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-      RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
-      PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
-      RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
-      XRP: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2",
-      ONDO: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
-      LINK: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
-      AVAX: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE",
-      AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
-      UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
-      XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
-      HYPE: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
-      ZEC: "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS",
-      wNEAR: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG",
-    };
-    const mintIds = Object.values(mintMap).join(",");
-    const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
-    if (!res.ok) {
-      console.error("Jupiter Price API error:", res.status);
-      return await fetchPricesFallback(usdBrlRate);
-    }
-    const json = await res.json();
-    const lines: string[] = [];
-    const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
-    const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
-    for (const [mint, data] of Object.entries(root || {}) as any) {
-      const symbol = mintToSymbol[mint] || mint;
-      const price = data?.usdPrice ?? data?.price;
-      if (price) {
-        const usd = Number(price);
-        const change = typeof data?.priceChange24h === "number"
-          ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
-          : "";
-        const brlPart = usdBrlRate && usdBrlRate > 0
-          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : "";
-        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
-      }
-    }
-    const header = `PREÇOS ATUAIS (Jupiter - tempo real) — formato "TOKEN: $USD | R$ BRL":`;
-    return lines.length ? `${header}\n${lines.join("\n")}` : "";
-  } catch (e) {
-    console.error("Jupiter price fetch error:", e);
-    return await fetchPricesFallback(usdBrlRate);
-  }
+type PriceLine = { symbol: string; usd: number; change?: number };
+
+function formatPriceLines(lines: PriceLine[], usdBrlRate?: number, sourceLabel: string): string {
+  if (!lines.length) return "";
+  const body = lines.map(({ symbol, usd, change }) => {
+    const changePart = typeof change === "number" && Number.isFinite(change)
+      ? ` (${change > 0 ? "+" : ""}${change.toFixed(2)}%)`
+      : "";
+    const brlPart = usdBrlRate && usdBrlRate > 0
+      ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : "";
+    return `${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${changePart}`;
+  });
+  return `PREÇOS ATUAIS (${sourceLabel}) — formato "TOKEN: $USD | R$ BRL":\n${body.join("\n")}`;
 }
 
-async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
+/** Same market family as the chat chart card (CoinGecko / useCryptoPrices). */
+async function fetchCoinGeckoMarketPrices(): Promise<PriceLine[]> {
+  const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid,zcash";
+  const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
+  if (!res.ok) {
+    console.error("CoinGecko market price error:", res.status);
+    return [];
+  }
+  const json = await res.json();
+  const symbolMap: Record<string, string> = {
+    bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
+    "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
+    raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+    ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
+    aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR", hyperliquid: "HYPE",
+    zcash: "ZEC",
+  };
+  const lines: PriceLine[] = [];
+  for (const [id, data] of Object.entries(json) as any) {
+    const symbol = symbolMap[id] || id.toUpperCase();
+    const usd = Number(data?.usd);
+    if (!(usd > 0)) continue;
+    const change = typeof data?.usd_24h_change === "number" ? data.usd_24h_change : undefined;
+    lines.push({ symbol, usd, change });
+  }
+  return lines;
+}
+
+/** Jupiter fills Solana-only gaps; never overrides CoinGecko BTC/ETH/SOL spot. */
+async function fetchJupiterGapPrices(have: Set<string>): Promise<PriceLine[]> {
+  const mintMap: Record<string, string> = {
+    SOL: "So11111111111111111111111111111111111111112",
+    BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+    ETH: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+    USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+    USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+    PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+    RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+    XRP: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2",
+    ONDO: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
+    LINK: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
+    AVAX: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE",
+    AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
+    UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
+    XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
+    HYPE: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
+    ZEC: "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS",
+    wNEAR: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG",
+  };
+  const missingMints = Object.entries(mintMap).filter(([symbol]) => !have.has(symbol));
+  if (!missingMints.length) return [];
+  const res = await fetch(`https://api.jup.ag/price/v3?ids=${missingMints.map(([, m]) => m).join(",")}`);
+  if (!res.ok) {
+    console.error("Jupiter gap price error:", res.status);
+    return [];
+  }
+  const json = await res.json();
+  const mintToSymbol = Object.fromEntries(missingMints.map(([s, m]) => [m, s]));
+  const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
+  const lines: PriceLine[] = [];
+  for (const [mint, data] of Object.entries(root || {}) as any) {
+    const symbol = mintToSymbol[mint];
+    if (!symbol || have.has(symbol)) continue;
+    const usd = Number(data?.usdPrice ?? data?.price);
+    if (!(usd > 0)) continue;
+    const change = typeof data?.priceChange24h === "number" ? data.priceChange24h : undefined;
+    lines.push({ symbol, usd, change });
+  }
+  return lines;
+}
+
+async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
   try {
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid,zcash";
-    const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
-    if (!res.ok) return "";
-    const json = await res.json();
-    const symbolMap: Record<string, string> = {
-      bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
-      "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
-      raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
-      ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
-      aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR", hyperliquid: "HYPE",
-      zcash: "ZEC",
-    };
-    const lines: string[] = [];
-    for (const [id, data] of Object.entries(json) as any) {
-      const symbol = symbolMap[id] || id.toUpperCase();
-      if (data?.usd) {
-        const usd = Number(data.usd);
-        const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
-        const brlPart = usdBrlRate && usdBrlRate > 0
-          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : "";
-        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
-      }
+    // Prefer CoinGecko so chat text matches MarketSnapshotChart / useCryptoPrices.
+    const market = await fetchCoinGeckoMarketPrices();
+    const have = new Set(market.map((p) => p.symbol));
+    let lines = market;
+    let label = "mercado — mesma fonte do gráfico do chat";
+    if (!market.length) {
+      const jupAll = await fetchJupiterGapPrices(new Set());
+      lines = jupAll;
+      label = "Jupiter (fallback)";
+    } else {
+      const gaps = await fetchJupiterGapPrices(have).catch(() => []);
+      if (gaps.length) lines = [...market, ...gaps];
     }
-    const header = `PREÇOS ATUAIS (fallback) — formato "TOKEN: $USD | R$ BRL":`;
-    return lines.length ? `${header}\n${lines.join("\n")}` : "";
+    return formatPriceLines(lines, usdBrlRate, label);
   } catch (e) {
-    console.error("Fallback price fetch error:", e);
-    return "";
+    console.error("Market price fetch error:", e);
+    try {
+      const jup = await fetchJupiterGapPrices(new Set());
+      return formatPriceLines(jup, usdBrlRate, "Jupiter (fallback)");
+    } catch {
+      return "";
+    }
   }
 }
 
