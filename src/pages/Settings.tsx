@@ -214,7 +214,11 @@ const Settings: React.FC = () => {
     }
 
     if (!userId) {
-      toast.error("Usuário não autenticado. Faça login novamente.");
+      toast.error(
+        (privyAddress || externalAccount)
+          ? "Não foi possível preparar sua sessão. Tente novamente em instantes."
+          : "Usuário não autenticado. Faça login novamente.",
+      );
       return;
     }
     let formatted = whatsappDigits;
@@ -229,12 +233,10 @@ const Settings: React.FC = () => {
     setSavingWhatsApp(true);
     try {
       console.log("📞 [SETTINGS] Salvando número:", formatted);
-      const activeWallet = privyAddress || externalAccount || null;
       const { error: dbError } = await supabase
         .from("profiles")
         .update({
           whatsapp_number: formatted,
-          ...(activeWallet ? { wallet_address: activeWallet } : {}),
         } as any)
         .eq("user_id", userId);
 

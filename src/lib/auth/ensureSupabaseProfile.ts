@@ -3,6 +3,26 @@ import { supabase } from "@/integrations/supabase/client";
 
 let pendingAnonymousSignIn: Promise<User | null> | null = null;
 
+async function signInViaSessionBridge(): Promise<User | null> {
+  const { data, error } = await supabase.functions.invoke("ensure-auth-session", {
+    body: {},
+  });
+
+  if (error) throw error;
+  const tokenHash = typeof data?.token_hash === "string" ? data.token_hash : null;
+  const otpType = data?.type === "magiclink" ? "magiclink" : "email";
+  if (!tokenHash) {
+    throw new Error("Sessão do servidor indisponível");
+  }
+
+  const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: otpType,
+  });
+  if (verifyError) throw verifyError;
+  return verified.user ?? null;
+}
+
 export async function ensureSupabaseUser(): Promise<User | null> {
   const {
     data: { session },
@@ -15,8 +35,26 @@ export async function ensureSupabaseUser(): Promise<User | null> {
   if (!pendingAnonymousSignIn) {
     pendingAnonymousSignIn = (async () => {
       const { data, error: authError } = await supabase.auth.signInAnonymously();
-      if (authError) throw authError;
-      return data.user ?? null;
+      if (!authError && data.user) return data.user;
+
+      const code =
+        (authError as { code?: string } | null)?.code ||
+        (authError as { error_code?: string } | null)?.error_code ||
+        "";
+      const message = authError?.message || "";
+      const anonymousDisabled =
+        code === "anonymous_provider_disabled" ||
+        /anonymous sign-ins are disabled/i.test(message);
+
+      if (anonymousDisabled || authError) {
+        console.warn(
+          "[ensureSupabaseUser] anonymous unavailable, using session bridge:",
+          authError?.message || code || "unknown",
+        );
+        return signInViaSessionBridge();
+      }
+
+      return null;
     })().finally(() => {
       pendingAnonymousSignIn = null;
     });

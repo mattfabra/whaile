@@ -13,12 +13,40 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hydratePositionBasis } from "@/lib/sync/positionBasisSync";
 import { registerActiveWallet } from "@/lib/wallet/registerActiveWallet";
+import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 
 export const AccountSync = () => {
   const { user, profile, refreshProfile } = useAuth() as any;
-  const { address } = useUnifiedWallet();
+  const { address, isAuthenticated } = useUnifiedWallet();
   const claimedFor = useRef<string | null>(null);
   const hydratedFor = useRef<string | null>(null);
+  const sessionBootstrapFor = useRef<string | null>(null);
+
+  // Privy/wallet login does not create a Supabase session by itself. Bootstrap
+  // one (anonymous or session-bridge) so WhatsApp/RLS identity exists again
+  // after logout, cleared storage, or anonymous provider being disabled.
+  useEffect(() => {
+    if (user?.id) {
+      sessionBootstrapFor.current = null;
+      return;
+    }
+    if (!isAuthenticated) return;
+    const key = address || "authenticated";
+    if (sessionBootstrapFor.current === key) return;
+    sessionBootstrapFor.current = key;
+
+    void (async () => {
+      try {
+        const ensured = await ensureSupabaseProfile({ authMethod: "privy" });
+        if (ensured?.user_id && typeof refreshProfile === "function") {
+          await refreshProfile(ensured.user_id);
+        }
+      } catch (error) {
+        console.warn("[AccountSync] failed to bootstrap Supabase session:", error);
+        sessionBootstrapFor.current = null;
+      }
+    })();
+  }, [user?.id, isAuthenticated, address, refreshProfile]);
 
   // Identidade da conta (nome + WhatsApp) entre dispositivos
   useEffect(() => {

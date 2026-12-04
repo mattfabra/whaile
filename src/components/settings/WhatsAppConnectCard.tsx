@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
+import { registerActiveWallet } from "@/lib/wallet/registerActiveWallet";
 import { toast } from "sonner";
 
 interface WhatsAppConnectCardProps {
@@ -23,7 +24,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   onConnected,
 }) => {
   const { user, profile, refreshProfile } = useAuth();
-  const { externalAccount, privyAddress } = useUnifiedWallet();
+  const { address, isAuthenticated, privyAddress, externalAccount } = useUnifiedWallet();
 
   const [whatsappInput, setWhatsappInput] = useState("");
   const [whatsappSaved, setWhatsappSaved] = useState<string | null>(null);
@@ -38,36 +39,63 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   const whatsappDigits = whatsappInput.replace(/\D/g, "");
   const canConnect = whatsappDigits.length >= 10;
 
+  const prepareSession = async (): Promise<string | null> => {
+    const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+    const userId = ensuredProfile?.user_id ?? user?.id ?? null;
+    if (!userId) return null;
+
+    const activeWallet = address || privyAddress || externalAccount || null;
+    if (activeWallet) {
+      try {
+        await supabase.rpc("claim_identity" as any, {
+          _email: null,
+          _wallet: activeWallet,
+        });
+      } catch (error) {
+        console.warn("[WhatsAppConnectCard] claim_identity:", error);
+      }
+      await registerActiveWallet(userId, activeWallet);
+    }
+
+    return userId;
+  };
+
   const handleConnectWhatsApp = async () => {
-    let userId = user?.id;
-    try {
-      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
-      userId = ensuredProfile?.user_id ?? userId;
-    } catch (error) {
-      console.error("[WhatsAppConnectCard] Erro ao preparar sessão do Supabase:", error);
-    }
-
-    if (!userId) {
-      toast.error("Usuário não autenticado. Faça login novamente.");
-      return;
-    }
-
-    let formatted = whatsappDigits;
-    if (formatted.length < 10) {
-      toast.error("Digite um número de WhatsApp válido com DDD");
-      return;
-    }
-    if (!formatted.startsWith("55")) formatted = "55" + formatted;
-
     setSavingWhatsApp(true);
     try {
-      const activeWallet = privyAddress || externalAccount || null;
+      let userId: string | null = null;
+      try {
+        userId = await prepareSession();
+      } catch (error) {
+        console.error("[WhatsAppConnectCard] Erro ao preparar sessão do Supabase:", error);
+        toast.error(
+          isAuthenticated
+            ? "Não foi possível preparar sua sessão. Tente novamente em instantes."
+            : "Usuário não autenticado. Faça login novamente.",
+        );
+        return;
+      }
+
+      if (!userId) {
+        toast.error(
+          isAuthenticated
+            ? "Não foi possível preparar sua sessão. Tente novamente em instantes."
+            : "Usuário não autenticado. Faça login novamente.",
+        );
+        return;
+      }
+
+      let formatted = whatsappDigits;
+      if (formatted.length < 10) {
+        toast.error("Digite um número de WhatsApp válido com DDD");
+        return;
+      }
+      if (!formatted.startsWith("55")) formatted = "55" + formatted;
+
+      // Only whatsapp_number — wallet_address is owned by link_active_wallet / triggers.
       const { error: dbError } = await supabase
         .from("profiles")
-        .update({
-          whatsapp_number: formatted,
-          ...(activeWallet ? { wallet_address: activeWallet } : {}),
-        } as any)
+        .update({ whatsapp_number: formatted } as any)
         .eq("user_id", userId);
 
       if (dbError) throw dbError;
@@ -90,7 +118,8 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
       await refreshProfile(userId);
       toast.success("WhatsApp conectado com sucesso!");
       onConnected?.();
-    } catch {
+    } catch (error) {
+      console.error("[WhatsAppConnectCard] Erro ao conectar:", error);
       toast.error("Erro ao conectar WhatsApp");
     } finally {
       setSavingWhatsApp(false);
@@ -100,8 +129,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   const handleDisconnectWhatsApp = async () => {
     setSavingWhatsApp(true);
     try {
-      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
-      const userId = ensuredProfile?.user_id ?? user?.id;
+      const userId = await prepareSession();
       if (!userId) {
         toast.error("Não foi possível identificar seu usuário.");
         return;
