@@ -18,6 +18,10 @@ import {
   completeWhatsAppInvite,
   type WhatsAppInviteSession,
 } from '@/lib/onboarding/whatsappInvite';
+import {
+  consumePendingTermsAcceptance,
+  profileLegalFieldsFromAcceptance,
+} from '@/lib/legal/termsAcceptance';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -81,6 +85,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         setIsCreatingProfile(true);
         const user = await ensureSupabaseUser();
         if (user) {
+          const legal = profileLegalFieldsFromAcceptance(consumePendingTermsAcceptance());
           await supabase
             .from('profiles')
             .upsert({
@@ -90,6 +95,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               avatar_url: priorProfile.avatar_url,
               auth_method: 'privy',
               wallet_address: address,
+              ...legal,
               preferences: {
                 emoji: priorProfile.avatar_url,
                 onboardingCompleted: true,
@@ -128,6 +134,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         throw new Error('Não foi possível preparar sua sessão no Supabase');
       }
 
+      const legal = profileLegalFieldsFromAcceptance(consumePendingTermsAcceptance());
       const { error: profileError } = await supabase
         .from('profiles')
         .upsert({
@@ -137,6 +144,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           avatar_url: selectedEmoji,
           auth_method: 'privy',
           wallet_address: walletAddress,
+          ...legal,
           preferences: {
             emoji: selectedEmoji,
             userProfile: state.userProfile,

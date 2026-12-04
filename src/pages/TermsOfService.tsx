@@ -28,7 +28,7 @@ const TermsOfService: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Termos de Uso da whaile</CardTitle>
-            <p className="text-xs text-muted-foreground">Última atualização: 25 de novembro de 2026.</p>
+            <p className="text-xs text-muted-foreground">Última atualização: 4 de dezembro de 2026 · versão 2026-12-04.</p>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="text-sm text-muted-foreground leading-relaxed">
@@ -88,6 +88,18 @@ const TermsOfService: React.FC = () => {
               </p>
               <p>
                 6.2. Toda operação exige a sua confirmação explícita (na tela ou pelo link enviado no WhatsApp). A decisão e a responsabilidade são suas.
+              </p>
+            </Section>
+
+            <Section title="6-A. Mensagens no WhatsApp">
+              <p>
+                6-A.1. Ao marcar o consentimento destacado no aceite dos Termos (ou equivalente em Configurações), você autoriza a whaile a enviar mensagens no WhatsApp vinculadas ao número que você conectar: avisos da carteira, resumos, marcos, educação contextual e informações sobre produtos que você já utiliza. Isso não é recomendação de investimento; a decisão e a assinatura são sempre suas. Criptoativos podem perder todo o valor.
+              </p>
+              <p>
+                6-A.2. Registramos a data, a hora e a versão dos Termos aceitos. Você pode cancelar as mensagens a qualquer momento respondendo <strong>parar</strong> no WhatsApp (ou desconectando o número nas Configurações). Após o cancelamento, não enviaremos novos avisos proativos até novo consentimento.
+              </p>
+              <p>
+                6-A.3. Mensagens proativas respeitam limites de frequência e horário comercial em Brasília; o envio operacional (confirmações que você pediu) pode ocorrer quando a operação exigir.
               </p>
             </Section>
 
