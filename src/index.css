@@ -541,6 +541,12 @@ html.whaile-chat-open .home-chat-dock > div {
   max-width: none;
 }
 
+/* Asset detail sheet owns the ask-Whaile CTA; keep chat mounted but invisible. */
+html.whaile-asset-sheet-open .home-chat-dock {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 @media (max-width: 767px) {
   .home-chat-panel .home-chat-expanded {
     max-height: calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));

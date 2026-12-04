@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
@@ -69,6 +69,16 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
     cost && asset?.brlValue != null && Number.isFinite(asset.brlValue)
       ? asset.brlValue - cost.costBrl
       : null;
+
+  // Sheet already has “Perguntar ao whaile”; hide the fixed Home chat bar while open
+  // so the bottom “Pergunte qualquer coisa…” pill does not stack under the modal.
+  useEffect(() => {
+    if (!open) return;
+    document.documentElement.classList.add("whaile-asset-sheet-open");
+    return () => {
+      document.documentElement.classList.remove("whaile-asset-sheet-open");
+    };
+  }, [open]);
 
   if (!asset) return null;
 
