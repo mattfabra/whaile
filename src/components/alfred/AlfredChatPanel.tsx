@@ -318,11 +318,24 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     }
   }, [isExpanded, sheetMode]);
 
+  const syncComposerHeight = useCallback((el: HTMLTextAreaElement | null = inputRef.current) => {
+    if (!el) return;
+    // Single-line baseline keeps Safari caret on the placeholder line; grow only when needed.
+    el.style.height = "44px";
+    const next = Math.min(el.scrollHeight, 128);
+    el.style.height = `${Math.max(44, next)}px`;
+  }, []);
+
+  useEffect(() => {
+    syncComposerHeight();
+  }, [inputValue, syncComposerHeight]);
+
   const handleSend = () => {
     if (!inputValue.trim()) return;
     // Explicit exchange requests use an isolated approval flow. All other messages keep their original path.
     if (!EXCHANGE_ACCOUNTS_ENABLED || !exchangeChat.handleMessage(inputValue)) sendMessage(inputValue);
     setInputValue("");
+    requestAnimationFrame(() => syncComposerHeight());
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -392,7 +405,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
   const composer = (
-    <div className="agentic-input-pill flex min-w-0 shrink-0 items-end gap-2 rounded-full px-2 py-1.5">
+    <div className="agentic-input-pill flex min-w-0 shrink-0 items-center gap-2 rounded-full px-2 py-1.5">
       <Textarea
         ref={inputRef}
         value={inputValue}
@@ -405,15 +418,14 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             : ASK_PLACEHOLDER
         }
         rows={1}
-        className={cn(
-          "min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 text-base text-foreground shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[44px] md:py-2.5 md:text-sm",
-          isFloating ? "min-h-[44px] py-2.5" : "min-h-11 py-3"
-        )}
+        enterKeyHint="send"
+        className="box-border min-h-[44px] max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 py-2.5 text-base leading-[1.25] text-foreground shadow-none placeholder:leading-[1.25] placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
+        style={{ height: 44 }}
         disabled={isLoading || privyLoading}
       />
       <Button
         size="icon"
-        className="agentic-send-btn mb-0.5 mr-0.5 h-10 w-10 shrink-0 rounded-full md:h-9 md:w-9"
+        className="agentic-send-btn mr-0.5 h-11 w-11 shrink-0 rounded-full md:h-10 md:w-10"
         onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
         disabled={isLoading || privyLoading}
         aria-label="Enviar"
