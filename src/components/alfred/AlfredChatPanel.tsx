@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { ArrowUp, X, Volume2, Loader2 } from "lucide-react";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { ResponseStream } from "@/components/ui/response-stream";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
-import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
@@ -33,6 +32,15 @@ import { chatProductLabels } from '@/services/alfred/chatProductLabels';
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
   typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? 420 : 100;
+
+const ASK_PLACEHOLDER = "Pergunte qualquer coisa...";
+
+type SheetMode = "collapsed" | "half" | "full";
+
+const HALF_HEIGHT =
+  "min(52dvh, calc(100dvh - 9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))";
+const FULL_HEIGHT =
+  "min(calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), calc(100dvh - 4.25rem))";
 
 /** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
 const HistoryResponse = React.memo(({ content }: { content: string }) => (
@@ -67,15 +75,16 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
   speaking: boolean;
   children?: React.ReactNode;
 }) {
+  const isUser = msg.role === "user";
   return (
-            <div className={cn("chat-message-row flex min-w-0", msg.role === "user" ? "justify-end" : "justify-start")}>
-              <div className="flex min-w-0 max-w-[90%] flex-col items-start">
+            <div className={cn("chat-message-row flex min-w-0", isUser ? "justify-end" : "justify-start")}>
+              <div className={cn("flex min-w-0 flex-col", isUser ? "max-w-[85%] items-end" : "max-w-[92%] items-start gap-3")}>
               <div
                 className={cn(
-                  "min-w-0 max-w-full rounded-2xl px-3 py-2 text-sm break-words",
-                  msg.role === "user"
-                    ? "bg-primary text-primary-foreground rounded-br-md"
-                    : "bg-muted text-foreground rounded-bl-md border border-border"
+                  "min-w-0 max-w-full break-words text-[15px] leading-relaxed md:text-sm",
+                  isUser
+                    ? "agentic-user-pill rounded-[22px] px-4 py-2.5 text-foreground"
+                    : "agentic-agent-text px-0.5 py-0.5 text-foreground/95"
                 )}
               >
                 {msg.role === "assistant" ? (
@@ -108,7 +117,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                         size="sm"
                         type="button"
                         onClick={() => speak(msg.id, chatProductLabels(msg.content))}
-                        className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                        className="mt-1 inline-flex h-auto items-center gap-1 px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-primary"
                         aria-label="Ouvir a resposta do Whaile"
                       >
                         {loading ? (
@@ -157,14 +166,25 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 }) => {
   const isFloating = variant === "floating";
   const reduceMotion = useReducedMotion();
-  const [isExpandedState, setIsExpandedState] = useState(false);
-  const isExpanded = isFloating ? true : isExpandedState;
+  const [sheetMode, setSheetMode] = useState<SheetMode>("collapsed");
+  const isExpanded = isFloating ? true : sheetMode !== "collapsed";
+  const openSheet = useCallback((mode: SheetMode = "half") => {
+    if (isFloating) {
+      onRequestOpen?.();
+      return;
+    }
+    setSheetMode(mode === "collapsed" ? "half" : mode);
+  }, [isFloating, onRequestOpen]);
   const setIsExpanded = (v: boolean) => {
     if (isFloating) {
       if (v) onRequestOpen?.();
       return;
     }
-    setIsExpandedState(v);
+    setSheetMode(v ? (sheetMode === "full" ? "full" : "half") : "collapsed");
+  };
+  const closeSheet = () => {
+    if (isFloating) return;
+    setSheetMode("collapsed");
   };
 
   const [inputValue, setInputValue] = useState("");
@@ -174,6 +194,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const exchangeChat = useExchangeChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const dragRef = useRef<{ startY: number; mode: SheetMode } | null>(null);
 
   const {
     lendingBriefPositions,
@@ -213,7 +234,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     };
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
-      setIsExpanded(true);
+      openSheet(detail.full ? "full" : "half");
       onRequestOpen?.();
       const msg: string | undefined = detail.message;
       const send: boolean = !!detail.send;
@@ -229,7 +250,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     window.addEventListener("alfred:open", handler as EventListener);
     return () => { window.removeEventListener("alfred:open", handler as EventListener); timers.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sendMessage, onRequestOpen]);
+  }, [sendMessage, onRequestOpen, openSheet]);
 
   // Só acompanha o final se o usuário já estiver perto dele (~80px).
   const stickToBottomRef = useRef(true);
@@ -265,8 +286,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   useEffect(() => {
     if (!isExpanded) return;
     document.documentElement.classList.add("whaile-chat-open");
-    return () => document.documentElement.classList.remove("whaile-chat-open");
-  }, [isExpanded]);
+    document.documentElement.dataset.whaileChatSheet = isFloating ? "full" : sheetMode;
+    return () => {
+      document.documentElement.classList.remove("whaile-chat-open");
+      delete document.documentElement.dataset.whaileChatSheet;
+    };
+  }, [isExpanded, isFloating, sheetMode]);
   const lastMsg = messages[messages.length - 1];
   const lastIsUser = lastMsg?.role === "user";
   useEffect(() => {
@@ -291,7 +316,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [isExpanded]);
+  }, [isExpanded, sheetMode]);
 
   const handleSend = () => {
     if (!inputValue.trim()) return;
@@ -303,14 +328,31 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!isExpanded) setIsExpanded(true);
+      if (!isExpanded) openSheet("half");
       handleSend();
     }
   };
 
   const handleChipClick = (msg: string) => {
-    if (!isExpanded) setIsExpanded(true);
+    if (!isExpanded) openSheet("half");
     sendMessage(msg);
+  };
+
+  const onHandlePointerDown = (e: React.PointerEvent) => {
+    if (isFloating || sheetMode === "collapsed") return;
+    dragRef.current = { startY: e.clientY, mode: sheetMode };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onHandlePointerMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const delta = drag.startY - e.clientY;
+    if (delta > 56) setSheetMode("full");
+    else if (delta < -56 && drag.mode === "full") setSheetMode("half");
+    else if (delta < -110) setSheetMode("collapsed");
+  };
+  const onHandlePointerUp = () => {
+    dragRef.current = null;
   };
 
   // Voz: usuário fala (STT) e pode ouvir a resposta do Whaile (TTS).
@@ -349,17 +391,73 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       ? detectChatVisual(latestUserText, latestAssistant.content || '') : null,
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
+  const composer = (
+    <div className="agentic-input-pill flex min-w-0 shrink-0 items-end gap-2 rounded-full px-2 py-1.5">
+      <Textarea
+        ref={inputRef}
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        onKeyDown={handleKeyDown}
+        onFocus={() => !isExpanded && openSheet("half")}
+        placeholder={
+          privyLoading
+            ? "Carregando sua carteira..."
+            : ASK_PLACEHOLDER
+        }
+        rows={1}
+        className={cn(
+          "min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 text-base text-foreground shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[44px] md:py-2.5 md:text-sm",
+          isFloating ? "min-h-[44px] py-2.5" : "min-h-11 py-3"
+        )}
+        disabled={isLoading || privyLoading}
+      />
+      <Button
+        size="icon"
+        className="agentic-send-btn mb-0.5 mr-0.5 h-10 w-10 shrink-0 rounded-full md:h-9 md:w-9"
+        onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
+        disabled={isLoading || privyLoading}
+        aria-label="Enviar"
+      >
+        <ArrowUp className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
       {!isFloating && isExpanded && (
-        <div className="flex shrink-0 items-center justify-between border-b border-border">
-          <div className="flex min-w-0 items-center gap-2">
-            <WhaileAvatar size={72} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-            <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
+        <div className="flex shrink-0 flex-col">
+          <div
+            className="flex cursor-grab touch-none items-center justify-center pb-1 pt-2 active:cursor-grabbing"
+            onPointerDown={onHandlePointerDown}
+            onPointerMove={onHandlePointerMove}
+            onPointerUp={onHandlePointerUp}
+            onPointerCancel={onHandlePointerUp}
+            aria-label="Arrastar o chat"
+          >
+            <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Fechar chat" onClick={() => setIsExpanded(false)}>
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center justify-between px-1 pb-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <WhaileAvatar size={sheetMode === "full" ? 56 : 44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
+            </div>
+            <div className="flex items-center gap-1">
+              {sheetMode === "half" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 rounded-full px-2 text-xs text-muted-foreground"
+                  onClick={() => setSheetMode("full")}
+                >
+                  Expandir
+                </Button>
+              )}
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 rounded-full text-foreground/80" aria-label="Fechar chat" onClick={closeSheet}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -371,8 +469,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onTouchEnd={handleScroll}
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain", contain: "paint" }}
           className={cn(
-              "min-h-0 overflow-y-auto px-1 py-2 space-y-3",
-             isFloating ? "flex-1" : "h-[min(62vh,580px)] shrink"
+              "agentic-chat-scroller min-h-0 overflow-y-auto px-3 py-2 space-y-5",
+             isFloating ? "flex-1" : "flex-1 shrink"
           )}
         >
           {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
@@ -384,7 +482,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           ))}
           {EXCHANGE_ACCOUNTS_ENABLED && exchangeChat.entries.map(entry => (
             <div key={entry.id} className="space-y-3">
-              <div className="flex justify-end"><div className="max-w-[90%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">{entry.prompt}</div></div>
+              <div className="flex justify-end">
+                <div className="agentic-user-pill max-w-[85%] rounded-[22px] px-4 py-2.5 text-[15px] text-foreground">{entry.prompt}</div>
+              </div>
               <ExchangeChatCard entry={entry} onApprove={() => { void exchangeChat.approve(entry); }} onCancel={() => { void exchangeChat.cancel(entry); }} />
             </div>
           ))}
@@ -392,39 +492,22 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
 
-      <div className="flex min-w-0 shrink-0 items-end gap-1 rounded-2xl border border-border bg-muted/50 p-1">
-        <Textarea
-          ref={inputRef}
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onFocus={() => !isExpanded && setIsExpanded(true)}
-          placeholder={
-            privyLoading
-              ? "Carregando sua carteira..."
-              : "Fale com o Whaile..."
-          }
-          rows={1}
-          className={cn("min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[48px] md:py-2.5 md:text-sm", isFloating ? "min-h-[48px] py-2.5" : "min-h-14 py-3.5")}
-          disabled={isLoading || privyLoading}
-        />
-        <Button size="icon" className="mb-1 mr-1 h-8 w-8 shrink-0 rounded-full" onClick={() => { if (!isExpanded) setIsExpanded(true); handleSend(); }} disabled={isLoading || privyLoading} aria-label="Enviar">
-          <ArrowUp className="h-4 w-4" />
-        </Button>
+      <div className={cn("shrink-0 px-1", isExpanded ? "pt-2" : "")}>
+        {composer}
       </div>
 
       {!isFloating && isExpanded && (
-        <p className="mt-0.5 py-0.5 text-center text-[10px] leading-normal text-muted-foreground">O whaile é uma IA e pode errar. Confira antes de confirmar.</p>
+        <p className="mt-0.5 py-1 text-center text-[10px] leading-normal text-muted-foreground/80">O whaile é uma IA e pode errar. Confira antes de confirmar.</p>
       )}
 
-      {!hasUserMessages && !privyLoading && (
-        <div className="mt-3 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
+      {!hasUserMessages && !privyLoading && isExpanded && (
+        <div className="mt-2 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
           {SUGGESTION_CHIPS.map((chip) => (
             <Button
               key={chip.label}
               onClick={() => handleChipClick(chip.message)}
               variant="ghost"
-              className="h-9 shrink-0 rounded-full border border-primary/20 bg-primary/10 px-3 text-xs text-primary hover:bg-primary/20 hover:text-primary"
+              className="h-9 shrink-0 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-foreground/90 hover:bg-white/10 hover:text-foreground"
             >
               {chip.label}
             </Button>
@@ -469,9 +552,27 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     );
   }
 
+  const heightForMode =
+    sheetMode === "collapsed"
+      ? "3.5rem"
+      : sheetMode === "half"
+        ? HALF_HEIGHT
+        : FULL_HEIGHT;
+
   return (
     <>
-      <div className={cn("mb-4 mx-auto w-full", !isExpanded && "max-w-[420px] lg:max-w-none", className)}>
+      {isExpanded && (
+        <button
+          type="button"
+          aria-label="Fechar o chat"
+          className={cn(
+            "agentic-chat-backdrop fixed inset-0 z-30",
+            sheetMode === "full" ? "agentic-chat-backdrop-full" : "agentic-chat-backdrop-half"
+          )}
+          onClick={closeSheet}
+        />
+      )}
+      <div className={cn("relative z-40 mx-auto mb-0 w-full", !isExpanded && "mb-4 max-w-[420px] lg:max-w-none", className)}>
         <BorderBeam
           size="sm"
           colorVariant="ocean"
@@ -481,17 +582,21 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           saturation={1.1}
           hueRange={25}
           duration={3}
-          borderRadius={isExpanded ? 12 : 9999}
+          borderRadius={isExpanded ? 28 : 9999}
           active={!coarsePointer && !isExpanded}
         >
-          <div className={cn(
-            "w-full overflow-hidden transition-[height] duration-[350ms] ease-out motion-reduce:transition-none",
-            isExpanded
-              ? "home-chat-expanded h-[min(calc(42dvh+210px),calc(100dvh-5.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] rounded-xl border border-primary/20 bg-card shadow-lg"
-              : "home-inline-chat-input h-14 md:h-12 rounded-2xl border border-input bg-muted/50"
-          )}>
+          <div
+            className={cn(
+              "agentic-chat-sheet w-full overflow-hidden",
+              !reduceMotion && "agentic-sheet-motion",
+              isExpanded
+                ? "home-chat-expanded rounded-t-[28px] border border-white/10 border-b-0"
+                : "home-inline-chat-input rounded-full border border-white/10"
+            )}
+            style={{ height: heightForMode }}
+          >
             {isExpanded ? (
-              <div className="flex h-full min-h-0 flex-col p-3 animate-in fade-in duration-200 motion-reduce:animate-none [animation-delay:350ms] [animation-fill-mode:both] motion-reduce:[animation-delay:0ms]">
+              <div className="flex h-full min-h-0 flex-col px-3 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pt-0">
                 {body}
               </div>
             ) : (
@@ -499,15 +604,17 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 role="button"
                 tabIndex={0}
                 aria-label="Abrir chat do Whaile"
-                onClick={() => setIsExpanded(true)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsExpanded(true); } }}
-                className="flex h-full w-full cursor-text items-center gap-3 pl-3 pr-2 hover:border-primary/40"
+                onClick={() => openSheet("half")}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSheet("half"); } }}
+                className="flex h-full w-full cursor-text items-center gap-3 pl-3 pr-2"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
                   <WhaileAvatar size={40} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground md:text-sm">Fale com o Whaile...</span>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground md:h-8 md:w-8"><ArrowUp className="h-5 w-5 md:h-4 md:w-4" /></span>
+                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{ASK_PLACEHOLDER}</span>
+                <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
+                  <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
+                </span>
               </div>
             )}
           </div>

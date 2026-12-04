@@ -37,6 +37,9 @@ vi.mock("@/components/ui/border-beam", () => ({
   BorderBeam: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('@/components/alfred/ChatVisualCards', () => ({ ChatVisualCard: ({ visual }: { visual: unknown }) => { mocks.cardDraw(visual); return null; } }));
+vi.mock('@/components/alfred/BankerBriefing', () => ({ BankerBriefing: () => null }));
+vi.mock('@/components/alfred/ChatMemoryOptions', () => ({ ChatMemoryOptions: () => null }));
+vi.mock('@/hooks/useExchangeChat', () => ({ useExchangeChat: () => ({ entries: [], handleMessage: () => false, approve: vi.fn(), cancel: vi.fn() }) }));
 
 describe("chat typing stays independent of the mascot", () => {
   beforeEach(() => {
@@ -59,7 +62,7 @@ describe("chat typing stays independent of the mascot", () => {
 
   it("typing in the real panel emits no mascot event and triggers no mascot work", () => {
     render(<AlfredChatPanel />);
-    fireEvent.click(screen.getByText("Fale com o Whaile..."));
+    fireEvent.click(screen.getByText("Pergunte qualquer coisa..."));
     const input = screen.getByRole("textbox");
     const initialDraws = mocks.draw.mock.calls.length;
     expect(initialDraws).toBeGreaterThan(0);
@@ -96,12 +99,12 @@ describe("chat typing stays independent of the mascot", () => {
     vi.useFakeTimers();
     try {
       render(<AlfredChatPanel />);
-      fireEvent.click(screen.getByText("Fale com o Whaile..."));
+      fireEvent.click(screen.getByText("Pergunte qualquer coisa..."));
       expect(mocks.initializeWelcome).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(350));
       expect(mocks.initializeWelcome).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole("button", { name: "Fechar chat" }));
-      fireEvent.click(screen.getByText("Fale com o Whaile..."));
+      fireEvent.click(screen.getByText("Pergunte qualquer coisa..."));
       fireEvent.click(screen.getByRole("button", { name: "Fechar chat" }));
       act(() => vi.advanceTimersByTime(350));
       expect(mocks.initializeWelcome).toHaveBeenCalledTimes(1);

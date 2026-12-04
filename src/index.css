@@ -454,7 +454,95 @@ html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
 .chat-message-row svg, .chat-message-row svg * { filter: none !important; }
 .chat-message-row [class*="shadow"] { box-shadow: none !important; }
 /* Pause visual work only; touch-generated clicks must still reach chat controls. */
-.whaile-scroll-paused .chat-message-row * { transition: none !important; }
+.whaile-scroll-paused .chat-message-row *,
+.whaile-scroll-paused.agentic-chat-scroller .chat-message-row * { transition: none !important; }
 
 /* Chat aberto: animações da Home ao fundo ficam pausadas, exceto o próprio chat. */
 html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded *) { animation-play-state: paused !important; }
+
+/* Agentic Wallet–style chat chrome: glass look without live backdrop-filter on message rows. */
+.agentic-chat-backdrop {
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background 220ms ease, -webkit-backdrop-filter 220ms ease, backdrop-filter 220ms ease;
+}
+.agentic-chat-backdrop-full {
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(28px);
+  backdrop-filter: blur(28px);
+}
+.agentic-chat-backdrop-half {
+  background: rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentic-chat-backdrop { transition: none; }
+}
+
+.agentic-chat-sheet {
+  background: rgba(12, 14, 18, 0.92);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+}
+/* Spring-like sheet height (CSS height with dvh works; Motion cannot interpolate min()). */
+.agentic-sheet-motion {
+  transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentic-sheet-motion { transition: none; }
+}
+.home-inline-chat-input.agentic-chat-sheet {
+  background: rgba(22, 26, 32, 0.88);
+  box-shadow: none;
+}
+
+.agentic-sheet-handle {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.agentic-user-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.agentic-agent-text {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.agentic-input-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.agentic-send-btn {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.agentic-send-btn:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+.agentic-send-btn:disabled {
+  opacity: 0.45;
+}
+
+/* Edge-to-edge sheet while open; keep collapsed pill padded by the dock. */
+html.whaile-chat-open .home-chat-dock {
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-top: 0;
+}
+html.whaile-chat-open .home-chat-dock > div {
+  max-width: none;
+}
+
+@media (max-width: 767px) {
+  .home-chat-panel .home-chat-expanded {
+    max-height: calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+}
