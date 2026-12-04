@@ -371,23 +371,26 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     sendMessage(msg);
   };
 
-  const handleMicToggle = async () => {
+  const handleMicToggle = () => {
     if (!isExpanded) openSheet("half");
     if (isTranscribing) return;
     if (isRecording) {
-      const text = await stopAndTranscribe();
-      if (!text) return;
-      setInputValue((prev) => {
-        const next = prev.trim() ? `${prev.trim()} ${text}` : text;
-        return next;
-      });
-      requestAnimationFrame(() => {
-        syncComposerHeight();
-        inputRef.current?.focus({ preventScroll: true });
-      });
+      void (async () => {
+        const text = await stopAndTranscribe();
+        if (!text) return;
+        setInputValue((prev) => {
+          const next = prev.trim() ? `${prev.trim()} ${text}` : text;
+          return next;
+        });
+        requestAnimationFrame(() => {
+          syncComposerHeight();
+          inputRef.current?.focus({ preventScroll: true });
+        });
+      })();
       return;
     }
-    await startVoice();
+    // Keep start() in the same user-gesture stack for iOS Web Speech (Apple STT).
+    void startVoice();
   };
 
   const onHandlePointerDown = (e: React.PointerEvent) => {

@@ -3,6 +3,35 @@ import { supabase } from "@/integrations/supabase/client";
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
 
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+};
+
+type SpeechRecognitionEventLike = {
+  resultIndex: number;
+  results: ArrayLike<{ isFinal?: boolean; 0: { transcript: string } }>;
+};
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as Window & {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
 function pickRecorderMime(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;
   const candidates = [
@@ -63,6 +92,10 @@ function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
+/**
+ * Prefer Apple/Safari Web Speech (native dictation engine) when available.
+ * Fall back to MediaRecorder + alfred-stt cloud only when Web Speech is missing.
+ */
 export function useAlfredVoiceInput() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -78,13 +111,43 @@ export function useAlfredVoiceInput() {
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const pcmRef = useRef<Float32Array[]>([]);
-  const modeRef = useRef<"mediarecorder" | "pcm" | null>(null);
+  const modeRef = useRef<"webspeech" | "mediarecorder" | "pcm" | null>(null);
+
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const transcriptRef = useRef("");
+  const interimRef = useRef("");
+  const speechWaitersRef = useRef<Array<(text: string | null) => void>>([]);
 
   const mounted = useRef(true);
   const generation = useRef(0);
   const requestRef = useRef<AbortController | null>(null);
 
+  const resolveSpeechWaiters = useCallback((text: string | null) => {
+    const waiters = speechWaitersRef.current;
+    speechWaitersRef.current = [];
+    waiters.forEach((resolve) => resolve(text));
+  }, []);
+
+  const cleanupSpeech = useCallback(() => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (!rec) return;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    try {
+      rec.abort();
+    } catch {
+      try {
+        rec.stop();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
   const cleanup = useCallback(() => {
+    cleanupSpeech();
     try {
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
         recorderRef.current.stop();
@@ -105,7 +168,7 @@ export function useAlfredVoiceInput() {
     streamRef.current = null;
     ctxRef.current = null;
     modeRef.current = null;
-  }, []);
+  }, [cleanupSpeech]);
 
   useEffect(() => {
     mounted.current = true;
@@ -113,83 +176,180 @@ export function useAlfredVoiceInput() {
       mounted.current = false;
       generation.current++;
       requestRef.current?.abort();
+      resolveSpeechWaiters(null);
       cleanup();
       pcmRef.current = [];
       chunksRef.current = [];
+      transcriptRef.current = "";
+      interimRef.current = "";
     };
-  }, [cleanup]);
+  }, [cleanup, resolveSpeechWaiters]);
 
+  const startCloudRecording = useCallback(async () => {
+    const ticket = generation.current;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    if (!mounted.current || ticket !== generation.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    streamRef.current = stream;
+
+    const mime = pickRecorderMime();
+    if (mime && typeof MediaRecorder !== "undefined") {
+      mimeRef.current = mime;
+      chunksRef.current = [];
+      const recorder = new MediaRecorder(stream, { mimeType: mime });
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorderRef.current = recorder;
+      modeRef.current = "mediarecorder";
+      // No timeslice on iOS — Safari often emits corrupt/empty fragments with start(250).
+      recorder.start();
+      setIsRecording(true);
+      return;
+    }
+
+    const ctx = new AudioContext();
+    if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+    const source = ctx.createMediaStreamSource(stream);
+    const node = ctx.createScriptProcessor(4096, 1, 1);
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    pcmRef.current = [];
+    node.onaudioprocess = (e) => {
+      pcmRef.current.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    };
+    source.connect(node);
+    node.connect(gain);
+    gain.connect(ctx.destination);
+    ctxRef.current = ctx;
+    sourceRef.current = source;
+    nodeRef.current = node;
+    gainRef.current = gain;
+    modeRef.current = "pcm";
+    setIsRecording(true);
+  }, []);
+
+  /**
+   * Prefer Web Speech (Apple engine on iOS Safari). Must be invoked from a
+   * user-gesture handler without awaiting first — Safari requires sync start().
+   */
   const start = useCallback(async () => {
-    if (streamRef.current || recorderRef.current) return;
-    const ticket = ++generation.current;
+    if (streamRef.current || recorderRef.current || recognitionRef.current) return;
+    generation.current++;
     setError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-      if (!mounted.current || ticket !== generation.current) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRef.current = stream;
+    transcriptRef.current = "";
+    interimRef.current = "";
 
-      const mime = pickRecorderMime();
-      if (mime && typeof MediaRecorder !== "undefined") {
-        mimeRef.current = mime;
-        chunksRef.current = [];
-        const recorder = new MediaRecorder(stream, { mimeType: mime });
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+    const SpeechRecognition = getSpeechRecognitionCtor();
+    if (SpeechRecognition) {
+      try {
+        const recognition = new SpeechRecognition();
+        recognition.lang = "pt-BR";
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.onresult = (event) => {
+          let finalText = "";
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const piece = event.results[i]?.[0]?.transcript || "";
+            if (event.results[i]?.isFinal) finalText += piece;
+            else interim += piece;
+          }
+          if (finalText) {
+            transcriptRef.current = `${transcriptRef.current} ${finalText}`.trim();
+            interimRef.current = "";
+          } else {
+            interimRef.current = interim.trim();
+          }
         };
-        recorderRef.current = recorder;
-        modeRef.current = "mediarecorder";
-        // No timeslice on iOS — Safari often emits corrupt/empty fragments with start(250).
-        recorder.start();
+        recognition.onerror = (event) => {
+          const code = event.error || "";
+          if (code === "aborted" || code === "no-speech") return;
+          console.warn("[voice-input] webspeech error", code);
+          if (code === "not-allowed") {
+            setError("Permissão do microfone negada. Ative o microfone nas configurações do Safari.");
+          }
+        };
+        recognition.onend = () => {
+          if (!mounted.current) return;
+          if (modeRef.current === "webspeech") {
+            setIsRecording(false);
+            const text = `${transcriptRef.current} ${interimRef.current}`.trim();
+            resolveSpeechWaiters(text || null);
+            recognitionRef.current = null;
+            modeRef.current = null;
+          }
+        };
+        recognitionRef.current = recognition;
+        modeRef.current = "webspeech";
+        // Sync start inside the click stack (required on iOS).
+        recognition.start();
         setIsRecording(true);
         return;
+      } catch (error) {
+        console.warn("[voice-input] webspeech start failed, falling back to cloud:", error);
+        cleanupSpeech();
+        modeRef.current = null;
       }
+    }
 
-      // Fallback PCM path (desktop browsers without MediaRecorder mime support).
-      const ctx = new AudioContext();
-      if (ctx.state === "suspended") await ctx.resume().catch(() => {});
-      const source = ctx.createMediaStreamSource(stream);
-      const node = ctx.createScriptProcessor(4096, 1, 1);
-      // Mute monitor path so iOS echoCancellation does not erase the user's voice.
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      pcmRef.current = [];
-      node.onaudioprocess = (e) => {
-        pcmRef.current.push(new Float32Array(e.inputBuffer.getChannelData(0)));
-      };
-      source.connect(node);
-      node.connect(gain);
-      gain.connect(ctx.destination);
-      ctxRef.current = ctx;
-      sourceRef.current = source;
-      nodeRef.current = node;
-      gainRef.current = gain;
-      modeRef.current = "pcm";
-      setIsRecording(true);
+    try {
+      await startCloudRecording();
     } catch {
       cleanup();
       if (!mounted.current) return;
       setError("Não consegui acessar o microfone. Verifique a permissão do navegador.");
     }
-  }, [cleanup]);
+  }, [cleanup, cleanupSpeech, resolveSpeechWaiters, startCloudRecording]);
 
   const cancel = useCallback(() => {
     generation.current++;
     requestRef.current?.abort();
+    resolveSpeechWaiters(null);
     setIsTranscribing(false);
     cleanup();
     pcmRef.current = [];
     chunksRef.current = [];
+    transcriptRef.current = "";
+    interimRef.current = "";
     setIsRecording(false);
-  }, [cleanup]);
+  }, [cleanup, resolveSpeechWaiters]);
 
   const stopAndTranscribe = useCallback(async (): Promise<string | null> => {
-    if (!isRecording) return null;
+    if (!isRecording && modeRef.current !== "webspeech") return null;
     const mode = modeRef.current;
+
+    if (mode === "webspeech") {
+      setIsTranscribing(true);
+      const text = await new Promise<string | null>((resolve) => {
+        speechWaitersRef.current.push(resolve);
+        try {
+          recognitionRef.current?.stop();
+        } catch {
+          resolveSpeechWaiters(`${transcriptRef.current} ${interimRef.current}`.trim() || null);
+        }
+        // Safety: if onend never fires (Safari quirk), resolve after a short wait.
+        window.setTimeout(() => {
+          resolveSpeechWaiters(`${transcriptRef.current} ${interimRef.current}`.trim() || null);
+        }, 1500);
+      });
+      if (mounted.current) setIsTranscribing(false);
+      setIsRecording(false);
+      recognitionRef.current = null;
+      modeRef.current = null;
+      const cleaned = (text || "").trim();
+      if (!cleaned) {
+        setError("Não captei nenhuma fala. Toque, fale com clareza e toque de novo para parar.");
+        return null;
+      }
+      return cleaned;
+    }
+
     let blob: Blob | null = null;
     let filename = "recording.webm";
 
@@ -263,7 +423,7 @@ export function useAlfredVoiceInput() {
           res.status === 429
             ? "Muitas gravações seguidas. Espere um instante e tente de novo."
             : needsCredits
-              ? "A transcrição por voz está sem créditos no momento. Digite sua pergunta ou recarregue a API de voz."
+              ? "A transcrição por voz está sem créditos no momento. Digite sua pergunta ou use o ditado do teclado."
               : "Não consegui transcrever o áudio. Fale um pouco mais perto e tente novamente.",
         );
         return null;
@@ -283,7 +443,7 @@ export function useAlfredVoiceInput() {
     } finally {
       if (mounted.current && ticket === generation.current) setIsTranscribing(false);
     }
-  }, [cleanup, isRecording]);
+  }, [cleanup, isRecording, resolveSpeechWaiters]);
 
   return { isRecording, isTranscribing, error, start, stopAndTranscribe, cancel };
 }
