@@ -122,13 +122,13 @@ async function getOrCreateSession(admin: Admin, userId: string, channel: string,
   return (created?.id as string) || null;
 }
 
-async function loadHistory(admin: Admin, sessionId: string) {
+async function loadHistory(admin: Admin, sessionId: string, limit = 10) {
   const { data } = await admin
     .from("conversation_messages")
     .select("role, content, created_at")
     .eq("session_id", sessionId)
     .order("created_at", { ascending: false })
-    .limit(10);
+    .limit(Math.max(2, Math.min(limit, 20)));
 
   return (data || [])
     .reverse()
@@ -576,7 +576,10 @@ export async function handleInbound(params: {
   if (!reserved) return;
 
   const t0 = Date.now();
-  const [history, snapshot] = await Promise.all([loadHistory(admin, sessionId), snapshotPromise]);
+  // WhatsApp/Telegram: histórico curto — o modelo só responde depois do SSE
+  // completo, e respostas longas do passado incham o prompt.
+  const historyLimit = channel === "whatsapp" || channel === "telegram" ? 6 : 10;
+  const [history, snapshot] = await Promise.all([loadHistory(admin, sessionId, historyLimit), snapshotPromise]);
   console.log("[handleInbound] contexto pronto em", Date.now() - t0, "ms");
 
   let reply = await callAlfred({

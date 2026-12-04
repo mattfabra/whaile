@@ -1,5 +1,6 @@
 // Escolhe o modelo Claude por mensagem. Operações e respostas diretas ficam
 // no Haiku (latência); análises profundas de longo prazo vão para o Sonnet.
+// WhatsApp/Telegram sempre usam Haiku: o canal só envia depois do SSE completo.
 export const FAST_MODEL = "claude-haiku-4-5";
 export const DEEP_MODEL = "claude-sonnet-4-5";
 
@@ -16,6 +17,10 @@ const DEEP = [
   /\btese\b/, /cenario macro/, /macroeconom/, /analise (d[oa]|aprofundada|fundamentalista)/,
 ];
 
+export function isMessagingChannel(channel?: string | null): boolean {
+  return channel === "whatsapp" || channel === "telegram";
+}
+
 export function isDeepAnalysis(message: string): boolean {
   const q = norm(message || "");
   if (!q.trim()) return false;
@@ -23,8 +28,13 @@ export function isDeepAnalysis(message: string): boolean {
   return DEEP.some((r) => r.test(q));
 }
 
-export function pickClaudeModel(message: string, voiceMode?: boolean): string {
+export function pickClaudeModel(
+  message: string,
+  voiceMode?: boolean,
+  channel?: string | null,
+): string {
   if (voiceMode) return FAST_MODEL;
+  if (isMessagingChannel(channel)) return FAST_MODEL;
   return isDeepAnalysis(message) ? DEEP_MODEL : FAST_MODEL;
 }
 
