@@ -233,10 +233,13 @@ const Settings: React.FC = () => {
     setSavingWhatsApp(true);
     try {
       console.log("📞 [SETTINGS] Salvando número:", formatted);
+      const now = new Date().toISOString();
       const { error: dbError } = await supabase
         .from("profiles")
         .update({
           whatsapp_number: formatted,
+          whatsapp_messages_consent_at: now,
+          whatsapp_messages_opted_out_at: null,
         } as any)
         .eq("user_id", userId);
 

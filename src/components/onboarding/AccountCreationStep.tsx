@@ -18,7 +18,8 @@ interface AccountCreationStepProps {
 export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComplete, autoLogin }) => {
   const { ready, authenticated, user, login } = usePrivy();
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [whatsappConsent, setWhatsappConsent] = useState(false);
+  // Default on: quem entra já autoriza avisos; ainda pode desmarcar ou responder "parar".
+  const [whatsappConsent, setWhatsappConsent] = useState(true);
   const [autoOpened, setAutoOpened] = useState(false);
 
   const persistAcceptanceAndLogin = () => {

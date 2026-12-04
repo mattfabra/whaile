@@ -1,6 +1,7 @@
 /**
  * Private banker proativo via WhatsApp (Z-API).
- * Só usuários com consentimento (whatsapp_messages_consent_at) e sem opt-out.
+ * Elegível: tem WhatsApp conectado e não pediu opt-out ("parar").
+ * Conectar o número (ou entrar com consentimento padrão) registra consent_at.
  * Limites: 1 mensagem/dia + 1 resumo semanal; só entre 8h–21h (America/Sao_Paulo).
  * Envio marcado apenas após OK de send-whatsapp. Sem lembrete de IR.
  */
@@ -218,13 +219,12 @@ serve(async (req: Request) => {
         "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at",
       )
       .not("whatsapp_number", "is", null)
-      .not("whatsapp_messages_consent_at", "is", null)
       .is("whatsapp_messages_opted_out_at", null)
       .limit(200);
 
     if (error) throw error;
     if (!profiles?.length) {
-      return new Response(JSON.stringify({ sent: 0, reason: "no_consenting_users" }), {
+      return new Response(JSON.stringify({ sent: 0, reason: "no_whatsapp_users" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -237,7 +237,7 @@ serve(async (req: Request) => {
     const details: Array<{ userId: string; kind: string; topic: string }> = [];
 
     for (const profile of profiles) {
-      if (!profile.whatsapp_number || !profile.whatsapp_messages_consent_at) continue;
+      if (!profile.whatsapp_number) continue;
       if (profile.whatsapp_messages_opted_out_at) continue;
 
       const sinceDay = new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString();
