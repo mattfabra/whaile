@@ -6,6 +6,8 @@ import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
 import { pickClaudeModel, isDirectCommand, isMessagingChannel } from "./modelRouter.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 import { formatWealthContext } from './wealthContext.ts';
+import { WALLET_TOOL_DEFS, WALLET_TOOL_NAMES, runWalletTool, type WalletToolContext } from "../_shared/alfred/walletTools.ts";
+import { formatEventsForPrompt, walletReadIntent, type StoredEvent } from "../_shared/alfred/walletEvents.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
 const DAILY_AI_MESSAGE_CAP = 250;
@@ -2435,7 +2437,7 @@ async function runWebSearchTool(query: string): Promise<string> {
 async function callClaudeAsOpenAiStream(
   messages: any[],
   model: string,
-  opts?: { webSearch?: boolean; maxTokens?: number },
+  opts?: { webSearch?: boolean; maxTokens?: number; walletTools?: WalletToolContext },
 ): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
@@ -2473,8 +2475,15 @@ async function callClaudeAsOpenAiStream(
 
   const allowTools = !!opts?.webSearch;
   // Fontes próprias (Tavily/Google News) + busca nativa da Anthropic.
+  // Ferramentas de leitura da carteira (somente leitura) só entram quando a
+  // pergunta é sobre ver ativos/atividade; operações nunca passam por elas.
+  const walletCtx = allowTools ? opts?.walletTools : undefined;
   const tools = allowTools
-    ? [WEB_SEARCH_TOOL, { type: "web_search_20250305", name: "web_search", max_uses: 2 }]
+    ? [
+        WEB_SEARCH_TOOL,
+        { type: "web_search_20250305", name: "web_search", max_uses: 2 },
+        ...(walletCtx ? WALLET_TOOL_DEFS : []),
+      ]
     : undefined;
   const msgs: any[] = conv.map((c) => ({ role: c.role, content: c.content }));
   let toolRounds = 0;
@@ -2525,6 +2534,11 @@ async function callClaudeAsOpenAiStream(
     }).filter((b: any) => b.type !== "text" || b.text);
     msgs.push({ role: "assistant", content: assistantContent });
     const results = await Promise.all(assistantContent.filter((b: any) => b.type === "tool_use").map(async (b: any) => {
+      if (walletCtx && (WALLET_TOOL_NAMES as readonly string[]).includes(b.name)) {
+        console.log("[alfred-chat] tool carteira:", b.name);
+        const content = await runWalletTool(b.name, b.input || {}, walletCtx);
+        return { type: "tool_result", tool_use_id: b.id, content };
+      }
       const q = String(b.input?.query || "").slice(0, 300);
       console.log("[alfred-chat] tool web_search:", q);
       const content = b.name === "news_search" && q ? await runWebSearchTool(q) : "Ferramenta indisponível.";
@@ -2880,6 +2894,24 @@ serve(async (req: Request) => {
 
 
 
+    // Atividade recente da carteira (somente leitura): quando a pergunta é sobre
+    // movimentos, o servidor injeta os registros do próprio usuário como DADO.
+    // Vale para todos os canais (inclusive WhatsApp, onde não há tool rounds).
+    const walletReadAsk = walletReadIntent(message);
+    if (walletReadAsk && userId && (caller.kind === "user" || caller.kind === "internal")) {
+      try {
+        const { data: evs } = await supabaseAdmin
+          .from("wallet_events")
+          .select("occurred_at, kind, summary, signature, tx_type")
+          .eq("user_id", userId)
+          .order("occurred_at", { ascending: false })
+          .limit(10);
+        finalSystemPrompt += "\n\n" + formatEventsForPrompt((evs ?? []) as StoredEvent[]);
+      } catch (e) {
+        console.error("[alfred-chat] wallet_events ctx:", e);
+      }
+    }
+
     // Build OpenAI-compatible messages
     const messages: any[] = [
       { role: "system", content: finalSystemPrompt },
@@ -2928,9 +2960,14 @@ serve(async (req: Request) => {
       // No WhatsApp/Telegram: sem tool rounds nativos (o prefetch Tavily/RSS já
       // enriqueceu o prompt quando doSearch=true). Tool loops dobram a latência.
       const allowTools = !messagingChannel && !smallTalk && !voiceMode && !isDirectCommand(String(message || ""));
+      const walletToolsCtx: WalletToolContext | undefined =
+        allowTools && walletReadAsk && userId && walletAddress && (caller.kind === "user" || caller.kind === "internal")
+          ? { admin: supabaseAdmin, userId, walletAddress: String(walletAddress) }
+          : undefined;
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel, {
         webSearch: allowTools,
         maxTokens: messagingChannel ? 700 : 4096,
+        walletTools: walletToolsCtx,
       });
     } catch (e) {
       const errMsg = (e as Error).message || "";
