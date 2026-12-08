@@ -1,26 +1,31 @@
 import type { PortfolioAnalytics } from './portfolioAnalytics';
 
-/** Teto ilustrativo por ativo usado no card de rebalanceamento. */
-export const REBALANCE_TARGET_PCT = 30;
+/** Queda ilustrativa usada para mostrar o impacto da concentração. */
+export const CONCENTRATION_DROP_PCT = 30;
 
-export interface RebalancePlan {
+export interface ConcentrationView {
   asset: string;
-  beforePct: number; afterPct: number;
-  cashBeforePct: number; cashAfterPct: number;
-  moveUsd: number; moveBrl: number | null;
+  pct: number;
+  assetBrl: number | null;
+  dropPct: number;
+  /** Perda estimada em BRL na carteira se o ativo cair dropPct. */
+  dropLossBrl: number | null;
 }
 
-/** Determinístico e somente de apresentação: nunca executa nem prepara transação. */
-export function buildRebalancePlan(a: PortfolioAnalytics | null, targetPct = REBALANCE_TARGET_PCT): RebalancePlan | null {
+/** Determinístico e somente de apresentação: mostra concentração, sem sugerir valor a mover. */
+export function buildConcentrationView(a: PortfolioAnalytics | null, dropPct = CONCENTRATION_DROP_PCT): ConcentrationView | null {
   if (!a || !a.complete || a.totalUsd <= 0) return null;
   const { largestAsset, largestPct } = a.concentration;
-  if (!largestAsset || largestPct === null || largestPct <= targetPct + 1e-10) return null;
-  if (/^(USDC|USDT)$/i.test(largestAsset)) return null;
-  const movePct = largestPct - targetPct;
-  const moveUsd = a.totalUsd * movePct / 100;
-  const cashBeforePct = a.classes.find(c => c.key === 'stables')?.pct ?? 0;
-  const rate = a.totalBrl !== null ? a.totalBrl / a.totalUsd : null;
-  return { asset: largestAsset, beforePct: largestPct, afterPct: targetPct, cashBeforePct, cashAfterPct: cashBeforePct + movePct, moveUsd, moveBrl: rate !== null ? moveUsd * rate : null };
+  if (!largestAsset || largestPct === null || /^(USDC|USDT)$/i.test(largestAsset)) return null;
+  const assetBrl = a.totalBrl !== null ? a.totalBrl * largestPct / 100 : null;
+  return { asset: largestAsset, pct: largestPct, assetBrl, dropPct, dropLossBrl: assetBrl !== null ? assetBrl * dropPct / 100 : null };
+}
+
+/** Simulação do teto escolhido pelo próprio usuário: quanto passa desse teto, em BRL. */
+export function excessOverCap(v: ConcentrationView, capPct: number): number | null {
+  if (v.assetBrl === null || !Number.isFinite(capPct) || capPct < 0) return null;
+  if (v.pct <= capPct) return 0;
+  return v.assetBrl * (v.pct - capPct) / v.pct;
 }
 
 export type RiskLevel = 'baixo' | 'médio' | 'alto';

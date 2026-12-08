@@ -1,9 +1,8 @@
 import React, { lazy, Suspense, useState, useSyncExternalStore } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { readPortfolioAnalytics, subscribePortfolioAnalytics } from '@/services/alfred/portfolioAnalytics';
-import { buildRebalancePlan, IDLE_CASH_ALTERNATIVES, REBALANCE_TARGET_PCT } from '@/services/alfred/rebalancePlan';
+import { buildConcentrationView, excessOverCap, IDLE_CASH_ALTERNATIVES } from '@/services/alfred/rebalancePlan';
 import { preloadSwap } from '@/components/trading/preloadSwap';
 import { useNavigate } from 'react-router-dom';
 
@@ -20,29 +19,24 @@ function useAnalytics() {
 }
 const waiting = (connected: boolean) => <div className="mt-2 border-t border-border py-3 text-xs text-muted-foreground">{connected ? 'Aguardando dados da carteira.' : 'Conecte sua carteira para ver esta análise.'}</div>;
 
-const Bar = ({ label, before, after }: { label: string; before: number; after: number }) => (
-  <div className="py-1.5">
-    <div className="flex justify-between text-xs"><span className="text-muted-foreground">{label}</span><span className="tabular-nums text-foreground">{pct(before)} → {pct(after)}</span></div>
-    <div className="mt-1 grid gap-0.5" aria-hidden="true">
-      <span className="h-1.5 rounded-full bg-muted-foreground/40" style={{ width: `${Math.min(100, before)}%` }} />
-      <span className="h-1.5 rounded-full bg-primary" style={{ width: `${Math.min(100, after)}%` }} />
-    </div>
-  </div>
-);
-
 export const RebalanceCard = React.memo(function RebalanceCard() {
   const { data, ready, isConnected } = useAnalytics();
-  const [open, setOpen] = useState(false);
+  const [cap, setCap] = useState('');
   if (!ready) return waiting(isConnected);
-  const plan = buildRebalancePlan(data);
-  if (!plan) return <div className={shell}><p className="text-xs text-muted-foreground">Nenhum ativo passa de {REBALANCE_TARGET_PCT}% da carteira. Não há rebalanceamento a sugerir agora.</p></div>;
-  return <section aria-label="Rebalanceamento" className={shell}>
-    <h3 className="text-sm font-semibold text-foreground">Rebalanceamento rápido</h3>
-    <p className="mt-1 text-xs text-muted-foreground">Cenário para revisar: limitar {plan.asset} a {REBALANCE_TARGET_PCT}% movendo cerca de {money(plan.moveBrl)} para caixa em USDC.</p>
-    <div className="mt-2"><Bar label={plan.asset} before={plan.beforePct} after={plan.afterPct} /><Bar label="Caixa (USDC/USDT)" before={plan.cashBeforePct} after={plan.cashAfterPct} /></div>
-    <p className="mt-1 text-[10px] text-muted-foreground">Cinza: hoje. Destaque: depois. Não é recomendação; vender pode gerar imposto e taxa.</p>
-    <Button variant="ghost" size="sm" className="mt-2 gap-1 text-xs" onPointerEnter={() => { void preloadSwap().catch(() => {}); }} onClick={() => setOpen(true)}><ArrowLeftRight className="h-3.5 w-3.5" />Revisar no Swap</Button>
-    {open && <Suspense fallback={null}><SwapDialog open={open} onOpenChange={setOpen} preselectedToken="USDC" /></Suspense>}
+  const v = buildConcentrationView(data);
+  if (!v) return <div className={shell}><p className="text-xs text-muted-foreground">Não há concentração relevante fora de caixa para mostrar agora.</p></div>;
+  const capNum = cap.trim() === '' ? null : Number(cap.replace(',', '.'));
+  const excess = capNum !== null ? excessOverCap(v, capNum) : null;
+  return <section aria-label="Concentração da carteira" className={shell}>
+    <h3 className="text-sm font-semibold text-foreground">Concentração da carteira</h3>
+    <p className="mt-1 text-xs text-muted-foreground">Hoje {pct(v.pct)} da sua carteira está em {v.asset} ({money(v.assetBrl)}).</p>
+    <div className="mt-2 h-1.5 rounded-full bg-muted" aria-hidden="true"><span className="block h-1.5 rounded-full bg-primary" style={{ width: `${Math.min(100, v.pct)}%` }} /></div>
+    <p className="mt-2 text-xs text-foreground">Se {v.asset} cair {v.dropPct}%, a carteira perde cerca de {money(v.dropLossBrl)}.</p>
+    <label className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">Simular meu teto por ativo (%)
+      <input inputMode="decimal" value={cap} onChange={e => setCap(e.target.value)} placeholder="ex.: 40" className="h-8 w-16 rounded-md border border-border bg-background px-2 text-right text-xs text-foreground" />
+    </label>
+    {capNum !== null && <p className="mt-1 text-xs text-muted-foreground">{excess === null ? 'Digite um teto válido.' : excess === 0 ? `${v.asset} já está abaixo de ${pct(capNum)}.` : `Acima de ${pct(capNum)} ficam cerca de ${money(excess)} em ${v.asset}.`}</p>}
+    <p className="mt-2 text-[10px] text-muted-foreground">Opinião da whaile IA, não recomendação. A decisão de quanto e quando é sua.</p>
   </section>;
 });
 

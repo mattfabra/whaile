@@ -150,15 +150,14 @@ const brlFmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", cur
 
 /** Alerta educativo de queda: nunca executa nada, só abre o Swap para o usuário revisar e assinar. */
 // deno-lint-ignore no-explicit-any
-export function buildDipMessage(symbol: string, dropPct: number, priceBRL: string, dca: any[], cash = 'Saldo atual de USDC indisponível; confira sua carteira antes de revisar uma compra.'): string {
-  const link = `https://whaile.com.br/?action=swap&token=${encodeURIComponent(symbol)}`;
+export function buildDipMessage(symbol: string, dropPct: number, priceBRL: string, dca: any[], cash = 'Saldo atual de USDC indisponível; confira sua carteira no app.'): string {
   const dcaLine = dca.length
     ? `Você tem ${dca.length === 1 ? "um aporte recorrente ativo" : `${dca.length} aportes recorrentes ativos`} (${dca.map((d) => `${brlFmt(Number(d.amount_brl) || 0)} ${d.frequency === "weekly" ? "por semana" : "por mês"} em ${d.label || "seu investimento"}`).join("; ")}). No DCA, o mesmo valor compra mais unidades quando o preço cai, o que reduz o preço médio ao longo do tempo.`
-    : `Na estratégia de aportes recorrentes (DCA), você investe o mesmo valor em datas fixas e, nas quedas, esse valor compra mais unidades. Se quiser, eu configuro um aporte recorrente para você.`;
+    : `Na estratégia de aportes recorrentes (DCA), você investe o mesmo valor em datas fixas e, nas quedas, esse valor compra mais unidades. Quedas fortes já aconteceram outras vezes, e o comportamento passado não garante o que vem depois.`;
   return `*Queda forte no mercado*\n\n` +
     `${symbol} caiu ${dropPct.toFixed(1)}% nas últimas horas e está em ${priceBRL}.\n\n` +
     `${dcaLine}\n\n` +
-    `${cash}\nVocê pode revisar uma compra aqui (nada é executado sem a sua assinatura):\n${link}\n\n` +
+    `${cash}\n\n` +
     `Isto não é recomendação de investimento. Quedas podem continuar.\n\n` +
     `Para parar estes avisos, é só me dizer "desliga o monitor de mercado".`;
 }
