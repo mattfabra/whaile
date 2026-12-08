@@ -38,6 +38,29 @@ export function readReferenceLedger(owner: string): ReferenceLedger | null {
     return value;
   } catch { return null; }
 }
+/**
+ * Lê o livro de custo de uma carteira para exibição.
+ * O publicador (AlfredSnapshotPublisher) grava em `${userId}:${carteira}`; versões
+ * antigas usavam só a carteira. Sem encontrar nenhuma das duas, usa o registro mais
+ * recente desta carteira neste aparelho.
+ */
+export function readReferenceLedgerForWallet(wallet: string, userId?: string | null): ReferenceLedger | null {
+  const owners = [userId ? `${userId}:${wallet}` : null, wallet].filter(Boolean) as string[];
+  for (const owner of owners) {
+    const ledger = readReferenceLedger(owner);
+    if (ledger) return ledger;
+  }
+  try {
+    let best: ReferenceLedger | null = null;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(PREFIX) || !key.endsWith(`:${wallet}`)) continue;
+      const ledger = readReferenceLedger(key.slice(PREFIX.length));
+      if (ledger && (!best || Date.parse(ledger.startedAt) > Date.parse(best.startedAt))) best = ledger;
+    }
+    return best;
+  } catch { return null; }
+}
 export function writeReferenceLedger(owner: string, ledger: ReferenceLedger) {
   try { localStorage.setItem(PREFIX + owner, JSON.stringify(ledger)); } catch { /* local-only UI fallback */ }
 }

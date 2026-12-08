@@ -2,7 +2,8 @@ import React, { useEffect, useMemo } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
-import { readReferenceLedger, type ReferenceLot } from "@/services/alfred/portfolioReference";
+import { readReferenceLedgerForWallet, type ReferenceLot } from "@/services/alfred/portfolioReference";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
 export type WalletAssetDetail = {
@@ -32,9 +33,10 @@ function findLot(
   assetId: string,
   aliases: string[],
   preferSwap: boolean,
+  userId?: string | null,
 ): AssetCostBasis | null {
   if (!wallet) return null;
-  const ledger = readReferenceLedger(wallet);
+  const ledger = readReferenceLedgerForWallet(wallet, userId);
   if (!ledger) return null;
   const keys = [assetId, ...aliases].filter(Boolean);
   let reference: AssetCostBasis | null = null;
@@ -52,8 +54,9 @@ export function reliableSwapCost(
   wallet: string | null | undefined,
   assetId: string,
   aliases: string[] = [],
+  userId?: string | null,
 ) {
-  const lot = findLot(wallet, assetId, aliases, true);
+  const lot = findLot(wallet, assetId, aliases, true, userId);
   return lot?.source === "swap" ? lot : null;
 }
 
@@ -62,8 +65,9 @@ export function assetCostBasis(
   wallet: string | null | undefined,
   assetId: string,
   aliases: string[] = [],
+  userId?: string | null,
 ): AssetCostBasis | null {
-  return findLot(wallet, assetId, aliases, false);
+  return findLot(wallet, assetId, aliases, false, userId);
 }
 
 export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
@@ -73,6 +77,10 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
   walletAddress,
   onAskWhaile,
 }) => {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  // `open` entra nas dependências: o custo é relido a cada abertura, já que o
+  // livro de custo é atualizado em segundo plano.
   const basis = useMemo(
     () =>
       asset
@@ -80,16 +88,18 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
             asset.mint || "",
             asset.symbol,
             `native:${asset.symbol}`,
-          ])
+          ], userId)
         : null,
-    [asset, walletAddress],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asset, walletAddress, userId, open],
   );
 
-  const avgCostBrl = basis && asset && asset.amount > 0 ? basis.costBrl / asset.amount : null;
+  // Preço médio por unidade (custo do lote ÷ quantidade do lote) e resultado sobre o saldo atual.
+  const avgCostBrl = basis && basis.amount > 0 ? basis.costBrl / basis.amount : null;
   /** Lucro/prejuízo total vs custo local (swap whaile ou 1ª observação). */
   const totalPnlBrl =
-    basis && asset?.brlValue != null && Number.isFinite(asset.brlValue)
-      ? asset.brlValue - basis.costBrl
+    avgCostBrl != null && asset && asset.amount > 0 && asset.brlValue != null && Number.isFinite(asset.brlValue)
+      ? asset.brlValue - avgCostBrl * asset.amount
       : null;
   const isReference = basis?.source === "reference";
 
