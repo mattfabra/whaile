@@ -1,3 +1,7 @@
+# Correções Project monitoring (08/12)
+- [x] Converter valores ScaledUiAmount para unidades base no Envio e na cotação Jupiter, mantendo valores exibidos na escala UI; 24 testes aprovados, sem transações
+- [x] Incluir Empréstimos no total e na contagem dos cartões de posições da Home; compilação geral limpa
+
 # WhatsApp proativo e consentimento (02/12)
 - [ ] Registrar aceite explícito com data/versão, aviso na entrada e mascote padrão
 - [ ] Alertas somente com dados reais, opt-out “parar”, limite diário e resumo semanal em horário de Brasília

@@ -75,7 +75,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
           }
 
           const claimed = await claimWhatsAppNumber(userId, rawPhone);
-          if (!claimed.ok) {
+          if (claimed.ok === false) {
             toast.error(claimed.message);
             return;
           }

@@ -88,7 +88,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
 
       // Um número por usuário. Consentimento de avisos é separado (Termos/chat).
       const claimed = await claimWhatsAppNumber(userId, whatsappDigits);
-      if (!claimed.ok) {
+      if (claimed.ok === false) {
         toast.error(claimed.message);
         return;
       }

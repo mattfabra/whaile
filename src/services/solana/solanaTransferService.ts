@@ -15,6 +15,11 @@ import {
   TOKEN_2022_PROGRAM_ID,
 } from '@solana/spl-token';
 import { getSolanaRpcUrl } from './rpc';
+import {
+  baseUnitsToScaledUiAmount,
+  readScaledUiMultipliers,
+  scaledUiAmountToBaseUnits,
+} from './scaledUiAmount';
 
 const RPC_URL = getSolanaRpcUrl();
 
@@ -157,7 +162,13 @@ export async function sendSplTransfer(
     }
 
     const decimals = mintInfo.decimals;
-    const rawAmount = BigInt(Math.round(amount * Math.pow(10, decimals)));
+    let multiplier: number;
+    try {
+      multiplier = (await readScaledUiMultipliers(connection, [mintAddress])).get(mintAddress) ?? 1;
+    } catch {
+      return { success: false, error: 'Não foi possível confirmar a escala do token. Tente novamente.' };
+    }
+    const rawAmount = BigInt(scaledUiAmountToBaseUnits(amount, decimals, multiplier));
 
     const fromAta = getAssociatedTokenAddressSync(mintPubkey, fromPubkey, false, tokenProgramId);
     const toAta = getAssociatedTokenAddressSync(mintPubkey, toPubkey, false, tokenProgramId);
@@ -166,7 +177,7 @@ export async function sendSplTransfer(
     try {
       const fromAcct = await getAccount(connection, fromAta, 'confirmed', tokenProgramId);
       if (fromAcct.amount < rawAmount) {
-        const available = Number(fromAcct.amount) / Math.pow(10, decimals);
+        const available = baseUnitsToScaledUiAmount(fromAcct.amount, decimals, multiplier);
         return { success: false, error: `Saldo insuficiente. Disponível: ${available.toFixed(decimals).replace(/\.?0+$/, '')}` };
       }
     } catch {

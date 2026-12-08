@@ -1,3 +1,5 @@
+import { Connection, PublicKey } from '@solana/web3.js';
+
 /**
  * Token-2022 ScaledUiAmount (extension type 25).
  * UI amount = raw_amount * multiplier / 10^decimals.
@@ -129,4 +131,38 @@ export function resolveScaledDisplayAmount(input: {
 
   if (Number.isFinite(rpcUi as number)) return rpcUi as number;
   return Number.isFinite(unscaled) ? unscaled : 0;
+}
+
+/** Convert the amount shown to the user into the base units required on-chain. */
+export function scaledUiAmountToBaseUnits(uiAmount: number, decimals: number, multiplier = 1): number {
+  if (!Number.isFinite(uiAmount) || uiAmount < 0 || !Number.isFinite(multiplier) || multiplier <= 0) {
+    throw new Error('Valor ou multiplicador do token inválido.');
+  }
+  const baseUnits = Math.round((uiAmount / multiplier) * 10 ** Math.max(0, decimals));
+  if (!Number.isSafeInteger(baseUnits)) throw new Error('Valor excede a precisão suportada pelo token.');
+  return baseUnits;
+}
+
+/** Convert an on-chain base-unit result back to the same scale shown in the wallet. */
+export function baseUnitsToScaledUiAmount(baseUnits: string | number | bigint, decimals: number, multiplier = 1): number {
+  const raw = Number(baseUnits);
+  if (!Number.isFinite(raw) || !Number.isFinite(multiplier) || multiplier <= 0) return 0;
+  return (raw / 10 ** Math.max(0, decimals)) * multiplier;
+}
+
+/** Read current mint multipliers; a missing mint must never silently default to one. */
+export async function readScaledUiMultipliers(
+  connection: Connection,
+  mintAddresses: string[],
+): Promise<Map<string, number>> {
+  const accounts = await connection.getMultipleAccountsInfo(
+    mintAddresses.map((mint) => new PublicKey(mint)),
+    'confirmed',
+  );
+  const result = new Map<string, number>();
+  accounts.forEach((account, index) => {
+    if (!account) throw new Error('Mint do token não encontrado on-chain.');
+    result.set(mintAddresses[index], parseScaledUiMultiplier(account.data) ?? 1);
+  });
+  return result;
 }

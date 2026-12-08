@@ -64,7 +64,10 @@ const Settings: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [accentPreset, setAccentPreset] = useState<AccentPreset>(() => readAccentPreset());
 
-  useEffect(() => subscribeAccentPreset(() => setAccentPreset(readAccentPreset())), []);
+  useEffect(() => {
+    const unsubscribe = subscribeAccentPreset(() => setAccentPreset(readAccentPreset()));
+    return () => { unsubscribe(); };
+  }, []);
 
   // Load profile data on mount / profile change
   useEffect(() => {
@@ -225,7 +228,7 @@ const Settings: React.FC = () => {
     setSavingWhatsApp(true);
     try {
       const claimed = await claimWhatsAppNumber(userId, whatsappDigits);
-      if (!claimed.ok) {
+      if (claimed.ok === false) {
         toast.error(claimed.message);
         return;
       }

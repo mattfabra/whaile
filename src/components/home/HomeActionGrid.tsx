@@ -28,18 +28,20 @@ const formatBRL = (usd: number, rate: number | null) =>
 export const HomeActionGrid: React.FC = () => {
   const navigate = useNavigate();
   const [activeId, setActiveId] = useState<string | null>(null);
-  const { summary, brlRate, isReady, stakingPositions, liquidityPositions, rwaPositions } =
+  const { summary, brlRate, isReady, stakingPositions, liquidityPositions, rwaPositions, lendingPositions } =
     usePositionsSnapshot();
 
   const total =
     (summary?.stakingCurrentUsd || 0) +
     (summary?.liquidityMarketUsd || 0) +
-    (summary?.rwaCurrentUsd || 0);
+    (summary?.rwaCurrentUsd || 0) +
+    (summary?.lendingCurrentUsd || 0);
 
   const count =
     (stakingPositions?.length || 0) +
     (liquidityPositions?.length || 0) +
-    (rwaPositions?.length || 0);
+    (rwaPositions?.length || 0) +
+    (lendingPositions?.length || 0);
 
   const cards: ActionCard[] = [
     {

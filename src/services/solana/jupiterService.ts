@@ -9,6 +9,11 @@ import { getSolanaRpcUrl } from './rpc';
 import { XSTOCKS } from '@/config/xstocks';
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 import { quoteRequestGate, JUPITER_BUSY_MESSAGE } from './jupiterQuoteRequests';
+import {
+  baseUnitsToScaledUiAmount,
+  readScaledUiMultipliers,
+  scaledUiAmountToBaseUnits,
+} from './scaledUiAmount';
 
 const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
@@ -186,6 +191,7 @@ class JupiterService {
   private connection: Connection;
   private tokenList: JupiterTokenInfo[] = [];
   private tokenListLoaded = false;
+  private scaleCache = new Map<string, { multiplier: number; expiresAt: number }>();
 
   constructor() {
     this.connection = new Connection(SOLANA_RPC_URL, 'confirmed');
@@ -193,6 +199,22 @@ class JupiterService {
 
   getConnection(): Connection {
     return this.connection;
+  }
+
+  private async getScaledUiMultipliers(mints: string[]): Promise<Map<string, number>> {
+    const now = Date.now();
+    const missing = [...new Set(mints)].filter((mint) => (this.scaleCache.get(mint)?.expiresAt ?? 0) <= now);
+    if (missing.length > 0) {
+      const observed = await readScaledUiMultipliers(this.connection, missing);
+      for (const [mint, multiplier] of observed) {
+        this.scaleCache.set(mint, { multiplier, expiresAt: now + 30_000 });
+      }
+    }
+    return new Map(mints.map((mint) => {
+      const cached = this.scaleCache.get(mint);
+      if (!cached) throw new Error('Não foi possível confirmar a escala do token.');
+      return [mint, cached.multiplier] as const;
+    }));
   }
 
   getTokenMint(symbol: string): string | null {
@@ -319,7 +341,10 @@ class JupiterService {
       throw new Error(`Token não encontrado: ${!inputToken ? inputSymbol : outputSymbol}`);
     }
 
-    const amountInSmallestUnit = Math.round(amountIn * Math.pow(10, inputToken.decimals));
+    const multipliers = await this.getScaledUiMultipliers([inputToken.address, outputToken.address]);
+    const inputMultiplier = multipliers.get(inputToken.address) ?? 1;
+    const outputMultiplier = multipliers.get(outputToken.address) ?? 1;
+    const amountInSmallestUnit = scaledUiAmountToBaseUnits(amountIn, inputToken.decimals, inputMultiplier);
 
     if (amountInSmallestUnit <= 0) return null;
 
@@ -339,8 +364,8 @@ class JupiterService {
 
     const quote: JupiterQuoteResponse = await callJupiterProxy('quote', quoteParams, 8000, extra?.priority === true);
 
-    const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
-    const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
+    const outputAmount = baseUnitsToScaledUiAmount(quote.outAmount, outputToken.decimals, outputMultiplier);
+    const minimumReceived = baseUnitsToScaledUiAmount(quote.otherAmountThreshold, outputToken.decimals, outputMultiplier);
     
     const SOL_MINT = 'So11111111111111111111111111111111111111112';
     const SOL_DECIMALS = 9;

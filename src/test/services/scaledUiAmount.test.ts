@@ -6,6 +6,8 @@ import {
   parseScaledUiMultiplier,
   resolveScaledDisplayAmount,
   rpcUiAlreadyScaled,
+  scaledUiAmountToBaseUnits,
+  baseUnitsToScaledUiAmount,
 } from '@/services/solana/scaledUiAmount';
 
 /** Cases from backlog: SNDKx 8x, NFLXx 10x, CRWDx 4x, SpaceX PreStocks 5x. */
@@ -66,6 +68,16 @@ describe('scaledUiAmount', () => {
         mintMultiplier: item.multiplier,
       })).toBeCloseTo(scaled, 8);
     }
+  });
+
+  it('converts typed UI amounts to base units and back without multiplying the transfer', () => {
+    expect(scaledUiAmountToBaseUnits(1, 8, 8)).toBe(12_500_000);
+    expect(scaledUiAmountToBaseUnits(8, 8, 8)).toBe(100_000_000);
+    expect(scaledUiAmountToBaseUnits(1, 8, 10)).toBe(10_000_000);
+    expect(scaledUiAmountToBaseUnits(1, 8, 4)).toBe(25_000_000);
+    expect(scaledUiAmountToBaseUnits(5, 9, 5)).toBe(1_000_000_000);
+    expect(baseUnitsToScaledUiAmount(100_000_000, 8, 8)).toBe(8);
+    expect(scaledUiAmountToBaseUnits(1.25, 6)).toBe(1_250_000);
   });
 
   it('applies SpaceX PreStocks mint multiplier once from raw atoms', () => {
