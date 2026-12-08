@@ -239,6 +239,37 @@ export type Database = {
         }
         Relationships: []
       }
+      banker_proactive_sends: {
+        Row: {
+          id: string
+          kind: string
+          message_preview: string | null
+          phone: string | null
+          sent_at: string
+          topic: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kind: string
+          message_preview?: string | null
+          phone?: string | null
+          sent_at?: string
+          topic: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          message_preview?: string | null
+          phone?: string | null
+          sent_at?: string
+          topic?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       borrow_positions: {
         Row: {
           borrowed_amount: number
@@ -2152,6 +2183,7 @@ export type Database = {
         Args: { p_reward_ids: string[] }
         Returns: number
       }
+      claim_whatsapp_number: { Args: { _phone: string }; Returns: string }
       cleanup_old_login_attempts: {
         Args: Record<PropertyKey, never>
         Returns: undefined
