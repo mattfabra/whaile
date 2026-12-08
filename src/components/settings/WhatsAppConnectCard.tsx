@@ -47,6 +47,9 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
 
     const activeWallet = address || privyAddress || externalAccount || null;
     if (activeWallet) {
+      // Vincula (e, no modo estrito do servidor, comprova) a carteira antes de
+      // reaproveitar a identidade ligada a ela.
+      await registerActiveWallet(userId, activeWallet);
       try {
         await supabase.rpc("claim_identity" as any, {
           _email: null,
@@ -55,7 +58,6 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
       } catch (error) {
         console.warn("[WhatsAppConnectCard] claim_identity:", error);
       }
-      await registerActiveWallet(userId, activeWallet);
     }
 
     return userId;

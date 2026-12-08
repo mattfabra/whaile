@@ -12,6 +12,18 @@ const corsHeaders = {
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const provider = getWhatsAppProvider();
 
+let warnedMissingSecret = false;
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  let diff = ab.length ^ bb.length;
+  const len = Math.max(ab.length, bb.length);
+  for (let i = 0; i < len; i++) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  return diff === 0;
+}
+
 function ok(body: Record<string, unknown>) {
   return new Response(JSON.stringify({ ok: true, ...body }), {
     status: 200,
@@ -66,6 +78,22 @@ serve(async (req: Request) => {
       return new Response(challenge || "", { status: 200 });
     }
     return new Response("forbidden", { status: 403 });
+  }
+
+  // Autenticação das mensagens recebidas. Quando WHATSAPP_WEBHOOK_SECRET está
+  // definido, só aceita chamadas cujo URL traz ?token=<segredo> (configurado
+  // na Z-API pela função whatsapp-diagnose, ação "fix"). Sem o segredo
+  // definido, mantém o comportamento anterior para não derrubar o canal.
+  const webhookSecret = Deno.env.get("WHATSAPP_WEBHOOK_SECRET") || "";
+  if (webhookSecret) {
+    const provided = new URL(req.url).searchParams.get("token") || "";
+    if (!timingSafeEqual(provided, webhookSecret)) {
+      console.warn("[whatsapp-webhook] chamada recusada: token ausente ou inválido");
+      return new Response("forbidden", { status: 403 });
+    }
+  } else if (!warnedMissingSecret) {
+    warnedMissingSecret = true;
+    console.warn("[whatsapp-webhook] WHATSAPP_WEBHOOK_SECRET não definido: mensagens recebidas não são autenticadas");
   }
 
   try {

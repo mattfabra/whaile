@@ -1,5 +1,9 @@
 // Proxy seguro do RPC Helius — esconde a API key do bundle do cliente.
 // Encaminha POST JSON-RPC para o Helius mainnet usando HELIUS_API_KEY (secret).
+import { rateLimit } from "../_shared/guard.ts";
+
+const MAX_BATCH = 100;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, solana-client",
@@ -23,7 +27,7 @@ const ALLOWED_METHODS = new Set([
   "getStakeMinimumDelegation", "getSupply", "getTokenAccountBalance",
   "getTokenAccountsByDelegate", "getTokenAccountsByOwner", "getTokenLargestAccounts",
   "getTokenSupply", "getTransaction", "getTransactionCount", "getVersion",
-  "getVoteAccounts", "isBlockhashValid", "minimumLedgerSlot", "requestAirdrop",
+  "getVoteAccounts", "isBlockhashValid", "minimumLedgerSlot",
   "sendTransaction", "simulateTransaction",
   // Helius DAS / extras
   "getAsset", "getAssetsByOwner", "getAssetsByGroup", "searchAssets",
@@ -45,9 +49,21 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Limite generoso por IP (o app consulta o RPC com frequência): só barra
+  // abuso evidente que consumiria a cota da Helius. Ajuste o valor se preciso.
+  const limited = rateLimit(req, corsHeaders, { name: "solana-rpc", limit: 2400 });
+  if (limited) return limited;
+
   try {
     const body = await req.json();
     const calls = Array.isArray(body) ? body : [body];
+
+    if (calls.length === 0 || calls.length > MAX_BATCH) {
+      return new Response(
+        JSON.stringify({ error: `Batch size must be between 1 and ${MAX_BATCH}` }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     for (const call of calls) {
       const method = call?.method;
@@ -74,7 +90,8 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: String(e) }), {
+    console.error("[solana-rpc-proxy] erro:", e);
+    return new Response(JSON.stringify({ error: "Erro ao consultar o RPC" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

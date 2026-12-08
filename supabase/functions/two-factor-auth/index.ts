@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { allowRate } from "../_shared/guard.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -63,9 +64,9 @@ function base32Decode(input: string): Uint8Array {
   return output;
 }
 
-async function generateTOTP(secret: string, timeStep: number = 30): Promise<string> {
+async function generateTOTP(secret: string, timeStep: number = 30, stepOffset: number = 0): Promise<string> {
   const buffer = base32Decode(secret);
-  const time = Math.floor(Date.now() / 1000 / timeStep);
+  const time = Math.floor(Date.now() / 1000 / timeStep) + stepOffset;
   
   const timeBuffer = new ArrayBuffer(8);
   const view = new DataView(timeBuffer);
@@ -90,6 +91,27 @@ async function generateTOTP(secret: string, timeStep: number = 30): Promise<stri
 
   const otp = binary % 1000000;
   return otp.toString().padStart(6, '0');
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(String(a ?? ''));
+  const bb = enc.encode(String(b ?? ''));
+  let diff = ab.length ^ bb.length;
+  const len = Math.max(ab.length, bb.length);
+  for (let i = 0; i < len; i++) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  return diff === 0;
+}
+
+// Aceita o código do passo atual e dos passos vizinhos (±30s) para tolerar
+// pequenas diferenças de relógio entre o celular e o servidor.
+async function verifyTOTP(secret: string, code: string): Promise<boolean> {
+  let valid = false;
+  for (const offset of [-1, 0, 1]) {
+    const expected = await generateTOTP(secret, 30, offset);
+    if (constantTimeEqual(String(code), expected)) valid = true;
+  }
+  return valid;
 }
 
 function generateBackupCodes(count: number = 10): string[] {
@@ -132,6 +154,15 @@ const handler = async (req: Request): Promise<Response> => {
 
     const { action, code, secret } = await req.json();
 
+    // Limite de tentativas por usuário: código de 6 dígitos não pode ser
+    // testado em força bruta.
+    if ((action === 'verify' || action === 'validate') && !allowRate(`2fa:${user.id}`, 8, 5 * 60_000)) {
+      return new Response(
+        JSON.stringify({ error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     // SETUP - Generate new 2FA secret and QR code
     if (action === 'setup') {
       const newSecret = generateSecret();
@@ -166,8 +197,7 @@ const handler = async (req: Request): Promise<Response> => {
         throw new Error('Code and secret are required');
       }
 
-      const expectedCode = await generateTOTP(secret);
-      const isValid = code === expectedCode;
+      const isValid = await verifyTOTP(secret, code);
 
       if (isValid) {
         // Store secret in dedicated table (service-role only access)
@@ -228,8 +258,7 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       // Try TOTP code
-      const expectedCode = await generateTOTP(profile.two_factor_secret);
-      let isValid = code === expectedCode;
+      let isValid = await verifyTOTP(profile.two_factor_secret, code);
 
       // If TOTP fails, try backup codes
       if (!isValid && profile.backup_codes) {

@@ -1,14 +1,20 @@
 // One-shot helper to register/check the Telegram webhook URL.
 // Call from the browser/curl: GET ?action=set | ?action=info | ?action=delete
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireMachineCaller } from "../_shared/guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret, x-internal-secret",
 };
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  // Ferramenta de operação: registrar/apagar o webhook do bot só com segredo
+  // interno (x-internal-secret ou x-cron-secret).
+  const denied = requireMachineCaller(req, corsHeaders);
+  if (denied) return denied;
 
   try {
     const token = Deno.env.get("TELEGRAM_BOT_TOKEN");

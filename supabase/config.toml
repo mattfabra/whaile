@@ -7,18 +7,6 @@ schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
-[functions.dex-swap-quote]
-verify_jwt = false
-
-[functions.dex-execute-swap]
-verify_jwt = true
-
-[functions.dex-liquidity-operations]
-verify_jwt = true
-
-[functions.dex-analytics]
-verify_jwt = true
-
 [functions.alfred-chat]
 verify_jwt = false
 
@@ -155,3 +143,6 @@ verify_jwt = false
 
 [functions.helius-webhook]
 verify_jwt = false
+
+[functions.wallet-proof]
+verify_jwt = true

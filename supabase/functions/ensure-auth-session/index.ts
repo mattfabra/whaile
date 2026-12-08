@@ -8,7 +8,7 @@
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { rateLimit, safeError } from "../_shared/guard.ts";
+import { persistentRateLimit, rateLimit, safeError } from "../_shared/guard.ts";
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -29,6 +29,15 @@ serve(async (req: Request) => {
 
   const limited = rateLimit(req, corsHeaders, { name: "ensure-auth-session", limit: 20 });
   if (limited) return limited;
+
+  // Limite persistente por IP: cada chamada cria um usuário real. Generoso o
+  // bastante para redes compartilhadas (várias pessoas no mesmo IP).
+  const limitedPersistent = await persistentRateLimit(req, corsHeaders, {
+    name: "ensure-auth-session",
+    limit: 40,
+    windowSeconds: 3600,
+  });
+  if (limitedPersistent) return limitedPersistent;
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";

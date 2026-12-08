@@ -60,6 +60,9 @@ export const AccountSync = () => {
 
     void (async () => {
       try {
+        // Carteira vinculada (e comprovada, no modo estrito do servidor) antes
+        // de reaproveitar a identidade ligada a ela.
+        if (address) await registerActiveWallet(user.id, address);
         const { data, error } = await supabase.rpc("claim_identity" as any, {
           _email: email,
           _wallet: address || null,

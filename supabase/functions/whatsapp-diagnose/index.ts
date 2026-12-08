@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireMachineCaller } from "../_shared/guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret, x-internal-secret",
 };
 
 const base = () => {
@@ -23,6 +24,11 @@ const headers = () => {
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  // Ferramenta de operação (lê o status do aparelho e pode reconfigurar o
+  // webhook): só com segredo interno, nunca aberta ao público.
+  const denied = requireMachineCaller(req, corsHeaders);
+  if (denied) return denied;
+
   const b = base();
   if (!b) {
     return new Response(JSON.stringify({ error: "Z-API não configurada" }), {
@@ -34,9 +40,16 @@ serve(async (req: Request) => {
   const body = await req.json().catch(() => ({} as Record<string, unknown>));
   const action = typeof body?.action === "string" ? body.action : "status";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const webhookUrl = `${supabaseUrl}/functions/v1/whatsapp-webhook`;
+  // Se WHATSAPP_WEBHOOK_SECRET estiver definido, o webhook registrado na Z-API
+  // leva o segredo no URL (validado em whatsapp-webhook). O segredo nunca é
+  // devolvido na resposta.
+  const webhookSecret = Deno.env.get("WHATSAPP_WEBHOOK_SECRET") || "";
+  const baseWebhookUrl = `${supabaseUrl}/functions/v1/whatsapp-webhook`;
+  const webhookUrl = webhookSecret
+    ? `${baseWebhookUrl}?token=${encodeURIComponent(webhookSecret)}`
+    : baseWebhookUrl;
 
-  const out: Record<string, unknown> = { webhookUrl };
+  const out: Record<string, unknown> = { webhookUrl: baseWebhookUrl, webhookSecretConfigured: Boolean(webhookSecret) };
 
   try {
     if (action === "fix") {

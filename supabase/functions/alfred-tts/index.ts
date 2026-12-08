@@ -1,5 +1,5 @@
 import { buildCorsHeaders } from "../_shared/cors.ts";
-import { allowRate, clientKey } from "../_shared/guard.ts";
+import { allowRate, clientKey, resolveCaller } from "../_shared/guard.ts";
 
 // Voz do Whaile: masculina, grave e acolhedora — respeito + simpatia.
 const VOICE = Deno.env.get("ALFRED_TTS_VOICE") || "ash";
@@ -290,7 +290,11 @@ Deno.serve(async (req) => {
   const cors = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
-  if (!allowRate(clientKey(req, "voice"), 60, 60_000)) {
+  // Voz usa APIs pagas: limite por usuário logado; sem sessão, limite menor por IP.
+  const caller = await resolveCaller(req);
+  const voiceKey = caller.kind === "user" ? `user:${caller.userId}:voice` : clientKey(req, "voice");
+  const voiceLimit = caller.kind === "anonymous" ? 20 : 60;
+  if (caller.kind !== "internal" && !allowRate(voiceKey, voiceLimit, 60_000)) {
     return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um instante." }), {
       status: 429,
       headers: { ...cors, "Content-Type": "application/json" },

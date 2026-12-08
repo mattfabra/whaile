@@ -15,6 +15,7 @@ import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
 import { WithdrawFundsListener } from "@/components/offramp/WithdrawFundsListener";
 import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPublisher";
 import { AccountSync } from "@/components/app/AccountSync";
+import { WalletProofSigner } from "@/components/app/WalletProofSigner";
 import { PortraitGuard } from "@/components/app/PortraitGuard";
 
 export const AppContent = () => {
@@ -43,6 +44,7 @@ export const AppContent = () => {
       
       <NotificationListeners />
       <AlfredSnapshotPublisher />
+      <WalletProofSigner />
       <AccountSync />
       <div className={`container mx-auto px-4 ${location.pathname === '/' || location.pathname === '/index' ? 'py-0' : 'py-4'}`}>
         <TestnetBanner />

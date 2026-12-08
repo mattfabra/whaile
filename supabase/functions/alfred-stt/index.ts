@@ -1,4 +1,4 @@
-import { allowRate, clientKey } from "../_shared/guard.ts";
+import { allowRate, clientKey, resolveCaller } from "../_shared/guard.ts";
 import { audioFormat } from "../_shared/audioFormat.ts";
 import { transcribeAudioFile } from "../_shared/transcribeAudio.ts";
 
@@ -12,7 +12,11 @@ const cors: Record<string, string> = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
-  if (!allowRate(clientKey(req, "voice"), 30, 60_000)) {
+  // Voz usa APIs pagas: limite por usuário logado; sem sessão, limite menor por IP.
+  const caller = await resolveCaller(req);
+  const voiceKey = caller.kind === "user" ? `user:${caller.userId}:voice` : clientKey(req, "voice");
+  const voiceLimit = caller.kind === "anonymous" ? 10 : 30;
+  if (caller.kind !== "internal" && !allowRate(voiceKey, voiceLimit, 60_000)) {
     return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um instante." }), {
       status: 429,
       headers: { ...cors, "Content-Type": "application/json" },
