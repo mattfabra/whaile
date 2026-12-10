@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
 import {
@@ -13,10 +13,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { CryptoMarket } from "@/components/trading/crypto-market/CryptoMarket";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { LendingDialog } from "@/components/lending/LendingDialog";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type FeatureItem = {
   id: string;
@@ -33,6 +32,7 @@ const CAROUSEL_POSITION_KEY = "whAile_carousel_position";
 export interface FeatureCarouselProps {}
 
 export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [openDialog, setOpenDialog] = useState(false);
@@ -43,81 +43,84 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
     const savedPosition = sessionStorage.getItem(CAROUSEL_POSITION_KEY);
     return savedPosition ? parseInt(savedPosition, 10) : 0;
   });
-  
-  const allFeatures: FeatureItem[] = [
-    { 
-      id: "quicktrade", 
-      title: "Comprar Tokens",
-      description: "Criptomoedas e xStocks, via Jupiter",
-      redirectPath: "/comprar-tokens"
-    },
-    { 
-      id: "trendscrypto", 
-      title: "Mercado Cripto",
-      description: "Pesquise e analise criptomoedas do mercado",
-      component: <CryptoMarket /> 
-    },
-    { 
-      id: "earn", 
-      title: "Investir",
-      description: "Staking, Liquidez e Renda Real - ganhe rendimentos com seus ativos",
-      redirectPath: "/earn"
-    },
-    { 
-      id: "borrow", 
-      title: "Emprestar",
-      description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
-      redirectPath: "/lending"
-    },
-  ];
+
+  const allFeatures: FeatureItem[] = useMemo(
+    () => [
+      {
+        id: "quicktrade",
+        title: t("home.buyTokens"),
+        description: t("home.buyTokensDesc"),
+        redirectPath: "/comprar-tokens",
+      },
+      {
+        id: "trendscrypto",
+        title: t("carousel.cryptoMarket"),
+        description: t("carousel.cryptoMarketDesc"),
+        component: <CryptoMarket />,
+      },
+      {
+        id: "earn",
+        title: t("home.invest"),
+        description: t("carousel.investDesc"),
+        redirectPath: "/earn",
+      },
+      {
+        id: "borrow",
+        title: t("home.lend"),
+        description: t("carousel.lendDesc"),
+        redirectPath: "/lending",
+      },
+    ],
+    [t],
+  );
 
   // Crypto Market temporarily hidden from the carousel (mantido no código).
   const HIDDEN_FEATURE_IDS = new Set<string>(["trendscrypto"]);
-  const features = allFeatures.filter(f => !HIDDEN_FEATURE_IDS.has(f.id));
-  
+  const features = allFeatures.filter((f) => !HIDDEN_FEATURE_IDS.has(f.id));
+
   // Check for openTrends and openCryptoMarket parameters and auto-open modals
   useEffect(() => {
-    const openTrends = searchParams.get('openTrends');
-    const openCryptoMarket = searchParams.get('openCryptoMarket');
-    
-    if (openTrends === 'true') {
+    const openTrends = searchParams.get("openTrends");
+    const openCryptoMarket = searchParams.get("openCryptoMarket");
+
+    if (openTrends === "true") {
       // Find CryptoTrends feature (index 1)
-      const cryptoTrendsFeature = allFeatures.find(f => f.id === "trendscrypto");
+      const cryptoTrendsFeature = allFeatures.find((f) => f.id === "trendscrypto");
       if (cryptoTrendsFeature) {
         setSelectedFeature(cryptoTrendsFeature);
         setActiveFeatureIndex(1); // Set carousel to CryptoTrends position
         setOpenDialog(true);
-        
+
         // Clean up the URL parameter
-        searchParams.delete('openTrends');
+        searchParams.delete("openTrends");
         setSearchParams(searchParams, { replace: true });
       }
     }
-    
-    if (openCryptoMarket === 'true') {
+
+    if (openCryptoMarket === "true") {
       // Find CryptoMarket feature (index 1)
-      const cryptoMarketFeature = allFeatures.find(f => f.id === "trendscrypto");
+      const cryptoMarketFeature = allFeatures.find((f) => f.id === "trendscrypto");
       if (cryptoMarketFeature) {
         setSelectedFeature(cryptoMarketFeature);
         setActiveFeatureIndex(1); // Set carousel to CryptoMarket position
         setOpenDialog(true);
-        
+
         // Clean up the URL parameter
-        searchParams.delete('openCryptoMarket');
+        searchParams.delete("openCryptoMarket");
         setSearchParams(searchParams, { replace: true });
       }
     }
-  }, [searchParams, setSearchParams, features]);
-  
+  }, [searchParams, setSearchParams, allFeatures]);
+
   // Save position to sessionStorage whenever it changes
   useEffect(() => {
     sessionStorage.setItem(CAROUSEL_POSITION_KEY, activeFeatureIndex.toString());
   }, [activeFeatureIndex]);
-  
+
   const handleFeatureClick = (feature: FeatureItem, index: number) => {
     // Save the current carousel position
     setActiveFeatureIndex(index);
-    
+
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
     } else if (feature.customDialog) {
@@ -129,13 +132,13 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
       setOpenDialog(true);
     }
   };
-  
+
   return (
     <div className="mb-6 relative">
       <Card className="rounded-xl overflow-hidden h-[180px]">
-        <Carousel 
-          className="w-full h-full" 
-          opts={{ 
+        <Carousel
+          className="w-full h-full"
+          opts={{
             align: "center",
             startIndex: activeFeatureIndex, // Set initial position
           }}
@@ -148,19 +151,17 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
             {features.map((feature, index) => (
               <CarouselItem key={feature.id} className="h-full">
                 <div className="p-1 h-full">
-                  <div 
+                  <div
                     className="h-full rounded-lg overflow-hidden flex flex-col cursor-pointer border border-transparent hover:border-primary/50 transition-all"
                     onClick={() => handleFeatureClick(feature, index)}
                   >
-                    <div className="p-3 bg-muted/10 font-medium text-center">
-                      {feature.title}
-                    </div>
+                    <div className="p-3 bg-muted/10 font-medium text-center">{feature.title}</div>
                     <div className="p-3 flex-1 flex flex-col items-center justify-center">
                       <p className="text-sm text-center text-muted-foreground mb-2">
                         {feature.description}
                       </p>
                       <span className="text-xs text-primary">
-                        {feature.redirectPath ? "Clique para acessar" : "Toque para abrir"}
+                        {feature.redirectPath ? t("carousel.clickToAccess") : t("carousel.tapToOpen")}
                       </span>
                     </div>
                   </div>
@@ -170,12 +171,12 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
           </CarouselContent>
         </Carousel>
       </Card>
-      
+
       <div className="absolute bottom-[-24px] right-0 flex items-center text-xs text-muted-foreground">
-        <span>Deslize para ver mais</span>
+        <span>{t("carousel.swipeMore")}</span>
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
-      
+
       {/* Only render dialog for non-insurance features */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         {selectedFeature?.customDialog ? (
@@ -185,13 +186,9 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
           <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{selectedFeature?.title}</DialogTitle>
-              <DialogDescription>
-                {selectedFeature?.description}
-              </DialogDescription>
+              <DialogDescription>{selectedFeature?.description}</DialogDescription>
             </DialogHeader>
-            <div>
-              {selectedFeature?.component}
-            </div>
+            <div>{selectedFeature?.component}</div>
           </DialogContent>
         )}
       </Dialog>
