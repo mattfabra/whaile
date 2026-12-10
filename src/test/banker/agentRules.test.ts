@@ -60,6 +60,7 @@ describe("banker agentRules", () => {
     });
     expect(formatBankerMessage(ev)).toMatch(/CoinGecko/);
     expect(formatBankerMessage(ev)).toMatch(/whaile/);
+    expect(formatBankerMessage(ev)).not.toMatch(/🐳/);
   });
 
   it("builds why_moved only with real https news", () => {

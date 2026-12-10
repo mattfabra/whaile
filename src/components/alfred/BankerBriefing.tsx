@@ -22,9 +22,9 @@ export const BankerBriefing = React.memo(function BankerBriefing({ wallet, owner
   const observations = useMemo(() => bankerObservations(analytics, positions, rate), [analytics, positions, rate]);
   const heldMints = useMemo(() => tokens.filter(t => t.amount > 0).map(t => t.mint).sort(), [tokens]);
   const radar = useQuery({
-    queryKey: ['banker-earnings', owner, wallet, memory.radar.earnings, heldMints],
+    queryKey: ['banker-earnings', owner, wallet, memory.radar.earnings, heldMints, locale],
     enabled: Boolean(owner && wallet && memory.radar.earnings), staleTime: 5 * 60_000, retry: false,
-    queryFn: () => loadEventRadar({ ...memory, radar: { ...memory.radar, sentiment: false, earnings: true } }, tokens),
+    queryFn: () => loadEventRadar({ ...memory, radar: { ...memory.radar, sentiment: false, earnings: true } }, tokens, locale),
   });
   if (!wallet || (!observations.length && !radar.data?.earnings.length)) return null;
   const news = radar.data?.earnings ?? [];
@@ -36,7 +36,7 @@ export const BankerBriefing = React.memo(function BankerBriefing({ wallet, owner
     {expanded && (
       <>
         {observations.map(line => <p key={line} className="leading-relaxed text-muted-foreground">{line}</p>)}
-        {news.map(a => <a key={`${a.symbol}:${a.id}`} href={a.url} target="_blank" rel="noopener noreferrer" className="block underline underline-offset-4">{a.symbol}: {a.title}<span className="block text-xs text-muted-foreground">{a.source} · {new Date(a.date).toLocaleDateString(dateLocale)}</span></a>)}
+        {news.map(a => <a key={`${a.symbol}:${a.id}`} href={a.url} target="_blank" rel="noopener noreferrer" className="block min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] underline underline-offset-4">{a.symbol}: {a.title}<span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{a.source} · {new Date(a.date).toLocaleDateString(dateLocale)}</span></a>)}
         {analytics?.complete && analytics.idleCash.hasIdleCashAlert && <Button variant="ghost" size="sm" className="h-auto min-h-11 whitespace-normal px-0 text-primary" onClick={onExplore}><ChartNoAxesCombined className="mr-2 h-4 w-4 shrink-0" />{t('briefing.compareCash')}</Button>}
         <p className="text-xs leading-relaxed text-muted-foreground">{t('briefing.disclaimer')}</p>
       </>

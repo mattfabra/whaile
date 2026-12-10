@@ -121,12 +121,25 @@ const NEWS_QUERY: Record<string, string> = {
   BSOL: "Solana staking",
 };
 
-async function fetchRelatedNews(symbol: string): Promise<{ title: string; source: string; url: string } | null> {
+function truncateNewsSource(source: string, max = 28): string {
+  const clean = source.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max - 1)}…`;
+}
+
+async function fetchRelatedNews(
+  symbol: string,
+  lang: "pt" | "en" = "pt",
+): Promise<{ title: string; source: string; url: string } | null> {
   try {
-    const q = NEWS_QUERY[symbol] || `${symbol} criptomoeda`;
+    const q = lang === "en"
+      ? (NEWS_QUERY[symbol] || `${symbol} cryptocurrency`)
+      : (NEWS_QUERY[symbol] || `${symbol} criptomoeda`);
+    const loc = lang === "en"
+      ? "hl=en-US&gl=US&ceid=US:en"
+      : "hl=pt-BR&gl=BR&ceid=BR:pt-419";
     const url =
-      `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:7d")}` +
-      `&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+      `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:7d")}&${loc}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
     if (!res.ok) return null;
     const xml = await res.text();
@@ -135,9 +148,9 @@ async function fetchRelatedNews(symbol: string): Promise<{ title: string; source
     const title = (item[0].match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/)?.[1]
       || item[0].match(/<title>(.*?)<\/title>/)?.[1] || "").replace(/<[^>]*>/g, "").trim();
     const link = (item[0].match(/<link>(.*?)<\/link>/)?.[1] || "").trim();
-    const source = (item[0].match(/<source[^>]*>(.*?)<\/source>/)?.[1] || "notícia").trim();
+    const source = (item[0].match(/<source[^>]*>(.*?)<\/source>/)?.[1] || (lang === "en" ? "news" : "notícia")).trim();
     if (!title || !link.startsWith("https://")) return null;
-    return { title, source, url: link };
+    return { title, source: truncateNewsSource(source), url: link };
   } catch {
     return null;
   }
@@ -190,7 +203,7 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     if (!m?.symbol || !(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
     return (
-      `🐳 *whaile · portfolio move*\n\n` +
+      `*whaile · portfolio move*\n\n` +
       `${name}, *${m.symbol}* ${up ? "rose" : "fell"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* in 24h.\n` +
       `In your position that is about *R$ ${brl(m.impactBrl)}* (position ~R$ ${brl(m.valueBrl)}).\n` +
       `Source: CoinGecko. Not a buy/sell order — open the app to review or rebalance.` +
@@ -204,9 +217,9 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     if (!(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
     return (
-      `🐳 *whaile · why it moved*\n\n` +
+      `*whaile · why it moved*\n\n` +
       `${name}, *${m.symbol}* ${up ? "rose" : "fell"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* (CoinGecko) — impact ~*R$ ${brl(m.impactBrl)}*.\n` +
-      `News: “${n.title}” (${n.source || "source"}).\n${n.url}` +
+      `News: “${n.title}” — ${truncateNewsSource(n.source || "source")}\n${n.url}` +
       close
     );
   }
@@ -216,9 +229,9 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     const valueBrl = Number(ctx.newsValueBrl || 0);
     if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
     return (
-      `🐳 *whaile · news for your wallet*\n\n` +
+      `*whaile · news for your wallet*\n\n` +
       `${name}, you hold ~*R$ ${brl(valueBrl)}* in *${sym}*.\n` +
-      `Headline: “${n.title}” (${n.source || "source"}).\n${n.url}` +
+      `Headline: “${n.title}” — ${truncateNewsSource(n.source || "source")}\n${n.url}` +
       close
     );
   }
@@ -226,7 +239,7 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     const r = ctx.rebalance;
     if (!r?.symbol || !(r.deltaBrl >= 15) || !(r.fromPct >= 60)) return null;
     return (
-      `🐳 *whaile · rebalance idea*\n\n` +
+      `*whaile · rebalance idea*\n\n` +
       `${name}, *${r.symbol}* is ~*${Math.round(r.fromPct)}%* of your portfolio.\n` +
       `Suggestion: trim toward ~50% (about *R$ ${brl(r.deltaBrl)}* into USDC).\n` +
       `Open Whaile to review and sign — nothing runs alone.` +
@@ -237,7 +250,7 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     const top = ctx.topHolding;
     if (!top?.symbol || !(top.pct >= 40)) return null;
     return (
-      `🐳 *whaile · concentration*\n\n` +
+      `*whaile · concentration*\n\n` +
       `${name}, about *${Math.round(top.pct)}%* of your wallet is in *${top.symbol}*. Worth checking if that still matches your plan.` +
       close
     );
@@ -246,14 +259,14 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     const cash = ctx.usdcBrl;
     if (!(cash >= 50)) return null;
     return (
-      `🐳 *whaile · idle cash*\n\n` +
+      `*whaile · idle cash*\n\n` +
       `${name}, about *R$ ${brl(cash)}* sits idle in stables. Liquidity vs yield is your call — open the app if you want a lending prep.` +
       close
     );
   }
   if (topic === "education") {
     return (
-      `🐳 *whaile · tip*\n\n` +
+      `*whaile · tip*\n\n` +
       `${name}, on Whaile every trade only runs after you sign.\n` +
       `The AI informs and prepares — you decide.` +
       close
@@ -276,7 +289,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const total = ctx.totalBrl;
     if (!(typeof total === "number" && Number.isFinite(total) && total > 0)) return null;
     return (
-      `🐳 *whaile · resumo da semana*\n\n` +
+      `*whaile · resumo da semana*\n\n` +
       `Oi, ${name}. Sua carteira está em torno de *R$ ${brl(total)}* agora.\n` +
       `Serve como foto do momento: ajuda a ver se o tamanho da posição mudou — o valor sobe e desce o tempo todo.` +
       close
@@ -286,7 +299,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const top = ctx.topHolding;
     if (!top?.symbol || !(top.pct >= 40)) return null;
     return (
-      `🐳 *whaile · concentração*\n\n` +
+      `*whaile · concentração*\n\n` +
       `${name}, cerca de *${Math.round(top.pct)}%* do que aparece na carteira está em *${top.symbol}*.\n` +
       `Quando um ativo pesa muito, a carteira tende a acompanhar mais os movimentos dele (pra cima e pra baixo). Vale só olhar se essa concentração ainda faz sentido pro seu plano.` +
       close
@@ -296,7 +309,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const rate = ctx.usdBrl;
     if (!(rate > 0)) return null;
     return (
-      `🐳 *whaile · dólar*\n\n` +
+      `*whaile · dólar*\n\n` +
       `O USDBRL está em torno de *R$ ${brl(rate)}* agora.\n` +
       `Dólar mais alto costuma aumentar o valor em reais de ativos cotados em USD; dólar mais baixo faz o contrário. Quem tem cripto/stable em dólar sente isso na conversão pra BRL.` +
       close
@@ -308,7 +321,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (fg > 25 && fg < 75) return null;
     if (fg <= 25) {
       return (
-        `🐳 *whaile · Fear & Greed*\n\n` +
+        `*whaile · Fear & Greed*\n\n` +
         `O índice está em *${fg}* (*medo extremo*).\n` +
         `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
         `Em faixas baixas (abaixo de ~25), o mercado costuma estar mais pessimista — historicamente muita gente trata isso como momento de *estudar* oportunidades de compra com calma, não como ordem automática. Em pânico também há mais volatilidade e risco de cair mais.` +
@@ -316,7 +329,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
       );
     }
     return (
-      `🐳 *whaile · Fear & Greed*\n\n` +
+      `*whaile · Fear & Greed*\n\n` +
       `O índice está em *${fg}* (*ganância extrema*).\n` +
       `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
       `Em faixas altas (acima de ~75), o clima costuma ser de euforia — historicamente isso aparece perto de correções. Serve pra lembrar de revisar risco e tamanho de posição, não pra “sair vendendo tudo”.` +
@@ -327,7 +340,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const cash = ctx.usdcBrl;
     if (!(cash >= 50)) return null;
     return (
-      `🐳 *whaile · caixa*\n\n` +
+      `*whaile · caixa*\n\n` +
       `${name}, há cerca de *R$ ${brl(cash)}* em stablecoin ociosa na carteira.\n` +
       `Caixa parado preserva liquidez e reduz oscilação; em troca, não busca rendimento. Alternativas comuns (com riscos próprios): emprestar em protocolo, diversificar ou manter reserva. A escolha e a assinatura são suas.` +
       close
@@ -337,7 +350,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const total = ctx.totalBrl;
     if (!(total >= 1000)) return null;
     return (
-      `🐳 *whaile · marco*\n\n` +
+      `*whaile · marco*\n\n` +
       `${name}, sua carteira está em torno de *R$ ${brl(total)}* na leitura atual.\n` +
       `Marcos ajudam a acompanhar o tamanho da posição ao longo do tempo — não são meta nem sinal de comprar/vender.` +
       close
@@ -347,7 +360,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const lend = ctx.lending;
     if (!lend?.token || !(lend.apy > 0)) return null;
     return (
-      `🐳 *whaile · rendimento*\n\n` +
+      `*whaile · rendimento*\n\n` +
       `Sua posição de emprestar em *${lend.token}* mostra APY estimado perto de *${lend.apy.toFixed(1)}%* a.a. (fonte do protocolo).\n` +
       `Esse percentual muda com a demanda por empréstimo no protocolo e *não* é garantia de quanto você vai receber. Risco de smart contract e de liquidez continua existindo.` +
       close
@@ -355,7 +368,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
   }
   if (topic === "education") {
     return (
-      `🐳 *whaile · educação*\n\n` +
+      `*whaile · educação*\n\n` +
       `${name}, na whaile cada operação só roda depois da sua assinatura.\n` +
       `A IA informa, compara cenários e prepara o passo — você decide. Se algum termo ou número da carteira confundir, pergunta aqui ou no chat.` +
       close
@@ -366,7 +379,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (!m?.symbol || !(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
     return (
-      `🐳 *whaile · movimento na carteira*\n\n` +
+      `*whaile · movimento na carteira*\n\n` +
       `${name}, *${m.symbol}* ${up ? "subiu" : "caiu"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* em 24h.\n` +
       `Na sua posição isso mexe cerca de *R$ ${brl(m.impactBrl)}* (posição ~R$ ${brl(m.valueBrl)}).\n` +
       `Fonte: CoinGecko. Isso não é ordem de compra/venda — no app eu posso explicar ou montar um rebalance pra você assinar.` +
@@ -377,7 +390,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const r = ctx.rebalance;
     if (!r?.symbol || !(r.deltaBrl >= 15) || !(r.fromPct >= 60)) return null;
     return (
-      `🐳 *whaile · proposta de rebalance*\n\n` +
+      `*whaile · proposta de rebalance*\n\n` +
       `${name}, *${r.symbol}* está com ~*${Math.round(r.fromPct)}%* da carteira.\n` +
       `Sugestão: reduzir para ~50% (cerca de *R$ ${brl(r.deltaBrl)}* para USDC/reserva) pra baixar concentração.\n` +
       `Não garante ganho. Abra o app Whaile pra revisar e assinar o passo — nada executa sozinho.` +
@@ -391,9 +404,9 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (!(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
     return (
-      `🐳 *whaile · por que moveu*\n\n` +
+      `*whaile · por que moveu*\n\n` +
       `${name}, *${m.symbol}* ${up ? "subiu" : "caiu"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* (CoinGecko) — impacto ~*R$ ${brl(m.impactBrl)}* na sua posição.\n` +
-      `Notícia: “${n.title}” (${n.source || "fonte"}).\n${n.url}\n` +
+      `Notícia: “${n.title}” — ${truncateNewsSource(n.source || "fonte")}\n${n.url}\n` +
       `Abra o app se quiser rebalance ou só acompanhar.` +
       close
     );
@@ -404,9 +417,9 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const valueBrl = Number(ctx.newsValueBrl || 0);
     if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
     return (
-      `🐳 *whaile · notícia da sua carteira*\n\n` +
+      `*whaile · notícia da sua carteira*\n\n` +
       `${name}, você tem ~*R$ ${brl(valueBrl)}* em *${sym}*.\n` +
-      `Saiu: “${n.title}” (${n.source || "fonte"}).\n${n.url}\n` +
+      `Saiu: “${n.title}” — ${truncateNewsSource(n.source || "fonte")}\n${n.url}\n` +
       `Isso não é recomendação — só um aviso do que toca o que você já tem.` +
       close
     );
@@ -633,7 +646,10 @@ serve(async (req: Request) => {
       const newsValueBrl = holdingMove?.valueBrl
         || (top && totalBrl > 0 ? (top.pct / 100) * totalBrl : 0);
       if (newsSymbol) {
-        news = await fetchRelatedNews(String(newsSymbol).toUpperCase());
+        news = await fetchRelatedNews(
+          String(newsSymbol).toUpperCase(),
+          (profile as { preferred_language?: string }).preferred_language === "en" ? "en" : "pt",
+        );
       }
       (ctx as { news?: typeof news; newsSymbol?: string | null; newsValueBrl?: number }).news = news;
       (ctx as { newsSymbol?: string | null }).newsSymbol = newsSymbol;

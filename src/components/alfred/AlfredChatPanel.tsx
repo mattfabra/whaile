@@ -46,7 +46,7 @@ const FULL_HEIGHT = "100dvh";
 
 /** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
 const HistoryResponse = React.memo(({ content }: { content: string }) => (
-  <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
+  <MessageResponse className="min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] [&_a]:break-all [&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
     {chatProductLabels(content)}
   </MessageResponse>
 ));
@@ -84,14 +84,14 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
               <div className={cn("flex min-w-0 flex-col", isUser ? "max-w-[85%] items-end" : "max-w-[92%] items-start gap-3")}>
               <div
                 className={cn(
-                  "min-w-0 max-w-full break-words text-[15px] leading-relaxed md:text-sm",
+                  "min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] text-[15px] leading-relaxed md:text-sm",
                   isUser
                     ? "agentic-user-pill rounded-[22px] px-4 py-2.5 text-foreground"
                     : "agentic-agent-text px-0.5 py-0.5 text-foreground/95"
                 )}
               >
                 {msg.role === "assistant" ? (
-                  <div className="max-w-none">
+                  <div className="min-w-0 max-w-full overflow-hidden">
                     {msg.isStreaming && !msg.content ? (
                       <AITextLoading />
                     ) : msg.isStreaming ? (
@@ -99,7 +99,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                         {(text) => (
                           <MessageResponse
                             isAnimating
-                            className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
+                            className="min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] [&_a]:break-all [&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
                           >
                             {chatProductLabels(text)}
                           </MessageResponse>
@@ -570,7 +570,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onTouchEnd={handleScroll}
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain", contain: "paint" }}
           className={cn(
-              "agentic-chat-scroller min-h-0 overflow-y-auto px-3 py-2 space-y-5",
+              "agentic-chat-scroller min-h-0 overflow-y-auto overflow-x-hidden px-3 py-2 space-y-5",
              isFloating ? "flex-1" : "flex-1 shrink"
           )}
         >

@@ -19,6 +19,13 @@ export interface BankerNewsArticle {
   date?: string;
 }
 
+/** Keep news source labels short so chat bubbles never force horizontal scroll. */
+export function truncateNewsSource(source: string, max = 28): string {
+  const clean = source.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max - 1)}…`;
+}
+
 export interface BankerHolding {
   symbol: string;
   mint?: string;
@@ -234,6 +241,7 @@ export function buildWhyMovedEvent(
   const impact = holdingImpactBrl(h.valueBrl, ch);
   const up = ch > 0;
   const sym = h.symbol.toUpperCase();
+  const source = truncateNewsSource(article.source.trim());
   return {
     type: "why_moved",
     dedupeKey: `why_moved:${sym}`,
@@ -241,8 +249,7 @@ export function buildWhyMovedEvent(
     title: `Por que ${sym} ${up ? "subiu" : "caiu"}?`,
     body:
       `*${sym}* moveu ~**${Math.abs(ch).toFixed(1)}%** em 24h (CoinGecko) — na sua carteira ~**R$ ${brlFmt(impact)}**.\n` +
-      `Notícia relacionada: “${article.title.trim()}” (${article.source.trim()}).\n` +
-      `${article.url}\n` +
+      `Notícia: “${article.title.trim()}” — [${source}](${article.url})\n` +
       `Isso ajuda a contextualizar o movimento; não é ordem de compra/venda.`,
     payload: {
       symbol: sym,
@@ -269,6 +276,7 @@ export function buildRelatedNewsEvent(
   const weight = (h.valueBrl / totalBrl) * 100;
   if (weight < 5) return null;
   const sym = h.symbol.toUpperCase();
+  const source = truncateNewsSource(article.source.trim());
   return {
     type: "related_news",
     dedupeKey: `related_news:${sym}`,
@@ -276,8 +284,7 @@ export function buildRelatedNewsEvent(
     title: `Notícia que toca seu ${sym}`,
     body:
       `Você tem ~**R$ ${brlFmt(h.valueBrl)}** em **${sym}** (~${weight.toFixed(0)}% da carteira).\n` +
-      `Saiu: “${article.title.trim()}” (${article.source.trim()}).\n` +
-      `${article.url}\n` +
+      `Saiu: “${article.title.trim()}” — [${source}](${article.url})\n` +
       `Quer que eu resuma o impacto possível na sua posição?`,
     payload: {
       symbol: sym,
@@ -348,20 +355,23 @@ function formatBankerMessageEn(event: BankerEvent): string {
     }
     case "why_moved": {
       const up = ch > 0;
+      const source = truncateNewsSource(newsSource);
       title = `Why did ${sym} ${up ? "rise" : "fall"}?`;
       body =
         `*${sym}* moved ~**${Math.abs(ch).toFixed(1)}%** in 24h (CoinGecko) — about **R$ ${brlFmt(impact)}** in your position.\n` +
-        `Related news: “${newsTitle}” (${newsSource}).\n${newsUrl}\n` +
+        `Related news: “${newsTitle}” — [${source}](${newsUrl})\n` +
         `Context only — not a trade instruction.`;
       break;
     }
-    case "related_news":
+    case "related_news": {
+      const source = truncateNewsSource(newsSource);
       title = `News touching your ${sym}`;
       body =
         `You hold ~**R$ ${brlFmt(value)}** in **${sym}**.\n` +
-        `Headline: “${newsTitle}” (${newsSource}).\n${newsUrl}\n` +
+        `Headline: “${newsTitle}” — [${source}](${newsUrl})\n` +
         `Want a short take on possible impact?`;
       break;
+    }
     case "concentration_risk":
       title = `Portfolio concentrated in ${sym}`;
       body =
@@ -394,10 +404,10 @@ function formatBankerMessageEn(event: BankerEvent): string {
     event.type === "why_moved" || event.type === "related_news"
       ? "_Price: CoinGecko · news: cited source. Not investment advice._"
       : "_Market data: CoinGecko. Not investment advice._";
-  return `🐳 *whaile · ${title}*\n\n${body.replace(/\*\*/g, "*")}\n\n${sourceLine}`;
+  return `*whaile · ${title}*\n\n${body.replace(/\*\*/g, "*")}\n\n${sourceLine}`;
 }
 
-/** Texto WhatsApp / chat com atribuição e disclaimer. */
+/** Texto WhatsApp / chat com atribuição e disclaimer (sem emoji). */
 export function formatBankerMessage(event: BankerEvent, locale: "pt" | "en" = "pt"): string {
   if (locale === "en") return formatBankerMessageEn(event);
   const sourceLine =
@@ -405,7 +415,7 @@ export function formatBankerMessage(event: BankerEvent, locale: "pt" | "en" = "p
       ? "_Preço: CoinGecko · notícia: fonte citada. Isso não é recomendação de investimento._"
       : "_Dados de mercado: CoinGecko. Isso não é recomendação de investimento._";
   return (
-    `🐳 *whaile · ${event.title}*\n\n` +
+    `*whaile · ${event.title}*\n\n` +
     event.body.replace(/\*\*/g, "*") +
     `\n\n${sourceLine}`
   );
