@@ -24,12 +24,13 @@ import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
 import { useExchangeChat } from "@/hooks/useExchangeChat";
 import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
-import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
+import { FinancialAgentToggle } from '@/components/alfred/FinancialAgentToggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 import { chatProductLabels } from '@/services/alfred/chatProductLabels';
+import { readFinancialAgentEnabled, subscribeFinancialAgent } from '@/services/banker/financialAgentPref';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -222,8 +223,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const { isLoading: privyLoading } = useUnifiedWallet();
 
   const bankerOwner = user?.id ? `user:${user.id}` : briefingWallet ? `wallet:${briefingWallet}` : null;
+  const financialAgentOn = React.useSyncExternalStore(
+    subscribeFinancialAgent,
+    () => readFinancialAgentEnabled(bankerOwner),
+    () => true,
+  );
   const bankerUnread = useBankerUnreadBadge(bankerOwner);
-  useBankerAgent({ chatOpen: isExpanded });
+  useBankerAgent({ chatOpen: isExpanded, enabled: financialAgentOn });
 
   useEffect(() => {
     if (isExpanded) {
@@ -503,16 +509,14 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <div className="flex items-center justify-between px-1 pb-1.5">
             <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
               <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-              {bankerUnread > 0 && (
+              {financialAgentOn && bankerUnread > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
                   {bankerUnread > 9 ? "9+" : bankerUnread}
                 </span>
               )}
             </span>
-            <div className="flex items-center gap-0.5">
-              <div className="agentic-half-header-controls">
-                <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
-              </div>
+            <div className="flex min-w-0 items-center gap-0.5">
+              <FinancialAgentToggle owner={bankerOwner} />
               <Button
                 variant="ghost"
                 size="icon"
@@ -547,9 +551,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onPointerUp={onHandlePointerUp}
           onPointerCancel={onHandlePointerUp}
         >
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
-            <WhaileAvatar size={56} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
+              <WhaileAvatar size={56} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+            </span>
+            <FinancialAgentToggle owner={bankerOwner} />
+          </div>
           <Button
             variant="ghost"
             size="icon"
@@ -589,7 +596,17 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               <ExchangeChatCard entry={entry} onApprove={() => { void exchangeChat.approve(entry); }} onCancel={() => { void exchangeChat.cancel(entry); }} />
             </div>
           ))}
-          {!viewingOlderMessages && <BankerBriefing key={briefingWallet} wallet={briefingWallet} owner={user?.id} memory={chatPreferences} tokens={memoryTokens} positions={lendingBriefPositions} onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')} />}
+          {!viewingOlderMessages && financialAgentOn && (
+            <BankerBriefing
+              key={briefingWallet}
+              wallet={briefingWallet}
+              owner={user?.id}
+              memory={chatPreferences}
+              tokens={memoryTokens}
+              positions={lendingBriefPositions}
+              onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')}
+            />
+          )}
         </div>
       )}
 
@@ -724,7 +741,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               >
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
                   <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-                  {bankerUnread > 0 && (
+                  {financialAgentOn && bankerUnread > 0 && (
                     <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
                       {bankerUnread > 9 ? "9+" : bankerUnread}
                     </span>
