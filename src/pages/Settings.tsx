@@ -10,7 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { cn } from "@/lib/utils";
+import type { AppLocale } from "@/lib/i18n/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
@@ -47,6 +50,7 @@ const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs
 const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile, isLoading: isAuthLoading } = useAuth();
+  const { locale, setLocale, t } = useLanguage();
   const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet, externalWalletClientType } = useUnifiedWallet();
 
   // Account
@@ -344,6 +348,33 @@ const Settings: React.FC = () => {
                 {saving ? "Salvando..." : "Salvar alterações"}
               </Button>
             )}
+          </CardContent>
+        </Card>
+
+        {/* ── LANGUAGE ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">{t("settings.language")}</CardTitle>
+            <CardDescription>{t("settings.languageHint")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-2">
+              {(["pt", "en"] as AppLocale[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => void setLocale(code)}
+                  className={cn(
+                    "h-11 rounded-xl border text-sm font-medium transition-colors",
+                    locale === code
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted/40",
+                  )}
+                >
+                  {code === "pt" ? "Português" : "English"}
+                </button>
+              ))}
+            </div>
           </CardContent>
         </Card>
 

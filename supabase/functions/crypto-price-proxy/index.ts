@@ -75,16 +75,20 @@ serve(async (req) => {
       }, { headers: corsHeaders, cacheSeconds: 60 });
     }
 
-    const coingeckoUrl = `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${daysParam}${interval}`;
+    // Pro key (COINGECKO_PRO_API_KEY) uses pro-api + x-cg-pro-api-key; sem key cai no público.
+    const proKey = (Deno.env.get("COINGECKO_PRO_API_KEY") || Deno.env.get("COINGECKO_API_KEY") || "").trim();
+    const cgBase = proKey ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3";
+    const coingeckoUrl = `${cgBase}/coins/${coinId}/market_chart?vs_currency=usd&days=${daysParam}${interval}`;
     
-    console.log(`Fetching data from: ${coingeckoUrl}`);
+    console.log(`Fetching data from: ${coingeckoUrl}${proKey ? " (pro)" : ""}`);
 
-    const response = await fetch(coingeckoUrl, {
-      headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'CryptoApp/1.0'
-      }
-    });
+    const cgHeaders: Record<string, string> = {
+      'Accept': 'application/json',
+      'User-Agent': 'CryptoApp/1.0'
+    };
+    if (proKey) cgHeaders['x-cg-pro-api-key'] = proKey;
+
+    const response = await fetch(coingeckoUrl, { headers: cgHeaders });
 
     if (!response.ok) {
       const errorText = await response.text();

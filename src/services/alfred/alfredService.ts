@@ -154,6 +154,8 @@ export async function streamAlfred(
     voiceMode?: boolean;
     /** Página em que o usuário está agora (consciência de contexto). */
     pageContext?: { path: string; name: string; description: string };
+    /** pt | en — chat + WhatsApp reply language. */
+    preferredLanguage?: "pt" | "en";
   },
   onToken: (token: string, fullText: string) => void,
   onComplete: (fullText: string) => void,

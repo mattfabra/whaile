@@ -20,6 +20,8 @@ import { generateAlfredOperationReceipt } from "@/utils/alfredOperationReceipt";
 import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession, writeChatSession, mergeChatHistory } from '@/services/alfred/chatHistory';
+import { formatBankerMessage, type BankerEvent } from '@/lib/banker/agentRules';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -310,6 +312,7 @@ export interface AlfredExecutionResult {
 
 export function useAlfredChat() {
   const { user, profile } = useAuth();
+  const { locale } = useLanguage();
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
   const cacheOwner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
   const activeCacheOwner = useRef(cacheOwner);
@@ -929,6 +932,7 @@ export function useAlfredChat() {
             userAssets,
             voiceMode: opts?.voiceMode || undefined,
             pageContext: pageContextRef.current,
+            preferredLanguage: locale,
           },
           // onToken
           (_token, fullText) => {
@@ -1141,6 +1145,43 @@ export function useAlfredChat() {
   const clearMessages = useCallback(() => {
     setMessages([]);
   }, []);
+
+  // Banker proativo: mensagens geradas fora do turno do usuário entram no fio.
+  // Não altera execução de operações — só leitura + texto.
+  useEffect(() => {
+    const onBanker = (e: Event) => {
+      const detail = (e as CustomEvent<{ owner?: string; alerts?: Array<BankerEvent & { id: string }> }>).detail;
+      if (!detail?.alerts?.length) return;
+      if (cacheOwner && detail.owner && detail.owner !== cacheOwner) return;
+      setMessages((prev) => {
+        const next = [...prev];
+        for (const a of detail.alerts!) {
+          const content = formatBankerMessage(a, locale);
+          if (!content.trim()) continue;
+          if (next.some((m) => m.id === a.id)) continue;
+          next.push({
+            id: a.id || genId(),
+            role: "assistant",
+            content,
+            timestamp: new Date(),
+          });
+        }
+        return next;
+      });
+    };
+    const onPropose = (e: Event) => {
+      const detail = (e as CustomEvent<ConfirmationData>).detail;
+      if (!detail || detail.type !== "confirmation_required") return;
+      // Só abre se não há operação em andamento; senão presentConfirmation enfileira.
+      presentConfirmation(detail);
+    };
+    window.addEventListener("whaile-banker-alerts", onBanker);
+    window.addEventListener("whaile-banker-propose", onPropose);
+    return () => {
+      window.removeEventListener("whaile-banker-alerts", onBanker);
+      window.removeEventListener("whaile-banker-propose", onPropose);
+    };
+  }, [cacheOwner, setMessages, presentConfirmation]);
 
   return {
     lendingBriefPositions: earn.lendingPositions,

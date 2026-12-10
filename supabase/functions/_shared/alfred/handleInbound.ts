@@ -46,6 +46,7 @@ export interface InboundProfile {
   whatsapp_number?: string | null;
   whatsapp_messages_consent_at?: string | null;
   whatsapp_messages_opted_out_at?: string | null;
+  preferred_language?: string | null;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -582,11 +583,13 @@ export async function handleInbound(params: {
   const [history, snapshot] = await Promise.all([loadHistory(admin, sessionId, historyLimit), snapshotPromise]);
   console.log("[handleInbound] contexto pronto em", Date.now() - t0, "ms");
 
+  const preferredLanguage = profile.preferred_language === "en" ? "en" : "pt";
   let reply = await callAlfred({
     message: userText,
     walletAddress: profile.wallet_address || undefined,
     userId: profile.user_id,
     channel,
+    preferredLanguage,
     conversationHistory: history.slice(0, -1),
     userAssets: snapshot,
     userProfile: {
@@ -598,7 +601,9 @@ export async function handleInbound(params: {
   if (!reply) {
     await provider.sendText(
       inbound.phone,
-      "Estou com dificuldade de acessar os dados agora. Tenta de novo em alguns instantes."
+      preferredLanguage === "en"
+        ? "I'm having trouble fetching your data right now. Please try again in a moment."
+        : "Estou com dificuldade de acessar os dados agora. Tenta de novo em alguns instantes."
     );
     return;
   }
@@ -620,6 +625,7 @@ export async function handleInbound(params: {
       walletAddress: profile.wallet_address || undefined,
       userId: profile.user_id,
       channel,
+      preferredLanguage,
       conversationHistory: [],
       userAssets: snapshot,
       userProfile: {

@@ -47,7 +47,7 @@ async function findProfile(admin: any, phone: string): Promise<InboundProfile | 
 
   const { data } = await admin
     .from("profiles")
-    .select("user_id, display_name, username, wallet_address, whatsapp_number, updated_at, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at")
+    .select("user_id, display_name, username, wallet_address, whatsapp_number, updated_at, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at, preferred_language")
     .in("whatsapp_number", [...candidates]);
 
   const rows = (data || []) as InboundProfile[];

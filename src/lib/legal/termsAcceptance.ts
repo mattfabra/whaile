@@ -8,15 +8,21 @@ export type PendingTermsAcceptance = {
   termsVersion: string;
   whatsappMessagesConsent: boolean;
   whatsappMessagesConsentAt: string | null;
+  /** App + chat + WhatsApp language chosen after terms. */
+  preferredLanguage: "pt" | "en";
 };
 
-export function stashPendingTermsAcceptance(whatsappMessagesConsent: boolean): PendingTermsAcceptance {
+export function stashPendingTermsAcceptance(
+  whatsappMessagesConsent: boolean,
+  preferredLanguage: "pt" | "en" = "pt",
+): PendingTermsAcceptance {
   const now = new Date().toISOString();
   const payload: PendingTermsAcceptance = {
     termsAcceptedAt: now,
     termsVersion: TERMS_VERSION,
     whatsappMessagesConsent,
     whatsappMessagesConsentAt: whatsappMessagesConsent ? now : null,
+    preferredLanguage: preferredLanguage === "en" ? "en" : "pt",
   };
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -59,5 +65,6 @@ export function profileLegalFieldsFromAcceptance(acceptance: PendingTermsAccepta
       ? acceptance.whatsappMessagesConsentAt
       : null,
     whatsapp_messages_opted_out_at: null as string | null,
+    preferred_language: acceptance.preferredLanguage === "en" ? "en" : "pt",
   };
 }

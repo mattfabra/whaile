@@ -22,6 +22,8 @@ import {
   consumePendingTermsAcceptance,
   profileLegalFieldsFromAcceptance,
 } from '@/lib/legal/termsAcceptance';
+import { readStoredLocale } from '@/lib/i18n/locale';
+import { translate } from '@/lib/i18n/messages';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -85,7 +87,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         setIsCreatingProfile(true);
         const user = await ensureSupabaseUser();
         if (user) {
-          const legal = profileLegalFieldsFromAcceptance(consumePendingTermsAcceptance());
+          const acceptance = consumePendingTermsAcceptance();
+          const legal = profileLegalFieldsFromAcceptance(acceptance);
+          const language = acceptance?.preferredLanguage === 'en' ? 'en' : 'pt';
           await supabase
             .from('profiles')
             .upsert({
@@ -99,6 +103,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               preferences: {
                 emoji: priorProfile.avatar_url,
                 onboardingCompleted: true,
+                language,
               },
             } as any, { onConflict: 'user_id' });
           await refreshProfile(user.id);
@@ -134,7 +139,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         throw new Error('Não foi possível preparar sua sessão no Supabase');
       }
 
-      const legal = profileLegalFieldsFromAcceptance(consumePendingTermsAcceptance());
+      const acceptance = consumePendingTermsAcceptance();
+      const legal = profileLegalFieldsFromAcceptance(acceptance);
+      const language = acceptance?.preferredLanguage === 'en' ? 'en' : 'pt';
       const { error: profileError } = await supabase
         .from('profiles')
         .upsert({
@@ -150,6 +157,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
             userProfile: state.userProfile,
             onboardingCompleted: true,
             onboardingAnswers: state.answers,
+            language,
           }
         }, { onConflict: 'user_id' });
 
@@ -186,15 +194,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     }
   };
 
+  const welcomeToast = () =>
+    toast.success(translate(readStoredLocale() || 'pt', 'onboarding.welcome'));
+
   const handleWhatsAppComplete = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à Whaile!');
+    welcomeToast();
     onComplete();
   };
 
   const handleWhatsAppSkip = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à Whaile!');
+    welcomeToast();
     onComplete();
   };
 

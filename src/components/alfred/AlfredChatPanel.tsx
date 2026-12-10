@@ -17,6 +17,7 @@ import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { useBankerAgent, useBankerUnreadBadge } from "@/hooks/useBankerAgent";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
 import { detectMarketFocus, detectChatVisual } from "@/services/alfred/marketFocus";
 import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
@@ -25,6 +26,7 @@ import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
 import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 import { chatProductLabels } from '@/services/alfred/chatProductLabels';
@@ -33,7 +35,6 @@ import { chatProductLabels } from '@/services/alfred/chatProductLabels';
 const FOCUS_DELAY = () =>
   typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? 420 : 100;
 
-const ASK_PLACEHOLDER = "Pergunte qualquer coisa...";
 
 type SheetMode = "collapsed" | "half" | "full";
 
@@ -191,6 +192,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const [inputValue, setInputValue] = useState("");
   // Mic STT temporariamente escondido — volta quando a captura estiver estável.
   const { user } = useAuth();
+  const { locale, t } = useLanguage();
+  const askPlaceholder = t("chat.placeholder");
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
   const { address: briefingWallet, tokens: memoryTokens = [] } = useUnifiedWallet();
   const exchangeChat = useExchangeChat();
@@ -216,6 +219,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
   const { isLoading: privyLoading } = useUnifiedWallet();
+
+  const bankerOwner = user?.id ? `user:${user.id}` : briefingWallet ? `wallet:${briefingWallet}` : null;
+  const bankerUnread = useBankerUnreadBadge(bankerOwner);
+  useBankerAgent({ chatOpen: isExpanded });
 
   useEffect(() => {
     if (isExpanded) {
@@ -434,8 +441,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
   const composerPlaceholder = privyLoading
-    ? "Carregando sua carteira..."
-    : ASK_PLACEHOLDER;
+    ? (locale === "en" ? "Loading your wallet..." : "Carregando sua carteira...")
+    : askPlaceholder;
   // Native textarea placeholders are vertically centered by WebKit independently of
   // padding/line-height, which leaves the caret above/below the hint. Draw our own.
   const composer = (
@@ -495,8 +502,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           </div>
           {/* Half: mascote à esquerda (maior); controles leves à direita. */}
           <div className="flex items-center justify-between px-1 pb-1.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
               <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              {bankerUnread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
+                  {bankerUnread > 9 ? "9+" : bankerUnread}
+                </span>
+              )}
             </span>
             <div className="flex items-center gap-0.5">
               <div className="agentic-half-header-controls">
@@ -711,10 +723,15 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 onPointerCancel={onHandlePointerUp}
                 className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
                   <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                  {bankerUnread > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
+                      {bankerUnread > 9 ? "9+" : bankerUnread}
+                    </span>
+                  )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{ASK_PLACEHOLDER}</span>
+                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{askPlaceholder}</span>
                 <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
                   <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
                 </span>
