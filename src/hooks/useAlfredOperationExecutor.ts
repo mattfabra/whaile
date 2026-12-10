@@ -20,7 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { recordPendingLending } from '@/lib/lending/pendingLendingLedger';
 import { addLendingBasis, reduceLendingBasis } from '@/lib/lending/lendingBasisLedger';
 import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
-import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
+import { VersionedTransaction, Transaction, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
 import { isValidSolanaAddress, sendSolTransfer, sendSplTransfer } from '@/services/solana/solanaTransferService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
@@ -32,13 +32,12 @@ import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { JUPITER_EARN, lendingIntent, jupiterLendingAction } from '@/services/solana/jupiterEarnRules';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaConnection } from '@/services/solana/rpc';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0; // Taxas temporariamente desativadas — restaurar para 0.001 quando reativar.
 const SOL_FEE_BUFFER = 0.01;
-const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
 export interface ExecutionResult {
@@ -350,7 +349,7 @@ export function useAlfredOperationExecutor() {
           && explicitType !== 'solblaze' && explicitType !== 'bsol'
           && (haystack.includes('premium') || haystack.includes('jito')));
 
-    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+    const connection = getSolanaConnection();
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
       return await signVersionedTx(tx, address);
     };
@@ -411,7 +410,7 @@ export function useAlfredOperationExecutor() {
     const fullWithdraw = (d as any).fullWithdraw === true
       || /\b(tudo|total|100\s*%|completo|integral)\b/i.test(`${detailsStr} ${summaryStr}`);
 
-    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+    const connection = getSolanaConnection();
 
     // Always fetch on-chain balance first
     let balance: { tokenBalance: number; solEquivalent: number } = { tokenBalance: 0, solEquivalent: 0 };

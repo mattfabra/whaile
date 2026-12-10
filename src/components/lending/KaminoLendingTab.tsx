@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
 import { Loader2, TrendingUp, Info, HandCoins } from 'lucide-react';
 import { toast } from 'sonner';
-import { PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -26,7 +26,7 @@ import { calculateYieldFee, saveFeeToDB } from '@/services/solana/whaileFeeServi
 import { invalidateKaminoObligation } from '@/services/solana/kaminoKtx';
 import { useKaminoLendingPositions, markLendingPositionClosed } from '@/hooks/lending/useKaminoLendingPositions';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaConnection } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 import { WhaileLoading } from '@/components/whaile/WhaileLoading';
@@ -154,8 +154,7 @@ export function KaminoLendingTab() {
       const tokenInfo = KAMINO_TOKENS[depositModal];
       if (tokenInfo) {
         try {
-          const rpc = getSolanaRpcUrl();
-          const conn = new Connection(rpc, 'confirmed');
+          const conn = getSolanaConnection();
           const owner = new PublicKey(address);
           let available = 0;
           if (depositModal === 'SOL') {

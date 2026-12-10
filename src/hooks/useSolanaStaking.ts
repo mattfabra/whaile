@@ -7,10 +7,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { solToBrlNow } from '@/services/exchange/costBasis';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaConnection } from '@/services/solana/rpc';
 import { getStickyDate } from '@/utils/positionFirstSeen';
 
-const RPC_URL = getSolanaRpcUrl();
 
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
@@ -235,7 +234,7 @@ export const useSolanaStaking = (
 
   const { toast } = useToast();
 
-  const connection = useMemo(() => new Connection(RPC_URL, 'confirmed'), []);
+  const connection = useMemo(() => getSolanaConnection(), []);
 
   const contextJitoBalance = useMemo(
     () => tokens.find(t => t.mint === JITOSOL_MINT)?.amount ?? 0,

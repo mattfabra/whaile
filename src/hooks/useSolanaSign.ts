@@ -9,9 +9,8 @@
 
 import { useCallback } from 'react';
 import { useWallets, useSignTransaction, useSignAndSendTransaction } from '@privy-io/react-auth/solana';
-import { VersionedTransaction, Transaction, Connection } from '@solana/web3.js';
+import { VersionedTransaction, Transaction } from '@solana/web3.js';
 import bs58 from 'bs58';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 /**
  * Normalize Privy/wallet errors into clear, user-facing messages.
@@ -38,8 +37,6 @@ function normalizeWalletError(error: any): Error {
   }
   return new Error(`Erro ao assinar: ${raw}`);
 }
-
-const SOLANA_RPC_URL = getSolanaRpcUrl();
 
 export function useSolanaSign() {
   const { wallets, ready } = useWallets();

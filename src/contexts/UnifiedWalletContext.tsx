@@ -5,7 +5,7 @@ import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, resolveTokenAsync, loadJupiterTokenList, subscribeTokenCache } from '@/services/solana/jupiterTokenCache';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaConnection, getSolanaRpcHttpHeaders, getSolanaRpcUrl } from '@/services/solana/rpc';
 import { withTimeout } from '@/utils/asyncTimeout';
 import {
   parseScaledUiMultiplier,
@@ -148,11 +148,15 @@ const writeBalanceCache = (address: string, solBalance: number, tokens: TokenInf
 };
 
 const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
-  const { getSolanaRpcHttpHeaders } = await import('@/services/solana/rpc');
-  const connection = new Connection(rpcUrl, {
-    commitment: 'confirmed',
-    httpHeaders: getSolanaRpcHttpHeaders(),
-  });
+  // Prefer the authenticated singleton; only build an ad-hoc connection when
+  // probing a distinct fallback URL (local override / failover).
+  const connection =
+    rpcUrl === getSolanaRpcUrl()
+      ? getSolanaConnection()
+      : new Connection(rpcUrl, {
+          commitment: 'confirmed',
+          httpHeaders: getSolanaRpcHttpHeaders(),
+        });
   const pubkey = new PublicKey(walletAddress);
   const [balanceResult, accountResults] = await Promise.all([
     Promise.allSettled([withTimeout(connection.getBalance(pubkey), 10_000, 'Saldo SOL')]),

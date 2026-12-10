@@ -15,11 +15,8 @@ import {
   buildKaminoRepay,
   sendSignedTx,
 } from './kaminoKtx';
-import { getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection } from './rpc';
 
-
-const SOLANA_RPC_URL =
-  getSolanaRpcUrl();
 
 export interface KaminoTokenInfo {
   label: string;
@@ -139,6 +136,6 @@ export async function buildKaminoCollateralDepositTx(
 }
 
 export function getConnection(): Connection {
-  return new Connection(SOLANA_RPC_URL, 'confirmed');
+  return getSolanaConnection();
 }
 

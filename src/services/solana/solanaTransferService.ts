@@ -1,5 +1,4 @@
 import {
-  Connection,
   PublicKey,
   Transaction,
   SystemProgram,
@@ -14,14 +13,13 @@ import {
   TOKEN_PROGRAM_ID,
   TOKEN_2022_PROGRAM_ID,
 } from '@solana/spl-token';
-import { getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection } from './rpc';
 import {
   baseUnitsToScaledUiAmount,
   readScaledUiMultipliers,
   scaledUiAmountToBaseUnits,
 } from './scaledUiAmount';
 
-const RPC_URL = getSolanaRpcUrl();
 
 export interface TransferResult {
   success: boolean;
@@ -65,7 +63,7 @@ export async function sendSolTransfer(
     }
 
     const fromPubkey = new PublicKey(fromAddress);
-    const connection = new Connection(RPC_URL, 'confirmed');
+    const connection = getSolanaConnection();
 
     const balance = await connection.getBalance(fromPubkey);
     const lamportsToSend = Math.round(amountSol * LAMPORTS_PER_SOL);
@@ -145,7 +143,7 @@ export async function sendSplTransfer(
     }
 
     const fromPubkey = new PublicKey(fromAddress);
-    const connection = new Connection(RPC_URL, 'confirmed');
+    const connection = getSolanaConnection();
 
     // Detect token program (Token-2022 vs classic)
     let tokenProgramId: PublicKey = TOKEN_PROGRAM_ID;
