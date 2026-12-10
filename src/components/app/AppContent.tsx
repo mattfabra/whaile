@@ -17,10 +17,12 @@ import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPubli
 import { AccountSync } from "@/components/app/AccountSync";
 import { WalletProofSigner } from "@/components/app/WalletProofSigner";
 import { PortraitGuard } from "@/components/app/PortraitGuard";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const AppContent = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { locale } = useLanguage();
   
   useEffect(() => {
     // Apply theme on mount
@@ -49,8 +51,9 @@ export const AppContent = () => {
       <div className={`container mx-auto px-4 ${location.pathname === '/' || location.pathname === '/index' ? 'py-0' : 'py-4'}`}>
         <TestnetBanner />
       </div>
-      <LazyRoutes />
-      <AlfredVoiceMode />
+      {/* Remount route tree on language change so static PT copy cannot linger. */}
+      <LazyRoutes key={locale} />
+      <AlfredVoiceMode key={`voice-${locale}`} />
       <AlfredFloatingWidget />
       <WithdrawFundsListener />
       <Toaster />

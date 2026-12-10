@@ -251,6 +251,8 @@ const MESSAGES = {
     "welcome.needName": "Por favor, escolha um nome",
     "welcome.profileSaved": "Perfil personalizado!",
     "welcome.saveError": "Erro ao salvar personalização",
+    "swap.title": "Comprar Tokens",
+    "swap.loading": "Carregando Swap",
   },
   en: {
     "lang.pt": "Português",
@@ -501,6 +503,8 @@ const MESSAGES = {
     "welcome.needName": "Please choose a name",
     "welcome.profileSaved": "Profile personalized!",
     "welcome.saveError": "Could not save personalization",
+    "swap.title": "Buy tokens",
+    "swap.loading": "Loading swap",
   },
 } as const;
 

@@ -4,6 +4,7 @@ import { SwapPanel } from "@/components/trading/quick-trade/SwapPanel";
 import { TradingConfirmationDialog } from "@/components/trading/quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "@/components/trading/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapDialogProps {
   open: boolean;
@@ -16,6 +17,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   onOpenChange,
   preselectedToken
 }) => {
+  const { t } = useLanguage();
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [tradeKey, setTradeKey] = useState(0);
@@ -67,11 +69,11 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Comprar Tokens</DialogTitle>
+          <DialogTitle>{t("swap.title")}</DialogTitle>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
         {contentReady ? <SwapPanel onConfirm={handleSwapConfirm} initialToCrypto={preselectedToken} /> : (
-          <div className="space-y-4" aria-label="Carregando Swap" aria-busy="true">
+          <div className="space-y-4" aria-label={t("swap.loading")} aria-busy="true">
             <Skeleton className="h-28 w-full rounded-lg" />
             <Skeleton className="h-28 w-full rounded-lg" />
             <Skeleton className="h-10 w-full" />
