@@ -21,6 +21,7 @@ import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession, writeChatSession, mergeChatHistory } from '@/services/alfred/chatHistory';
 import { formatBankerMessage, type BankerEvent } from '@/lib/banker/agentRules';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -311,6 +312,7 @@ export interface AlfredExecutionResult {
 
 export function useAlfredChat() {
   const { user, profile } = useAuth();
+  const { locale } = useLanguage();
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
   const cacheOwner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
   const activeCacheOwner = useRef(cacheOwner);
@@ -930,6 +932,7 @@ export function useAlfredChat() {
             userAssets,
             voiceMode: opts?.voiceMode || undefined,
             pageContext: pageContextRef.current,
+            preferredLanguage: locale,
           },
           // onToken
           (_token, fullText) => {
@@ -1153,7 +1156,7 @@ export function useAlfredChat() {
       setMessages((prev) => {
         const next = [...prev];
         for (const a of detail.alerts!) {
-          const content = formatBankerMessage(a);
+          const content = formatBankerMessage(a, locale);
           if (!content.trim()) continue;
           if (next.some((m) => m.id === a.id)) continue;
           next.push({

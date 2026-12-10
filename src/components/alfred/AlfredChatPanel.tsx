@@ -26,6 +26,7 @@ import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
 import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 import { chatProductLabels } from '@/services/alfred/chatProductLabels';
@@ -34,7 +35,6 @@ import { chatProductLabels } from '@/services/alfred/chatProductLabels';
 const FOCUS_DELAY = () =>
   typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? 420 : 100;
 
-const ASK_PLACEHOLDER = "Pergunte qualquer coisa...";
 
 type SheetMode = "collapsed" | "half" | "full";
 
@@ -192,6 +192,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const [inputValue, setInputValue] = useState("");
   // Mic STT temporariamente escondido — volta quando a captura estiver estável.
   const { user } = useAuth();
+  const { locale, t } = useLanguage();
+  const askPlaceholder = t("chat.placeholder");
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
   const { address: briefingWallet, tokens: memoryTokens = [] } = useUnifiedWallet();
   const exchangeChat = useExchangeChat();
@@ -439,8 +441,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
   const composerPlaceholder = privyLoading
-    ? "Carregando sua carteira..."
-    : ASK_PLACEHOLDER;
+    ? (locale === "en" ? "Loading your wallet..." : "Carregando sua carteira...")
+    : askPlaceholder;
   // Native textarea placeholders are vertically centered by WebKit independently of
   // padding/line-height, which leaves the caret above/below the hint. Draw our own.
   const composer = (
@@ -729,7 +731,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{ASK_PLACEHOLDER}</span>
+                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{askPlaceholder}</span>
                 <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
                   <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
                 </span>

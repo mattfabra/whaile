@@ -325,8 +325,81 @@ export function evaluateBankerPortfolio(snap: BankerPortfolioSnapshot): BankerEv
   return events;
 }
 
+function formatBankerMessageEn(event: BankerEvent): string {
+  const p = event.payload || {};
+  const sym = String(p.symbol || "");
+  const ch = Number(p.change24hPct);
+  const impact = Number(p.impactBrl);
+  const value = Number(p.valueBrl);
+  const newsTitle = String(p.newsTitle || "");
+  const newsUrl = String(p.newsUrl || "");
+  const newsSource = String(p.newsSource || "source");
+  let title = event.title;
+  let body = event.body;
+  switch (event.type) {
+    case "holding_move": {
+      const up = ch > 0;
+      title = `${sym} ${up ? "up" : "down"} ~${Math.abs(ch).toFixed(1)}% in 24h`;
+      body =
+        `In your wallet that moves about **R$ ${brlFmt(impact)}** now ` +
+        `(position ~R$ ${brlFmt(value)}).\n` +
+        `Source: CoinGecko (24h change). This is not a buy/sell order.`;
+      break;
+    }
+    case "why_moved": {
+      const up = ch > 0;
+      title = `Why did ${sym} ${up ? "rise" : "fall"}?`;
+      body =
+        `*${sym}* moved ~**${Math.abs(ch).toFixed(1)}%** in 24h (CoinGecko) — about **R$ ${brlFmt(impact)}** in your position.\n` +
+        `Related news: “${newsTitle}” (${newsSource}).\n${newsUrl}\n` +
+        `Context only — not a trade instruction.`;
+      break;
+    }
+    case "related_news":
+      title = `News touching your ${sym}`;
+      body =
+        `You hold ~**R$ ${brlFmt(value)}** in **${sym}**.\n` +
+        `Headline: “${newsTitle}” (${newsSource}).\n${newsUrl}\n` +
+        `Want a short take on possible impact?`;
+      break;
+    case "concentration_risk":
+      title = `Portfolio concentrated in ${sym}`;
+      body =
+        `About **${Number(p.weightPct || 0).toFixed(0)}%** of your net worth (~R$ ${brlFmt(value)}) is in ${sym}.\n` +
+        `I can draft a rebalance for you to review and sign — nothing runs alone.`;
+      break;
+    case "idle_cash":
+      title = "Idle cash in your wallet";
+      body =
+        `About **R$ ${brlFmt(Number(p.usdcBrl || 0))}** sits in stablecoins unused.\n` +
+        `Want me to prepare a lending deposit for you to review?`;
+      break;
+    case "lending_opportunity":
+      title = `Idle cash could earn · ${p.lendingToken || "USDC"}`;
+      body =
+        `~**R$ ${brlFmt(Number(p.usdcBrl || 0))}** is idle and ${p.lendingToken || "USDC"} lending shows ~**${Number(p.lendingApyPct || 0).toFixed(1)}% APY**.\n` +
+        `APY changes and is not guaranteed. I can prepare a deposit for you to sign.`;
+      break;
+    case "rebalance_proposal":
+      title = `Rebalance proposal · ${sym}`;
+      body =
+        `*${sym}* is ~${Number(p.fromPct || 0).toFixed(0)}% of your portfolio.\n` +
+        `Suggestion: trim toward ~${Number(p.toPct || 50).toFixed(0)}% (move about **R$ ${brlFmt(Number(p.deltaBrl || 0))}** into USDC).\n` +
+        `If you want, I open the swap confirmation for you to review and sign.`;
+      break;
+    default:
+      break;
+  }
+  const sourceLine =
+    event.type === "why_moved" || event.type === "related_news"
+      ? "_Price: CoinGecko · news: cited source. Not investment advice._"
+      : "_Market data: CoinGecko. Not investment advice._";
+  return `🐳 *whaile · ${title}*\n\n${body.replace(/\*\*/g, "*")}\n\n${sourceLine}`;
+}
+
 /** Texto WhatsApp / chat com atribuição e disclaimer. */
-export function formatBankerMessage(event: BankerEvent): string {
+export function formatBankerMessage(event: BankerEvent, locale: "pt" | "en" = "pt"): string {
+  if (locale === "en") return formatBankerMessageEn(event);
   const sourceLine =
     event.type === "why_moved" || event.type === "related_news"
       ? "_Preço: CoinGecko · notícia: fonte citada. Isso não é recomendação de investimento._"

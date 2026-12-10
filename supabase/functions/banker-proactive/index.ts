@@ -177,8 +177,98 @@ function dedupeProfilesByPhone<T extends {
   return [...best.values()];
 }
 
+const DISCLAIMER_EN =
+  "\n\n_Market data: CoinGecko when shown. Not investment advice._";
+const STOP_HINT_EN = "\nReply *stop* to unsubscribe from WhatsApp alerts.";
+
+// deno-lint-ignore no-explicit-any
+function buildMessageEn(topic: Topic, ctx: any): string | null {
+  const name = ctx.name || "there";
+  const close = DISCLAIMER_EN + STOP_HINT_EN;
+  if (topic === "holding_move") {
+    const m = ctx.holdingMove;
+    if (!m?.symbol || !(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
+    const up = m.change24hPct > 0;
+    return (
+      `🐳 *whaile · portfolio move*\n\n` +
+      `${name}, *${m.symbol}* ${up ? "rose" : "fell"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* in 24h.\n` +
+      `In your position that is about *R$ ${brl(m.impactBrl)}* (position ~R$ ${brl(m.valueBrl)}).\n` +
+      `Source: CoinGecko. Not a buy/sell order — open the app to review or rebalance.` +
+      close
+    );
+  }
+  if (topic === "why_moved") {
+    const m = ctx.holdingMove;
+    const n = ctx.news;
+    if (!m?.symbol || !n?.title || !n?.url || !String(n.url).startsWith("https://")) return null;
+    if (!(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
+    const up = m.change24hPct > 0;
+    return (
+      `🐳 *whaile · why it moved*\n\n` +
+      `${name}, *${m.symbol}* ${up ? "rose" : "fell"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* (CoinGecko) — impact ~*R$ ${brl(m.impactBrl)}*.\n` +
+      `News: “${n.title}” (${n.source || "source"}).\n${n.url}` +
+      close
+    );
+  }
+  if (topic === "related_news") {
+    const n = ctx.news;
+    const sym = ctx.newsSymbol;
+    const valueBrl = Number(ctx.newsValueBrl || 0);
+    if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
+    return (
+      `🐳 *whaile · news for your wallet*\n\n` +
+      `${name}, you hold ~*R$ ${brl(valueBrl)}* in *${sym}*.\n` +
+      `Headline: “${n.title}” (${n.source || "source"}).\n${n.url}` +
+      close
+    );
+  }
+  if (topic === "rebalance_proposal") {
+    const r = ctx.rebalance;
+    if (!r?.symbol || !(r.deltaBrl >= 15) || !(r.fromPct >= 60)) return null;
+    return (
+      `🐳 *whaile · rebalance idea*\n\n` +
+      `${name}, *${r.symbol}* is ~*${Math.round(r.fromPct)}%* of your portfolio.\n` +
+      `Suggestion: trim toward ~50% (about *R$ ${brl(r.deltaBrl)}* into USDC).\n` +
+      `Open Whaile to review and sign — nothing runs alone.` +
+      close
+    );
+  }
+  if (topic === "concentration") {
+    const top = ctx.topHolding;
+    if (!top?.symbol || !(top.pct >= 40)) return null;
+    return (
+      `🐳 *whaile · concentration*\n\n` +
+      `${name}, about *${Math.round(top.pct)}%* of your wallet is in *${top.symbol}*. Worth checking if that still matches your plan.` +
+      close
+    );
+  }
+  if (topic === "idle_cash") {
+    const cash = ctx.usdcBrl;
+    if (!(cash >= 50)) return null;
+    return (
+      `🐳 *whaile · idle cash*\n\n` +
+      `${name}, about *R$ ${brl(cash)}* sits idle in stables. Liquidity vs yield is your call — open the app if you want a lending prep.` +
+      close
+    );
+  }
+  if (topic === "education") {
+    return (
+      `🐳 *whaile · tip*\n\n` +
+      `${name}, on Whaile every trade only runs after you sign.\n` +
+      `The AI informs and prepares — you decide.` +
+      close
+    );
+  }
+  // Fallback: still send a short English wrapper if PT body exists.
+  return null;
+}
+
 // deno-lint-ignore no-explicit-any
 function buildMessage(topic: Topic, ctx: any): string | null {
+  if (ctx.lang === "en") {
+    const en = buildMessageEn(topic, ctx);
+    if (en) return en;
+  }
   const name = ctx.name || "você";
   const close = DISCLAIMER + STOP_HINT;
 
@@ -368,7 +458,7 @@ serve(async (req: Request) => {
     const { data: profileRows, error } = await admin
       .from("profiles")
       .select(
-        "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at",
+        "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at, preferred_language",
       )
       .not("whatsapp_number", "is", null)
       .not("whatsapp_messages_consent_at", "is", null)
@@ -501,6 +591,7 @@ serve(async (req: Request) => {
 
       const ctx = {
         name: profile.display_name || profile.username || "você",
+        lang: (profile as { preferred_language?: string }).preferred_language === "en" ? "en" : "pt",
         totalBrl: Number.isFinite(totalBrl) ? totalBrl : null,
         topHolding: top,
         usdBrl: typeof usdBrl === "number" ? usdBrl : null,
