@@ -2618,10 +2618,16 @@ serve(async (req: Request) => {
   }
 
   try {
-    // Abuse control: quem chama (usuário logado, servidor interno ou anônimo)
+    // Abuse control: só usuário autenticado ou chamada interna (WhatsApp/Telegram).
     const caller = await resolveCaller(req);
+    if (caller.kind === "anonymous") {
+      return new Response(
+        JSON.stringify({ error: "Faça login para conversar com o Whaile." }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const rlKey = caller.kind === "user" ? `user:${caller.userId}` : clientKey(req, "alfred");
-    if (caller.kind !== "internal" && !allowRate(rlKey, caller.kind === "user" ? 30 : 10, 60_000)) {
+    if (caller.kind !== "internal" && !allowRate(rlKey, 30, 60_000)) {
       return new Response(
         JSON.stringify({ error: "Muitas mensagens em pouco tempo. Aguarde alguns segundos." }),
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -2636,8 +2642,8 @@ serve(async (req: Request) => {
       const row = p as Record<string, unknown>;
       return typeof row.key === 'string' && typeof row.value === 'string' && allowedPreferences[row.key]?.includes(row.value) && row.source === 'user_declared' && typeof row.declaredAt === 'string' && Number.isFinite(Date.parse(row.declaredAt));
     }).map((p: { key: string; value: string; declaredAt: string }) => ({ key: p.key, value: p.value, declaredAt: p.declaredAt })) : [];
-    // Nunca confia no userId do corpo quando há um token válido.
-    const userId = caller.kind === "user" ? caller.userId : body?.userId;
+    // Nunca confia no userId do corpo: só JWT do usuário ou fluxo interno.
+    const userId = caller.kind === "user" ? caller.userId : (typeof body?.userId === "string" ? body.userId : undefined);
 
     if (typeof message === "string" && message.length > 8000) {
       return new Response(

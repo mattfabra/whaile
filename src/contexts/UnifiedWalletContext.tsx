@@ -148,7 +148,11 @@ const writeBalanceCache = (address: string, solBalance: number, tokens: TokenInf
 };
 
 const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
-  const connection = new Connection(rpcUrl, 'confirmed');
+  const { getSolanaRpcHttpHeaders } = await import('@/services/solana/rpc');
+  const connection = new Connection(rpcUrl, {
+    commitment: 'confirmed',
+    httpHeaders: getSolanaRpcHttpHeaders(),
+  });
   const pubkey = new PublicKey(walletAddress);
   const [balanceResult, accountResults] = await Promise.all([
     Promise.allSettled([withTimeout(connection.getBalance(pubkey), 10_000, 'Saldo SOL')]),

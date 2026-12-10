@@ -80,20 +80,20 @@ serve(async (req: Request) => {
     return new Response("forbidden", { status: 403 });
   }
 
-  // Autenticação das mensagens recebidas. Quando WHATSAPP_WEBHOOK_SECRET está
-  // definido, só aceita chamadas cujo URL traz ?token=<segredo> (configurado
-  // na Z-API pela função whatsapp-diagnose, ação "fix"). Sem o segredo
-  // definido, mantém o comportamento anterior para não derrubar o canal.
+  // Fail closed: sem WHATSAPP_WEBHOOK_SECRET não processa inbound.
+  // Com segredo, só aceita ?token=<segredo> (Z-API / whatsapp-diagnose "fix").
   const webhookSecret = Deno.env.get("WHATSAPP_WEBHOOK_SECRET") || "";
-  if (webhookSecret) {
-    const provided = new URL(req.url).searchParams.get("token") || "";
-    if (!timingSafeEqual(provided, webhookSecret)) {
-      console.warn("[whatsapp-webhook] chamada recusada: token ausente ou inválido");
-      return new Response("forbidden", { status: 403 });
+  if (!webhookSecret) {
+    if (!warnedMissingSecret) {
+      warnedMissingSecret = true;
+      console.error("[whatsapp-webhook] WHATSAPP_WEBHOOK_SECRET ausente — recusando POST");
     }
-  } else if (!warnedMissingSecret) {
-    warnedMissingSecret = true;
-    console.warn("[whatsapp-webhook] WHATSAPP_WEBHOOK_SECRET não definido: mensagens recebidas não são autenticadas");
+    return new Response("forbidden", { status: 403 });
+  }
+  const provided = new URL(req.url).searchParams.get("token") || "";
+  if (!timingSafeEqual(provided, webhookSecret)) {
+    console.warn("[whatsapp-webhook] chamada recusada: token ausente ou inválido");
+    return new Response("forbidden", { status: 403 });
   }
 
   try {

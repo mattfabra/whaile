@@ -2,13 +2,14 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { verifyMessage } from "https://esm.sh/ethers@6.13.2";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.52.0";
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
+import { resolveCaller } from "../_shared/guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Input validation schema
+// Input validation schema — userId do corpo é ignorado; vínculo usa só o JWT.
 const VerifyRequestSchema = z.object({
   walletAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid wallet address'),
   message: z.string().min(1).max(1000, 'Message too long'),
@@ -78,7 +79,15 @@ serve(async (req) => {
       throw error;
     }
     
-    const { walletAddress, message, signature, nonce, userId } = validated;
+    const { walletAddress, message, signature, nonce } = validated;
+    const caller = await resolveCaller(req);
+    if (caller.kind !== "user") {
+      return new Response(
+        JSON.stringify({ valid: false, error: "Authentication required" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const userId = caller.userId;
 
     // Verify the message contains the nonce
     if (!message.includes(nonce)) {
