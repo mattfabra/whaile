@@ -99,7 +99,7 @@ export const classicStaking = {
     // the modal and switch to a background "Enviando à rede" toast.
     try { onSignatureSent?.(txId); } catch (e) { console.warn('[classicStaking] onSignatureSent cb error:', e); }
 
-    // Só declara sucesso após confirmed/finalized — timeout não é sucesso.
+    // Poll for confirmation (best-effort — return txId either way)
     for (let i = 0; i < 30; i++) {
       await new Promise(r => setTimeout(r, 2000));
       const status = await connection.getSignatureStatuses([txId]);
@@ -109,7 +109,7 @@ export const classicStaking = {
         return txId;
       }
     }
-    throw new Error(`Transação enviada mas ainda não confirmada. Não tente de novo agora. Assinatura: ${txId}`);
+    return txId; // timeout — treat as pending
   },
 
   async withdraw(
@@ -214,7 +214,8 @@ export const classicStaking = {
     const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
     try { onSignatureSent?.(txId); } catch (e) { console.warn('[classicStaking] withdraw onSignatureSent cb error:', e); }
 
-    for (let i = 0; i < 30; i++) {
+    // Quick confirmation poll (max 12s) — don't block UX waiting for finalized state
+    for (let i = 0; i < 6; i++) {
       await new Promise(r => setTimeout(r, 2000));
       const status = await connection.getSignatureStatuses([txId]);
       const s = status?.value?.[0];
@@ -223,6 +224,6 @@ export const classicStaking = {
         return txId;
       }
     }
-    throw new Error(`Resgate enviado mas ainda não confirmado. Não tente de novo agora. Assinatura: ${txId}`);
+    return txId;
   }
 };

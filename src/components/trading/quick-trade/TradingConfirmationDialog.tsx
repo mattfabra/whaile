@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
 import { CircleDollarSign, Loader2, Info } from "lucide-react";
-import { assertQuoteWithinReviewed, jupiterService } from "@/services/solana/jupiterService";
+import { jupiterService } from "@/services/solana/jupiterService";
 import { formatCurrency } from "../utils/formatters";
 import { toast } from "sonner";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
@@ -114,17 +114,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     try {
       let quote;
       try {
-        quote = await jupiterService.getQuote(
-          tradeDetails.fromCrypto,
-          tradeDetails.toCrypto,
-          tradeDetails.fromAmount,
-          50,
-          {
-            curatedOnly: true,
-            inputMint: tradeDetails.fromMint,
-            outputMint: tradeDetails.toMint,
-          },
-        );
+        quote = await jupiterService.getQuote(tradeDetails.fromCrypto, tradeDetails.toCrypto, tradeDetails.fromAmount);
       } catch (quoteErr: any) {
         toast.error(quoteErr.message || "Não foi possível obter cotação. Tente novamente.");
         return;
@@ -132,20 +122,6 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
       if (!quote || !quote.rawQuote) {
         toast.error("Não foi possível obter cotação. Tente novamente.");
-        return;
-      }
-
-      if (tradeDetails.fromMint && quote.inputMint !== tradeDetails.fromMint) {
-        toast.error("O mint de origem mudou em relação à cotação revisada. Operação cancelada.");
-        return;
-      }
-      if (tradeDetails.toMint && quote.outputMint !== tradeDetails.toMint) {
-        toast.error("O mint de destino mudou em relação à cotação revisada. Operação cancelada.");
-        return;
-      }
-      const drift = assertQuoteWithinReviewed(quote.outputAmount, tradeDetails.toAmount);
-      if (!drift.ok) {
-        toast.error("A cotação mudou demais desde a revisão. Abra o swap de novo para confirmar o novo valor.");
         return;
       }
 

@@ -436,17 +436,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Crédito Privado Americano", maple.balance, maple.apy, maple.firstDepositAt, maple.variationUsd, maple.currentValueUsd);
     if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.variationUsd, gold.currentValueUsd);
     if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.variationUsd, protectedRwa.currentValueUsd);
-    // Evita USDC legado + lending USDC do mesmo mercado Kamino no patrimônio.
-    const lendingAlreadyHasUsdc = (kaminoLending.positions || []).some((p) => p.token === 'USDC' && p.amount > 0);
-    if (kamino.balance > 0 && !lendingAlreadyHasUsdc) {
-      mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd);
-    }
+    if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd);
     return items;
   }, [
     address,
     ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.variationUsd, ondoDR.currentValueUsd,
     kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd,
-    kaminoLending.positions,
     maple.balance, maple.apy, maple.firstDepositAt, maple.variationUsd, maple.currentValueUsd,
     protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.variationUsd, protectedRwa.currentValueUsd,
     gold.balance, gold.apy, gold.firstDepositAt, gold.variationUsd, gold.currentValueUsd,

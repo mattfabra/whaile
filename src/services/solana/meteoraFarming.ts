@@ -13,9 +13,7 @@ const DLMM_POOLS = {
     tokenB: { symbol: 'USDC', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
   },
   'SOL/USDT': {
-    // Mesmo LB pair verificado da aba Liquidez (FPXNPrY…) — o endereço antigo
-    // 5DxCxFn… era SOL + memecoin pump.fun, não USDT.
-    address: 'FPXNPrY6m3JKxiLsPxrgmq83txm7MjR6HbcmuagHDkHm',
+    address: '5DxCxFnf3mDREm9AVtpqHeaNrQv9kyzWKjYZ71gGf2yj',
     tokenA: { symbol: 'SOL', mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
     tokenB: { symbol: 'USDT', mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
   },

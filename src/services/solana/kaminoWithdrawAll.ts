@@ -113,20 +113,8 @@ export async function executeKaminoWithdraw(params: {
     );
   } catch (e: any) {
     if (/No deposited/i.test(String(e?.message || ''))) {
-      // Só marca "já fechada" se a releitura on-chain confirmar zero — falha
-      // transitória de build/RPC não pode apagar custo/registros.
-      const again = await readOnchain(wallet, token);
-      if (again !== null && again <= 0) {
-        invalidateKaminoObligation(wallet);
-        return { success: true, signatures, leftover: 0, onchainBefore, alreadyClosed: true };
-      }
-      return {
-        success: false,
-        signatures,
-        leftover: again ?? onchainBefore,
-        onchainBefore,
-        error: 'Não foi possível confirmar o saldo da posição. Tente novamente.',
-      };
+      invalidateKaminoObligation(wallet);
+      return { success: true, signatures, leftover: 0, onchainBefore, alreadyClosed: true };
     }
     throw e;
   }

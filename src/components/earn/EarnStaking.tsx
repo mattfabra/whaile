@@ -44,9 +44,6 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     isWithdrawing,
     deposit,
     withdraw,
-    withdrawDelayed,
-    claimPendingDelayed,
-    pendingDelayed,
     refreshBalances
   } = useSolanaStaking(walletAddress, signTransactionForStaking, signAndSendForStaking);
 
@@ -220,8 +217,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
           <Coins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
             Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia.
-            Resgate instantâneo usa swap Jupiter (com slippage). Unstake com espera usa o stake pool
-            (desativa a stake e libera SOL após ~1–2 épocas, sem slippage de mercado).
+            Quando quiser resgatar, é só solicitar e receber tudo de volta com os ganhos incluídos.
           </p>
         </div>
       </Card>
@@ -272,62 +268,24 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
                 </div>
               )}
               {hasResidual && (
-                <div className="mt-3 space-y-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    disabled={isBusy}
-                    onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
-                  >
-                    {isWithdrawing ? (
-                      <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
-                    ) : (
-                      <><ArrowUpFromLine className="mr-2 h-3 w-3" />Resgatar tudo (instantâneo)</>
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full text-xs"
-                    disabled={isBusy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void withdrawDelayed(opt.type, opt.tokenBalance).catch(() => {});
-                    }}
-                  >
-                    Unstake com espera (stake pool)
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full mt-3"
+                  disabled={isBusy}
+                  onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
+                >
+                  {isWithdrawing ? (
+                    <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
+                  ) : (
+                    <><ArrowUpFromLine className="mr-2 h-3 w-3" />Resgatar tudo</>
+                  )}
+                </Button>
               )}
             </Card>
           );
         })}
       </div>
-
-      {pendingDelayed.length > 0 && (
-        <Card className="p-5 space-y-3">
-          <h3 className="font-semibold">Unstakes em espera</h3>
-          <p className="text-xs text-muted-foreground">
-            Depois do cooldown, toque em sacar para receber SOL na carteira.
-          </p>
-          {pendingDelayed.map((pending) => (
-            <div key={pending.id} className="flex items-center justify-between gap-3 border border-border rounded-lg p-3">
-              <div className="text-sm">
-                <div className="font-medium">{pending.product === 'premium' ? 'Jito' : 'BlazeStake'}</div>
-                <div className="text-xs text-muted-foreground break-all">{pending.stakeAccount}</div>
-              </div>
-              <Button
-                size="sm"
-                disabled={isBusy}
-                onClick={() => { void claimPendingDelayed(pending).catch(() => {}); }}
-              >
-                Sacar SOL
-              </Button>
-            </div>
-          ))}
-        </Card>
-      )}
 
       {/* Ações */}
       <div className="flex gap-3">

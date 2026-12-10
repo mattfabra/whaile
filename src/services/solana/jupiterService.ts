@@ -64,30 +64,12 @@ export interface QuoteResult {
   outputAmount: number;
   inputSymbol: string;
   outputSymbol: string;
-  inputMint: string;
-  outputMint: string;
   priceImpact: number;
   fee: number;
   feeUsd: number;
   minimumReceived: number;
   route: string[];
   rawQuote: JupiterQuoteResponse;
-}
-
-/** Máximo desvio aceito entre a cotação revisada e a cotação no momento da assinatura. */
-export const REVIEWED_QUOTE_MAX_DRIFT = 0.02;
-
-export function assertQuoteWithinReviewed(
-  freshOut: number,
-  reviewedOut: number,
-  maxDrift = REVIEWED_QUOTE_MAX_DRIFT,
-): { ok: true } | { ok: false; driftPct: number } {
-  if (!(reviewedOut > 0) || !(freshOut > 0) || !Number.isFinite(reviewedOut) || !Number.isFinite(freshOut)) {
-    return { ok: false, driftPct: Number.POSITIVE_INFINITY };
-  }
-  const driftPct = Math.abs(freshOut - reviewedOut) / reviewedOut;
-  if (driftPct > maxDrift) return { ok: false, driftPct };
-  return { ok: true };
 }
 
 // Well-known Solana token mint addresses
@@ -304,18 +286,7 @@ class JupiterService {
     ];
   }
 
-  findTokenByMint(mint: string): JupiterTokenInfo | null {
-    if (!mint) return null;
-    const curated = SWAP_TOKEN_CATALOG.find(t => t.address === mint);
-    if (curated) return curated;
-    const fromList = this.tokenList.find(t => t.address === mint);
-    if (fromList) return fromList;
-    const knownSymbol = Object.entries(TOKEN_MINTS).find(([, m]) => m === mint)?.[0];
-    if (knownSymbol) return this.findTokenBySymbol(knownSymbol, { curatedOnly: true });
-    return null;
-  }
-
-  findTokenBySymbol(symbol: string, opts?: { curatedOnly?: boolean }): JupiterTokenInfo | null {
+  findTokenBySymbol(symbol: string): JupiterTokenInfo | null {
     const upperSymbol = symbol.toUpperCase();
     
     const knownMint = TOKEN_MINTS[upperSymbol];
@@ -331,7 +302,6 @@ class JupiterService {
         // Backed Finance xStocks
         AAPLX: 8, TSLAX: 8, NVDAX: 8, MSFTX: 8, GOOGLX: 8,
         METAX: 8, AMZNX: 8, COINX: 8, MSTRX: 8, SPYX: 8,
-        JITOSOL: 9, BSOL: 9,
       };
 
       return {
@@ -349,10 +319,6 @@ class JupiterService {
       };
     }
 
-    // Cotação/execução de swap: nunca escolher mint só pelo símbolo da lista
-    // Jupiter (airdrop com ticker igual). Só catálogo / TOKEN_MINTS.
-    if (opts?.curatedOnly) return null;
-
     return this.tokenList.find(
       t => t.symbol.toUpperCase() === upperSymbol
     ) || null;
@@ -366,35 +332,10 @@ class JupiterService {
     outputSymbol: string,
     amountIn: number,
     slippageBps: number = 50,
-    extra?: {
-      excludeDexes?: string;
-      restrictIntermediateTokens?: boolean;
-      onlyDirectRoutes?: boolean;
-      maxAccounts?: number;
-      priority?: boolean;
-      inputMint?: string;
-      outputMint?: string;
-      /** Quando true (padrão em execução), só resolve por mint curado / explícito. */
-      curatedOnly?: boolean;
-    }
+    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number; priority?: boolean }
   ): Promise<QuoteResult | null> {
-    const curatedOnly = extra?.curatedOnly !== false;
-    const inputToken = extra?.inputMint
-      ? (this.findTokenByMint(extra.inputMint) || {
-          address: extra.inputMint,
-          symbol: inputSymbol.toUpperCase(),
-          name: inputSymbol.toUpperCase(),
-          decimals: this.findTokenBySymbol(inputSymbol, { curatedOnly: true })?.decimals ?? 6,
-        })
-      : this.findTokenBySymbol(inputSymbol, { curatedOnly });
-    const outputToken = extra?.outputMint
-      ? (this.findTokenByMint(extra.outputMint) || {
-          address: extra.outputMint,
-          symbol: outputSymbol.toUpperCase(),
-          name: outputSymbol.toUpperCase(),
-          decimals: this.findTokenBySymbol(outputSymbol, { curatedOnly: true })?.decimals ?? 6,
-        })
-      : this.findTokenBySymbol(outputSymbol, { curatedOnly });
+    const inputToken = this.findTokenBySymbol(inputSymbol);
+    const outputToken = this.findTokenBySymbol(outputSymbol);
 
     if (!inputToken || !outputToken) {
       throw new Error(`Token não encontrado: ${!inputToken ? inputSymbol : outputSymbol}`);
@@ -451,8 +392,6 @@ class JupiterService {
       outputAmount,
       inputSymbol: inputSymbol.toUpperCase(),
       outputSymbol: outputSymbol.toUpperCase(),
-      inputMint: inputToken.address,
-      outputMint: outputToken.address,
       priceImpact,
       fee,
       feeUsd: 0,
@@ -507,25 +446,6 @@ class JupiterService {
 
       const transactionBuffer = Buffer.from(swapTransaction, 'base64');
       transaction = VersionedTransaction.deserialize(transactionBuffer);
-
-      // Conferência mínima antes da assinatura: fee payer (static key 0) = usuário
-      // e mints presentes na quote. Não resolve ALT — o pagador sempre é estático.
-      try {
-        const msg: any = transaction.message;
-        const feePayer =
-          msg.staticAccountKeys?.[0]?.toBase58?.() ||
-          msg.accountKeys?.[0]?.toBase58?.() ||
-          null;
-        if (!feePayer || feePayer !== userPublicKey) {
-          return { success: false, error: 'Transação Jupiter rejeitada: pagador diferente da carteira conectada.' };
-        }
-        if (!quote?.inputMint || !quote?.outputMint) {
-          return { success: false, error: 'Cotação Jupiter incompleta (mints ausentes).' };
-        }
-      } catch (verifyErr: any) {
-        console.error('[Jupiter] Pre-sign verify failed:', verifyErr);
-        return { success: false, error: 'Não foi possível validar a transação Jupiter antes de assinar.' };
-      }
 
       // 1b) Replace blockhash with a FRESH one (every attempt)
       // Jupiter embeds a blockhash, but it can be ~30s old by the time
