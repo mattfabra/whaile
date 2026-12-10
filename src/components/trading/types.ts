@@ -14,6 +14,9 @@ export interface TradeDetails {
   availableBalance: number;
   fromCryptoName?: string;
   toCryptoName?: string;
+  /** Canonical Solana mints reviewed by the user (preferred over symbols). */
+  fromMint?: string;
+  toMint?: string;
   /** Jupiter price impact as a fraction (0.01 = 1%). */
   priceImpact?: number;
   /** Market value of input/output in USD, when known. */
