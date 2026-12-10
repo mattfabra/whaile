@@ -1166,9 +1166,19 @@ export function useAlfredChat() {
         return next;
       });
     };
+    const onPropose = (e: Event) => {
+      const detail = (e as CustomEvent<ConfirmationData>).detail;
+      if (!detail || detail.type !== "confirmation_required") return;
+      // Só abre se não há operação em andamento; senão presentConfirmation enfileira.
+      presentConfirmation(detail);
+    };
     window.addEventListener("whaile-banker-alerts", onBanker);
-    return () => window.removeEventListener("whaile-banker-alerts", onBanker);
-  }, [cacheOwner, setMessages]);
+    window.addEventListener("whaile-banker-propose", onPropose);
+    return () => {
+      window.removeEventListener("whaile-banker-alerts", onBanker);
+      window.removeEventListener("whaile-banker-propose", onPropose);
+    };
+  }, [cacheOwner, setMessages, presentConfirmation]);
 
   return {
     lendingBriefPositions: earn.lendingPositions,

@@ -16,6 +16,8 @@ export interface BankerHolding {
   mint?: string;
   /** Valor em BRL da posição (ou USD se brlRate ausente — caller normaliza). */
   valueBrl: number;
+  /** Quantidade do token (pra montar proposta de swap sem inventar). */
+  amountTokens?: number;
   /** Variação 24h em % (CoinGecko). */
   change24hPct?: number | null;
 }
@@ -179,6 +181,11 @@ export function buildRebalanceProposal(snap: BankerPortfolioSnapshot): BankerEve
     },
   ];
 
+  const tokenAmount =
+    top.amountTokens && top.valueBrl > 0
+      ? (top.amountTokens * deltaBrl) / top.valueBrl
+      : null;
+
   return {
     type: "rebalance_proposal",
     dedupeKey: `rebalance:${sym}`,
@@ -188,8 +195,18 @@ export function buildRebalanceProposal(snap: BankerPortfolioSnapshot): BankerEve
       `Olhei sua carteira: **${sym}** está com ~${fromPct.toFixed(0)}% do total.\n` +
       `Sugestão: reduzir para ~${toPct}% (mover cerca de **R$ ${brlFmt(deltaBrl)}** para USDC/reserva).\n` +
       `Isso diminui o risco de um único ativo; não garante ganho.\n` +
-      `Se topar, eu monto os passos pra você assinar um a um.`,
-    payload: { legs, symbol: sym, deltaBrl, fromPct, toPct },
+      `Se topar, abro a confirmação de swap pra você revisar e assinar — nada executa sozinho.`,
+    payload: {
+      legs,
+      symbol: sym,
+      deltaBrl,
+      fromPct,
+      toPct,
+      fromToken: sym,
+      toToken: "USDC",
+      amountTokens: tokenAmount,
+      mint: top.mint,
+    },
   };
 }
 

@@ -82,6 +82,7 @@ export function useBankerAgent(opts?: {
       holdings.push({
         symbol: "SOL",
         valueBrl: toBrl(solBalance * solUsd),
+        amountTokens: solBalance,
         change24hPct: px.get("SOL")?.change24h ?? null,
       });
     }
@@ -113,6 +114,7 @@ export function useBankerAgent(opts?: {
         symbol: sym || mint.slice(0, 4),
         mint,
         valueBrl: toBrl(valueUsd),
+        amountTokens: amount,
         change24hPct: quote ? quote.change24h : null,
       });
     }
@@ -163,6 +165,35 @@ export function useBankerAgent(opts?: {
         content: formatBankerMessage(a),
       })),
     );
+
+    // Proposta de rebalance → card de confirmação existente (user ainda assina).
+    for (const a of added) {
+      if (a.type !== "rebalance_proposal") continue;
+      const amount = Number(a.payload?.amountTokens);
+      const fromToken = String(a.payload?.fromToken || a.payload?.symbol || "");
+      if (!(amount > 0) || !fromToken || fromToken === "USDC") continue;
+      window.dispatchEvent(
+        new CustomEvent("whaile-banker-propose", {
+          detail: {
+            type: "confirmation_required",
+            operation: "swap",
+            summary: `Rebalance sugerido: trocar ~${amount.toFixed(4)} ${fromToken} por USDC`,
+            message: a.body,
+            fromToken,
+            toToken: "USDC",
+            amount,
+            details: {
+              fromToken,
+              toToken: "USDC",
+              amount: String(amount),
+              banker: "rebalance_proposal",
+              reason: "concentration",
+            },
+          },
+        }),
+      );
+      break;
+    }
   }, [
     owner,
     address,

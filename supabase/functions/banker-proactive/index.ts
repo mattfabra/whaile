@@ -11,6 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
+import { fetchSimplePrices } from "../_shared/coingeckoPro.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -96,7 +97,19 @@ type Topic =
   | "idle_cash"
   | "portfolio_milestone"
   | "lending_rate"
-  | "education";
+  | "education"
+  | "holding_move"
+  | "rebalance_proposal";
+
+const SYMBOL_TO_CG: Record<string, string> = {
+  SOL: "solana",
+  BTC: "bitcoin",
+  ETH: "ethereum",
+  JITO: "jito-governance-token",
+  JITOSOL: "jito-staked-sol",
+  BSOL: "blazestake-staked-sol",
+  MSOL: "msol",
+};
 
 function pickDailyTopic(seed: string, available: Topic[]): Topic | null {
   if (!available.length) return null;
@@ -226,6 +239,29 @@ function buildMessage(topic: Topic, ctx: any): string | null {
       close
     );
   }
+  if (topic === "holding_move") {
+    const m = ctx.holdingMove;
+    if (!m?.symbol || !(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
+    const up = m.change24hPct > 0;
+    return (
+      `🐳 *whaile · movimento na carteira*\n\n` +
+      `${name}, *${m.symbol}* ${up ? "subiu" : "caiu"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* em 24h.\n` +
+      `Na sua posição isso mexe cerca de *R$ ${brl(m.impactBrl)}* (posição ~R$ ${brl(m.valueBrl)}).\n` +
+      `Fonte: CoinGecko. Isso não é ordem de compra/venda — no app eu posso explicar ou montar um rebalance pra você assinar.` +
+      close
+    );
+  }
+  if (topic === "rebalance_proposal") {
+    const r = ctx.rebalance;
+    if (!r?.symbol || !(r.deltaBrl >= 15) || !(r.fromPct >= 60)) return null;
+    return (
+      `🐳 *whaile · proposta de rebalance*\n\n` +
+      `${name}, *${r.symbol}* está com ~*${Math.round(r.fromPct)}%* da carteira.\n` +
+      `Sugestão: reduzir para ~50% (cerca de *R$ ${brl(r.deltaBrl)}* para USDC/reserva) pra baixar concentração.\n` +
+      `Não garante ganho. Abra o app Whaile pra revisar e assinar o passo — nada executa sozinho.` +
+      close
+    );
+  }
   return null;
 }
 
@@ -253,6 +289,7 @@ serve(async (req: Request) => {
     const forcedTopic = body.topic && [
       "weekly_summary", "concentration", "usdbrl", "fear_greed",
       "idle_cash", "portfolio_milestone", "lending_rate", "education",
+      "holding_move", "rebalance_proposal",
     ].includes(body.topic)
       ? (body.topic as Topic)
       : null;
@@ -360,6 +397,49 @@ serve(async (req: Request) => {
       const usdcBrl = Number(usdc?.valueBrl ?? usdc?.currentBrl ?? 0);
       const lending = Array.isArray(snapshot?.lendingPositions) ? snapshot.lendingPositions[0] : null;
 
+      // Movimento 24h via CoinGecko Pro (quando a key existir) nos maiores holdings.
+      let holdingMove: {
+        symbol: string;
+        change24hPct: number;
+        valueBrl: number;
+        impactBrl: number;
+      } | null = null;
+      try {
+        const ranked = holdings
+          .map((t: { symbol?: string; valueBrl?: number; currentBrl?: number }) => ({
+            symbol: String(t.symbol || "").toUpperCase(),
+            valueBrl: Number(t.valueBrl ?? t.currentBrl ?? 0),
+          }))
+          .filter((t: { symbol: string; valueBrl: number }) => t.valueBrl >= 15 && SYMBOL_TO_CG[t.symbol])
+          .sort((a: { valueBrl: number }, b: { valueBrl: number }) => b.valueBrl - a.valueBrl)
+          .slice(0, 5);
+        if (ranked.length) {
+          const ids = ranked.map((t: { symbol: string }) => SYMBOL_TO_CG[t.symbol]);
+          const prices = await fetchSimplePrices(ids);
+          for (const h of ranked) {
+            const id = SYMBOL_TO_CG[h.symbol];
+            const ch = Number(prices[id]?.usd_24h_change);
+            if (!Number.isFinite(ch) || Math.abs(ch) < 5) continue;
+            const impact = Math.abs((h.valueBrl * ch) / (100 + ch));
+            if (impact < 15) continue;
+            if (!holdingMove || impact > holdingMove.impactBrl) {
+              holdingMove = { symbol: h.symbol, change24hPct: ch, valueBrl: h.valueBrl, impactBrl: impact };
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("[banker-proactive] coingecko move", e);
+      }
+
+      const rebalance =
+        top && top.pct >= 60 && totalBrl > 0
+          ? {
+              symbol: top.symbol,
+              fromPct: top.pct,
+              deltaBrl: Math.max(0, (top.pct / 100) * totalBrl - 0.5 * totalBrl),
+            }
+          : null;
+
       const ctx = {
         name: profile.display_name || profile.username || "você",
         totalBrl: Number.isFinite(totalBrl) ? totalBrl : null,
@@ -370,6 +450,8 @@ serve(async (req: Request) => {
         lending: lending
           ? { token: lending.token || lending.symbol, apy: Number(lending.apy ?? lending.apyPct ?? 0) }
           : null,
+        holdingMove,
+        rebalance,
       };
 
       // Semanal (domingo): um resumo se ainda não enviou na janela
@@ -395,13 +477,17 @@ serve(async (req: Request) => {
 
       if (hadDaily && !forceTest) continue;
 
-      const available: Topic[] = ["education"];
+      // Prioriza alertas de carteira (movimento / rebalance) quando existirem.
+      const available: Topic[] = [];
+      if (holdingMove) available.push("holding_move");
+      if (rebalance && rebalance.deltaBrl >= 15) available.push("rebalance_proposal");
       if (ctx.topHolding && ctx.topHolding.pct >= 40) available.push("concentration");
       if (ctx.usdBrl) available.push("usdbrl");
       if (fearGreed != null && (fearGreed <= 25 || fearGreed >= 75)) available.push("fear_greed");
       if (ctx.usdcBrl >= 50) available.push("idle_cash");
       if (ctx.totalBrl && ctx.totalBrl >= 1000) available.push("portfolio_milestone");
       if (ctx.lending?.apy && ctx.lending.apy > 0) available.push("lending_rate");
+      if (!available.length) available.push("education");
 
       // Não repete tópico enviado a este número nos últimos 7 dias (exceto force de teste).
       const fresh = forceTest ? available : available.filter((t) => !recentTopics.has(t));
