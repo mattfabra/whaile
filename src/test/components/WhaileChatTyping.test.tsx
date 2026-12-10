@@ -38,7 +38,7 @@ vi.mock("@/components/ui/border-beam", () => ({
 }));
 vi.mock('@/components/alfred/ChatVisualCards', () => ({ ChatVisualCard: ({ visual }: { visual: unknown }) => { mocks.cardDraw(visual); return null; } }));
 vi.mock('@/components/alfred/BankerBriefing', () => ({ BankerBriefing: () => null }));
-vi.mock('@/components/alfred/ChatMemoryOptions', () => ({ ChatMemoryOptions: () => null }));
+vi.mock('@/components/alfred/FinancialAgentToggle', () => ({ FinancialAgentToggle: () => null }));
 vi.mock('@/hooks/useExchangeChat', () => ({ useExchangeChat: () => ({ entries: [], handleMessage: () => false, approve: vi.fn(), cancel: vi.fn() }) }));
 
 describe("chat typing stays independent of the mascot", () => {

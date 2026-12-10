@@ -6,10 +6,15 @@ import { cn } from "@/lib/utils";
 import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { useBankerUnreadBadge } from "@/hooks/useBankerAgent";
-import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
-import { useAuth } from '@/contexts/AuthContext';
-import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
+import { FinancialAgentToggle } from "@/components/alfred/FinancialAgentToggle";
+import { useAuth } from "@/contexts/AuthContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { readUserMemory, subscribeUserMemory } from "@/services/alfred/userMemoryService";
+import {
+  readFinancialAgentEnabled,
+  subscribeFinancialAgent,
+} from "@/services/banker/financialAgentPref";
 
 /** Rotas onde a bolha não deve aparecer (Home já tem o chat embutido). */
 const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
@@ -17,15 +22,20 @@ const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
 export const AlfredFloatingWidget: React.FC = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useLanguage();
   const { user } = useAuth();
-  const { address, tokens = [] } = useUnifiedWallet();
+  const { address } = useUnifiedWallet();
   const bankerOwner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
+  const financialAgentOn = React.useSyncExternalStore(
+    subscribeFinancialAgent,
+    () => readFinancialAgentEnabled(bankerOwner),
+    () => true,
+  );
   const bankerUnread = useBankerUnreadBadge(bankerOwner);
   const preferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
 
   const hidden = HIDDEN_PATHS.includes(location.pathname.replace(/\/+$/, "") || "/");
 
-  // Abrir via evento global (launchers e atalhos existentes)
   useEffect(() => {
     if (hidden) return;
     const handler = () => setIsOpen(true);
@@ -49,15 +59,19 @@ export const AlfredFloatingWidget: React.FC = () => {
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
-          aria-label="Abrir o whaile"
+          aria-label={t("chat.openAria")}
           className={cn(
             "fixed right-1 z-50 h-24 w-24 overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none hover:bg-transparent focus-visible:ring-offset-0 sm:right-3 sm:h-28 sm:w-28",
-            "bottom-[calc(0.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
+            "bottom-[calc(0.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
           )}
         >
           <span className="relative inline-flex">
-            <WhaileAvatar size={96} interactive={preferences.eyeTracking !== false} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28" />
-            {bankerUnread > 0 && (
+            <WhaileAvatar
+              size={96}
+              interactive={preferences.eyeTracking !== false}
+              className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28"
+            />
+            {financialAgentOn && bankerUnread > 0 && (
               <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-semibold leading-none text-white shadow">
                 {bankerUnread > 9 ? "9+" : bankerUnread}
               </span>
@@ -70,7 +84,7 @@ export const AlfredFloatingWidget: React.FC = () => {
         <>
           <button
             type="button"
-            aria-label="Fechar o chat"
+            aria-label={t("chat.close")}
             className="agentic-chat-backdrop agentic-chat-backdrop-full fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
@@ -80,7 +94,7 @@ export const AlfredFloatingWidget: React.FC = () => {
               "right-3 left-3 sm:left-auto",
               "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
               "sm:right-4 sm:bottom-4 sm:w-[380px]",
-              "h-[min(70vh,560px)]"
+              "h-[min(70vh,560px)]",
             )}
             role="dialog"
             aria-label="Chat da whaile"
@@ -89,17 +103,17 @@ export const AlfredFloatingWidget: React.FC = () => {
               <div className="flex items-center justify-center pb-1 pt-1" aria-hidden="true">
                 <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
               </div>
-              <div className="flex min-w-0 items-center justify-between pb-2">
+              <div className="flex min-w-0 items-center justify-between gap-2 pb-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <WhaileAvatar size={56} interactive={preferences.eyeTracking !== false} />
-                  <ChatMemoryOptions owner={user?.id} tokens={tokens} />
+                  <FinancialAgentToggle owner={bankerOwner} />
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="h-11 w-11 shrink-0 rounded-full text-foreground/80"
                   onClick={() => setIsOpen(false)}
-                  aria-label="Fechar"
+                  aria-label={t("common.close")}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -110,7 +124,7 @@ export const AlfredFloatingWidget: React.FC = () => {
               <AlfredChatPanel variant="floating" onRequestOpen={() => setIsOpen(true)} />
             </div>
             <p className="px-3 pb-2 text-center text-[10px] leading-normal text-muted-foreground/80">
-              O whaile é uma IA e pode errar. Confira antes de confirmar.
+              {t("briefing.disclaimer")}
             </p>
           </div>
         </>

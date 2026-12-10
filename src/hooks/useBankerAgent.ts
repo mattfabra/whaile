@@ -87,6 +87,8 @@ async function enrichWithPortfolioNews(
 
 export function useBankerAgent(opts?: {
   chatOpen?: boolean;
+  /** When false, banker does not evaluate or emit alerts in the app. Default true. */
+  enabled?: boolean;
   onAlertMessages?: (messages: { id: string; content: string }[]) => void;
 }) {
   const { user } = useAuth();
@@ -97,6 +99,7 @@ export function useBankerAgent(opts?: {
   const owner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
   const lastEval = useRef(0);
   const chatOpen = opts?.chatOpen ?? false;
+  const agentEnabled = opts?.enabled !== false;
   const onAlertRef = useRef(opts?.onAlertMessages);
   onAlertRef.current = opts?.onAlertMessages;
   const busy = useRef(false);
@@ -116,7 +119,7 @@ export function useBankerAgent(opts?: {
   }, [prices]);
 
   useEffect(() => {
-    if (!owner || !address || !isBalanceReady || busy.current) return;
+    if (!agentEnabled || !owner || !address || !isBalanceReady || busy.current) return;
     const now = Date.now();
     if (now - lastEval.current < 90_000) return;
     lastEval.current = now;
@@ -270,6 +273,7 @@ export function useBankerAgent(opts?: {
     earn.rwaPositions,
     earn.lendingPositions,
     locale,
+    agentEnabled,
   ]);
 
   return {
