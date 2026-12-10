@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { ArrowUp, X, Volume2, Loader2 } from "lucide-react";
+import { ArrowUp, X, Volume2, Loader2, Maximize2 } from "lucide-react";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -481,59 +481,71 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!isFloating && isExpanded && (
+      {!isFloating && isExpanded && sheetMode === "half" && (
         <div className="flex shrink-0 flex-col">
-          {sheetMode === "half" && (
-            <div
-              className="flex cursor-grab touch-none items-center justify-center pb-1 pt-2 active:cursor-grabbing"
-              onPointerDown={onHandlePointerDown}
-              onPointerMove={onHandlePointerMove}
-              onPointerUp={onHandlePointerUp}
-              onPointerCancel={onHandlePointerUp}
-              aria-label="Arrastar o chat"
-            >
-              <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
-            </div>
-          )}
           <div
-            className={cn(
-              "flex items-center justify-between px-1",
-              sheetMode === "full"
-                ? "cursor-grab touch-none pb-2 pt-[max(0.25rem,env(safe-area-inset-top,0px))] active:cursor-grabbing"
-                : "pb-2",
-            )}
-            onPointerDown={
-              sheetMode === "full"
-                ? (e) => {
-                    if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
-                    onHandlePointerDown(e);
-                  }
-                : undefined
-            }
-            onPointerMove={sheetMode === "full" ? onHandlePointerMove : undefined}
-            onPointerUp={sheetMode === "full" ? onHandlePointerUp : undefined}
-            onPointerCancel={sheetMode === "full" ? onHandlePointerUp : undefined}
+            className="flex cursor-grab touch-none items-center justify-center pb-1 pt-2 active:cursor-grabbing"
+            onPointerDown={onHandlePointerDown}
+            onPointerMove={onHandlePointerMove}
+            onPointerUp={onHandlePointerUp}
+            onPointerCancel={onHandlePointerUp}
+            aria-label="Arrastar o chat"
           >
-            <div className="flex min-w-0 items-center gap-2">
-              <WhaileAvatar size={sheetMode === "full" ? 56 : 44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-              <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
-            </div>
-            <div className="flex items-center gap-1">
-              {sheetMode === "half" && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-full px-2 text-xs text-muted-foreground"
-                  onClick={() => setSheetMode("full")}
-                >
-                  Expandir
-                </Button>
-              )}
-              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 rounded-full text-foreground/80" aria-label="Fechar chat" onClick={closeSheet}>
+            <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
+          </div>
+          {/* Half Kuro-style: handle + ícones leves (sem mascote grande / texto Expandir). */}
+          <div className="flex items-center justify-between px-1 pb-1.5">
+            <div className="w-10" aria-hidden="true" />
+            <div className="flex items-center gap-0.5">
+              <div className="agentic-half-header-controls">
+                <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
+              </div>
+              <span className="flex h-9 w-9 items-center justify-center" aria-hidden="true">
+                <WhaileAvatar size={28} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-foreground/70"
+                aria-label="Expandir chat"
+                onClick={() => setSheetMode("full")}
+              >
+                <Maximize2 className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-foreground/80"
+                aria-label="Fechar chat"
+                onClick={closeSheet}
+              >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
+        </div>
+      )}
+      {!isFloating && isExpanded && sheetMode === "full" && (
+        /* Full Kuro-style: só o X no topo; arraste no header vazio reduz/fecha. */
+        <div
+          className="flex shrink-0 cursor-grab touch-none items-start justify-end px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top,0px))] active:cursor-grabbing"
+          onPointerDown={(e) => {
+            if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
+            onHandlePointerDown(e);
+          }}
+          onPointerMove={onHandlePointerMove}
+          onPointerUp={onHandlePointerUp}
+          onPointerCancel={onHandlePointerUp}
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 shrink-0 rounded-full text-foreground/85"
+            aria-label="Fechar chat"
+            onClick={closeSheet}
+          >
+            <X className="h-5 w-5" />
+          </Button>
         </div>
       )}
 
@@ -637,14 +649,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   return (
     <>
-      {isExpanded && (
+      {/* Full only: blur contínuo. Half fica nítido pra carteira continuar usável em cima. */}
+      {sheetMode === "full" && (
         <button
           type="button"
           aria-label="Fechar o chat"
-          className={cn(
-            "agentic-chat-backdrop fixed inset-0 z-30",
-            sheetMode === "full" ? "agentic-chat-backdrop-full" : "agentic-chat-backdrop-half"
-          )}
+          className="agentic-chat-backdrop agentic-chat-backdrop-full fixed inset-0 z-30"
           onClick={closeSheet}
         />
       )}
@@ -667,8 +677,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               !reduceMotion && "agentic-sheet-motion",
               sheetMode === "full"
                 ? "home-chat-expanded agentic-chat-sheet-full"
-                : isExpanded
-                  ? "home-chat-expanded rounded-t-[28px] border border-white/10 border-b-0"
+                : sheetMode === "half"
+                  ? "home-chat-expanded agentic-chat-sheet-half rounded-t-[28px]"
                   : "home-inline-chat-input rounded-full border border-white/10"
             )}
             style={{ height: heightForMode }}
