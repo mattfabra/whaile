@@ -1,6 +1,6 @@
-import { Connection, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
+import { PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { supabase } from '@/integrations/supabase/client';
-import { getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection } from './rpc';
 
 // Fee wallet
 export const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
@@ -31,8 +31,7 @@ export async function sendWhaileFeeSOL(
   try {
     if (amountSol <= 0) return { success: true };
 
-    const rpcUrl = getSolanaRpcUrl();
-    const connection = new Connection(rpcUrl);
+    const connection = getSolanaConnection();
     const fromPubkey = new PublicKey(fromAddress);
     const toPubkey = new PublicKey(WHAILE_FEE_WALLET);
     const lamports = Math.floor(amountSol * 1e9);

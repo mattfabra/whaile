@@ -6,6 +6,7 @@
  */
 import { Connection } from '@solana/web3.js';
 import { getActiveNetwork, getActiveRpcUrl, SUPPORTED_NETWORKS as NETWORK_CONFIGS, type NetworkConfig as CentralNetworkConfig } from '@/config/network.config';
+import { getSolanaConnection } from '@/services/solana/rpc';
 
 export interface NetworkConfig {
   chainId: number;
@@ -46,7 +47,7 @@ export class NetworkService {
 
   constructor(_initialNetwork: string = 'solana') {
     this.currentNetwork = 'solana';
-    this.connection = new Connection(getActiveRpcUrl(), 'confirmed');
+    this.connection = getSolanaConnection();
   }
 
   /** Retorna a Connection Solana */

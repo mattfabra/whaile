@@ -5,7 +5,7 @@
  */
 
 import { Connection, VersionedTransaction } from '@solana/web3.js';
-import { getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection } from './rpc';
 import { XSTOCKS } from '@/config/xstocks';
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 import { quoteRequestGate, JUPITER_BUSY_MESSAGE } from './jupiterQuoteRequests';
@@ -15,7 +15,6 @@ import {
   scaledUiAmountToBaseUnits,
 } from './scaledUiAmount';
 
-const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
 
@@ -188,33 +187,35 @@ async function fetchJupiterProxy(endpoint: string, params: Record<string, any>, 
 }
 
 class JupiterService {
-  private connection: Connection;
   private tokenList: JupiterTokenInfo[] = [];
   private tokenListLoaded = false;
   private scaleCache = new Map<string, { multiplier: number; expiresAt: number }>();
 
-  constructor() {
-    this.connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-  }
-
   getConnection(): Connection {
-    return this.connection;
+    // Sempre a connection autenticada do proxy — Connection sem headers toma 401.
+    return getSolanaConnection();
   }
 
   private async getScaledUiMultipliers(mints: string[]): Promise<Map<string, number>> {
     const now = Date.now();
-    const missing = [...new Set(mints)].filter((mint) => (this.scaleCache.get(mint)?.expiresAt ?? 0) <= now);
+    const unique = [...new Set(mints)];
+    const missing = unique.filter((mint) => (this.scaleCache.get(mint)?.expiresAt ?? 0) <= now);
     if (missing.length > 0) {
-      const observed = await readScaledUiMultipliers(this.connection, missing);
-      for (const [mint, multiplier] of observed) {
-        this.scaleCache.set(mint, { multiplier, expiresAt: now + 30_000 });
+      try {
+        const observed = await readScaledUiMultipliers(this.getConnection(), missing);
+        for (const mint of missing) {
+          const multiplier = observed.get(mint) ?? 1;
+          this.scaleCache.set(mint, { multiplier, expiresAt: now + 30_000 });
+        }
+      } catch (err) {
+        // Não derruba a cotação Jupiter se a leitura de escala falhar.
+        console.warn('[Jupiter] Scaled UI read failed; using 1x multipliers', err);
+        for (const mint of missing) {
+          this.scaleCache.set(mint, { multiplier: 1, expiresAt: now + 5_000 });
+        }
       }
     }
-    return new Map(mints.map((mint) => {
-      const cached = this.scaleCache.get(mint);
-      if (!cached) throw new Error('Não foi possível confirmar a escala do token.');
-      return [mint, cached.multiplier] as const;
-    }));
+    return new Map(unique.map((mint) => [mint, this.scaleCache.get(mint)?.multiplier ?? 1] as const));
   }
 
   getTokenMint(symbol: string): string | null {
@@ -451,7 +452,7 @@ class JupiterService {
       // Jupiter embeds a blockhash, but it can be ~30s old by the time
       // the user signs. We overwrite it just before signing so the network
       // never rejects the tx as expired.
-      const fresh = await this.connection.getLatestBlockhash('confirmed');
+      const fresh = await this.getConnection().getLatestBlockhash('confirmed');
       blockhash = fresh.blockhash;
       lastValidBlockHeight = fresh.lastValidBlockHeight;
       transaction.message.recentBlockhash = blockhash;
@@ -485,7 +486,7 @@ class JupiterService {
     try {
       console.log('🪐 [Jupiter] Sending transaction...');
       const rawTransaction = signedTransaction.serialize();
-      txSignature = await this.connection.sendRawTransaction(rawTransaction, {
+      txSignature = await this.getConnection().sendRawTransaction(rawTransaction, {
         skipPreflight: true,
         maxRetries: 3,
       });
@@ -516,7 +517,7 @@ class JupiterService {
     const CONFIRM_TIMEOUT_MS = 30_000;
     try {
       const confirmation = await Promise.race([
-        this.connection.confirmTransaction(
+        this.getConnection().confirmTransaction(
           { signature: txSignature, blockhash, lastValidBlockHeight },
           'confirmed'
         ),
@@ -537,7 +538,7 @@ class JupiterService {
       // Timeout or RPC error — do a final status check before giving up.
       console.warn(`[Jupiter] Confirmation issue (${confirmErr.message}), doing final status check...`);
       try {
-        const { value } = await this.connection.getSignatureStatuses([txSignature]);
+        const { value } = await this.getConnection().getSignatureStatuses([txSignature]);
         const status = value?.[0];
         if (status?.err) {
           return { success: false, error: parseInstructionError(status.err, txSignature), txSignature };

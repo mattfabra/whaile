@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import { PrivyProvider } from '@privy-io/react-auth';
 import { toSolanaWalletConnectors } from '@privy-io/react-auth/solana';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaRpcHttpHeaders, getSolanaRpcUrl } from '@/services/solana/rpc';
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
@@ -161,6 +161,7 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
   const appId = import.meta.env.VITE_PRIVY_APP_ID;
   // Sempre usa o RPC centralizado (proxy da edge function) como padrão.
   const rpcUrl = getSolanaRpcUrl();
+  const rpcHeaders = getSolanaRpcHttpHeaders();
 
   if (!appId) {
     console.warn('[PrivyWrapper] VITE_PRIVY_APP_ID not set, rendering without Privy');
@@ -190,9 +191,11 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
         solana: {
           rpcs: {
             'solana:mainnet': {
-              rpc: createSolanaRpc(rpcUrl) as any,
+              // Headers obrigatórios: proxy rejeita anônimo (401) e o Privy
+              // acaba mostrando preview "this transaction will fail".
+              rpc: createSolanaRpc(rpcUrl as any, { headers: rpcHeaders as any }) as any,
               rpcSubscriptions: createSolanaRpcSubscriptions(
-                rpcUrl.replace('https://', 'wss://')
+                rpcUrl.replace('https://', 'wss://') as any,
               ) as any,
             },
           },

@@ -2,18 +2,15 @@
  * Kamino KTX client — calls the kamino-ktx edge function.
  * Supports multi-token (USDC, USDT, SOL) deposit/withdraw/obligation.
  */
-import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import { supabase } from '@/integrations/supabase/client';
-import { getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection } from './rpc';
 import { ensureSupabaseUser } from '@/lib/auth/ensureSupabaseProfile';
 import { registerActiveWallet } from '@/lib/wallet/registerActiveWallet';
 
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
 const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
-const SOLANA_RPC_URL =
-  getSolanaRpcUrl();
-
 const MUTATING_ACTIONS = new Set(['deposit', 'withdraw', 'borrow', 'repay']);
 
 async function getAccessToken(): Promise<string | undefined> {
@@ -121,7 +118,7 @@ async function waitForOnchainConfirmation(
   timeoutMs: number,
   rebroadcast?: () => Promise<unknown>,
 ): Promise<'confirmed' | 'failed' | 'missing'> {
-  const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+  const connection = getSolanaConnection();
   const deadline = Date.now() + timeoutMs;
   let lastSend = Date.now();
   while (Date.now() < deadline) {
@@ -270,7 +267,7 @@ export async function sendSignedTx(
 ): Promise<{ success: boolean; txSignature?: string; error?: string }> {
   let sig: string | undefined;
   try {
-    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+    const connection = getSolanaConnection();
     const raw = signed.serialize();
     sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
     // Notify caller immediately so UI can release "Processando" state.
