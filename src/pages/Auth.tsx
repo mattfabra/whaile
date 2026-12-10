@@ -86,19 +86,7 @@ export default function Auth() {
     
     setIsLoading(true);
     try {
-      // Check if username is already taken
-      const { data: existingUser } = await supabase
-        .from('profiles')
-        .select('username')
-        .eq('username', signUpUsername)
-        .maybeSingle();
-      
-      if (existingUser) {
-        toast.error('Nome de usuário já está em uso');
-        setIsLoading(false);
-        return;
-      }
-      
+      // Usernames may repeat — identity is user_id / wallet.
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: signUpEmail,
         password: signUpPassword,
