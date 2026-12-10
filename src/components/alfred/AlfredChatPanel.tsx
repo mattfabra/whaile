@@ -17,6 +17,7 @@ import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { useBankerAgent, useBankerUnreadBadge } from "@/hooks/useBankerAgent";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
 import { detectMarketFocus, detectChatVisual } from "@/services/alfred/marketFocus";
 import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
@@ -216,6 +217,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
   const { isLoading: privyLoading } = useUnifiedWallet();
+
+  const bankerOwner = user?.id ? `user:${user.id}` : briefingWallet ? `wallet:${briefingWallet}` : null;
+  const bankerUnread = useBankerUnreadBadge(bankerOwner);
+  useBankerAgent({ chatOpen: isExpanded });
 
   useEffect(() => {
     if (isExpanded) {
@@ -711,8 +716,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 onPointerCancel={onHandlePointerUp}
                 className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
                   <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                  {bankerUnread > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
+                      {bankerUnread > 9 ? "9+" : bankerUnread}
+                    </span>
+                  )}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{ASK_PLACEHOLDER}</span>
                 <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { useBankerUnreadBadge } from "@/hooks/useBankerAgent";
 import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -17,7 +18,9 @@ export const AlfredFloatingWidget: React.FC = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const { user } = useAuth();
-  const { tokens = [] } = useUnifiedWallet();
+  const { address, tokens = [] } = useUnifiedWallet();
+  const bankerOwner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
+  const bankerUnread = useBankerUnreadBadge(bankerOwner);
   const preferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
 
   const hidden = HIDDEN_PATHS.includes(location.pathname.replace(/\/+$/, "") || "/");
@@ -52,7 +55,14 @@ export const AlfredFloatingWidget: React.FC = () => {
             "bottom-[calc(0.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
           )}
         >
-          <WhaileAvatar size={96} interactive={preferences.eyeTracking !== false} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28" />
+          <span className="relative inline-flex">
+            <WhaileAvatar size={96} interactive={preferences.eyeTracking !== false} className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28" />
+            {bankerUnread > 0 && (
+              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-semibold leading-none text-white shadow">
+                {bankerUnread > 9 ? "9+" : bankerUnread}
+              </span>
+            )}
+          </span>
         </Button>
       )}
 

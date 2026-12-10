@@ -20,6 +20,7 @@ import { generateAlfredOperationReceipt } from "@/utils/alfredOperationReceipt";
 import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession, writeChatSession, mergeChatHistory } from '@/services/alfred/chatHistory';
+import { formatBankerMessage, type BankerEvent } from '@/lib/banker/agentRules';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -1141,6 +1142,33 @@ export function useAlfredChat() {
   const clearMessages = useCallback(() => {
     setMessages([]);
   }, []);
+
+  // Banker proativo: mensagens geradas fora do turno do usuário entram no fio.
+  // Não altera execução de operações — só leitura + texto.
+  useEffect(() => {
+    const onBanker = (e: Event) => {
+      const detail = (e as CustomEvent<{ owner?: string; alerts?: Array<BankerEvent & { id: string }> }>).detail;
+      if (!detail?.alerts?.length) return;
+      if (cacheOwner && detail.owner && detail.owner !== cacheOwner) return;
+      setMessages((prev) => {
+        const next = [...prev];
+        for (const a of detail.alerts!) {
+          const content = formatBankerMessage(a);
+          if (!content.trim()) continue;
+          if (next.some((m) => m.id === a.id)) continue;
+          next.push({
+            id: a.id || genId(),
+            role: "assistant",
+            content,
+            timestamp: new Date(),
+          });
+        }
+        return next;
+      });
+    };
+    window.addEventListener("whaile-banker-alerts", onBanker);
+    return () => window.removeEventListener("whaile-banker-alerts", onBanker);
+  }, [cacheOwner, setMessages]);
 
   return {
     lendingBriefPositions: earn.lendingPositions,

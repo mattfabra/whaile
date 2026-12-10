@@ -1,0 +1,183 @@
+/**
+ * Whaile Banker no app: observa a carteira e emite alertas proativos.
+ * Não assina nem envia tx — só mensagem + badge.
+ */
+import { useEffect, useRef, useState, useCallback } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import {
+  evaluateBankerPortfolio,
+  filterFreshBankerEvents,
+  formatBankerMessage,
+  type BankerHolding,
+  type BankerPortfolioSnapshot,
+} from "@/lib/banker/agentRules";
+import {
+  markBankerAlertsRead,
+  pushBankerAlerts,
+  recentBankerDedupeKeys,
+  unreadBankerCount,
+} from "@/services/banker/bankerAlertStore";
+import { playBankerAlertSound } from "@/services/banker/bankerSound";
+
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+
+export function useBankerUnreadBadge(owner: string | null) {
+  const [count, setCount] = useState(() => unreadBankerCount(owner));
+  useEffect(() => {
+    const sync = () => setCount(unreadBankerCount(owner));
+    sync();
+    window.addEventListener("whaile-banker-alerts-changed", sync);
+    return () => window.removeEventListener("whaile-banker-alerts-changed", sync);
+  }, [owner]);
+  return count;
+}
+
+export function useBankerAgent(opts?: {
+  chatOpen?: boolean;
+  onAlertMessages?: (messages: { id: string; content: string }[]) => void;
+}) {
+  const { user } = useAuth();
+  const { address, tokens, solBalance, isBalanceReady } = useUnifiedWallet();
+  const earn = usePositionsSnapshot();
+  const { prices } = useCryptoPrices();
+  const owner = user?.id ? `user:${user.id}` : address ? `wallet:${address}` : null;
+  const lastEval = useRef(0);
+  const chatOpen = opts?.chatOpen ?? false;
+  const onAlertRef = useRef(opts?.onAlertMessages);
+  onAlertRef.current = opts?.onAlertMessages;
+
+  useEffect(() => {
+    if (chatOpen && owner) markBankerAlertsRead(owner);
+  }, [chatOpen, owner]);
+
+  const priceBySymbol = useCallback(() => {
+    const map = new Map<string, { price: number; change24h: number }>();
+    for (const p of prices || []) {
+      const sym = String(p.symbol || "").toUpperCase();
+      if (!sym) continue;
+      map.set(sym, { price: Number(p.price) || 0, change24h: Number(p.change24h) || 0 });
+    }
+    return map;
+  }, [prices]);
+
+  useEffect(() => {
+    if (!owner || !address || !isBalanceReady) return;
+    const now = Date.now();
+    if (now - lastEval.current < 90_000) return;
+    lastEval.current = now;
+
+    const px = priceBySymbol();
+    const brlRate = earn.brlRate && earn.brlRate > 0 ? earn.brlRate : null;
+    const solUsd = (earn.solPrice && earn.solPrice > 0 ? earn.solPrice : px.get("SOL")?.price) || 0;
+    const toBrl = (usd: number) => (brlRate ? usd * brlRate : usd * 5);
+
+    const holdings: BankerHolding[] = [];
+    let usdcBrl = 0;
+
+    if (solBalance > 0.001 && solUsd > 0) {
+      holdings.push({
+        symbol: "SOL",
+        valueBrl: toBrl(solBalance * solUsd),
+        change24hPct: px.get("SOL")?.change24h ?? null,
+      });
+    }
+
+    for (const t of tokens || []) {
+      const mint = t.mint || "";
+      const sym = (t.symbol || "").toUpperCase();
+      const amount = Number(t.amount) || 0;
+      if (!(amount > 0)) continue;
+
+      if (mint === USDC_MINT || sym === "USDC") {
+        const brl = toBrl(amount);
+        usdcBrl += brl;
+        holdings.push({ symbol: "USDC", mint, valueBrl: brl, change24hPct: 0 });
+        continue;
+      }
+      if (mint === USDT_MINT || sym === "USDT") {
+        const brl = toBrl(amount);
+        usdcBrl += brl;
+        holdings.push({ symbol: "USDT", mint, valueBrl: brl, change24hPct: 0 });
+        continue;
+      }
+
+      const quote = px.get(sym);
+      const pxUsd = quote?.price || 0;
+      const valueUsd = amount * pxUsd;
+      if (!(valueUsd > 0.5)) continue;
+      holdings.push({
+        symbol: sym || mint.slice(0, 4),
+        mint,
+        valueBrl: toBrl(valueUsd),
+        change24hPct: quote ? quote.change24h : null,
+      });
+    }
+
+    for (const s of earn.stakingPositions || []) {
+      const usd = Number(s.currentUsd) || 0;
+      if (!(usd > 1)) continue;
+      holdings.push({
+        symbol: s.type === "premium" ? "JITOSOL" : "BSOL",
+        valueBrl: toBrl(usd),
+        change24hPct: px.get("SOL")?.change24h ?? null,
+      });
+    }
+
+    for (const r of earn.rwaPositions || []) {
+      const usd = Number(r.currentValueUsd) || 0;
+      if (!(usd > 1)) continue;
+      holdings.push({
+        symbol: String(r.asset || r.productKey || "RWA").toUpperCase().slice(0, 12),
+        valueBrl: toBrl(usd),
+        change24hPct: null,
+      });
+    }
+
+    const totalBrl = holdings.reduce((s, h) => s + (h.valueBrl || 0), 0);
+    if (!(totalBrl > 0)) return;
+
+    const snap: BankerPortfolioSnapshot = {
+      holdings,
+      totalBrl,
+      usdcBrl,
+      lendingApyPct: null,
+      lendingToken: "USDC",
+    };
+
+    const events = filterFreshBankerEvents(
+      evaluateBankerPortfolio(snap),
+      recentBankerDedupeKeys(owner),
+    );
+    const batch = events.slice(0, 2);
+    const added = pushBankerAlerts(owner, batch);
+    if (!added.length) return;
+
+    playBankerAlertSound();
+    onAlertRef.current?.(
+      added.map((a) => ({
+        id: a.id,
+        content: formatBankerMessage(a),
+      })),
+    );
+  }, [
+    owner,
+    address,
+    isBalanceReady,
+    tokens,
+    solBalance,
+    priceBySymbol,
+    earn.brlRate,
+    earn.solPrice,
+    earn.stakingPositions,
+    earn.rwaPositions,
+  ]);
+
+  return {
+    owner,
+    unreadCount: unreadBankerCount(owner),
+  };
+}
