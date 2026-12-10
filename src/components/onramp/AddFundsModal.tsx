@@ -8,6 +8,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from 'sonner';
 import { PixBridgePanel } from './PixBridgePanel';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface AddFundsModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ interface AddFundsModalProps {
 export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange }) => {
   const { walletAddress } = useUnifiedWallet();
   const isMobile = useIsMobile();
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   const copyAddress = async () => {
@@ -34,7 +36,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
   const title = (
     <span className="flex items-center gap-2">
       <CreditCard className="h-5 w-5 text-primary" />
-      Adicionar fundos
+      {t("funds.add")}
     </span>
   );
 
@@ -48,10 +50,10 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
           A forma disponível agora é depositar SOL ou USDC diretamente no endereço da sua carteira Solana abaixo.
         </p>
       </div>
-      <section aria-label="Depósito Cripto direto" className="space-y-3">
+      <section aria-label={t("funds.cryptoDirect")} className="space-y-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Wallet className="h-4 w-4 text-primary" />
-          Depósito Cripto direto
+          {t("funds.cryptoDirect")}
         </h3>
         <p className="text-xs text-muted-foreground">Receba SOL, USDC e USDT na rede Solana. Envie apenas pela rede Solana.</p>
         {walletAddress ? (
@@ -70,17 +72,17 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
         )}
         <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 p-2">
           <span className="min-w-0 flex-1 truncate px-1 font-mono text-xs" title={walletAddress ?? undefined}>
-            {walletAddress ?? 'Carteira não conectada'}
+            {walletAddress ?? t("wallet.notConnected")}
           </span>
           <Button
             variant="secondary"
             onClick={copyAddress}
             disabled={!walletAddress}
             className="min-h-12 shrink-0 gap-2 px-4"
-            aria-label="Copiar endereço da carteira Solana"
+            aria-label={t("common.copy")}
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            <span aria-live="polite">{copied ? 'Copiado!' : 'Copiar'}</span>
+            <span aria-live="polite">{copied ? t("common.copied") : t("common.copy")}</span>
           </Button>
         </div>
       </section>

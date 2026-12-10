@@ -4,6 +4,7 @@ import { Coins } from 'lucide-react';
 import { AddFundsModal } from './AddFundsModal';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface AddFundsButtonProps extends Omit<ButtonProps, 'onClick'> {
   label?: string;
@@ -11,7 +12,7 @@ interface AddFundsButtonProps extends Omit<ButtonProps, 'onClick'> {
 }
 
 export const AddFundsButton: React.FC<AddFundsButtonProps> = ({
-  label = 'Adicionar fundos',
+  label,
   showIcon = true,
   className,
   variant = 'default',
@@ -19,7 +20,9 @@ export const AddFundsButton: React.FC<AddFundsButtonProps> = ({
   ...rest
 }) => {
   const { walletAddress, isAuthenticated } = useUnifiedWallet();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const resolvedLabel = label ?? t("funds.add");
 
   const handleClick = () => {
     if (!isAuthenticated || !walletAddress) {
@@ -33,7 +36,7 @@ export const AddFundsButton: React.FC<AddFundsButtonProps> = ({
     <>
       <Button onClick={handleClick} variant={variant} size={size} className={className} {...rest}>
         {showIcon && <Coins className="h-4 w-4" />}
-        <span className="text-xs">{label}</span>
+        <span className="text-xs">{resolvedLabel}</span>
       </Button>
       <AddFundsModal open={open} onOpenChange={setOpen} />
     </>

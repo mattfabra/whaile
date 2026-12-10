@@ -77,6 +77,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
   speaking: boolean;
   children?: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const isUser = msg.role === "user";
   return (
             <div className={cn("chat-message-row flex min-w-0", isUser ? "justify-end" : "justify-start")}>
@@ -120,14 +121,14 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                         type="button"
                         onClick={() => speak(msg.id, chatProductLabels(msg.content))}
                         className="mt-1 inline-flex h-auto items-center gap-1 px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-primary"
-                        aria-label="Ouvir a resposta do Whaile"
+                        aria-label={t("chat.listen")}
                       >
                         {loading ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <Volume2 className={cn("h-3.5 w-3.5", speaking && "text-primary")} />
                         )}
-                        {speaking ? "Parar" : "Ouvir"}
+                        {speaking ? t("chat.stop") : t("chat.listen")}
                       </Button>
                     )}
                   </div>
@@ -142,12 +143,12 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
 }, (previous, next) => previous.msg === next.msg && previous.speak === next.speak && previous.loading === next.loading && previous.speaking === next.speaking &&
   sameMessageCard(previous.children, next.children));
 
-const SUGGESTION_CHIPS = [
-  { label: "Trocar SOL por USDC", message: "Quero trocar SOL por USDC" },
-  { label: "Qual o melhor rendimento hoje?", message: "Qual o melhor rendimento hoje?" },
-  { label: "Resumo do mercado", message: "Me dá um resumo do mercado" },
-  { label: "Notícias do dia", message: "Quais as notícias do dia?" },
-];
+const SUGGESTION_CHIP_KEYS = [
+  { labelKey: "chat.chipSwap", messageKey: "chat.chipSwap" },
+  { labelKey: "chat.chipYield", messageKey: "chat.chipYield" },
+  { labelKey: "chat.chipMarket", messageKey: "chat.chipMarket" },
+  { labelKey: "chat.chipInvest", messageKey: "chat.chipInvest" },
+] as const;
 
 export interface AlfredChatPanelProps {
   /**
@@ -192,7 +193,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   const [inputValue, setInputValue] = useState("");
   // Mic STT temporariamente escondido — volta quando a captura estiver estável.
   const { user } = useAuth();
-  const { locale, t } = useLanguage();
+  const { t } = useLanguage();
   const askPlaceholder = t("chat.placeholder");
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
   const { address: briefingWallet, tokens: memoryTokens = [] } = useUnifiedWallet();
@@ -440,9 +441,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       ? detectChatVisual(latestUserText, latestAssistant.content || '') : null,
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
-  const composerPlaceholder = privyLoading
-    ? (locale === "en" ? "Loading your wallet..." : "Carregando sua carteira...")
-    : askPlaceholder;
+  const composerPlaceholder = privyLoading ? t("chat.loadingWallet") : askPlaceholder;
   // Native textarea placeholders are vertically centered by WebKit independently of
   // padding/line-height, which leaves the caret above/below the hint. Draw our own.
   const composer = (
@@ -479,7 +478,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         className="agentic-send-btn mr-0.5 h-11 w-11 shrink-0 rounded-full md:h-10 md:w-10"
         onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
         disabled={isLoading || privyLoading}
-        aria-label="Enviar"
+        aria-label={t("chat.send")}
       >
         <ArrowUp className="h-4 w-4" />
       </Button>
@@ -518,7 +517,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 variant="ghost"
                 size="icon"
                 className="h-9 w-9 shrink-0 rounded-full text-foreground/70"
-                aria-label="Expandir chat"
+                aria-label={t("chat.expand")}
                 onClick={() => setSheetMode("full")}
               >
                 <Maximize2 className="h-4 w-4" />
@@ -527,7 +526,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 variant="ghost"
                 size="icon"
                 className="h-9 w-9 shrink-0 rounded-full text-foreground/80"
-                aria-label="Fechar chat"
+                aria-label={t("chat.close")}
                 onClick={closeSheet}
               >
                 <X className="h-4 w-4" />
@@ -555,7 +554,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
             variant="ghost"
             size="icon"
             className="h-10 w-10 shrink-0 rounded-full text-foreground/85"
-            aria-label="Fechar chat"
+            aria-label={t("chat.close")}
             onClick={closeSheet}
           >
             <X className="h-5 w-5" />
@@ -575,8 +574,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
              isFloating ? "flex-1" : "flex-1 shrink"
           )}
         >
-          {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
-          {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
+          {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? t("common.loading") : t("chat.earlier")}</Button>}
+          {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>{t("common.back")}</Button>}
           {visibleMessages.map((msg) => (
             <ChatMessageRow key={msg.id} msg={msg} speak={speak} loading={loadingId === msg.id} speaking={speakingId === msg.id}>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
@@ -604,14 +603,14 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
       {!hasUserMessages && !privyLoading && isExpanded && (
         <div className="mt-2 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
-          {SUGGESTION_CHIPS.map((chip) => (
+          {SUGGESTION_CHIP_KEYS.map((chip) => (
             <Button
-              key={chip.label}
-              onClick={() => handleChipClick(chip.message)}
+              key={chip.labelKey}
+              onClick={() => handleChipClick(t(chip.messageKey))}
               variant="ghost"
               className="h-9 shrink-0 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-foreground/90 hover:bg-white/10 hover:text-foreground"
             >
-              {chip.label}
+              {t(chip.labelKey)}
             </Button>
           ))}
         </div>
@@ -671,7 +670,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       {sheetMode === "full" && (
         <button
           type="button"
-          aria-label="Fechar o chat"
+          aria-label={t("chat.close")}
           className="agentic-chat-backdrop agentic-chat-backdrop-full fixed inset-0 z-30"
           onClick={closeSheet}
         />
@@ -709,7 +708,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                aria-label="Abrir chat do Whaile"
+                aria-label={t("chat.expand")}
                 onClick={openFromCollapsedClick}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {

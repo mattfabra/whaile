@@ -30,6 +30,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     writeStoredLocale(next);
   }, [profile]);
 
+  // Keep <html lang> in sync whenever locale changes so a11y/i18n consumers re-read it.
+  useEffect(() => {
+    writeStoredLocale(locale);
+  }, [locale]);
+
   const setLocale = useCallback(
     async (next: AppLocale) => {
       const locale = normalizeLocale(next);

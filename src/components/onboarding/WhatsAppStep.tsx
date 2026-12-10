@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface WhatsAppStepProps {
   onComplete: () => void;
@@ -30,6 +31,7 @@ function getRawDigits(formatted: string): string {
 
 export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, displayName }) => {
   const { privyAddress, externalAccount } = useUnifiedWallet();
+  const { t } = useLanguage();
   const [phone, setPhone] = useState("+55 ");
   const [isLoading, setIsLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
@@ -144,10 +146,10 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
             <MessageCircle className="h-8 w-8 text-success" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">
-            Conecte seu WhatsApp
+            {t("wa.connectTitle")}
           </h1>
           <p className="text-muted-foreground text-lg">
-            Receba alertas, notícias e confirmações de operações direto no seu WhatsApp.
+            {t("nav.connectWhatsAppHint")}
           </p>
         </div>
 
@@ -156,7 +158,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
           <div className="space-y-3">
             <Label htmlFor="phone" className="text-sm font-medium flex items-center gap-2">
               <Phone className="h-4 w-4" />
-              Número de WhatsApp
+              {t("wa.numberLabel")}
             </Label>
             <Input
               id="phone"
@@ -186,7 +188,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               ) : (
                 <>
                   <MessageCircle className="mr-2 h-5 w-5" />
-                  Conectar WhatsApp
+                  {t("wa.connectCta")}
                 </>
               )}
             </Button>
@@ -197,7 +199,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               className="w-full text-muted-foreground"
               disabled={isLoading}
             >
-              Pular por agora
+              {t("wa.skip")}
             </Button>
           </div>
         </div>

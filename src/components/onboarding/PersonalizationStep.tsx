@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { User, Sparkles, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { availableEmojis } from "../user/types";
 import { supabase } from "@/integrations/supabase/client";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PersonalizationStepProps {
   onComplete: (username: string, emoji: string) => void;
@@ -24,6 +25,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
   isLoading,
   suggestedName,
 }) => {
+  const { t } = useLanguage();
   const [username, setUsername] = useState(
     (suggestedName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20)
   );
@@ -90,10 +92,10 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
             <Sparkles className="h-8 w-8 text-primary" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">
-            Configure seu Perfil
+            {t("onboarding.profileTitle")}
           </h1>
           <p className="text-muted-foreground text-lg">
-            Escolha seu nome de usuário
+            {t("onboarding.profileSubtitle")}
           </p>
 
         </div>
@@ -105,7 +107,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
           {/* Username Input */}
           <div className="space-y-3">
             <Label htmlFor="username" className="text-sm font-medium">
-              Nome de Usuário
+              {t("onboarding.username")}
             </Label>
             <div className="relative">
               <Input
@@ -138,7 +140,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
                 <p className="text-xs text-success">Nome de usuário disponível!</p>
               )}
               {usernameStatus === 'idle' && username.length === 0 && (
-                <p className="text-xs text-muted-foreground">Letras, números e underline (_). 3-20 caracteres.</p>
+                <p className="text-xs text-muted-foreground">{t("onboarding.usernameHint")}</p>
               )}
             </div>
           </div>
@@ -153,11 +155,11 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
             {isLoading ? (
               <>
                 <Loader2 className="animate-spin h-5 w-5 mr-2" />
-                Criando perfil...
+                {t("onboarding.creatingProfile")}
               </>
             ) : (
               <>
-                Continuar
+                {t("common.continue")}
                 <Sparkles className="ml-2 h-5 w-5" />
               </>
             )}
@@ -166,7 +168,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
 
         {/* Footer */}
         <p className="text-center text-sm text-muted-foreground">
-          Você poderá alterar essas informações depois
+          {t("onboarding.changeLater")}
         </p>
       </div>
     </div>

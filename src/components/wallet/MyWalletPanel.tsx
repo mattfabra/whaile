@@ -24,6 +24,7 @@ import { walletDisplayPrice } from '@/services/solana/walletDisplayPrice';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
 import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
 import { WalletAssetDetailSheet, type WalletAssetDetail } from '@/components/wallet/WalletAssetDetailSheet';
+import { useLanguage } from '@/contexts/LanguageContext';
 const TokenLogo: React.FC<{ symbol: string; mint?: string; logoURI?: string }> = ({ symbol, mint, logoURI }) => <CryptoLogo symbol={symbol} mint={mint} logoURI={logoURI} size="lg" />;
 
 
@@ -87,6 +88,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onSigningChange,
 }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { t } = useLanguage();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
@@ -292,7 +294,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
-            <h2 className="text-lg font-semibold text-foreground">{view === 'review' ? 'Revisar envio' : 'Enviar'}</h2>
+            <h2 className="text-lg font-semibold text-foreground">{view === 'review' ? 'Revisar envio' : t("common.send")}</h2>
             <p className="text-xs text-muted-foreground">
               {view === 'review' ? 'Confira os detalhes antes de assinar' : 'Envie tokens para outro endereço Solana'}
             </p>
@@ -455,37 +457,37 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           <div className="space-y-1.5">
             <AddFundsButton
               size="default"
-              label="Adicionar fundos"
+              label={t("funds.add")}
               className="w-full gap-2 bg-primary text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
             />
-            <WithdrawFundsButton size="default" label="Sacar em reais" className="w-full gap-2" />
+            <WithdrawFundsButton size="default" label={t("wallet.withdrawBrl")} className="w-full gap-2" />
           </div>
 
 
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
               <Send className="h-4 w-4" />
-              <span className="text-[10px]">Enviar</span>
+              <span className="text-[10px]">{t("common.send")}</span>
             </Button>
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setReceiveOpen(true)}>
               <QrCode className="h-4 w-4" />
-              <span className="text-[10px]">Receber</span>
+              <span className="text-[10px]">{t("common.receive")}</span>
             </Button>
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={handleViewHistory}>
               <History className="h-4 w-4" />
-              <span className="text-[10px]">Ver histórico</span>
+              <span className="text-[10px]">{t("wallet.history")}</span>
             </Button>
           </div>
 
           <div className="space-y-2 pt-2">
             <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
               {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Atualizar saldos
+              {t("wallet.refresh")}
             </Button>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={handleConnectExternal}>
               <ExternalLink className="h-4 w-4" />
-              Conectar wallet externa
+              {t("nav.externalWallet")}
             </Button>
             {EXCHANGE_ACCOUNTS_ENABLED ? (
              <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={() => setExchangeOpen(true)}>
@@ -496,11 +498,11 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             </div>
             <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
               <Lock className="h-4 w-4" />
-              Bloquear carteira
+              {t("wallet.lock")}
             </Button>
             <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
               <LogOut className="h-4 w-4" />
-              Sair da conta
+              {t("nav.logout")}
             </Button>
           </div>
         </div>
@@ -638,11 +640,11 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
           <div className="flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setView('send')} disabled={isSending}>
-              Voltar
+              {t("common.back")}
             </Button>
             <Button className="flex-1 gap-2" onClick={handleConfirmSend} disabled={isSending}>
               {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {isSending ? 'Processando...' : 'Confirmar e assinar'}
+              {isSending ? t("common.loading") : t("common.confirmSign")}
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground text-center">
@@ -666,7 +668,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Receber</DialogTitle>
+            <DialogTitle>{t("common.receive")}</DialogTitle>
             <DialogDescription>Compartilhe seu endereço Solana para receber tokens</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
@@ -713,6 +715,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 };
 
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
+  const { t } = useLanguage();
   const [justOpenedAt, setJustOpenedAt] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [pendingTransfer, setPendingTransfer] = useState<PendingTransferRequest | null>(null);
@@ -764,7 +767,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         onEscapeKeyDown={(e) => { if (signing) e.preventDefault(); }}
       >
         <SheetHeader>
-          <SheetTitle className="text-lg">Minha Carteira</SheetTitle>
+          <SheetTitle className="text-lg">{t("wallet.title")}</SheetTitle>
           <SheetDescription>Gerencie sua Whaile Wallet</SheetDescription>
         </SheetHeader>
         <MyWalletContent

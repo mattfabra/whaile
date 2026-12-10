@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { TrendingUp, ShoppingCart, PiggyBank, HandCoins, ArrowRight } from "lucide-react";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
 
 const MotionButton = motion.create(Button);
 
@@ -17,19 +19,21 @@ type ActionCard = {
   detail?: React.ReactNode;
 };
 
-const formatBRL = (usd: number, rate: number | null) =>
-  (usd * (rate || 0)).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
 export const HomeActionGrid: React.FC = () => {
   const navigate = useNavigate();
+  const { locale, t } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const [activeId, setActiveId] = useState<string | null>(null);
   const { summary, brlRate, isReady, stakingPositions, liquidityPositions, rwaPositions, lendingPositions } =
     usePositionsSnapshot();
+
+  const formatBRL = (usd: number, rate: number | null) =>
+    (usd * (rate || 0)).toLocaleString(numberLocale, {
+      style: "currency",
+      currency: "BRL",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
 
   const total =
     (summary?.stakingCurrentUsd || 0) +
@@ -46,23 +50,23 @@ export const HomeActionGrid: React.FC = () => {
   const cards: ActionCard[] = [
     {
       id: "posicoes",
-      title: "Posições ativas",
+      title: t("home.activePositions"),
       value: isReady && brlRate ? formatBRL(total, brlRate) : "—",
-      description: `${count} ${count === 1 ? "posição ativa" : "posições ativas"}`,
+      description: `${count} ${count === 1 ? t("home.activePositionOne") : t("home.activePositionMany")}`,
       path: "/earn",
       icon: TrendingUp,
       detail: (
         <dl className="text-sm divide-y divide-border/60">
           <div className="flex items-center justify-between py-1.5">
-            <dt className="text-muted-foreground">Staking</dt>
+            <dt className="text-muted-foreground">{t("home.staking")}</dt>
             <dd className="font-medium">{formatBRL(summary?.stakingCurrentUsd || 0, brlRate)}</dd>
           </div>
           <div className="flex items-center justify-between py-1.5">
-            <dt className="text-muted-foreground">Liquidez</dt>
+            <dt className="text-muted-foreground">{t("home.liquidity")}</dt>
             <dd className="font-medium">{formatBRL(summary?.liquidityMarketUsd || 0, brlRate)}</dd>
           </div>
           <div className="flex items-center justify-between py-1.5">
-            <dt className="text-muted-foreground">Renda Real</dt>
+            <dt className="text-muted-foreground">{t("home.rwa")}</dt>
             <dd className="font-medium">{formatBRL(summary?.rwaCurrentUsd || 0, brlRate)}</dd>
           </div>
         </dl>
@@ -70,25 +74,25 @@ export const HomeActionGrid: React.FC = () => {
     },
     {
       id: "comprar",
-      title: "Comprar tokens",
-      value: "Cripto e ações",
-      description: "Criptomoedas e xStocks, via Jupiter",
+      title: t("home.buyTokens"),
+      value: t("home.cryptoStocks"),
+      description: t("home.buyTokensDesc"),
       path: "/comprar-tokens",
       icon: ShoppingCart,
     },
     {
       id: "investir",
-      title: "Investir",
-      value: "Rendimentos",
-      description: "Staking, Liquidez e Renda Real para render com seus ativos",
+      title: t("home.invest"),
+      value: t("home.yields"),
+      description: t("home.investDesc"),
       path: "/earn?tab=staking",
       icon: PiggyBank,
     },
     {
       id: "emprestar",
-      title: "Emprestar",
-      value: "Juros em USDT",
-      description: "Empreste seus ativos e receba juros",
+      title: t("home.lend"),
+      value: t("home.lendValue"),
+      description: t("home.lendDesc"),
       path: "/lending",
       icon: HandCoins,
     },
@@ -112,7 +116,7 @@ export const HomeActionGrid: React.FC = () => {
               <div className="flex items-start justify-between">
                 <activeCard.icon className="h-6 w-6 lg:h-5 lg:w-5 text-primary" />
                 <span className="flex items-center gap-1 text-xs text-primary">
-                  Abrir <ArrowRight className="h-3.5 w-3.5" />
+                  {t("common.open")} <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </div>
               <div className="mt-3">

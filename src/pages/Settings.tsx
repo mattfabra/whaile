@@ -300,26 +300,26 @@ const Settings: React.FC = () => {
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-lg font-semibold text-foreground">Configurações</h1>
+        <h1 className="text-lg font-semibold text-foreground">{t("settings.title")}</h1>
       </div>
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6 lg:max-w-4xl lg:px-6 lg:py-8">
         {/* ── SEÇÃO 1: MINHA CONTA ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Minha Conta</CardTitle>
-            <CardDescription>Personalize seu perfil na plataforma</CardDescription>
+            <CardTitle className="text-base">{t("settings.myAccount")}</CardTitle>
+            <CardDescription>{t("settings.myAccountHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {/* Display name */}
             <div className="space-y-2">
-              <Label htmlFor="displayName">Nome de exibição</Label>
+              <Label htmlFor="displayName">{t("settings.displayName")}</Label>
               <div className="flex gap-2 items-center">
                 <Input
                   id="displayName"
                   value={displayName}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="Seu nome"
+                  placeholder={t("settings.yourName")}
                   maxLength={20}
                   disabled={!isEditingName}
                   className={`${nameError ? "border-destructive" : ""} ${!isEditingName ? "opacity-70" : ""}`}
@@ -331,7 +331,7 @@ const Settings: React.FC = () => {
                 )}
               </div>
               {nameError && <p className="text-xs text-destructive">{nameError}</p>}
-              <p className="text-xs text-muted-foreground">3-20 caracteres. Letras, números e underline apenas.</p>
+              <p className="text-xs text-muted-foreground">{t("settings.nameHint")}</p>
             </div>
 
 
@@ -345,7 +345,7 @@ const Settings: React.FC = () => {
                 className="w-full gap-2"
               >
                 <Save className="h-4 w-4" />
-                {saving ? "Salvando..." : "Salvar alterações"}
+                {saving ? t("common.saving") : t("common.save")}
               </Button>
             )}
           </CardContent>
@@ -371,7 +371,7 @@ const Settings: React.FC = () => {
                       : "border-border bg-background text-muted-foreground hover:bg-muted/40",
                   )}
                 >
-                  {code === "pt" ? "Português" : "English"}
+                  {code === "pt" ? t("lang.pt") : t("lang.en")}
                 </button>
               ))}
             </div>
@@ -391,8 +391,8 @@ const Settings: React.FC = () => {
         {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Minhas Carteiras</CardTitle>
-            <CardDescription>Gerencie suas carteiras conectadas</CardDescription>
+            <CardTitle className="text-base">{t("settings.myWallets")}</CardTitle>
+            <CardDescription>{t("settings.myWalletsHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
@@ -401,11 +401,11 @@ const Settings: React.FC = () => {
                 <div>
                   <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
                   <p className="text-xs text-muted-foreground">
-                    {isPrivyConnected && privyAddress ? truncateAddress(privyAddress) : "Carteira principal"}
+                    {isPrivyConnected && privyAddress ? truncateAddress(privyAddress) : t("settings.mainWallet")}
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-primary font-medium px-2 py-1 rounded-full bg-primary/10">Principal</span>
+              <span className="text-xs text-primary font-medium px-2 py-1 rounded-full bg-primary/10">{t("settings.mainWallet")}</span>
             </div>
             {isPrivyConnected && privyAddress && !isExternalConnected && (
               <ExportPrivyKeyButton address={privyAddress} />
@@ -432,7 +432,7 @@ const Settings: React.FC = () => {
                     toast.success("Carteira desconectada");
                   }}
                 >
-                  Desconectar
+                  {t("common.disconnect")}
                 </Button>
               </div>
             )}
@@ -446,7 +446,7 @@ const Settings: React.FC = () => {
         {/* ── SEÇÃO 5: APARÊNCIA ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Aparência</CardTitle>
+            <CardTitle className="text-base">{t("settings.appearance")}</CardTitle>
             <CardDescription>Cor de destaque da whaile (azul ou rosa)</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3">
@@ -465,7 +465,7 @@ const Settings: React.FC = () => {
                     persistAccentPreset(preset);
                     setAccentPreset(preset);
                     void syncAccentPresetToProfile(preset, user?.id ?? profile?.user_id);
-                    toast.success(preset === "pink" ? "Destaque rosa" : "Destaque azul");
+                    toast.success(preset === "pink" ? t("nav.accentPink") : t("nav.accentBlue"));
                   }}
                 >
                   <span
@@ -473,7 +473,7 @@ const Settings: React.FC = () => {
                     style={{ backgroundColor: ACCENT_PRESETS[preset].hex }}
                     aria-hidden
                   />
-                  {ACCENT_PRESETS[preset].label}
+                  {preset === "pink" ? t("nav.accentPink") : t("nav.accentBlue")}
                 </button>
               );
             })}
@@ -483,7 +483,7 @@ const Settings: React.FC = () => {
         {/* ── SEÇÃO 6: SOBRE & LEGAL ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Sobre & Legal</CardTitle>
+            <CardTitle className="text-base">{t("settings.aboutLegal")}</CardTitle>
             <CardDescription>Conheça a whaile e nossas políticas</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -497,19 +497,19 @@ const Settings: React.FC = () => {
               onClick={() => navigate('/terms')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Termos de Uso
+              {t("settings.terms")}
             </button>
             <button
               onClick={() => navigate('/privacy')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Política de Privacidade
+              {t("settings.privacy")}
             </button>
             <button
               onClick={() => navigate('/riscos')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Aviso de Riscos
+              {t("settings.risks")}
             </button>
             <LegalFooter />
           </CardContent>
