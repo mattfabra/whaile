@@ -26,6 +26,38 @@ function safeEqual(a: string | null, b: string): boolean {
   return diff === 0;
 }
 
+/** Confirma na Helius que a assinatura existe, não falhou e está confirmed/finalized. */
+async function verifyTxOnChain(signature: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const key = Deno.env.get("HELIUS_API_KEY");
+  if (!key) return { ok: false, error: "rpc_unavailable" };
+  try {
+    const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${key}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "pending-op-verify",
+        method: "getSignatureStatuses",
+        params: [[signature], { searchTransactionHistory: true }],
+      }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return { ok: false, error: "rpc_http" };
+    const json = await res.json();
+    const status = json?.result?.value?.[0];
+    if (!status) return { ok: false, error: "signature_not_found" };
+    if (status.err) return { ok: false, error: "signature_failed" };
+    const confirmation = String(status.confirmationStatus || "");
+    if (confirmation !== "confirmed" && confirmation !== "finalized") {
+      return { ok: false, error: "signature_unconfirmed" };
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error("[pending-operation] verifyTxOnChain", error);
+    return { ok: false, error: "rpc_error" };
+  }
+}
+
 Deno.serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -76,14 +108,23 @@ Deno.serve(async (req) => {
     if (!walletAddress || walletAddress !== op.wallet_address) {
       return new Response(JSON.stringify({ error: "wallet_mismatch" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    // A assinatura é opcional: algumas operações (ex.: resgate de liquidez)
-    // confirmam internamente e não devolvem hash para a página.
 
+    // complete só fecha a operação depois de conferir a assinatura on-chain.
+    // Sem isso o recibo do WhatsApp saía só com o texto proposto pela IA.
+    if (action === "complete") {
+      if (!txSignature) {
+        return new Response(JSON.stringify({ error: "tx_signature_required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const verified = await verifyTxOnChain(txSignature);
+      if (!verified.ok) {
+        return new Response(JSON.stringify({ error: "tx_not_confirmed", reason: verified.error }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
 
     const nextStatus = action === "cancel" ? "cancelled" : "confirmed";
     const completedAt = new Date();
     const operationData = action === "complete"
-      ? { ...op.operation_data, execution: { txSignature, completedAt: completedAt.toISOString() } }
+      ? { ...op.operation_data, execution: { txSignature, completedAt: completedAt.toISOString(), verifiedOnChain: true } }
       : op.operation_data;
     const { data: updated } = await admin.from("pending_operations")
       .update({ status: nextStatus, operation_data: operationData, confirmation_token_hash: null, updated_at: completedAt.toISOString() })

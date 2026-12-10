@@ -468,7 +468,10 @@ export function useAlfredOperationExecutor() {
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
       await signVersionedTx(tx, address);
 
-    console.log(`🐳 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
+    const wantDelayed = (d as any).delayed === true || (d as any).unstakeMode === 'delayed_pool'
+      || /\b(espera|cooldown|desativ|epoch|sem\s+slippage|unstake\s+lento|resgatar?\s+com\s+espera)\b/i.test(haystack);
+
+    console.log(`🐳 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut} delayed=${wantDelayed}`);
 
     let txId: string;
     let lastSignature: string | undefined;
@@ -477,6 +480,26 @@ export function useAlfredOperationExecutor() {
       try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] unstaking onSignatureSent cb error:', e); }
     };
     try {
+      if (wantDelayed) {
+        const { startDelayedUnstake } = await import('@/services/solana/stakePoolDelayedUnstake');
+        const poolTokens = tokenAmount ?? (amountSol / Math.max(rate, 1e-9));
+        const delayed = await startDelayedUnstake({
+          connection,
+          product: type,
+          wallet: address,
+          poolTokenAmount: poolTokens,
+          signLegacy: (tx) => signLegacyTx(tx, address),
+          onSignatureSent: onSig,
+        });
+        txId = delayed.signature;
+        return {
+          success: true,
+          txSignature: txId,
+          actualOutput: amountSol,
+          outputSymbol: 'SOL (em espera)',
+          pending: true,
+        };
+      }
       txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut, undefined, onSig);
     } catch (e: any) {
       if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
@@ -518,7 +541,7 @@ export function useAlfredOperationExecutor() {
     }));
 
     return { success: true, txSignature: txId, actualOutput: amountSol, outputSymbol: 'SOL' };
-  }, [address, signVersionedTx]);
+  }, [address, signVersionedTx, signLegacyTx]);
 
   // FARMING
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -900,10 +923,13 @@ export function useAlfredOperationExecutor() {
 
     const amount = extractAmount(data);
     const haystack = `${JSON.stringify(d)} ${data.summary || ''} ${(data as any).userMessage || ''}`;
-    const fullWithdraw = d.fullWithdraw === true || d.all === true || d.max === true ||
-      (!amount || amount <= 0) ||
-      /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|posi[cç][aã]o|resgat[ae]\s+(?:toda|tudo|completo|integral|posi[cç][aã]o))\b/i.test(haystack);
-    const amt: number | 'all' = fullWithdraw ? 'all' : amount;
+    // "da minha posição" sozinho NÃO é resgate total — exige flag ou tudo/total/100%.
+    const explicitFull = d.fullWithdraw === true || d.all === true || d.max === true ||
+      /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|resgat[ae]\s+(?:toda|tudo|completo|integral|a\s+posi[cç][aã]o\s+inteira))\b/i.test(haystack);
+    if (!explicitFull && (!amount || amount <= 0)) {
+      return { success: false, error: 'Informe o valor a resgatar ou confirme explicitamente resgatar tudo.' };
+    }
+    const amt: number | 'all' = explicitFull ? 'all' : amount;
 
     // Resgate compartilhado: quando é "tudo/máximo", varre o resto até zerar.
     const { executeKaminoWithdraw } = await import('@/services/solana/kaminoWithdrawAll');
@@ -953,11 +979,10 @@ export function useAlfredOperationExecutor() {
     // Best-effort navigation hint — many parts of the app already navigate via global events.
     try { navigate('/earn?tab=borrow'); } catch (_) { /* ignore */ }
 
+    // Abre o wizard; nenhuma assinatura foi pedida ainda — não marcar sucesso/recibo.
     return {
-      success: true,
-      actualOutput: borrowAmount || 0,
-      outputSymbol: borrowToken,
-      // Sem txSignature — usuário precisa revisar o risco e assinar no wizard.
+      success: false,
+      error: 'Revise o risco em Pegar Emprestado e assine no wizard. Nenhuma transação foi enviada.',
     };
   }, [navigate]);
 
@@ -1069,11 +1094,17 @@ export function useAlfredOperationExecutor() {
       ? await sendSolTransfer(address, toAddress, amount, signer)
       : await sendSplTransfer(address, toAddress, mint as string, amount, signer);
 
+    if (result.signature) cb?.onSignatureSent?.(result.signature);
+
     if (!result.success) {
-      return { success: false, error: result.error || 'Não foi possível concluir o envio.' };
+      return {
+        success: false,
+        pending: Boolean(result.pending && result.signature),
+        txSignature: result.signature,
+        error: result.error || 'Não foi possível concluir o envio.',
+      };
     }
 
-    if (result.signature) cb?.onSignatureSent?.(result.signature);
     void refreshBalance();
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
       detail: { timestamp: Date.now(), source: 'alfred-transfer', token: tokenSymbol, amount },

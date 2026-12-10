@@ -1,10 +1,18 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { Connection, PublicKey, VersionedTransaction, Transaction } from '@solana/web3.js';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
+import {
+  claimDelayedUnstake,
+  getDelayedUnstakeStatus,
+  listPendingDelayedUnstakes,
+  startDelayedUnstake,
+  type PendingDelayedUnstake,
+} from '@/services/solana/stakePoolDelayedUnstake';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { solToBrlNow } from '@/services/exchange/costBasis';
 import { getSolanaConnection } from '@/services/solana/rpc';
@@ -179,6 +187,7 @@ export const useSolanaStaking = (
   signAndSendTransaction?: ((tx: VersionedTransaction) => Promise<string>) | null
 ) => {
   const { tokens } = useUnifiedWallet();
+  const { signLegacyTx } = useSolanaSign();
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,
     classicSolEquivalent: 0, premiumSolEquivalent: 0,
@@ -190,6 +199,7 @@ export const useSolanaStaking = (
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [pendingDelayed, setPendingDelayed] = useState<PendingDelayedUnstake[]>([]);
   // Track which type the user is actively withdrawing — only this type may be zeroed by a refresh
   const withdrawingTypeRef = useRef<StakingType | null>(null);
   // Suppress context/fallback balances briefly after a withdraw so stale token-list
@@ -480,6 +490,90 @@ export const useSolanaStaking = (
     }
   }, [walletAddress, signTransaction, toast, refreshType, connection]);
 
+  const refreshPendingDelayed = useCallback(() => {
+    if (!walletAddress) {
+      setPendingDelayed([]);
+      return;
+    }
+    setPendingDelayed(listPendingDelayedUnstakes(walletAddress));
+  }, [walletAddress]);
+
+  useEffect(() => {
+    refreshPendingDelayed();
+  }, [refreshPendingDelayed]);
+
+  const withdrawDelayed = useCallback(async (type: StakingType, poolTokenAmount: number) => {
+    if (!walletAddress) {
+      toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
+      return;
+    }
+    if (!(poolTokenAmount > 0)) {
+      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Informe a quantidade de tokens para o unstake com espera.' });
+      return;
+    }
+    setIsWithdrawing(true);
+    try {
+      const result = await startDelayedUnstake({
+        connection,
+        product: type,
+        wallet: walletAddress,
+        poolTokenAmount,
+        signLegacy: (tx: Transaction) => signLegacyTx(tx, walletAddress),
+      });
+      refreshPendingDelayed();
+      toast({
+        title: 'Unstake com espera iniciado',
+        description: 'A stake foi desativada. O SOL fica disponível após o cooldown (~1–2 épocas). Não é swap Jupiter.',
+      });
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-delayed-unstake' } }));
+      await refreshType(type);
+      return result.signature;
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro no unstake com espera',
+        description: error?.message || 'Não foi possível iniciar o unstake com espera.',
+      });
+      throw error;
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [walletAddress, connection, signLegacyTx, toast, refreshPendingDelayed, refreshType]);
+
+  const claimPendingDelayed = useCallback(async (pending: PendingDelayedUnstake) => {
+    if (!walletAddress) return;
+    setIsWithdrawing(true);
+    try {
+      const status = await getDelayedUnstakeStatus(connection, pending);
+      if (!status.ready) {
+        toast({
+          variant: 'destructive',
+          title: 'Ainda em espera',
+          description: `Estado atual: ${status.state}. Tente de novo depois do fim da época.`,
+        });
+        return;
+      }
+      const sig = await claimDelayedUnstake({
+        connection,
+        pending,
+        signLegacy: (tx: Transaction) => signLegacyTx(tx, walletAddress),
+      });
+      refreshPendingDelayed();
+      toast({ title: 'SOL resgatado', description: 'Unstake com espera concluído.' });
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-delayed-claim' } }));
+      return sig;
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao sacar SOL',
+        description: error?.message || 'Não foi possível sacar a stake.',
+      });
+      throw error;
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [walletAddress, connection, signLegacyTx, toast, refreshPendingDelayed]);
+
   const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number, forceMax?: boolean) => {
     if (!walletAddress || !signTransaction) {
       toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
@@ -592,6 +686,10 @@ export const useSolanaStaking = (
     isWithdrawing,
     deposit,
     withdraw,
+    withdrawDelayed,
+    claimPendingDelayed,
+    pendingDelayed,
+    refreshPendingDelayed,
     refreshBalances,
     refreshType,
   };
