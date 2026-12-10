@@ -14,6 +14,7 @@ import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/responsive-dialog";
 import { syncAccentPresetToProfile, toggleAccentPreset } from "@/lib/theme/accentTheme";
 import { toast } from "sonner";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 import {
   DropdownMenu,
@@ -32,6 +33,7 @@ export const Header = () => {
   const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout, externalWalletClientType } = useUnifiedWallet();
   const location = useLocation();
   const isMobile = useIsMobile();
+  const { t } = useLanguage();
 
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
@@ -85,8 +87,8 @@ export const Header = () => {
     setWalletPanelOpen(true);
   };
 
-  const whatsappModalTitle = "Conecte seu WhatsApp";
-  const whatsappModalDescription = "Fale com o Whaile e opere direto pelo WhatsApp.";
+  const whatsappModalTitle = t("nav.connectWhatsApp");
+  const whatsappModalDescription = t("nav.connectWhatsAppHint");
   const whatsappModalContent = <WhatsAppConnectCard withCard={false} />;
 
   return (
@@ -98,27 +100,27 @@ export const Header = () => {
           <button
             type="button"
             className="shrink-0 text-lg font-bold text-foreground sm:text-xl min-h-11 px-1 -ml-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Alternar cor de destaque da whaile"
+            aria-label={t("nav.accentToggle")}
             onClick={() => {
               const next = toggleAccentPreset();
               void syncAccentPresetToProfile(next, profile?.user_id);
-              toast.message(next === "pink" ? "Destaque rosa" : "Destaque azul");
+              toast.message(next === "pink" ? t("nav.accentPink") : t("nav.accentBlue"));
             }}
           >
             whaile
           </button>
 
           {/* Wallet section */}
-          <nav aria-label="Controles da conta" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap py-2 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:justify-end lg:pr-6">
+          <nav aria-label={t("nav.accountControls")} className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap py-2 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:justify-end lg:pr-6">
             {!isConnected ? (
               <>
                 <Button onClick={handleWalletButtonClick} variant="default" size="sm" aria-label="Whaile Wallet" className={`${mobileFlowControl} h-11 gap-1.5 px-3 md:h-8`}>
                   <Wallet className="h-3.5 w-3.5" />
                   <span className="text-[11px] md:text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" aria-label="Wallet externa" className={`${mobileFlowControl} h-11 gap-1.5 px-3 md:h-8`}>
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" aria-label={t("nav.externalWallet")} className={`${mobileFlowControl} h-11 gap-1.5 px-3 md:h-8`}>
                   <ExternalLink className="h-3.5 w-3.5" />
-                  <span className="text-[11px] md:text-xs">Wallet externa</span>
+                  <span className="text-[11px] md:text-xs">{t("nav.externalWallet")}</span>
                 </Button>
               </>
             ) : isLocked ? (
@@ -153,14 +155,14 @@ export const Header = () => {
                   <DropdownMenuContent align="center" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
                     <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive">
                       <LogOut className="h-3.5 w-3.5 mr-2" />
-                      Sair
+                      {t("nav.logout")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
                 <AddFundsButton
-                  label={isMobile ? "Fundos" : "Adicionar fundos"}
-                  aria-label="Adicionar fundos"
+                  label={isMobile ? t("nav.funds") : t("nav.addFunds")}
+                  aria-label={t("nav.addFunds")}
                   className={`${mobileFlowControl} h-11 gap-1 bg-primary px-2 font-semibold text-primary-foreground md:h-8 md:px-3 [&>span]:whitespace-nowrap [&>span]:text-[10px] md:[&>span]:text-xs`}
                 />
 
@@ -170,25 +172,25 @@ export const Header = () => {
                   onClick={handleOpenWallet}
                   variant="default"
                   size="sm"
-                  aria-label="Minha carteira"
+                  aria-label={t("nav.myWallet")}
                   className={`${mobileFlowControl} h-11 gap-1 px-2 text-[10px] md:h-8 md:px-3 md:text-xs`}
                 >
                   <Wallet className="h-3.5 w-3.5" />
-                  <span className="whitespace-nowrap md:hidden">Carteira</span>
-                  <span className="hidden whitespace-nowrap md:inline">Minha carteira</span>
+                  <span className="whitespace-nowrap md:hidden">{t("nav.wallet")}</span>
+                  <span className="hidden whitespace-nowrap md:inline">{t("nav.myWallet")}</span>
                 </Button>
 
                 <Button
                   onClick={() => setWhatsappModalOpen(true)}
                   variant="outline"
                   size="sm"
-                  aria-label={hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                  aria-label={hasWhatsApp ? t("nav.whatsappConnected") : t("nav.connectWhatsAppAria")}
                   className={`${mobileFlowControl} h-11 gap-1 px-2 text-[10px] md:h-8 md:px-3 md:text-xs`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   <span className="whitespace-nowrap md:hidden">WhatsApp</span>
                   <span className="hidden whitespace-nowrap md:inline">
-                    {hasWhatsApp ? "WhatsApp conectado" : "Conecte a Whaile no WhatsApp"}
+                    {hasWhatsApp ? t("nav.whatsappConnected") : t("nav.connectWhatsAppAria")}
                   </span>
                 </Button>
 
@@ -199,12 +201,12 @@ export const Header = () => {
               onClick={() => navigate('/settings')}
               variant="outline"
               size="sm"
-              aria-label="Configurações"
+              aria-label={t("nav.settings")}
               className={`${mobileFlowControl} h-11 gap-1 px-2 text-[10px] md:h-8 md:px-3 md:text-xs ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
             >
               <Settings className="h-4 w-4" />
-              <span className="whitespace-nowrap md:hidden">Ajustes</span>
-              <span className="hidden whitespace-nowrap md:inline">Configurações</span>
+              <span className="whitespace-nowrap md:hidden">{t("nav.settingsShort")}</span>
+              <span className="hidden whitespace-nowrap md:inline">{t("nav.settings")}</span>
             </Button>
           </nav>
       </div>

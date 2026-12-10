@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Banknote, Info } from 'lucide-react';
 import { PixBridgePanel } from '@/components/onramp/PixBridgePanel';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { intlLocale } from '@/lib/i18n/messages';
 
 interface WithdrawFundsModalProps {
   open: boolean;
@@ -12,16 +14,18 @@ interface WithdrawFundsModalProps {
 
 export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, onOpenChange }) => {
   const { walletAddress, solBalance, tokens, isBalanceReady } = useUnifiedWallet();
+  const { locale, t } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const usdcBalance = tokens.reduce(
     (sum, asset) => (asset.mint === 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' ? sum + asset.amount : sum),
     0,
   );
   const balanceLabel = (amount: number, decimals: number) =>
     !walletAddress
-      ? 'Carteira não conectada'
+      ? t("wallet.notConnected")
       : !isBalanceReady
-        ? 'Carregando...'
-        : amount.toLocaleString('pt-BR', { maximumFractionDigits: decimals });
+        ? t("common.loading")
+        : amount.toLocaleString(numberLocale, { maximumFractionDigits: decimals });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -29,15 +33,15 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Banknote className="h-5 w-5 text-primary" />
-            Sacar em reais
+            {t("funds.withdrawBrl")}
           </DialogTitle>
           <DialogDescription className="text-xs">
             O Pix direto ainda está sendo implementado. Enquanto isso, você pode enviar cripto para uma corretora ou carteira e sacar por lá.
           </DialogDescription>
         </DialogHeader>
 
-        <section aria-label="Saldo disponível" className="space-y-2 py-3">
-          <h3 className="text-sm font-semibold">Saldo disponível na carteira</h3>
+        <section aria-label={t("funds.availableBalance")} className="space-y-2 py-3">
+          <h3 className="text-sm font-semibold">{t("funds.availableBalance")}</h3>
           <dl className="divide-y divide-border text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
               <dt className="text-muted-foreground">SOL</dt>
@@ -57,8 +61,8 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
           </p>
         </section>
 
-        <section aria-label="Alternativa de saque" className="space-y-3 border-t border-border py-4">
-          <h3 className="text-sm font-semibold">Converter em reais fora do whaile</h3>
+        <section aria-label={t("funds.convertOutside")} className="space-y-3 border-t border-border py-4">
+          <h3 className="text-sm font-semibold">{t("funds.convertOutside")}</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Você pode enviar cripto para Binance, Mercado Bitcoin ou uma carteira pessoal. Em uma corretora, a conversão em reais e o saque via Pix dependem dos ativos, redes, limites e serviços disponíveis na sua conta.
           </p>
