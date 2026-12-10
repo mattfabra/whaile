@@ -7,7 +7,11 @@ import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { KAMINO_JLP as I, validateJlpPosition } from '@/services/solana/kaminoJlpRules';
 import { lendingIntent } from '@/services/solana/jupiterEarnRules';
 const m = vi.hoisted(() => ({ market: vi.fn(), obligation: vi.fn(), deposit: vi.fn(), withdraw: vi.fn(), mint: vi.fn(), token: vi.fn(), rpc: { getAccountInfo: vi.fn(), getBalance: vi.fn(), getLatestBlockhash: vi.fn(), simulateTransaction: vi.fn(), getFeeForMessage: vi.fn(), sendRawTransaction: vi.fn(), getSignatureStatuses: vi.fn(), getBlockHeight: vi.fn() } }));
-vi.mock('@/services/solana/rpc', () => ({ getSolanaConnection: () => m.rpc, getSolanaRpcUrl: () => 'http://localhost:8080' }));
+vi.mock('@/services/solana/rpc', () => ({
+  getSolanaConnection: () => m.rpc,
+  getSolanaRpcUrl: () => 'http://localhost:8080',
+  getSolanaRpcHttpHeaders: () => ({ apikey: 'test', Authorization: 'Bearer test' }),
+}));
 vi.mock('@solana/spl-token', () => ({ getMint: m.mint, getAccount: m.token, getAssociatedTokenAddressSync: (mint: PublicKey) => mint }));
 vi.mock('@kamino-finance/klend-sdk', () => ({ KaminoMarket: { load: m.market }, KaminoObligation: { load: m.obligation }, LendingObligation: class { async toPda() { return '11111111111111111111111111111111'; } }, getCurrentLedgerInstant: async () => ({ slot: 1n, unixTimestamp: 1n }), KaminoAction: { buildDepositTxns: m.deposit, buildWithdrawTxns: m.withdraw } }));
 import { executeKaminoJlp, readKaminoJlp, pendingJlp, reconcileJlp } from '@/services/solana/kaminoJlp';
