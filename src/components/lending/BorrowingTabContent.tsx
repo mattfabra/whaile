@@ -8,8 +8,10 @@ import { MyPositionsDialog } from "./dialogs/MyPositionsDialog";
 import { useWallet } from "@/contexts/WalletContext";
 import { Button } from "@/components/ui/button";
 import { Eye } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function BorrowingTabContent() {
+  const { t } = useLanguage();
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
@@ -58,7 +60,7 @@ export function BorrowingTabContent() {
           <CryptoDropdown
             value={selectedToken || ""}
             onChange={handleSelectToken}
-            placeholder="Buscar token para tomar emprestado"
+            placeholder={t("lending.searchBorrow")}
           />
         </div>
         <Button 
@@ -67,14 +69,14 @@ export function BorrowingTabContent() {
           className="ml-3 shrink-0"
         >
           <Eye className="w-4 h-4 mr-1" />
-          Minhas Posições
+          {t("common.myPositions")}
         </Button>
       </div>
       
       {/* Active Positions */}
       {activeTokens.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Suas posições ativas</h3>
+          <h3 className="text-sm font-medium">{t("home.activePositions")}</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {activeTokens.map((token) => (
               activePositionsByToken[token].map((position) => (

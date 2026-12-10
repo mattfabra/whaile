@@ -19,13 +19,15 @@ import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
 import { useJupiterLendingBasis } from '@/hooks/positions/useJupiterLendingBasis';
 import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { LiveNumber, useLiveAccrual } from './LiveLendAmount';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
 // APY exibido vem da mesma fonte ao vivo usada na tela "Emprestar".
 
-export const MyLoansBlock: React.FC = () => {
+export const MyLoansBlock: React.FC = () => {  const { t } = useLanguage();
+
   const { address } = useUnifiedWallet();
   const navigate = useNavigate();
   const { rate: brlRate } = useUsdBrlRate();
@@ -61,7 +63,7 @@ export const MyLoansBlock: React.FC = () => {
       <CardHeader className="px-3 pb-1.5 pt-3 sm:px-4 sm:pb-2 sm:pt-4">
         <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
           <HandCoins className="h-4 w-4 shrink-0 text-primary" />
-          Meus Empréstimos Ativos
+          {t("portfolio.myActiveLoans")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-1.5 px-3 pb-3 sm:space-y-2 sm:px-4 sm:pb-4">

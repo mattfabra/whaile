@@ -3,6 +3,7 @@ import React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "../utils/formatters";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapAmountInputProps {
   amount: string;
@@ -22,14 +23,16 @@ export const SwapAmountInput: React.FC<SwapAmountInputProps> = ({
   disabled,
   cryptoSymbol,
   extraActions,
-}) => (
+}) => {
+  const { t } = useLanguage();
+  return (
   <div>
     <div className="flex items-center justify-between">
-      <label htmlFor="amount" className="text-sm font-medium">Quantidade</label>
+      <label htmlFor="amount" className="text-sm font-medium">{t("common.amount")}</label>
       <div className="flex items-center gap-1">
         {extraActions}
         <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={onMaxClick} disabled={disabled}>
-          MAX
+          {t("common.max")}
         </Button>
       </div>
     </div>
@@ -44,9 +47,10 @@ export const SwapAmountInput: React.FC<SwapAmountInputProps> = ({
       />
       <div className="flex justify-between mt-1 text-xs text-muted-foreground">
         <span>
-          Saldo disponível: {formatCurrency(balance, 8)} {cryptoSymbol}
+          {t("common.availableBalance")}: {formatCurrency(balance, 8)} {cryptoSymbol}
         </span>
       </div>
     </div>
   </div>
-);
+  );
+};

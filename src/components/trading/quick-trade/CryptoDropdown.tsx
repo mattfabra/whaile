@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { ChevronDown } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CustomToken {
   symbol: string;
@@ -33,6 +34,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   mergeCustomTokens = false,
   placeholder = "Select a cryptocurrency",
 }) => {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
         <div className="absolute z-50 mt-2 w-full rounded bg-popover shadow-lg border max-h-64 overflow-auto">
           <div className="p-2">
             <Input
-              placeholder="Buscar moeda..."
+              placeholder={t("common.searchToken")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="mb-2"
@@ -155,7 +157,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
             </div>
           ) : displayTokens.length === 0 ? (
             <div className="p-2 text-center text-sm text-muted-foreground">
-              Nenhuma cripto encontrada
+              {t("common.noTokenFound")}
             </div>
           ) : (
             displayTokens.map((token) => (

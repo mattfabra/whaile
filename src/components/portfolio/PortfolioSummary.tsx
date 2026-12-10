@@ -18,8 +18,10 @@ import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const PortfolioSummary = () => {
+  const { t } = useLanguage();
   const [period, setPeriod] = useState<PortfolioHistoryPeriod>(30);
   const [chartTab, setChartTab] = useState("line");
   const { assets: localAssets } = useWallet();
@@ -114,7 +116,7 @@ export const PortfolioSummary = () => {
           value={chartTab}
           tabs={[
             { id: "line", label: "Gráfico de linha" },
-            { id: "distribution", label: "Distribuição de ativos" },
+            { id: "distribution", label: t("portfolio.assetDistribution") },
           ]}
         />
         <TabsContent value="line">

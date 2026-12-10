@@ -14,13 +14,15 @@ import { borrowingCalculations } from "@/contexts/wallet/hooks/borrowing/borrowi
 
 import { LendingDialog } from "@/components/lending/LendingDialog";
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Helper function to format values with exactly 2 decimal places
 const formatValue = (amount: number): string => {
   return amount.toFixed(2);
 };
 
-export const BalanceBreakdown: React.FC = () => {
+export const BalanceBreakdown: React.FC = () => {  const { t } = useLanguage();
+
   const navigate = useNavigate();
   const { assets, stakingPositions, lendingPositions, borrowingPositions } = useWallet();
   const { isConnected } = useUnifiedWallet();
@@ -187,7 +189,7 @@ export const BalanceBreakdown: React.FC = () => {
             {/* Available Balance - Clean and Transparent */}
             <div className="p-5 rounded-xl border border-border/40 hover:border-border/60 transition-all duration-200 bg-transparent">
               <div className="flex items-center gap-3 mb-3">
-                <span className="text-sm font-medium text-foreground">Disponível</span>
+                <span className="text-sm font-medium text-foreground">{t("portfolio.available")}</span>
               </div>
               <div className="text-3xl font-bold text-foreground mb-2">
                 ${formatValue(availableValue)}
@@ -229,7 +231,7 @@ export const BalanceBreakdown: React.FC = () => {
               >
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <span className="text-sm font-medium text-foreground">Empréstimos</span>
+                    <span className="text-sm font-medium text-foreground">{t("portfolio.loans")}</span>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
                 </div>
@@ -270,7 +272,7 @@ export const BalanceBreakdown: React.FC = () => {
                   
                   <div className="pt-3 border-t border-border/40">
                     <div className="text-xs text-muted-foreground/70">
-                      Saldo devedor: ${formatValue(borrowingValue)}
+                      {t("portfolio.debtBalance")}: ${formatValue(borrowingValue)}
                     </div>
                   </div>
                 </div>

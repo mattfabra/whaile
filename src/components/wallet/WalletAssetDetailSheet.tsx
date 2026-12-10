@@ -5,6 +5,7 @@ import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { readReferenceLedgerForWallet, type ReferenceLot } from "@/services/alfred/portfolioReference";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export type WalletAssetDetail = {
   id: string;
@@ -77,6 +78,7 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
   walletAddress,
   onAskWhaile,
 }) => {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const userId = user?.id ?? null;
   // `open` entra nas dependências: o custo é relido a cada abertura, já que o
@@ -134,7 +136,7 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
         <div className="mt-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-muted/50 border border-border p-3">
-              <p className="text-[11px] text-muted-foreground">Saldo</p>
+              <p className="text-[11px] text-muted-foreground">{t("asset.balance")}</p>
               <p className="text-base font-semibold text-foreground tabular-nums">
                 {asset.amount >= 1
                   ? asset.amount.toLocaleString("en-US", { maximumFractionDigits: 4 })
@@ -142,7 +144,7 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
               </p>
             </div>
             <div className="rounded-xl bg-muted/50 border border-border p-3">
-              <p className="text-[11px] text-muted-foreground">Valor</p>
+              <p className="text-[11px] text-muted-foreground">{t("asset.value")}</p>
               <p className="text-base font-semibold text-foreground tabular-nums">
                 {asset.brlValue != null
                   ? `R$ ${asset.brlValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -157,7 +159,7 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
           </div>
 
           <div className="rounded-xl bg-muted/50 border border-border p-3">
-            <p className="text-[11px] text-muted-foreground">Variação 24h</p>
+            <p className="text-[11px] text-muted-foreground">{t("asset.change24h")}</p>
             {change != null && Number.isFinite(change) ? (
               <p
                 className={cn(
@@ -169,31 +171,31 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
                 {change.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">Indisponível</p>
+              <p className="text-sm text-muted-foreground">{t("asset.unavailable")}</p>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-muted/50 border border-border p-3">
               <p className="text-[11px] text-muted-foreground">
-                {isReference ? "Preço de referência" : "Preço médio"}
+                {isReference ? t("asset.refPrice") : t("asset.avgPrice")}
               </p>
               {avgCostBrl != null ? (
                 <p className="text-sm font-semibold tabular-nums">
                   R$ {avgCostBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground">Indisponível</p>
+                <p className="text-sm text-muted-foreground">{t("asset.unavailable")}</p>
               )}
               {isReference && (
                 <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                  Desde a 1ª observação na whaile (não é preço de compra).
+                  {t("asset.refNote")}
                 </p>
               )}
             </div>
             <div className="rounded-xl bg-muted/50 border border-border p-3">
               <p className="text-[11px] text-muted-foreground">
-                {isReference ? "PL desde observação" : "PL total"}
+                {isReference ? t("asset.pnlSinceObs") : t("asset.totalPnl")}
               </p>
               {totalPnlBrl != null ? (
                 <p
@@ -206,11 +208,11 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
                   R$ {totalPnlBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground">Indisponível</p>
+                <p className="text-sm text-muted-foreground">{t("asset.unavailable")}</p>
               )}
               {!basis && (
                 <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                  Sem custo registrado nesta carteira.
+                  {t("asset.noCost")}
                 </p>
               )}
             </div>
@@ -224,10 +226,10 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
               onOpenChange(false);
             }}
           >
-            Perguntar ao whaile
+            {t("asset.askWhaile")}
           </Button>
           <p className="text-[11px] text-muted-foreground text-center">
-            Criptoativos podem perder todo o valor. A whaile IA não recomenda; a decisão é sua.
+            {t("asset.disclaimer")}
           </p>
         </div>
       </SheetContent>
