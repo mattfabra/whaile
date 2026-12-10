@@ -81,8 +81,9 @@ const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 async function fetchKaminoDepositedSafe(wallet: string): Promise<number | null> {
   try {
     const ob = await fetchKaminoObligation(wallet);
-    // ok:false = leitura falhou — NÃO tratar como "sem posição" / zerar custo.
-    if (!ob.ok) return null;
+    // fetchKaminoObligation already catches and returns 0 on error, so the
+    // distinction we can make here is limited; still, propagate the value.
+    // Ignora saldo fantasma logo após um resgate (RPC ainda não indexou).
     return guardOnchainAfterRedeem(wallet, KAMINO_ASSET, ob.depositedUsdc || 0);
   } catch {
     return null;

@@ -26,8 +26,6 @@ const RPC_URL = getSolanaRpcUrl();
 export interface TransferResult {
   success: boolean;
   signature?: string;
-  /** true quando a tx foi aceita pela rede mas a confirmação ainda não chegou. */
-  pending?: boolean;
   error?: string;
 }
 
@@ -95,40 +93,23 @@ export async function sendSolTransfer(
 
     console.log('📤 [SOL Transfer] Sending transaction via RPC...');
     const rawTransaction = signedTx.serialize();
-    let signature: string | undefined;
-    try {
-      signature = await connection.sendRawTransaction(rawTransaction, {
-        skipPreflight: false,
-        maxRetries: 3,
-      });
-    } catch (sendErr: any) {
-      console.error('❌ [SOL Transfer] send failed:', sendErr);
-      return { success: false, error: sendErr?.message || 'Falha ao enviar transação' };
-    }
+    const signature = await connection.sendRawTransaction(rawTransaction, {
+      skipPreflight: false,
+      maxRetries: 3,
+    });
 
     console.log('📤 [SOL Transfer] Confirming...', signature);
-    try {
-      const confirmation = await connection.confirmTransaction(
-        { signature, blockhash, lastValidBlockHeight },
-        'confirmed'
-      );
+    const confirmation = await connection.confirmTransaction(
+      { signature, blockhash, lastValidBlockHeight },
+      'confirmed'
+    );
 
-      if (confirmation.value.err) {
-        return { success: false, signature, error: 'Transação falhou na confirmação' };
-      }
-
-      console.log('✅ [SOL Transfer] Success:', signature);
-      return { success: true, signature };
-    } catch (confirmErr: any) {
-      // Já na mempool/bloco: devolver signature para evitar reenvio duplicado.
-      console.warn('⚠️ [SOL Transfer] Confirm timeout/error; signature retained:', signature, confirmErr);
-      return {
-        success: false,
-        pending: true,
-        signature,
-        error: 'Transação enviada, mas a rede ainda não confirmou. Não envie de novo — confira no Solscan.',
-      };
+    if (confirmation.value.err) {
+      return { success: false, error: 'Transação falhou na confirmação' };
     }
+
+    console.log('✅ [SOL Transfer] Success:', signature);
+    return { success: true, signature };
   } catch (err: any) {
     console.error('❌ [SOL Transfer] Error:', err);
     if (err.message?.includes('User rejected') || err.code === 4001) {
@@ -241,39 +222,23 @@ export async function sendSplTransfer(
 
     console.log('📤 [SPL Transfer] Sending...');
     const rawTx = signedTx.serialize();
-    let signature: string | undefined;
-    try {
-      signature = await connection.sendRawTransaction(rawTx, {
-        skipPreflight: false,
-        maxRetries: 3,
-      });
-    } catch (sendErr: any) {
-      console.error('❌ [SPL Transfer] send failed:', sendErr);
-      return { success: false, error: sendErr?.message || 'Falha ao enviar token' };
-    }
+    const signature = await connection.sendRawTransaction(rawTx, {
+      skipPreflight: false,
+      maxRetries: 3,
+    });
 
     console.log('📤 [SPL Transfer] Confirming...', signature);
-    try {
-      const confirmation = await connection.confirmTransaction(
-        { signature, blockhash, lastValidBlockHeight },
-        'confirmed'
-      );
+    const confirmation = await connection.confirmTransaction(
+      { signature, blockhash, lastValidBlockHeight },
+      'confirmed'
+    );
 
-      if (confirmation.value.err) {
-        return { success: false, signature, error: 'Transação falhou na confirmação' };
-      }
-
-      console.log('✅ [SPL Transfer] Success:', signature);
-      return { success: true, signature };
-    } catch (confirmErr: any) {
-      console.warn('⚠️ [SPL Transfer] Confirm timeout/error; signature retained:', signature, confirmErr);
-      return {
-        success: false,
-        pending: true,
-        signature,
-        error: 'Transação enviada, mas a rede ainda não confirmou. Não envie de novo — confira no Solscan.',
-      };
+    if (confirmation.value.err) {
+      return { success: false, error: 'Transação falhou na confirmação' };
     }
+
+    console.log('✅ [SPL Transfer] Success:', signature);
+    return { success: true, signature };
   } catch (err: any) {
     console.error('❌ [SPL Transfer] Error:', err);
     if (err.message?.includes('User rejected') || err.code === 4001) {

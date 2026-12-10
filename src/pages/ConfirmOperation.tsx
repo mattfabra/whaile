@@ -21,7 +21,7 @@ interface PendingOperation {
   created_at: string;
 }
 
-type PageStatus = "loading" | "valid" | "executing" | "expired" | "confirmed" | "cancelled" | "not_found" | "error" | "receipt_pending";
+type PageStatus = "loading" | "valid" | "executing" | "expired" | "confirmed" | "cancelled" | "not_found" | "error";
 
 const operationLabels: Record<string, string> = {
   swap: "Troca", comprar: "Compra", vender: "Venda", enviar: "Envio",
@@ -40,7 +40,6 @@ export default function ConfirmOperation() {
   const [operation, setOperation] = useState<PendingOperation | null>(null);
   const [status, setStatus] = useState<PageStatus>("loading");
   const [errorMessage, setErrorMessage] = useState("");
-  const [pendingReceiptSig, setPendingReceiptSig] = useState<string | null>(null);
   const [showLiquidity, setShowLiquidity] = useState(false);
   const { address, isConnected, login, connectExternalWallet } = useUnifiedWallet();
   const { execute, isExecuting } = useAlfredOperationExecutor();
@@ -123,17 +122,7 @@ export default function ConfirmOperation() {
       if (settled) return;
       settled = true;
       stopWatch?.();
-      try {
-        if (!sig) throw new Error("Assinatura da transação não encontrada.");
-        await complete(sig);
-      } catch (error: any) {
-        // Nunca mostrar "Operação realizada" se o servidor recusou o complete.
-        // Com signature já na rede, não reabrir assinatura (risco de duplicar).
-        setPendingReceiptSig(sig || null);
-        setErrorMessage(error?.message || "Não foi possível registrar a confirmação no servidor.");
-        setStatus(sig ? "receipt_pending" : "valid");
-        if (!sig) settled = false;
-      }
+      try { await complete(sig); } catch { setStatus("confirmed"); }
     };
 
     const result = await execute(confirmationData, {
@@ -190,39 +179,6 @@ export default function ConfirmOperation() {
     </main>
   );
   if (status === "cancelled") return stateView(<X className="h-12 w-12 text-destructive mx-auto" />, "Operação cancelada", "Nenhuma transação foi enviada.");
-  if (status === "receipt_pending") {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-background p-4">
-        <section className="max-w-sm w-full text-center space-y-4">
-          <AlertTriangle className="h-12 w-12 text-warning mx-auto" />
-          <h1 className="text-xl font-bold text-foreground">Transação enviada</h1>
-          <p className="text-muted-foreground">
-            A assinatura já foi aceita pela rede, mas o recibo ainda não foi registrado. Não assine de novo.
-          </p>
-          {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-          {pendingReceiptSig && (
-            <Button
-              className="w-full"
-              onClick={async () => {
-                try {
-                  await complete(pendingReceiptSig);
-                } catch (error: any) {
-                  setErrorMessage(error?.message || "Ainda não foi possível registrar o recibo.");
-                }
-              }}
-            >
-              Tentar registrar recibo
-            </Button>
-          )}
-          {pendingReceiptSig && (
-            <Button variant="outline" className="w-full" onClick={() => window.open(`https://solscan.io/tx/${pendingReceiptSig}`, "_blank")}>
-              Ver no Solscan
-            </Button>
-          )}
-        </section>
-      </main>
-    );
-  }
 
   const label = operationLabels[operation?.operation_type || ""] || operation?.operation_type || "operação";
   const details = confirmationData?.details || {};

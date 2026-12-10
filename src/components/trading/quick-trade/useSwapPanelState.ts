@@ -186,8 +186,6 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       availableBalance: fromCryptoBalance,
       fromCryptoName,
       toCryptoName,
-      fromMint: jupiterQuote.inputMint || jupiterService.getTokenMint(fromCrypto) || undefined,
-      toMint: jupiterQuote.outputMint || jupiterService.getTokenMint(toCrypto) || undefined,
       priceImpact: jupiterQuote.priceImpact,
       inputPriceUsd: marketUsdPrice(referencePrices, fromCrypto),
       outputPriceUsd: marketUsdPrice(referencePrices, toCrypto),

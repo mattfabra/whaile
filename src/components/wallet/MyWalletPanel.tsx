@@ -56,6 +56,7 @@ type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
 // O usuário precisa confirmar no modal do Privy — dar tempo suficiente.
+const SEND_TIMEOUT_MS = 180_000;
 // Apenas stablecoins de verdade valem US$ 1,00. USDY, syrupUSDC e PAXG são
 // tokens de investimento e têm cotação própria (ver useRwaTokenPrices).
 const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD']);
@@ -241,12 +242,16 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch {}
     await new Promise((r) => setTimeout(r, 60));
 
+    const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
+      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado. Tente novamente.' }), SEND_TIMEOUT_MS)
+    );
+
     try {
-      // Sem Promise.race que descarta a signature: confirmação pendente
-      // já devolve pending+signature no serviço de transferência.
-      const result = sendToken === 'SOL'
-        ? await sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signLegacyTx)
-        : await sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signLegacyTx);
+      const sendPromise = sendToken === 'SOL'
+        ? sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signLegacyTx)
+        : sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signLegacyTx);
+
+      const result = await Promise.race([sendPromise, timeoutPromise]);
 
       if (result.success) {
         recordSent(walletAddress, sendTo.trim());
@@ -258,16 +263,6 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           },
         });
         window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'mywallet-transfer' } }));
-        resetSendState();
-        refreshBalance();
-      } else if (result.pending && result.signature) {
-        toast.message('Envio em confirmação', {
-          description: 'A transação já foi aceita pela rede. Não envie de novo — confira no Solscan.',
-          action: {
-            label: 'Ver no Solscan',
-            onClick: () => window.open(`https://solscan.io/tx/${result.signature}`, '_blank'),
-          },
-        });
         resetSendState();
         refreshBalance();
       } else {

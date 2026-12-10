@@ -614,12 +614,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <AlfredLiquidityDialog
           key={confirmationData.id || `liq-${confirmationData.summary}`}
           data={confirmationData}
-          onExecute={async (_data, txSignature) => {
-            if (!txSignature) {
-              await confirmOperation({ success: false, error: 'Assinatura da transação não encontrada.' });
-              return;
-            }
-            await confirmOperation({ success: true, txSignature });
+          onExecute={async () => {
+            await confirmOperation({ success: true });
           }}
           onCancel={cancelOperation}
         />
