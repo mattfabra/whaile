@@ -1393,6 +1393,7 @@ export type Database = {
           is_active: boolean | null
           last_wallet_connection: string | null
           preferences: Json | null
+          preferred_language: string
           privacy_accepted_at: string | null
           telegram_chat_id: number | null
           telegram_username: string | null
@@ -1422,6 +1423,7 @@ export type Database = {
           is_active?: boolean | null
           last_wallet_connection?: string | null
           preferences?: Json | null
+          preferred_language?: string
           privacy_accepted_at?: string | null
           telegram_chat_id?: number | null
           telegram_username?: string | null
@@ -1450,6 +1452,7 @@ export type Database = {
           is_active?: boolean | null
           last_wallet_connection?: string | null
           preferences?: Json | null
+          preferred_language?: string
           privacy_accepted_at?: string | null
           telegram_chat_id?: number | null
           telegram_username?: string | null
