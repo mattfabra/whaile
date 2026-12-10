@@ -493,16 +493,15 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           >
             <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
           </div>
-          {/* Half Kuro-style: handle + ícones leves (sem mascote grande / texto Expandir). */}
+          {/* Half: mascote à esquerda (maior); controles leves à direita. */}
           <div className="flex items-center justify-between px-1 pb-1.5">
-            <div className="w-10" aria-hidden="true" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
+              <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+            </span>
             <div className="flex items-center gap-0.5">
               <div className="agentic-half-header-controls">
                 <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
               </div>
-              <span className="flex h-9 w-9 items-center justify-center" aria-hidden="true">
-                <WhaileAvatar size={28} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-              </span>
               <Button
                 variant="ghost"
                 size="icon"
@@ -526,9 +525,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </div>
       )}
       {!isFloating && isExpanded && sheetMode === "full" && (
-        /* Full Kuro-style: só o X no topo; arraste no header vazio reduz/fecha. */
+        /* Full: mascote à esquerda + X à direita; arraste no header reduz/fecha. */
         <div
-          className="flex shrink-0 cursor-grab touch-none items-start justify-end px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top,0px))] active:cursor-grabbing"
+          className="flex shrink-0 cursor-grab touch-none items-center justify-between px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top,0px))] active:cursor-grabbing"
           onPointerDown={(e) => {
             if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
             onHandlePointerDown(e);
@@ -537,6 +536,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onPointerUp={onHandlePointerUp}
           onPointerCancel={onHandlePointerUp}
         >
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
+            <WhaileAvatar size={56} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+          </span>
           <Button
             variant="ghost"
             size="icon"
@@ -709,8 +711,8 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 onPointerCancel={onHandlePointerUp}
                 className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
-                  <WhaileAvatar size={40} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                  <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{ASK_PLACEHOLDER}</span>
                 <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
