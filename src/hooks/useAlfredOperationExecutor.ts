@@ -6,7 +6,7 @@ import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard"
  */
 
 import { useCallback, useState } from 'react';
-import { jupiterService } from '@/services/solana/jupiterService';
+import { assertQuoteWithinReviewed, jupiterService } from '@/services/solana/jupiterService';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { addLiquidity, type PoolKey } from '@/services/solana/meteoraFarming';
@@ -222,7 +222,11 @@ export function useAlfredOperationExecutor() {
         finalAmount = maxSendable;
       }
     } else {
-      const matchingToken = liveTokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
+      const fromMintForBal = jupiterService.getTokenMint(fromNorm);
+      const matchingToken = liveTokens.find(t =>
+        (fromMintForBal && (t.mint || t.address) === fromMintForBal) ||
+        (!fromMintForBal && (t.symbol || '').toUpperCase() === fromNorm),
+      );
       if (matchingToken) {
         if (isMaxIntent || finalAmount >= matchingToken.amount * MAX_INTENT_RATIO) {
           console.log(`[AlfredExecutor] Max-intent ${fromNorm} sweep: ${finalAmount} → ${matchingToken.amount}`);
@@ -240,17 +244,47 @@ export function useAlfredOperationExecutor() {
     }
 
 
-    console.log(`🐳 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
+    const fromMintHint = String(d.fromMint || d.inputMint || data.fromToken || '').trim();
+    const toMintHint = String(d.toMint || d.outputMint || data.toToken || '').trim();
+    const looksLikeMint = (v: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
+    const inputMint = looksLikeMint(fromMintHint) ? fromMintHint : (jupiterService.getTokenMint(fromNorm) || undefined);
+    const outputMint = looksLikeMint(toMintHint) ? toMintHint : (jupiterService.getTokenMint(toNorm) || undefined);
+    if (!inputMint || !outputMint) {
+      return { success: false, error: `Não reconheço o mint curado de ${!inputMint ? fromNorm : toNorm}. Informe o endereço do token.` };
+    }
+
+    console.log(`🐳 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`, { inputMint, outputMint });
 
     let quote;
     try {
-      quote = await withTimeout(jupiterService.getQuote(fromNorm, toNorm, finalAmount, 50, { priority: true }), 30000, 'Cotação');
+      quote = await withTimeout(
+        jupiterService.getQuote(fromNorm, toNorm, finalAmount, 50, {
+          priority: true,
+          curatedOnly: true,
+          inputMint,
+          outputMint,
+        }),
+        30000,
+        'Cotação',
+      );
     } catch (quoteErr: any) {
       return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} ${toNorm}` };
     }
 
     if (!quote || !quote.rawQuote) {
       return { success: false, error: `Não foi possível obter cotação para ${fromNorm} ${toNorm}. Tente novamente.` };
+    }
+
+    if (quote.inputMint !== inputMint || quote.outputMint !== outputMint) {
+      return { success: false, error: 'A cotação Jupiter não bate com os mints revisados. Operação cancelada.' };
+    }
+
+    const reviewedOut = parseNumeric(d.para || d.toAmount || d.recebido || d.expectedOut);
+    if (reviewedOut && reviewedOut > 0) {
+      const drift = assertQuoteWithinReviewed(quote.outputAmount, reviewedOut);
+      if (!drift.ok) {
+        return { success: false, error: 'A cotação mudou demais desde a revisão. Peça o swap de novo para confirmar o novo valor.' };
+      }
     }
 
     {
@@ -901,10 +935,13 @@ export function useAlfredOperationExecutor() {
 
     const amount = extractAmount(data);
     const haystack = `${JSON.stringify(d)} ${data.summary || ''} ${(data as any).userMessage || ''}`;
-    const fullWithdraw = d.fullWithdraw === true || d.all === true || d.max === true ||
-      (!amount || amount <= 0) ||
-      /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|posi[cç][aã]o|resgat[ae]\s+(?:toda|tudo|completo|integral|posi[cç][aã]o))\b/i.test(haystack);
-    const amt: number | 'all' = fullWithdraw ? 'all' : amount;
+    // "da minha posição" sozinho NÃO é resgate total — exige flag ou tudo/total/100%.
+    const explicitFull = d.fullWithdraw === true || d.all === true || d.max === true ||
+      /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|resgat[ae]\s+(?:toda|tudo|completo|integral|a\s+posi[cç][aã]o\s+inteira))\b/i.test(haystack);
+    if (!explicitFull && (!amount || amount <= 0)) {
+      return { success: false, error: 'Informe o valor a resgatar ou confirme explicitamente resgatar tudo.' };
+    }
+    const amt: number | 'all' = explicitFull ? 'all' : amount;
 
     // Resgate compartilhado: quando é "tudo/máximo", varre o resto até zerar.
     const { executeKaminoWithdraw } = await import('@/services/solana/kaminoWithdrawAll');
@@ -954,11 +991,10 @@ export function useAlfredOperationExecutor() {
     // Best-effort navigation hint — many parts of the app already navigate via global events.
     try { navigate('/earn?tab=borrow'); } catch (_) { /* ignore */ }
 
+    // Abre o wizard; nenhuma assinatura foi pedida ainda — não marcar sucesso/recibo.
     return {
-      success: true,
-      actualOutput: borrowAmount || 0,
-      outputSymbol: borrowToken,
-      // Sem txSignature — usuário precisa revisar o risco e assinar no wizard.
+      success: false,
+      error: 'Revise o risco em Pegar Emprestado e assine no wizard. Nenhuma transação foi enviada.',
     };
   }, [navigate]);
 
@@ -1070,11 +1106,17 @@ export function useAlfredOperationExecutor() {
       ? await sendSolTransfer(address, toAddress, amount, signer)
       : await sendSplTransfer(address, toAddress, mint as string, amount, signer);
 
+    if (result.signature) cb?.onSignatureSent?.(result.signature);
+
     if (!result.success) {
-      return { success: false, error: result.error || 'Não foi possível concluir o envio.' };
+      return {
+        success: false,
+        pending: Boolean(result.pending && result.signature),
+        txSignature: result.signature,
+        error: result.error || 'Não foi possível concluir o envio.',
+      };
     }
 
-    if (result.signature) cb?.onSignatureSent?.(result.signature);
     void refreshBalance();
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
       detail: { timestamp: Date.now(), source: 'alfred-transfer', token: tokenSymbol, amount },
