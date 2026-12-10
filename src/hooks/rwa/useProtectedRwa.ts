@@ -289,7 +289,20 @@ export const useProtectedRwa = (): UseRwaProduct => {
         console.error('[ProtectedRwa] EXCEPTION Meteora withdraw:', e);
       }
 
-      // Cleanup DB rows
+      if (!kaminoWithdrawn || !meteoraWithdrawn) {
+        const msg = !kaminoWithdrawn && !meteoraWithdrawn
+          ? 'Resgate do Investimento Protegido falhou nas duas pernas. Os registros foram mantidos.'
+          : !kaminoWithdrawn
+            ? 'A perna Kamino do resgate falhou. Os registros foram mantidos — tente de novo.'
+            : 'A perna Maple/syrupUSDC do resgate falhou. Os registros foram mantidos — tente de novo.';
+        setError(msg);
+        setStatus('error');
+        setTimeout(() => setStatus('idle'), 3000);
+        void refresh();
+        return { success: false, error: msg };
+      }
+
+      // Só apaga o rastreio depois que as duas pernas confirmaram on-chain.
       console.log('[ProtectedRwa] deletando rwa_investments...', { wallet: address, kaminoWithdrawn, meteoraWithdrawn });
       const { error: delErr, data: delData } = await supabase
         .from('rwa_investments' as any)
@@ -299,10 +312,13 @@ export const useProtectedRwa = (): UseRwaProduct => {
         .select();
       if (delErr) {
         console.error('[ProtectedRwa] FALHA delete rwa_investments:', delErr);
-      } else {
-        console.log('[ProtectedRwa] delete ok, rows removidas:', delData?.length ?? 0);
+        setError('Resgate on-chain ok, mas falhou ao limpar o registro local. Atualize o saldo.');
+        setStatus('error');
+        setTimeout(() => setStatus('idle'), 3000);
+        void refresh();
+        return { success: false, error: 'Falha ao limpar registro após resgate.' };
       }
-
+      console.log('[ProtectedRwa] delete ok, rows removidas:', delData?.length ?? 0);
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'protected-rwa-withdraw' },

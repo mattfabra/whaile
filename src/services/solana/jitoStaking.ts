@@ -129,7 +129,7 @@ export const jitoStaking = {
         return txId;
       }
     }
-    return txId;
+    throw new Error(`Transação enviada mas ainda não confirmada. Não tente de novo agora. Assinatura: ${txId}`);
   },
 
   async withdraw(
@@ -235,8 +235,7 @@ export const jitoStaking = {
     const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
     try { onSignatureSent?.(txId); } catch (e) { console.warn('[jitoStaking] withdraw onSignatureSent cb error:', e); }
 
-    // Quick confirmation poll (max 12s) — don't block UX waiting for finalized state
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 30; i++) {
       await new Promise(r => setTimeout(r, 2000));
       const status = await connection.getSignatureStatuses([txId]);
       const s = status?.value?.[0];
@@ -245,6 +244,6 @@ export const jitoStaking = {
         return txId;
       }
     }
-    return txId;
+    throw new Error(`Resgate enviado mas ainda não confirmado. Não tente de novo agora. Assinatura: ${txId}`);
   }
 };
