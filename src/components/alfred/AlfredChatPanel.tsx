@@ -500,8 +500,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           </div>
           {/* Half: mascote à esquerda (maior); controles leves à direita. */}
           <div className="flex items-center justify-between px-1 pb-1.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
               <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              {bankerUnread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
+                  {bankerUnread > 9 ? "9+" : bankerUnread}
+                </span>
+              )}
             </span>
             <div className="flex items-center gap-0.5">
               <div className="agentic-half-header-controls">

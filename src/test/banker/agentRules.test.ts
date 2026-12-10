@@ -5,6 +5,8 @@ import {
   filterFreshBankerEvents,
   formatBankerMessage,
   holdingImpactBrl,
+  buildWhyMovedEvent,
+  buildRelatedNewsEvent,
 } from "@/lib/banker/agentRules";
 
 describe("banker agentRules", () => {
@@ -36,7 +38,7 @@ describe("banker agentRules", () => {
     const types = events.map((e) => e.type);
     expect(types).toContain("holding_move");
     expect(types).toContain("concentration_risk");
-    expect(types).toContain("idle_cash");
+    expect(types).toContain("lending_opportunity"); // idle + APY → oportunidade de lending
     expect(types).toContain("rebalance_proposal");
   });
 
@@ -58,5 +60,24 @@ describe("banker agentRules", () => {
     });
     expect(formatBankerMessage(ev)).toMatch(/CoinGecko/);
     expect(formatBankerMessage(ev)).toMatch(/whaile/);
+  });
+
+  it("builds why_moved only with real https news", () => {
+    const h = { symbol: "SOL", valueBrl: 500, change24hPct: -10 };
+    expect(buildWhyMovedEvent(h, { title: "X", source: "Y", url: "http://insecure.example" })).toBeNull();
+    const why = buildWhyMovedEvent(h, {
+      title: "Solana cai após notícia",
+      source: "Reuters",
+      url: "https://example.com/sol",
+    });
+    expect(why?.type).toBe("why_moved");
+    expect(why?.body).toMatch(/Reuters/);
+  });
+
+  it("builds related_news for meaningful holdings only", () => {
+    const article = { title: "BTC sobe", source: "Folha", url: "https://example.com/btc" };
+    expect(buildRelatedNewsEvent({ symbol: "BTC", valueBrl: 10 }, article, 1000)).toBeNull();
+    const news = buildRelatedNewsEvent({ symbol: "BTC", valueBrl: 200 }, article, 1000);
+    expect(news?.type).toBe("related_news");
   });
 });

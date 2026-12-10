@@ -99,7 +99,9 @@ type Topic =
   | "lending_rate"
   | "education"
   | "holding_move"
-  | "rebalance_proposal";
+  | "rebalance_proposal"
+  | "why_moved"
+  | "related_news";
 
 const SYMBOL_TO_CG: Record<string, string> = {
   SOL: "solana",
@@ -110,6 +112,36 @@ const SYMBOL_TO_CG: Record<string, string> = {
   BSOL: "blazestake-staked-sol",
   MSOL: "msol",
 };
+
+const NEWS_QUERY: Record<string, string> = {
+  SOL: "Solana",
+  BTC: "Bitcoin",
+  ETH: "Ethereum",
+  JITOSOL: "Jito Solana",
+  BSOL: "Solana staking",
+};
+
+async function fetchRelatedNews(symbol: string): Promise<{ title: string; source: string; url: string } | null> {
+  try {
+    const q = NEWS_QUERY[symbol] || `${symbol} criptomoeda`;
+    const url =
+      `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:7d")}` +
+      `&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+    if (!res.ok) return null;
+    const xml = await res.text();
+    const item = xml.match(/<item>[\s\S]*?<\/item>/);
+    if (!item) return null;
+    const title = (item[0].match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/)?.[1]
+      || item[0].match(/<title>(.*?)<\/title>/)?.[1] || "").replace(/<[^>]*>/g, "").trim();
+    const link = (item[0].match(/<link>(.*?)<\/link>/)?.[1] || "").trim();
+    const source = (item[0].match(/<source[^>]*>(.*?)<\/source>/)?.[1] || "notícia").trim();
+    if (!title || !link.startsWith("https://")) return null;
+    return { title, source, url: link };
+  } catch {
+    return null;
+  }
+}
 
 function pickDailyTopic(seed: string, available: Topic[]): Topic | null {
   if (!available.length) return null;
@@ -262,6 +294,33 @@ function buildMessage(topic: Topic, ctx: any): string | null {
       close
     );
   }
+  if (topic === "why_moved") {
+    const m = ctx.holdingMove;
+    const n = ctx.news;
+    if (!m?.symbol || !n?.title || !n?.url || !String(n.url).startsWith("https://")) return null;
+    if (!(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
+    const up = m.change24hPct > 0;
+    return (
+      `🐳 *whaile · por que moveu*\n\n` +
+      `${name}, *${m.symbol}* ${up ? "subiu" : "caiu"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* (CoinGecko) — impacto ~*R$ ${brl(m.impactBrl)}* na sua posição.\n` +
+      `Notícia: “${n.title}” (${n.source || "fonte"}).\n${n.url}\n` +
+      `Abra o app se quiser rebalance ou só acompanhar.` +
+      close
+    );
+  }
+  if (topic === "related_news") {
+    const n = ctx.news;
+    const sym = ctx.newsSymbol;
+    const valueBrl = Number(ctx.newsValueBrl || 0);
+    if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
+    return (
+      `🐳 *whaile · notícia da sua carteira*\n\n` +
+      `${name}, você tem ~*R$ ${brl(valueBrl)}* em *${sym}*.\n` +
+      `Saiu: “${n.title}” (${n.source || "fonte"}).\n${n.url}\n` +
+      `Isso não é recomendação — só um aviso do que toca o que você já tem.` +
+      close
+    );
+  }
   return null;
 }
 
@@ -289,7 +348,7 @@ serve(async (req: Request) => {
     const forcedTopic = body.topic && [
       "weekly_summary", "concentration", "usdbrl", "fear_greed",
       "idle_cash", "portfolio_milestone", "lending_rate", "education",
-      "holding_move", "rebalance_proposal",
+      "holding_move", "rebalance_proposal", "why_moved", "related_news",
     ].includes(body.topic)
       ? (body.topic as Topic)
       : null;
@@ -477,9 +536,23 @@ serve(async (req: Request) => {
 
       if (hadDaily && !forceTest) continue;
 
-      // Prioriza alertas de carteira (movimento / rebalance) quando existirem.
+      // Notícia cruzada: só do holding que moveu ou do top holding.
+      let news: { title: string; source: string; url: string } | null = null;
+      const newsSymbol = holdingMove?.symbol || top?.symbol || null;
+      const newsValueBrl = holdingMove?.valueBrl
+        || (top && totalBrl > 0 ? (top.pct / 100) * totalBrl : 0);
+      if (newsSymbol) {
+        news = await fetchRelatedNews(String(newsSymbol).toUpperCase());
+      }
+      (ctx as { news?: typeof news; newsSymbol?: string | null; newsValueBrl?: number }).news = news;
+      (ctx as { newsSymbol?: string | null }).newsSymbol = newsSymbol;
+      (ctx as { newsValueBrl?: number }).newsValueBrl = newsValueBrl;
+
+      // Prioriza alertas de carteira (movimento / notícia / rebalance).
       const available: Topic[] = [];
-      if (holdingMove) available.push("holding_move");
+      if (holdingMove && news) available.push("why_moved");
+      else if (holdingMove) available.push("holding_move");
+      if (!holdingMove && news && newsSymbol && newsValueBrl >= 15) available.push("related_news");
       if (rebalance && rebalance.deltaBrl >= 15) available.push("rebalance_proposal");
       if (ctx.topHolding && ctx.topHolding.pct >= 40) available.push("concentration");
       if (ctx.usdBrl) available.push("usdbrl");

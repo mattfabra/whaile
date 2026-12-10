@@ -6,10 +6,18 @@
 export type BankerEventType =
   | "holding_move"
   | "why_moved"
+  | "related_news"
   | "idle_cash"
   | "concentration_risk"
   | "rebalance_proposal"
   | "lending_opportunity";
+
+export interface BankerNewsArticle {
+  title: string;
+  source: string;
+  url: string;
+  date?: string;
+}
 
 export interface BankerHolding {
   symbol: string;
@@ -210,6 +218,93 @@ export function buildRebalanceProposal(snap: BankerPortfolioSnapshot): BankerEve
   };
 }
 
+/**
+ * Enriquece um movimento com notícia real (RSS cruzado).
+ * Sem artigo válido → null (nunca inventa manchete).
+ */
+export function buildWhyMovedEvent(
+  h: BankerHolding,
+  article: BankerNewsArticle,
+): BankerEvent | null {
+  const ch = h.change24hPct;
+  if (ch == null || !shouldAlertHoldingMove(h.valueBrl, ch)) return null;
+  if (!article.title?.trim() || !article.source?.trim() || !article.url?.startsWith("https://")) {
+    return null;
+  }
+  const impact = holdingImpactBrl(h.valueBrl, ch);
+  const up = ch > 0;
+  const sym = h.symbol.toUpperCase();
+  return {
+    type: "why_moved",
+    dedupeKey: `why_moved:${sym}`,
+    severity: up ? "opportunity" : "caution",
+    title: `Por que ${sym} ${up ? "subiu" : "caiu"}?`,
+    body:
+      `*${sym}* moveu ~**${Math.abs(ch).toFixed(1)}%** em 24h (CoinGecko) — na sua carteira ~**R$ ${brlFmt(impact)}**.\n` +
+      `Notícia relacionada: “${article.title.trim()}” (${article.source.trim()}).\n` +
+      `${article.url}\n` +
+      `Isso ajuda a contextualizar o movimento; não é ordem de compra/venda.`,
+    payload: {
+      symbol: sym,
+      change24hPct: ch,
+      valueBrl: h.valueBrl,
+      impactBrl: impact,
+      newsTitle: article.title,
+      newsUrl: article.url,
+      newsSource: article.source,
+    },
+  };
+}
+
+/** Notícia cruzada só se o ativo pesa na carteira (≥ R$ limiar), mesmo sem move extremo. */
+export function buildRelatedNewsEvent(
+  h: BankerHolding,
+  article: BankerNewsArticle,
+  totalBrl: number,
+): BankerEvent | null {
+  if (!(h.valueBrl >= MOVE_BRL_THRESHOLD) || !(totalBrl > 0)) return null;
+  if (!article.title?.trim() || !article.source?.trim() || !article.url?.startsWith("https://")) {
+    return null;
+  }
+  const weight = (h.valueBrl / totalBrl) * 100;
+  if (weight < 5) return null;
+  const sym = h.symbol.toUpperCase();
+  return {
+    type: "related_news",
+    dedupeKey: `related_news:${sym}`,
+    severity: "info",
+    title: `Notícia que toca seu ${sym}`,
+    body:
+      `Você tem ~**R$ ${brlFmt(h.valueBrl)}** em **${sym}** (~${weight.toFixed(0)}% da carteira).\n` +
+      `Saiu: “${article.title.trim()}” (${article.source.trim()}).\n` +
+      `${article.url}\n` +
+      `Quer que eu resuma o impacto possível na sua posição?`,
+    payload: {
+      symbol: sym,
+      valueBrl: h.valueBrl,
+      newsTitle: article.title,
+      newsUrl: article.url,
+      newsSource: article.source,
+    },
+  };
+}
+
+export function buildLendingOpportunityEvent(snap: BankerPortfolioSnapshot): BankerEvent | null {
+  if (!(snap.usdcBrl >= IDLE_CASH_BRL)) return null;
+  const apy = snap.lendingApyPct;
+  if (apy == null || !(apy > 0) || !snap.lendingToken) return null;
+  return {
+    type: "lending_opportunity",
+    dedupeKey: "lending_opportunity",
+    severity: "opportunity",
+    title: `Caixa pode render · ${snap.lendingToken}`,
+    body:
+      `Há ~**R$ ${brlFmt(snap.usdcBrl)}** parado e o lending de **${snap.lendingToken}** mostra APY estimado ~**${apy.toFixed(1)}% a.a.**\n` +
+      `APY muda com o protocolo e não é garantia. Posso montar o depósito pra você só assinar.`,
+    payload: { usdcBrl: snap.usdcBrl, lendingApyPct: apy, lendingToken: snap.lendingToken },
+  };
+}
+
 /** Gera o pacote de eventos a partir do snapshot (ordem: move → concentração → caixa → rebalance). */
 export function evaluateBankerPortfolio(snap: BankerPortfolioSnapshot): BankerEvent[] {
   const events: BankerEvent[] = [];
@@ -219,18 +314,26 @@ export function evaluateBankerPortfolio(snap: BankerPortfolioSnapshot): BankerEv
   }
   const conc = buildConcentrationEvent(snap);
   if (conc) events.push(conc);
-  const idle = buildIdleCashEvent(snap);
-  if (idle) events.push(idle);
+  const lendOpp = buildLendingOpportunityEvent(snap);
+  if (lendOpp) events.push(lendOpp);
+  else {
+    const idle = buildIdleCashEvent(snap);
+    if (idle) events.push(idle);
+  }
   const reb = buildRebalanceProposal(snap);
   if (reb) events.push(reb);
   return events;
 }
 
-/** Texto WhatsApp / chat com atribuição CoinGecko e disclaimer. */
+/** Texto WhatsApp / chat com atribuição e disclaimer. */
 export function formatBankerMessage(event: BankerEvent): string {
+  const sourceLine =
+    event.type === "why_moved" || event.type === "related_news"
+      ? "_Preço: CoinGecko · notícia: fonte citada. Isso não é recomendação de investimento._"
+      : "_Dados de mercado: CoinGecko. Isso não é recomendação de investimento._";
   return (
     `🐳 *whaile · ${event.title}*\n\n` +
     event.body.replace(/\*\*/g, "*") +
-    `\n\n_Dados de mercado: CoinGecko. Isso não é recomendação de investimento._`
+    `\n\n${sourceLine}`
   );
 }
