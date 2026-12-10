@@ -503,7 +503,10 @@ export function useAlfredOperationExecutor() {
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
       await signVersionedTx(tx, address);
 
-    console.log(`🐳 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
+    const wantDelayed = (d as any).delayed === true || (d as any).unstakeMode === 'delayed_pool'
+      || /\b(espera|cooldown|desativ|epoch|sem\s+slippage|unstake\s+lento|resgatar?\s+com\s+espera)\b/i.test(haystack);
+
+    console.log(`🐳 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut} delayed=${wantDelayed}`);
 
     let txId: string;
     let lastSignature: string | undefined;
@@ -512,6 +515,26 @@ export function useAlfredOperationExecutor() {
       try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] unstaking onSignatureSent cb error:', e); }
     };
     try {
+      if (wantDelayed) {
+        const { startDelayedUnstake } = await import('@/services/solana/stakePoolDelayedUnstake');
+        const poolTokens = tokenAmount ?? (amountSol / Math.max(rate, 1e-9));
+        const delayed = await startDelayedUnstake({
+          connection,
+          product: type,
+          wallet: address,
+          poolTokenAmount: poolTokens,
+          signLegacy: (tx) => signLegacyTx(tx, address),
+          onSignatureSent: onSig,
+        });
+        txId = delayed.signature;
+        return {
+          success: true,
+          txSignature: txId,
+          actualOutput: amountSol,
+          outputSymbol: 'SOL (em espera)',
+          pending: true,
+        };
+      }
       txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut, undefined, onSig);
     } catch (e: any) {
       if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
@@ -553,7 +576,7 @@ export function useAlfredOperationExecutor() {
     }));
 
     return { success: true, txSignature: txId, actualOutput: amountSol, outputSymbol: 'SOL' };
-  }, [address, signVersionedTx]);
+  }, [address, signVersionedTx, signLegacyTx]);
 
   // FARMING
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
