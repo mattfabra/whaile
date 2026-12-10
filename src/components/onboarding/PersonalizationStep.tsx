@@ -2,9 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { User, Sparkles, CheckCircle, XCircle, Loader2 } from "lucide-react";
-import { availableEmojis } from "../user/types";
-import { supabase } from "@/integrations/supabase/client";
+import { Sparkles, CheckCircle, XCircle, Loader2 } from "lucide-react";
 
 interface PersonalizationStepProps {
   onComplete: (username: string, emoji: string) => void;
@@ -17,18 +15,22 @@ const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 const MIN_LENGTH = 3;
 const MAX_LENGTH = 20;
 
-type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
+type UsernameStatus = "idle" | "valid" | "invalid";
 
-export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({ 
-  onComplete, 
+export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
+  onComplete,
   isLoading,
   suggestedName,
 }) => {
   const [username, setUsername] = useState(
-    (suggestedName || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20)
+    (suggestedName || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .slice(0, 20),
   );
-  const [selectedEmoji, setSelectedEmoji] = useState("🐳");
-  const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
+  const [selectedEmoji] = useState("🐳");
+  const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const validateUsername = useCallback((value: string): string | null => {
@@ -39,70 +41,36 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
     return null;
   }, []);
 
-  // Debounced uniqueness check
   useEffect(() => {
     const error = validateUsername(username);
     setValidationError(error);
-
-    if (error || username.length < MIN_LENGTH) {
-      setUsernameStatus(username.length > 0 && username.length < MIN_LENGTH ? 'invalid' : 'idle');
+    if (!username) {
+      setUsernameStatus("idle");
       return;
     }
-
-    setUsernameStatus('checking');
-    const timeout = setTimeout(async () => {
-      try {
-        const { data, error: dbError } = await supabase
-          .from('profiles')
-          .select('username')
-          .eq('username', username.toLowerCase())
-          .maybeSingle();
-
-        if (dbError) {
-          console.error('Error checking username:', dbError);
-          setUsernameStatus('idle');
-          return;
-        }
-
-        setUsernameStatus(data ? 'taken' : 'available');
-      } catch {
-        setUsernameStatus('idle');
-      }
-    }, 500);
-
-    return () => clearTimeout(timeout);
+    setUsernameStatus(error ? "invalid" : "valid");
   }, [username, validateUsername]);
 
   const handleContinue = () => {
-    if (username.trim() && usernameStatus === 'available') {
+    if (username.trim() && usernameStatus === "valid") {
       onComplete(username.trim().toLowerCase(), selectedEmoji);
     }
   };
 
-  const canSubmit = username.trim().length >= MIN_LENGTH && usernameStatus === 'available' && !isLoading;
+  const canSubmit = username.trim().length >= MIN_LENGTH && usernameStatus === "valid" && !isLoading;
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="w-full max-w-md space-y-8 animate-fade-in">
-        {/* Header */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
             <Sparkles className="h-8 w-8 text-primary" />
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Configure seu Perfil
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Escolha seu nome de usuário
-          </p>
-
+          <h1 className="text-3xl font-bold tracking-tight">Configure seu Perfil</h1>
+          <p className="text-muted-foreground text-lg">Escolha seu nome de usuário</p>
         </div>
 
-        {/* Form */}
         <div className="space-y-6 bg-card p-8 rounded-2xl border shadow-lg">
-
-
-          {/* Username Input */}
           <div className="space-y-3">
             <Label htmlFor="username" className="text-sm font-medium">
               Nome de Usuário
@@ -111,45 +79,35 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
               <Input
                 id="username"
                 value={username}
-                onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))}
+                onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))}
                 placeholder="ex: crypto_whale"
                 className={`text-lg pr-10 ${
-                  usernameStatus === 'available' ? 'border-success focus-visible:ring-green-500' :
-                  usernameStatus === 'taken' || usernameStatus === 'invalid' ? 'border-destructive focus-visible:ring-destructive' : ''
+                  usernameStatus === "valid"
+                    ? "border-success focus-visible:ring-green-500"
+                    : usernameStatus === "invalid"
+                      ? "border-destructive focus-visible:ring-destructive"
+                      : ""
                 }`}
                 maxLength={MAX_LENGTH}
-                onKeyDown={(e) => e.key === 'Enter' && canSubmit && handleContinue()}
+                onKeyDown={(e) => e.key === "Enter" && canSubmit && handleContinue()}
                 autoFocus
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                {usernameStatus === 'checking' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-                {usernameStatus === 'available' && <CheckCircle className="h-4 w-4 text-success" />}
-                {(usernameStatus === 'taken' || usernameStatus === 'invalid') && <XCircle className="h-4 w-4 text-destructive" />}
+                {usernameStatus === "valid" && <CheckCircle className="h-4 w-4 text-success" />}
+                {usernameStatus === "invalid" && <XCircle className="h-4 w-4 text-destructive" />}
               </div>
             </div>
             <div className="min-h-[20px]">
-              {validationError && (
-                <p className="text-xs text-destructive">{validationError}</p>
-              )}
-              {usernameStatus === 'taken' && (
-                <p className="text-xs text-destructive">Este nome de usuário já está em uso</p>
-              )}
-              {usernameStatus === 'available' && (
-                <p className="text-xs text-success">Nome de usuário disponível!</p>
-              )}
-              {usernameStatus === 'idle' && username.length === 0 && (
-                <p className="text-xs text-muted-foreground">Letras, números e underline (_). 3-20 caracteres.</p>
+              {validationError && <p className="text-xs text-destructive">{validationError}</p>}
+              {!validationError && username.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Letras, números e underline (_). 3-20 caracteres. Pode repetir nomes.
+                </p>
               )}
             </div>
           </div>
 
-          {/* Continue Button */}
-          <Button 
-            onClick={handleContinue}
-            disabled={!canSubmit}
-            className="w-full h-12 text-lg"
-            size="lg"
-          >
+          <Button onClick={handleContinue} disabled={!canSubmit} className="w-full h-12 text-lg" size="lg">
             {isLoading ? (
               <>
                 <Loader2 className="animate-spin h-5 w-5 mr-2" />
@@ -164,7 +122,6 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
           </Button>
         </div>
 
-        {/* Footer */}
         <p className="text-center text-sm text-muted-foreground">
           Você poderá alterar essas informações depois
         </p>
