@@ -61,7 +61,17 @@ Deno.serve(async (req) => {
     }
 
     if (action === "get") {
-      return new Response(JSON.stringify({ operation: op }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      // Só o necessário para a tela de confirmação — sem telefone, hash ou PII extra.
+      const publicOp = {
+        id: op.id,
+        operation_type: op.operation_type,
+        operation_data: op.operation_data,
+        status: op.status,
+        expires_at: op.expires_at,
+        wallet_address: op.wallet_address,
+        created_at: op.created_at,
+      };
+      return new Response(JSON.stringify({ operation: publicOp }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
     }
     if (!walletAddress || walletAddress !== op.wallet_address) {
       return new Response(JSON.stringify({ error: "wallet_mismatch" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });

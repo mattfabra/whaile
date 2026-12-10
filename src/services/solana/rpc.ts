@@ -10,6 +10,10 @@ import { Connection } from '@solana/web3.js';
 const SUPABASE_URL =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
   'https://ugbpfywxmeiiouwjoowz.supabase.co';
+const SUPABASE_ANON_KEY =
+  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ||
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  '';
 const OVERRIDE_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL as string | undefined;
 
 export function getSolanaRpcUrl(): string {
@@ -25,6 +29,15 @@ export function getSolanaRpcUrl(): string {
   return `${SUPABASE_URL}/functions/v1/solana-rpc-proxy`;
 }
 
+/** Headers the edge proxy expects so anonymous internet scrapers are rejected. */
+export function getSolanaRpcHttpHeaders(): Record<string, string> {
+  if (!SUPABASE_ANON_KEY) return {};
+  return {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  };
+}
+
 let cachedConnection: Connection | null = null;
 
 export function getSolanaConnection(): Connection {
@@ -32,6 +45,7 @@ export function getSolanaConnection(): Connection {
     cachedConnection = new Connection(getSolanaRpcUrl(), {
       commitment: 'confirmed',
       confirmTransactionInitialTimeout: 60000,
+      httpHeaders: getSolanaRpcHttpHeaders(),
     });
   }
   return cachedConnection;
