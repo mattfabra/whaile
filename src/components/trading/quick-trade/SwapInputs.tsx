@@ -3,6 +3,7 @@ import React from "react";
 import { SwapCryptoSelector } from "./SwapCryptoSelector";
 import { SwapAmountInput } from "./SwapAmountInput";
 import { SwapSwitchButton } from "./SwapSwitchButton";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapInputsProps {
   fromCrypto: string;
@@ -26,10 +27,12 @@ export const SwapInputs: React.FC<SwapInputsProps> = ({
   onMaxClick,
   onSwitch,
   fromCryptoBalance,
-}) => (
+}) => {
+  const { t } = useLanguage();
+  return (
   <div className="space-y-4">
     <SwapCryptoSelector
-      label="De:"
+      label={`${t("common.from")}:`}
       value={fromCrypto}
       onChange={onFromCryptoChange}
       excludeSymbols={[toCrypto]}
@@ -43,10 +46,11 @@ export const SwapInputs: React.FC<SwapInputsProps> = ({
     />
     <SwapSwitchButton onClick={onSwitch} />
     <SwapCryptoSelector
-      label="Para:"
+      label={`${t("common.to")}:`}
       value={toCrypto}
       onChange={onToCryptoChange}
       excludeSymbols={[fromCrypto]}
     />
   </div>
-);
+  );
+};

@@ -41,8 +41,11 @@ export const isRealNewsArticle = (article: unknown): article is ProcessedNewsArt
 };
 
 const inFlight = new Map<string, Promise<ProcessedNewsArticle[]>>();
-export const fetchCryptoNews = (symbol: string): Promise<ProcessedNewsArticle[]> => {
-  const key = symbol.trim().toUpperCase();
+/** `lang` selects Google News locale so headlines match the app language. */
+export const fetchCryptoNews = (symbol: string, lang: 'pt' | 'en' = 'pt'): Promise<ProcessedNewsArticle[]> => {
+  const sym = symbol.trim().toUpperCase();
+  const locale = lang === 'en' ? 'en' : 'pt';
+  const key = `${sym}:${locale}`;
   const cached = newsCache.get(key);
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) return Promise.resolve(cached.data);
   const pending = inFlight.get(key);
@@ -51,7 +54,10 @@ export const fetchCryptoNews = (symbol: string): Promise<ProcessedNewsArticle[]>
     try {
       const base = import.meta.env.VITE_SUPABASE_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co';
       const anon = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-      const response = await fetch(`${base}/functions/v1/market-news?symbol=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(16000), headers: { apikey: anon, Authorization: `Bearer ${anon}` } });
+      const response = await fetch(
+        `${base}/functions/v1/market-news?symbol=${encodeURIComponent(sym)}&lang=${locale}`,
+        { signal: AbortSignal.timeout(16000), headers: { apikey: anon, Authorization: `Bearer ${anon}` } },
+      );
       if (!response.ok) return [];
       const data = await response.json();
       const articles = Array.isArray(data.articles) ? data.articles.filter(isRealNewsArticle).slice(0, 8) : [];

@@ -12,8 +12,10 @@ import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { OutOfRangeNotice } from '@/components/liquidity/OutOfRangeNotice';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export const SolanaLiquidityPools = () => {
+  const { t } = useLanguage();
   const { isConnected, solBalance } = useUnifiedWallet();
   const {
     pools, isLoading, isWithdrawing,
@@ -68,7 +70,7 @@ export const SolanaLiquidityPools = () => {
         <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
         <h2 className="text-2xl font-bold mb-4">Conecte sua carteira Whaile para começar</h2>
         <p className="text-muted-foreground">
-          Você precisa conectar uma carteira para fornecer liquidez.
+          {t("earn.liquidityWalletGate")}
         </p>
       </Card>
     );
@@ -113,7 +115,7 @@ export const SolanaLiquidityPools = () => {
         );
         const hasPosition = !!userDeposit || hasOnchainBalance;
 
-        // Rendimento acumulado = APENAS taxas reais retornadas pelo SDK Meteora (feeA/feeB).
+        // {t("common.earningsAccrued")} = APENAS taxas reais retornadas pelo SDK Meteora (feeA/feeB).
         // NÃO usar (totalAtual - depositado) porque essa diferença reflete também variação
         // de preço (impermanent loss/gain), não rendimento.
         const earningsA = onChainPosition?.feeA ?? 0;
@@ -131,7 +133,7 @@ export const SolanaLiquidityPools = () => {
                   <Badge variant="secondary" className="text-xs">
                     {pool.estimatedApy > 0 && pool.estimatedApy <= 300
                       ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
-                      : 'Rendimento variável'}
+                      : t("earn.variableYield")}
                   </Badge>
                 </div>
 
@@ -168,7 +170,7 @@ export const SolanaLiquidityPools = () => {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs text-muted-foreground">Rendimento acumulado</p>
+                      <p className="text-xs text-muted-foreground">{t("common.earningsAccrued")}</p>
                       <p className="text-sm font-semibold text-success">
                         {onChainPosition
                           ? `+${earningsA.toFixed(4)} ${pool.tokenA.displayName} / +${earningsB.toFixed(2)} ${pool.tokenB.displayName}`
@@ -178,7 +180,7 @@ export const SolanaLiquidityPools = () => {
                   </div>
                   {onChainPosition && (
                     <div>
-                      <p className="text-xs text-muted-foreground">Saldo atual na posição</p>
+                      <p className="text-xs text-muted-foreground">{t("earn.currentBalance")}</p>
                       <p className="text-sm">
                         {onChainPosition.totalTokenA.toFixed(4)} {pool.tokenA.displayName} + {onChainPosition.totalTokenB.toFixed(2)} {pool.tokenB.displayName}
                       </p>
@@ -203,7 +205,7 @@ export const SolanaLiquidityPools = () => {
                     setShowZapDialog(true);
                   }}
                 >
-                  Depositar
+                  {t("common.deposit")}
                 </Button>
                 {hasPosition && (
                   <Button
@@ -215,7 +217,7 @@ export const SolanaLiquidityPools = () => {
                     {isWithdrawing ? (
                       <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Resgatando...</>
                     ) : (
-                      'Resgatar'
+                      t("common.redeem")
                     )}
                   </Button>
                 )}
@@ -227,7 +229,7 @@ export const SolanaLiquidityPools = () => {
 
       {/* Disclaimer */}
       <p className="text-xs text-muted-foreground text-center">
-        Rendimentos baseados no volume das últimas 24 horas. Valores podem variar.
+        {t("earn.yieldsDisclaimer")}
       </p>
 
       {/* Zap-In Dialog */}

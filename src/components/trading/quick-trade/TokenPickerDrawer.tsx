@@ -7,6 +7,7 @@ import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   resolveToken,
   resolveTokenAsync,
@@ -51,6 +52,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   onSelect,
   onClose,
 }) => {
+  const { t } = useLanguage();
   const reduce = useReducedMotion();
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -190,7 +192,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
         <>
           <motion.button
             type="button"
-            aria-label="Fechar seleção de moeda"
+            aria-label={t("common.closeTokenPicker")}
             onClick={onClose}
             initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -208,9 +210,9 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-foreground">Selecionar moeda</p>
+                <p className="text-sm font-semibold text-foreground">{t("common.selectToken")}</p>
                 <p className="text-xs text-muted-foreground">
-                  {side === "from" ? "Moeda para pagar" : "Moeda para receber"}
+                  {side === "from" ? t("common.tokenToPay") : t("common.tokenToReceive")}
                 </p>
               </div>
               <button
@@ -228,7 +230,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                 // Sem autoFocus: o teclado só abre quando o usuário toca no campo.
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar moeda ou ação"
+                placeholder={t("common.searchToken")}
                 className="pl-9"
               />
             </div>
@@ -242,7 +244,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                 </div>
               ) : options.length === 0 ? (
                 <p className="p-6 text-center text-sm text-muted-foreground">
-                  Nenhuma moeda encontrada
+                  {t("common.noTokenFound")}
                 </p>
               ) : (
                 visibleOptions.map((token) => {

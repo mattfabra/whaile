@@ -9,6 +9,7 @@ import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { X } from "lucide-react";
 import { ClosePositionDialog } from "./ClosePositionDialog";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CryptoCardProps {
   symbol: string;
@@ -19,6 +20,7 @@ interface CryptoCardProps {
 }
 
 export function CryptoCard({ symbol, type, isActive, onClick, positionId }: CryptoCardProps) {
+  const { t } = useLanguage();
   // Get APY or APR based on type
   const rate = type === "lending" ? getTokenAPY(symbol) : getTokenAPR(symbol);
   const rateType = type === "lending" ? "APY" : "APR";
@@ -75,7 +77,7 @@ export function CryptoCard({ symbol, type, isActive, onClick, positionId }: Cryp
                 }}
               >
                 <X className="h-4 w-4 mr-1" />
-                {type === "lending" ? "Resgatar" : "Encerrar operação"}
+                {type === "lending" ? t("common.redeem") : t("common.closeOperation")}
               </Button>
             </AlertDialogTrigger>
             <ClosePositionDialog 

@@ -42,6 +42,7 @@ import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
 import { getOrSetFirstSeen, clearFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 
 // Fallback só usado se as taxas ao vivo ainda não chegaram.
@@ -117,6 +118,7 @@ const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
   sym === "SOL" ? amt * (solPrice ?? 0) : amt;
 
 export const Posicoes = ({ onNavigateTab }: Props) => {
+  const { t } = useLanguage();
   const wallet = useUnifiedWallet();
   const { isAuthenticated, address, login, signTransaction } = wallet;
   const isWalletReady = !!address && typeof signTransaction === 'function';
@@ -347,11 +349,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             <p className="text-xs text-muted-foreground">Soma de todas as posições ativas.</p>
           </div>
           <Button variant="outline" size="sm" onClick={refreshAll}>
-            <RefreshCw className="h-4 w-4 mr-2" /> Atualizar
+            <RefreshCw className="h-4 w-4 mr-2" /> {t("common.refresh")}
           </Button>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">Total investido</p>
+          <p className="text-xs text-muted-foreground">{t("home.totalInvested")}</p>
             {valuesReady ? (
               <p className="text-2xl font-bold">{fmtMoney(totalUsd, brlRate)}</p>
             ) : (
@@ -364,12 +366,12 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Coins className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold">Meu Rendimento (Staking)</h3>
+          <h3 className="font-semibold">{t("earn.myStakingYield")}</h3>
         </div>
         {staking.isLoading && stakingItems.length === 0 ? (
           <Skeleton className="h-24 w-full" />
         ) : stakingItems.length === 0 ? (
-          <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de staking.</Card>
+          <Card className="p-4 text-sm text-muted-foreground text-center">{t("earn.emptyStaking")}</Card>
         ) : (
           stakingItems.map(item => {
             const usd = item.solEquiv * (solPrice ?? 0);
@@ -455,7 +457,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Droplets className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold">Minha Liquidez</h3>
+          <h3 className="font-semibold">{t("earn.myLiquidity")}</h3>
         </div>
 
 
@@ -539,7 +541,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       disabled={!isWalletReady || liquidity.isWithdrawing}
                       onClick={() => setWithdrawTarget(item)}
                     >
-                      {!isWalletReady ? 'Aguardando carteira...' : liquidity.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
+                      {!isWalletReady ? t("common.waitingWallet") : liquidity.isWithdrawing ? t("earn.redeeming") : t("common.redeemAll")}
                     </Button>
                   </div>
                 </Card>
@@ -609,7 +611,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={async () => {
                                 if (!address) return;
@@ -652,7 +654,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                         if (ok) refreshAll();
                       }}
                     >
-                      {farming.isClaiming ? 'Sacando...' : 'Sacar rendimento'}
+                      {farming.isClaiming ? t("earn.claimingYield") : t("earn.claimYield")}
                     </Button>
                     <Button
                       size="sm" variant="destructive"
@@ -665,7 +667,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                         }
                       }}
                     >
-                      {farming.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
+                      {farming.isWithdrawing ? t("earn.redeeming") : t("common.redeemAll")}
                     </Button>
                   </div>
                 </Card>
@@ -675,7 +677,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         ) : (liquidity.isDiscovering || liquidity.isLoading) ? (
           <Skeleton className="h-24 w-full" />
         ) : (
-          <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de liquidez.</Card>
+          <Card className="p-4 text-sm text-muted-foreground text-center">{t("earn.emptyLiquidity")}</Card>
         )}
       </section>
 
@@ -699,7 +701,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           if (rwaList.length === 0) {
             return anyLoading
               ? <Skeleton className="h-24 w-full" />
-              : <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de renda real.</Card>;
+              : <Card className="p-4 text-sm text-muted-foreground text-center">{t("earn.emptyRwa")}</Card>;
           }
           return rwaList.map(({ key, name, hook }) => {
             // Data-base: se o hook não tem `firstDepositAt` (linhas antigas sem
@@ -775,7 +777,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       }
                     }}
                   >
-                    {hook.status === 'withdrawing' ? 'Resgatando...' : 'Resgatar'}
+                    {hook.status === 'withdrawing' ? t("earn.redeeming") : t("common.redeem")}
                   </Button>
                 </div>
               </Card>

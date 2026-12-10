@@ -18,8 +18,10 @@ import { CryptoDropdown } from "./CryptoDropdown";
 import { XSTOCKS, XSTOCK_SYMBOLS, PAY_WITH_TOKENS } from "@/config/xstocks";
 import { TradeFormProps } from "../types";
 import { xStockDescription } from "@/config/legal";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
+  const { t } = useLanguage();
   const swap = useSwapPanelState(onConfirm, "SOL");
 
   // Força "para" ficar sempre um xStock e "com que pagar" um dos aceitos
@@ -41,7 +43,7 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       <div>
         <Label className="flex items-center gap-2 mb-1.5">
           <Search className="h-3.5 w-3.5" />
-          Ação
+          {t("swap.stockLabel")}
         </Label>
         <CryptoDropdown
           value={swap.toCrypto}
@@ -53,7 +55,7 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
             decimals: s.decimals,
             logoURI: s.logoURI,
           }))}
-          placeholder="Selecione a ação"
+          placeholder={t("swap.stocksSelect")}
         />
         {selectedStock && (
           <p className="text-xs text-muted-foreground mt-1.5">
@@ -63,12 +65,12 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       </div>
 
       <div>
-        <Label>Pagar com</Label>
+        <Label>{t("common.payWith")}</Label>
         <CryptoDropdown
           value={swap.fromCrypto}
           onChange={swap.setFromCrypto}
           whitelist={PAY_WITH_TOKENS}
-          placeholder="Escolha o token para pagar"
+          placeholder={t("common.payWith")}
         />
       </div>
 

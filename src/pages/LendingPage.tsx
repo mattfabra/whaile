@@ -61,7 +61,7 @@ const LendingPage = () => {
               <div className="space-y-2">
                 <h3 className="text-lg font-semibold">{t("lending.comingSoon")}</h3>
                 <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-                  A opção de pegar emprestado com garantia ainda está em preparação. Enquanto isso, você pode emprestar seus tokens na aba "{t("lending.lend")}".
+                  {t("lending.comingSoonBody")}
                 </p>
               </div>
             </Card>

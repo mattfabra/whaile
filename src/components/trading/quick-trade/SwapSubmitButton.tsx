@@ -2,6 +2,7 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapSubmitButtonProps {
   disabled: boolean;
@@ -19,7 +20,9 @@ export const SwapSubmitButton: React.FC<SwapSubmitButtonProps> = ({
   toCrypto,
   onClick,
   isLoading = false
-}) => (
+}) => {
+  const { t } = useLanguage();
+  return (
   <Button 
     className="w-full"
     disabled={disabled}
@@ -28,10 +31,11 @@ export const SwapSubmitButton: React.FC<SwapSubmitButtonProps> = ({
     {isLoading ? (
       <>
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        Carregando...
+        {t("common.loading")}
       </>
     ) : !isSufficientBalance
-      ? "Saldo insuficiente"
-      : `Trocar ${fromCrypto} por ${toCrypto}`}
+      ? t("common.insufficientBalance")
+      : `${t("common.swapFor")} ${fromCrypto} ${t("common.for")} ${toCrypto}`}
   </Button>
-);
+  );
+};

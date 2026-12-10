@@ -9,8 +9,10 @@ import { BuySellInputs } from "./BuySellInputs";
 import { BuySellActionSection } from "./BuySellActionSection";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import debounce from 'lodash/debounce';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
+  const { t } = useLanguage();
   const [isBuying, setIsBuying] = useState(true);
   // REMOVED preset selection - use empty string instead
   const [selectedCrypto, setSelectedCrypto] = useState<string>("");
@@ -154,14 +156,14 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
             onClick={() => setIsBuying(true)}
             type="button"
           >
-            Comprar
+            {t("common.buy")}
           </button>
           <button
             className={`w-1/2 px-4 py-2 rounded ${!isBuying ? "bg-primary text-primary-foreground" : "bg-background border"}`}
             onClick={() => setIsBuying(false)}
             type="button"
           >
-            Vender
+            {t("common.sell")}
           </button>
         </div>
 

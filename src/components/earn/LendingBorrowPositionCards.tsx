@@ -5,6 +5,7 @@ import { Landmark, ArrowUpRight, ArrowDownLeft, AlertTriangle } from "lucide-rea
 import { useNavigate } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { resolveInvestedBrl } from "@/utils/investedBasis";
+import { useLanguage } from '@/contexts/LanguageContext';
 
 
 const fmtBrl = (n: number) =>
@@ -39,6 +40,7 @@ interface LendingPositionCardProps {
 export const LendingPositionCard = ({
   token, depositedAmount, depositDate, brlRate, tokenPriceUsd,
 }: LendingPositionCardProps) => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { address } = useUnifiedWallet();
   const apy = TOKEN_APYS[token] ?? 5;
@@ -85,7 +87,7 @@ export const LendingPositionCard = ({
           )}
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Rendimento acumulado</span>
+          <span className="text-muted-foreground text-xs">{t("common.earningsAccrued")}</span>
           <div className="font-semibold text-success">+{fmtNum(accumulatedYield)} {label}</div>
           {brlRate && (
             <span className="text-xs text-success">+{fmtBrl(yieldUsd * brlRate)}</span>
@@ -108,7 +110,7 @@ export const LendingPositionCard = ({
           className="flex-1 text-xs"
           onClick={() => navigate('/lending')}
         >
-          Depositar mais
+          {t("earn.depositMore")}
         </Button>
         <Button
           size="sm"
@@ -116,7 +118,7 @@ export const LendingPositionCard = ({
           className="flex-1 text-xs"
           onClick={() => navigate('/lending')}
         >
-          Resgatar
+          {t("common.redeem")}
         </Button>
       </div>
     </Card>
@@ -141,6 +143,7 @@ export const BorrowPositionCard = ({
   collateralToken, collateralAmount, borrowedToken, borrowedAmount,
   interestRate, borrowDate, brlRate, collateralPriceUsd, borrowedPriceUsd,
 }: BorrowPositionCardProps) => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const collateralLabel = TOKEN_LABELS[collateralToken] ?? collateralToken;
   const borrowedLabel = TOKEN_LABELS[borrowedToken] ?? borrowedToken;
@@ -164,7 +167,7 @@ export const BorrowPositionCard = ({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ArrowDownLeft className="h-4 w-4 text-warning" />
-          <h4 className="font-semibold text-sm">Empréstimo em {borrowedLabel}</h4>
+          <h4 className="font-semibold text-sm">{t("earn.loanIn")} {borrowedLabel}</h4>
         </div>
         <span className="text-xs font-bold text-warning bg-warning/10 px-2 py-0.5 rounded-full">
           {fmtNum(interestRate, 1)}% juros
@@ -187,11 +190,11 @@ export const BorrowPositionCard = ({
           )}
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Valor emprestado</span>
+          <span className="text-muted-foreground text-xs">{t("earn.borrowedAmount")}</span>
           <div className="font-semibold">{fmtNum(borrowedAmount)} {borrowedLabel}</div>
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Juros acumulados</span>
+          <span className="text-muted-foreground text-xs">{t("earn.interestAccrued")}</span>
           <div className="font-semibold text-warning">+{fmtNum(accruedInterest)} {borrowedLabel}</div>
         </div>
         <div>
@@ -222,7 +225,7 @@ export const BorrowPositionCard = ({
         className="w-full text-xs"
         onClick={() => navigate('/lending')}
       >
-        Pagar empréstimo
+        {t("earn.repayLoan")}
       </Button>
     </Card>
   );

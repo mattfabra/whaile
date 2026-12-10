@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Droplets } from 'lucide-react';
 import { toast } from 'sonner';
 import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Position {
   poolKey: string;
@@ -30,7 +31,10 @@ interface Props {
 
 const fmt = (n: number, d = 4) => n.toLocaleString('pt-BR', { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
-export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, position, onConfirm, solPrice, brlRate, isWalletReady = true }) => {
+export const LiquidityWithdrawDialog: React.FC<Props> = ({
+  open, onClose, position, onConfirm, solPrice, brlRate, isWalletReady = true,
+}) => {
+  const { t } = useLanguage();
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   if (!position) return null;
@@ -71,7 +75,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Droplets className="h-5 w-5 text-primary" />
-            Resgatar liquidez
+            {t("earn.redeemLiquidity")}
           </DialogTitle>
           <DialogDescription>
             Os tokens (incluindo os rendimentos acumulados) serão devolvidos à sua carteira.
@@ -86,7 +90,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
             </div>
             {(position.depositedA ?? 0) + (position.depositedB ?? 0) > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Você depositou</span>
+                <span className="text-muted-foreground">{t("earn.youDeposited")}</span>
                 <span className="text-right text-muted-foreground">
                   {fmt(position.depositedA ?? 0)} {position.tokenASymbol}<br />
                   + {fmt(position.depositedB ?? 0)} {position.tokenBSymbol}
@@ -94,19 +98,19 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
               </div>
             )}
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Saldo atual</span>
+              <span className="text-muted-foreground">{t("earn.currentBalance")}</span>
               <span className="font-semibold text-right">
                 {fmt(position.currentA)} {position.tokenASymbol}<br />
                 + {fmt(position.currentB)} {position.tokenBSymbol}
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Valor estimado</span>
+              <span className="text-muted-foreground">{t("earn.estimatedValue")}</span>
               <span className="font-semibold">{fmtMoney(currentUsd + feesUsd)}</span>
 
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Rendimento acumulado</span>
+              <span className="text-muted-foreground">{t("common.earningsAccrued")}</span>
               <span className={`font-semibold ${feesUsd > 0 ? 'text-success' : 'text-muted-foreground'}`}>
                 {feesUsd > 0 ? `+${fmtMoney(feesUsd)}` : 'R$ 0,00'}
               </span>
@@ -127,10 +131,10 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
 
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={onClose} disabled={isWithdrawing} className="flex-1">
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleConfirm} disabled={!isWalletReady || isWithdrawing} className="flex-1">
-            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Resgatando...</>) : !isWalletReady ? 'Aguardando carteira...' : 'Confirmar resgate'}
+            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("earn.redeeming")}</>) : !isWalletReady ? t("common.waitingWallet") : t("common.confirmWithdraw")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -18,6 +18,7 @@ import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { watchSignature } from "@/utils/solanaConfirm";
 import { assessPriceImpact } from "@/lib/swap/priceImpactGuard";
 import { PriceImpactNotice } from "./PriceImpactNotice";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const EXECUTION_TIMEOUT_MS = 30000;
 const ALLOW_CLOSE_AFTER_MS = 15000;
@@ -32,6 +33,7 @@ interface TradingConfirmationDialogProps {
 export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps> = ({
   open, onClose, tradeDetails, onTradeComplete,
 }) => {
+  const { t } = useLanguage();
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionStep, setExecutionStep] = useState<string>('');
   const [canForceClose, setCanForceClose] = useState(false);
@@ -79,18 +81,18 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
   const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
-      case "BUY": return "Comprar";
-      case "SELL": return "Vender";
-      case "SWAP": return "Confirmar troca";
-      default: return "Executar";
+      case "BUY": return t("common.buy");
+      case "SELL": return t("common.sell");
+      case "SWAP": return t("common.confirmSwap");
+      default: return t("common.confirm");
     }
   };
 
   const getPaymentLabel = () => {
     switch (tradeDetails.type) {
-      case "BUY": return "Pagando";
-      case "SELL": return "Vendendo";
-      default: return "Enviando";
+      case "BUY": return t("common.paying");
+      case "SELL": return t("common.sell");
+      default: return t("common.send");
     }
   };
 
@@ -261,10 +263,10 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         <DialogHeader>
           <DialogTitle className="text-center text-xl flex items-center justify-center gap-2">
             <CircleDollarSign className="h-5 w-5" />
-            {tradeDetails.type === "SWAP" ? "Confirmar troca" : `Confirmar ${getTradeActionLabel()}`}
+            {tradeDetails.type === "SWAP" ? t("common.confirmSwap") : `${t("common.confirm")} ${getTradeActionLabel()}`}
           </DialogTitle>
           <DialogDescription className="text-center text-sm text-muted-foreground">
-            Revise os detalhes antes de confirmar
+            {t("swap.reviewDetails")}
           </DialogDescription>
         </DialogHeader>
         
@@ -275,22 +277,22 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               <span className="font-medium">{formattedFromAmount} {tradeDetails.fromCrypto}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Recebendo</span>
+              <span className="text-muted-foreground">{t("common.receiving")}</span>
               <span className="font-medium">{formattedToAmount} {tradeDetails.toCrypto}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Taxa de câmbio</span>
+              <span className="text-muted-foreground">{t("common.exchangeRate")}</span>
               <span className="font-medium">1 {tradeDetails.toCrypto} = {formattedPrice} {tradeDetails.fromCrypto}</span>
             </div>
             {tradeDetails.fee > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Taxa da transação</span>
+                <span className="text-muted-foreground">{t("common.txFee")}</span>
                 <span className="font-medium">{formattedFee} {tradeDetails.fromCrypto}</span>
               </div>
             )}
             <div className="flex justify-between items-center border-t border-border/50 pt-2 mt-2">
               <span className="text-muted-foreground flex items-center gap-1">
-                Taxa Whaile (0,1%)
+                {t("swap.whaileFee")}
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
@@ -316,7 +318,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           )}
           {canForceClose && isExecuting && (
             <p className="text-xs text-muted-foreground text-center">
-              Está demorando? Você pode fechar, a transação continua em segundo plano.
+              {t("swap.takingLong")}
             </p>
           )}
         </div>
@@ -324,16 +326,16 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         <DialogFooter>
           {canForceClose && isExecuting ? (
             <Button variant="outline" onClick={handleForceClose} className="flex-1">
-              Fechar
+              {t("common.close")}
             </Button>
           ) : (
             <Button variant="outline" onClick={handleCancel} disabled={isExecuting} className="flex-1">
-              Cancelar
+              {t("common.cancel")}
             </Button>
           )}
           <Button onClick={handleConfirm} disabled={isExecuting || impactBlocked} className="flex-1">
             {isExecuting ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || 'Processando...'}</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || t("common.processing")}</>
             ) : getTradeActionLabel()}
           </Button>
         </DialogFooter>

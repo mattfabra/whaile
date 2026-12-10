@@ -25,6 +25,8 @@ import {
   unreadBankerCount,
 } from "@/services/banker/bankerAlertStore";
 import { playBankerAlertSound } from "@/services/banker/bankerSound";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { AppLocale } from "@/lib/i18n/locale";
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
@@ -44,6 +46,7 @@ async function enrichWithPortfolioNews(
   holdings: BankerHolding[],
   totalBrl: number,
   baseEvents: BankerEvent[],
+  locale: AppLocale,
 ): Promise<BankerEvent[]> {
   const moved = new Set(
     baseEvents.filter((e) => e.type === "holding_move").map((e) => String(e.payload?.symbol || "")),
@@ -58,7 +61,7 @@ async function enrichWithPortfolioNews(
   for (const h of ranked) {
     const sym = h.symbol.toUpperCase();
     try {
-      const articles = await fetchCryptoNews(sym);
+      const articles = await fetchCryptoNews(sym, locale);
       const top = articles[0];
       if (!top) continue;
       const article = { title: top.title, source: top.source, url: top.url, date: top.date };
@@ -87,6 +90,7 @@ export function useBankerAgent(opts?: {
   onAlertMessages?: (messages: { id: string; content: string }[]) => void;
 }) {
   const { user } = useAuth();
+  const { locale } = useLanguage();
   const { address, tokens, solBalance, isBalanceReady } = useUnifiedWallet();
   const earn = usePositionsSnapshot();
   const { prices } = useCryptoPrices();
@@ -205,7 +209,7 @@ export function useBankerAgent(opts?: {
         };
 
         const base = evaluateBankerPortfolio(snap);
-        const enriched = await enrichWithPortfolioNews(holdings, totalBrl, base);
+        const enriched = await enrichWithPortfolioNews(holdings, totalBrl, base, locale);
         const events = filterFreshBankerEvents(enriched, recentBankerDedupeKeys(owner));
         // Prioriza why_moved / related_news / rebalance no lote curto.
         const priority = ["why_moved", "related_news", "holding_move", "rebalance_proposal", "concentration_risk", "lending_opportunity", "idle_cash"];
@@ -218,7 +222,7 @@ export function useBankerAgent(opts?: {
         onAlertRef.current?.(
           added.map((a) => ({
             id: a.id,
-            content: formatBankerMessage(a),
+            content: formatBankerMessage(a, locale),
           })),
         );
 
@@ -265,6 +269,7 @@ export function useBankerAgent(opts?: {
     earn.stakingPositions,
     earn.rwaPositions,
     earn.lendingPositions,
+    locale,
   ]);
 
   return {
