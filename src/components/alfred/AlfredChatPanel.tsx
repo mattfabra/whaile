@@ -31,6 +31,7 @@ import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemor
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 import { chatProductLabels } from '@/services/alfred/chatProductLabels';
 import { readFinancialAgentEnabled, subscribeFinancialAgent } from '@/services/banker/financialAgentPref';
+import { readColorMode, subscribeColorMode, type ColorMode } from '@/lib/theme/colorMode';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -209,6 +210,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     subscribeFinancialAgent,
     () => readFinancialAgentEnabled(bankerOwner),
     () => true,
+  );
+  const colorMode = React.useSyncExternalStore(
+    subscribeColorMode,
+    readColorMode,
+    (): ColorMode => "dark",
   );
   const bankerUnread = useBankerUnreadBadge(bankerOwner);
   useBankerAgent({ chatOpen: isExpanded, enabled: financialAgentOn });
@@ -612,7 +618,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               key={chip.labelKey}
               onClick={() => handleChipClick(t(chip.messageKey))}
               variant="ghost"
-              className="h-9 shrink-0 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-foreground/90 hover:bg-white/10 hover:text-foreground"
+              className="h-9 shrink-0 rounded-full border border-border bg-muted/60 px-3 text-xs text-foreground hover:bg-muted hover:text-foreground"
             >
               {t(chip.labelKey)}
             </Button>
@@ -683,7 +689,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <BorderBeam
           size="sm"
           colorVariant="ocean"
-          theme="dark"
+          theme={colorMode === "light" ? "light" : "dark"}
           strength={0.6}
           brightness={1.15}
           saturation={1.1}

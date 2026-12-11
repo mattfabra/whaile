@@ -41,9 +41,9 @@ const PAGES: PageDef[] = [
   },
   {
     match: /^\/comprar-tokens/,
-    name: "Comprar Tokens",
+    name: "Comprar ações e criptos",
     description:
-      "Compra e troca de tokens e ações tokenizadas (xStocks) via Jupiter, com cotação em reais.",
+      "Compra e troca de criptos e ações tokenizadas (xStocks) via Jupiter, com cotação em reais.",
   },
   {
     match: /^\/buy\//,

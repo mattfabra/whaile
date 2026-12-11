@@ -425,7 +425,7 @@ const MESSAGES = {
     "swap.selectReceive": "Selecione moeda para receber",
     "swap.whaileFee": "Taxa Whaile (0,1%)",
     "swap.takingLong": "Está demorando? Você pode fechar, a transação continua em segundo plano.",
-    "swap.title": "Comprar Tokens",
+    "swap.title": "Comprar ações e criptos",
     "swap.loading": "Carregando Swap",
   },
   en: {
@@ -852,7 +852,7 @@ const MESSAGES = {
     "swap.selectReceive": "Select token to receive",
     "swap.whaileFee": "Whaile fee (0.1%)",
     "swap.takingLong": "Taking too long? You can close — the transaction keeps running in the background.",
-    "swap.title": "Buy tokens",
+    "swap.title": "Buy stocks & crypto",
     "swap.loading": "Loading swap",
   },
 } as const;
