@@ -700,7 +700,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 ? "home-chat-expanded agentic-chat-sheet-full"
                 : sheetMode === "half"
                   ? "home-chat-expanded agentic-chat-sheet-half rounded-t-[28px]"
-                  : "home-inline-chat-input rounded-full border border-white/10"
+                  : "home-inline-chat-input liquid-glass agentic-input-pill w-full rounded-full"
             )}
             style={{ height: heightForMode }}
           >
@@ -736,7 +736,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{askPlaceholder}</span>
+                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground md:text-sm">{askPlaceholder}</span>
                 <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
                   <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
                 </span>

@@ -59,7 +59,7 @@ const About: React.FC = () => {
             <Feature icon={<Wallet className="h-5 w-5" />} title="Carteira">
               crie a carteira whaile (infraestrutura Privy, com MPC/TEE e sem seed phrase) ou conecte Phantom, Solflare, Backpack e outras carteiras Solana.
             </Feature>
-            <Feature icon={<Coins className="h-5 w-5" />} title="Comprar tokens">
+            <Feature icon={<Coins className="h-5 w-5" />} title="Comprar ações e criptos">
               criptomoedas e xStocks via Jupiter. Os xStocks são tokens emitidos pela Backed Assets que acompanham o preço de ações (por exemplo, AAPLx acompanha a Apple). Eles não são ações e não dão direitos de acionista.
             </Feature>
             <Feature icon={<TrendingUp className="h-5 w-5" />} title="Staking líquido">

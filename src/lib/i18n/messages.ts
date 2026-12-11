@@ -54,7 +54,7 @@ const MESSAGES = {
     "home.activePositions": "Posições",
     "home.activePositionOne": "posição ativa",
     "home.activePositionMany": "posições ativas",
-    "home.buyTokens": "Comprar ação e cripto",
+    "home.buyTokens": "Comprar ações e criptos",
     "home.cryptoStocks": "Cripto e ações",
     "home.buyTokensDesc": "Criptomoedas e xStocks, via Jupiter",
     "home.invest": "Investir",
@@ -483,6 +483,7 @@ const MESSAGES = {
     "home.buyTokens": "Buy stocks & crypto",
     "home.cryptoStocks": "Crypto & stocks",
     "home.buyTokensDesc": "Cryptocurrencies and xStocks via Jupiter",
+
     "home.invest": "Invest",
     "home.yields": "Yields",
     "home.investDesc": "Staking, liquidity and real-world assets to earn with your holdings",
