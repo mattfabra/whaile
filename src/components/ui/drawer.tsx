@@ -3,6 +3,7 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 import { cn } from "@/lib/utils"
+import { resetAppScrollTop } from "@/lib/layout/appShellScroll"
 
 const Drawer = ({
   shouldScaleBackground = true,
@@ -55,7 +56,7 @@ function useKeyboardInset(contentRef: React.RefObject<HTMLElement>) {
         const bottom = owns ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0
         const height = bottom > 0 ? Math.round(vv.height) : 0
         setInset((prev) => (prev.bottom === bottom && prev.height === height ? prev : { bottom, height }))
-        if (bottom > 0 && window.scrollY !== 0) window.scrollTo(0, 0)
+        if (bottom > 0) resetAppScrollTop()
       })
     }
     vv.addEventListener("resize", update)

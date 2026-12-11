@@ -129,6 +129,45 @@
     width: 100%;
     max-width: 100vw;
   }
+
+  /*
+   * Mobile Safari chrome (URL bar + bottom tabs) collapses when the *document* scrolls.
+   * Lock html/body/#root and scroll only .app-shell-scroll — same pattern as app-like sites
+   * (e.g. Hyperliquid). No transform/filter on the shell (keeps fixed chat/header anchored).
+   */
+  @media (max-width: 767px) {
+    html, body, #root {
+      height: 100%;
+      max-height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-height: 100%;
+      overflow: hidden;
+    }
+
+    .app-shell-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+    }
+  }
+
+  @supports (height: 100dvh) {
+    @media (max-width: 767px) {
+      html, body, #root, .app-shell {
+        height: 100dvh;
+        max-height: 100dvh;
+      }
+    }
+  }
   
   /* Make CSS variables accessible to all components */
   [data-theme="custom"] {
@@ -442,8 +481,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .slide-shimmer { animation: none; } }
 
-/* Native page rubber-band; the chat keeps its own contained touch scroller. */
-html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
+/* Page rubber-band stays on the app shell scroller; chat keeps its own contained scroller. */
+@media (max-width: 767px) {
+  .app-shell-scroll:has(.home-page) {
+    overscroll-behavior-y: contain;
+  }
+}
 
 .whaile-scroll-paused * { animation-play-state: paused !important; }
 .chat-message-row, .chat-message-row * {
