@@ -116,13 +116,19 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     try {
       let quote;
       try {
-        quote = await jupiterService.getQuote(tradeDetails.fromCrypto, tradeDetails.toCrypto, tradeDetails.fromAmount);
+        quote = await jupiterService.getQuote(
+          tradeDetails.fromCrypto,
+          tradeDetails.toCrypto,
+          tradeDetails.fromAmount,
+          50,
+          { userPublicKey: walletAddress || undefined },
+        );
       } catch (quoteErr: any) {
         toast.error(quoteErr.message || "Não foi possível obter cotação. Tente novamente.");
         return;
       }
 
-      if (!quote || !quote.rawQuote) {
+      if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
         toast.error("Não foi possível obter cotação. Tente novamente.");
         return;
       }
@@ -174,7 +180,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       };
 
       setExecutionStep('Confirmando transação na rede Solana...');
-      const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx, onSignatureSent);
+      const result = await jupiterService.executeSwap(quote, walletAddress, signTx, onSignatureSent);
 
       if (result.success) {
         // DB writes & portfolio refresh (background after modal already closed)
@@ -186,7 +192,13 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               from_asset: tradeDetails.fromCrypto, to_asset: tradeDetails.toCrypto,
               from_amount: tradeDetails.fromAmount, to_amount: quote.outputAmount,
               tx_hash: result.txSignature || null, status: 'confirmed' as const,
-              metadata: { source: 'quick_trade', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
+              metadata: {
+                source: 'quick_trade',
+                aggregator: quote.source || 'jupiter',
+                priceImpact: quote.priceImpact,
+                fee: quote.fee,
+                route: quote.route,
+              },
             });
           }
           if (whaileFee > 0) {

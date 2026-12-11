@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { ArrowUp, X, Volume2, Loader2, Maximize2 } from "lucide-react";
+import { ArrowUp, X, Loader2, Maximize2 } from "lucide-react";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +14,6 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { ResponseStream } from "@/components/ui/response-stream";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
-import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { useBankerAgent, useBankerUnreadBadge } from "@/hooks/useBankerAgent";
@@ -71,14 +70,10 @@ function sameMessageCard(previous: React.ReactNode, next: React.ReactNode): bool
     a.visual.symbols[0] === b.visual.symbols[0] && a.visual.symbols[1] === b.visual.symbols[1]);
 }
 
-export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading, speaking, children }: {
+export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, children }: {
   msg: import('@/hooks/useAlfredChat').AlfredMessage;
-  speak: (id: string, text: string) => void;
-  loading: boolean;
-  speaking: boolean;
   children?: React.ReactNode;
 }) {
-  const { t } = useLanguage();
   const isUser = msg.role === "user";
   return (
             <div className={cn("chat-message-row flex min-w-0", isUser ? "justify-end" : "justify-start")}>
@@ -115,23 +110,6 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                         Preparando a operação
                       </div>
                     )}
-                    {!msg.isStreaming && !!msg.content && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        onClick={() => speak(msg.id, chatProductLabels(msg.content))}
-                        className="mt-1 inline-flex h-auto items-center gap-1 px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-primary"
-                        aria-label={t("chat.listen")}
-                      >
-                        {loading ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Volume2 className={cn("h-3.5 w-3.5", speaking && "text-primary")} />
-                        )}
-                        {speaking ? t("chat.stop") : t("chat.listen")}
-                      </Button>
-                    )}
                   </div>
                 ) : (
                   <span>{msg.content}</span>
@@ -141,7 +119,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
               </div>
             </div>
   );
-}, (previous, next) => previous.msg === next.msg && previous.speak === next.speak && previous.loading === next.loading && previous.speaking === next.speaking &&
+}, (previous, next) => previous.msg === next.msg &&
   sameMessageCard(previous.children, next.children));
 
 const SUGGESTION_CHIP_KEYS = [
@@ -412,7 +390,6 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   // Voz: usuário fala (STT) e pode ouvir a resposta do Whaile (TTS).
-  const { speak, speakingId, loadingId } = useAlfredVoice();
   const runAlfredExecution = useAlfredModalExecution({
     execute,
     confirmOperation,
@@ -584,7 +561,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? t("common.loading") : t("chat.earlier")}</Button>}
           {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>{t("common.back")}</Button>}
           {visibleMessages.map((msg) => (
-            <ChatMessageRow key={msg.id} msg={msg} speak={speak} loading={loadingId === msg.id} speaking={speakingId === msg.id}>
+            <ChatMessageRow key={msg.id} msg={msg}>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
             </ChatMessageRow>
           ))}

@@ -58,6 +58,11 @@ verify_jwt = false
 [functions.solana-rpc-proxy]
 verify_jwt = false
 
+[functions.titan-proxy]
+verify_jwt = false
+[functions.jupiter-proxy]
+verify_jwt = false
+
 
 
 
