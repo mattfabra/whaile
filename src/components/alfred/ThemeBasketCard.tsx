@@ -4,6 +4,7 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import {
   catalogWeights,
   redistributeWeights,
+  THEME_BASKET_MAX_LEGS,
   type ThemeBasketDefinition,
   type ThemeBasketAsset,
 } from "@/lib/theme/themeBasketCatalog";
@@ -102,6 +103,12 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       setError("Selecione ao menos um ativo do catálogo.");
       return;
     }
+    if (next.length > THEME_BASKET_MAX_LEGS) {
+      setError(
+        `No máximo ${THEME_BASKET_MAX_LEGS} ativos por assinatura única (limite Jito).`,
+      );
+      return;
+    }
     setEnabled(next);
     setWeights((prev) => redistributeWeights(prev, next, mode));
   };
@@ -150,6 +157,12 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       setError("Selecione ao menos um ativo.");
       return;
     }
+    if (rows.length > THEME_BASKET_MAX_LEGS) {
+      setError(
+        `No máximo ${THEME_BASKET_MAX_LEGS} ativos por assinatura única (limite Jito).`,
+      );
+      return;
+    }
     if (!sumOk) {
       setError(`Os pesos precisam somar 100% (agora ${sumPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%).`);
       return;
@@ -182,8 +195,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       type: "confirmation_required",
       operation: "theme_basket",
       summary,
-      message:
-        "Revise a cesta e assine. Cada perna é um swap da moeda escolhida → ativo. Phantom/Solflare pedem assinatura por perna — nada roda sozinho.",
+      message: "Nada roda sem a sua aprovação na carteira.",
       fromToken: paySymbol,
       amount: totalNum,
       details: {
@@ -191,10 +203,12 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
         pagarCom: paySymbol,
         fromMint: payMint || "",
         total: `${fmtAmt(totalNum)} ${paySymbol}`,
+        // pernas/legsJson: execução + drawer estruturado (legsJson não aparece na UI)
         pernas: legs
           .map((l) => `${l.symbol} ${l.weightPct}% (~${fmtAmt(l.fromAmount)} ${paySymbol})`)
           .join("; "),
         legsJson: JSON.stringify(legs),
+        assinatura: "única (signAll + Jito)",
         aviso: "Criptoativos podem perder todo o valor.",
       },
     };
@@ -367,8 +381,8 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
             ))}
           </ul>
           <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-            Cotação na assinatura. Cada perna é um swap (Privy, Phantom ou Solflare). Taxas de rede
-            e spread Jupiter/Titan aplicam. Criptoativos podem perder todo o valor.
+            Cotação na assinatura. Uma aprovação assina todas as pernas (+ tip Jito). Taxas de rede
+            e tip aplicam; precisa de SOL livre para fees. Criptoativos podem perder todo o valor.
           </p>
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
           <div className="mt-3 flex gap-2">

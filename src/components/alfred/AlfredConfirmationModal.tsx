@@ -11,6 +11,12 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationData } from "@/hooks/useAlfredChat";
 import { Check, X, AlertTriangle } from "lucide-react";
 import { useAlfredWhatsApp } from "@/hooks/useAlfredWhatsApp";
+import {
+  confirmDetailLabel,
+  isLongConfirmValue,
+  parseThemeBasketLegs,
+  visibleConfirmDetails,
+} from "@/components/alfred/confirmationDetails";
 
 const TIMEOUT_MS = 90000;
 
@@ -39,6 +45,102 @@ const operationLabels: Record<string, string> = {
   transfer: "Enviar para endereço externo",
   unstaking: "Resgatar Staking",
 };
+
+function fmtAmt(n: number, digits = 4) {
+  return n.toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  });
+}
+
+function DetailRow({
+  label,
+  value,
+  warn = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  warn?: boolean;
+}) {
+  const text = typeof value === "string" || typeof value === "number" ? String(value) : null;
+  const stacked = text ? isLongConfirmValue(text) : false;
+  const valueClass = warn ? "text-warning" : "text-foreground";
+
+  if (stacked) {
+    return (
+      <div className="min-w-0 space-y-0.5">
+        <div className="text-[11px] text-muted-foreground">{label}</div>
+        <div className={`break-words text-sm font-medium leading-snug ${valueClass}`}>{value}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 items-start justify-between gap-3">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className={`min-w-0 break-words text-right font-medium ${valueClass}`}>{value}</span>
+    </div>
+  );
+}
+
+function ThemeBasketReview({ details }: { details: Record<string, unknown> }) {
+  const legs = parseThemeBasketLegs(details);
+  const paySymbol = String(details.pagarCom || "").trim() || "USDC";
+  const tema = String(details.tema || "").trim();
+  const total = String(details.total || "").trim();
+  const aviso = String(details.aviso || "").trim();
+  const assinatura = String(details.assinatura || "").trim();
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+        {tema ? <DetailRow label="Tema" value={tema} /> : null}
+        <DetailRow label="Pagar com" value={paySymbol} />
+        {total ? <DetailRow label="Total" value={total} /> : null}
+      </div>
+
+      <div className="overflow-hidden rounded-lg bg-muted">
+        <div className="border-b border-border/50 px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          Alocação
+        </div>
+        {legs.length ? (
+          <ul className="divide-y divide-border/40">
+            {legs.map((leg) => (
+              <li
+                key={leg.symbol}
+                className="flex min-w-0 items-center justify-between gap-3 px-3 py-2.5 text-sm"
+              >
+                <span className="min-w-0 truncate font-medium text-foreground">
+                  {leg.symbol}
+                  {leg.weightPct != null ? (
+                    <span className="ml-1.5 font-normal text-muted-foreground">
+                      {leg.weightPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
+                    </span>
+                  ) : null}
+                </span>
+                {leg.fromAmount != null ? (
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    ~{fmtAmt(leg.fromAmount)} {paySymbol}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-3 py-2.5 text-xs text-muted-foreground">Sem pernas para exibir.</p>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+        {assinatura.includes("Jito") || assinatura.includes("signAll")
+          ? "1 aprovação · bundle Jito"
+          : assinatura || "1 aprovação na carteira"}
+      </div>
+
+      {aviso ? <p className="text-xs leading-relaxed text-muted-foreground">{aviso}</p> : null}
+    </div>
+  );
+}
 
 // Banner explicativo p/ evitar confusão entre os 3 produtos Kamino
 function getKaminoProductBanner(operation: string, details: Record<string, any>): { title: string; subtitle: string; tone: "yield" | "collateral" | "borrow" } | null {
@@ -81,6 +183,9 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   // operation's setIsExecuting(false) hadn't propagated yet.
   const [readyToTrack, setReadyToTrack] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const details = (data.details || {}) as Record<string, unknown>;
+  const isBasket = data.operation === "theme_basket";
+  const visibleRows = visibleConfirmDetails(details, data.operation);
 
   // Reset transient flags whenever a new proposal arrives (id-based when available)
   useEffect(() => {
@@ -119,19 +224,21 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     <Dialog open onOpenChange={(open) => {
       if (!open && !effectiveExecuting && !hasCompleted) onCancel();
     }}>
-      <DialogContent className="max-w-sm mx-auto">
+      <DialogContent className="max-w-sm mx-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             Confirmar {label}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            Revise os detalhes da operação antes de confirmar
+            {isBasket
+              ? "Revise a alocação e assine uma vez"
+              : "Revise os detalhes da operação antes de confirmar"}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 py-2">
+        <div className="min-w-0 space-y-3 overflow-x-hidden py-2">
           {(() => {
-            const banner = getKaminoProductBanner(data.operation, data.details || {});
+            const banner = getKaminoProductBanner(data.operation, details);
             if (!banner) return null;
             const toneClass =
               banner.tone === "yield"
@@ -140,82 +247,69 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
                 ? "border-warning/40 bg-warning/10 text-foreground"
                 : "border-destructive/40 bg-destructive/10 text-foreground";
             return (
-              <div className={`rounded-lg border p-3 text-xs space-y-1 ${toneClass}`}>
-                <div className="font-semibold text-sm">{banner.title}</div>
+              <div className={`space-y-1 rounded-lg border p-3 text-xs ${toneClass}`}>
+                <div className="text-sm font-semibold">{banner.title}</div>
                 <div className="text-muted-foreground">{banner.subtitle}</div>
               </div>
             );
           })()}
-          <p className="text-sm text-foreground">{data.summary}</p>
+
+          {!isBasket && data.summary ? (
+            <p className="break-words text-sm leading-snug text-foreground">{data.summary}</p>
+          ) : null}
 
           {/* Transfer-specific irreversibility warning */}
           {data.operation === "transfer" && (
-            <div className="rounded-lg border-2 border-destructive bg-destructive/10 p-3 space-y-2 text-sm">
+            <div className="space-y-2 rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-sm">
               <div className="flex items-center gap-2 font-semibold text-destructive">
-                <AlertTriangle className="h-4 w-4" />
+                <AlertTriangle className="h-4 w-4 shrink-0" />
                 Transferência para endereço externo
               </div>
-              <ul className="space-y-1 text-destructive/90 text-xs">
+              <ul className="space-y-1 text-xs text-destructive/90">
                 <li>Esta ação é IRREVERSÍVEL</li>
                 <li>Verifique o endereço com cuidado</li>
                 <li>Certifique-se que é a rede Solana</li>
                 <li>Nunca envie para exchanges sem verificar a rede</li>
               </ul>
-              {data.details?.toAddress && (
+              {details.toAddress ? (
                 <div className="mt-2 rounded bg-background/50 p-2">
-                  <div className="text-[10px] text-muted-foreground uppercase">Endereço destino</div>
-                  <div className="font-mono text-[11px] break-all text-foreground">
-                    {data.details.toAddress}
+                  <div className="text-[10px] uppercase text-muted-foreground">Endereço destino</div>
+                  <div className="break-all font-mono text-[11px] text-foreground">
+                    {String(details.toAddress)}
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
 
-          <div className="bg-muted rounded-lg p-3 space-y-2 text-sm">
-            {Object.entries(data.details).map(([key, value]) => {
-              if (key === "whaileFee" || key === "whaileFeeBRL" || key === "totalBRL") return null;
-              if (data.operation === "transfer" && (key === "toAddress" || key === "warning")) return null;
-              return (
-                <div key={key} className="flex justify-between">
-                  <span className="text-muted-foreground capitalize">
-                    {key.replace(/_/g, " ")}
-                  </span>
-                  <span className={`font-medium ${key === "impacto" && String(value).startsWith("Atenção") ? "text-right text-warning" : ""}`}>{value}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Whaile Fee */}
-          {(data.details.whaileFee || data.details.whaileFeeBRL) && (
-            <div className="bg-primary/10 rounded-lg p-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Taxa Whaile</span>
-                <span>
-                  {data.details.whaileFee}
-                  {data.details.whaileFeeBRL && (
-                    <span className="text-muted-foreground ml-1">
-                      ({data.details.whaileFeeBRL})
-                    </span>
-                  )}
-                </span>
-              </div>
+          {isBasket ? (
+            <ThemeBasketReview details={details} />
+          ) : visibleRows.length > 0 ? (
+            <div className="min-w-0 space-y-2.5 overflow-x-hidden rounded-lg bg-muted p-3 text-sm">
+              {visibleRows.map(([key, value]) => (
+                <DetailRow
+                  key={key}
+                  label={confirmDetailLabel(key)}
+                  value={typeof value === "object" ? JSON.stringify(value) : String(value)}
+                  warn={key === "impacto" && String(value).startsWith("Atenção")}
+                />
+              ))}
             </div>
-          )}
+          ) : null}
 
-          {/* Total BRL */}
-          {data.details.totalBRL && (
-            <div className="flex justify-between text-sm font-semibold border-t pt-2">
-              <span>Total em reais</span>
-              <span>{data.details.totalBRL}</span>
+          {/* Taxa Whaile ocultada enquanto SWAP_FEE_RATE / yield fees estão em 0.
+              Não reexibir até a taxa voltar a ser cobrada de fato. */}
+
+          {details.totalBRL ? (
+            <div className="flex items-center justify-between gap-3 border-t pt-2 text-sm font-semibold">
+              <span className="shrink-0">Total em reais</span>
+              <span className="min-w-0 break-words text-right">{String(details.totalBRL)}</span>
             </div>
-          )}
+          ) : null}
 
-          {/* Risk warning for borrow */}
           {data.operation === "pegar_emprestado" && (
-            <div className="flex items-start gap-2 bg-destructive/10 rounded-lg p-3 text-sm">
-              <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+            <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
               <span className="text-destructive">
                 Se sua garantia perder muito valor, ela pode ser usada
                 automaticamente para cobrir o empréstimo.
@@ -223,17 +317,22 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             </div>
           )}
 
-          {/* Timeout warning */}
           {timeoutReached && effectiveExecuting && (
-            <div className="flex items-start gap-2 bg-destructive/10 rounded-lg p-3 text-sm">
-              <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+            <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
               <span className="text-destructive">
                 A operação está demorando. Você pode cancelar e tentar novamente.
               </span>
             </div>
           )}
 
-          <p className="text-xs text-muted-foreground">{data.message}</p>
+          {!isBasket && data.message ? (
+            <p className="break-words text-xs leading-relaxed text-muted-foreground">{data.message}</p>
+          ) : isBasket ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Nada roda sem a sua aprovação na carteira.
+            </p>
+          ) : null}
         </div>
 
         <DialogFooter className="flex gap-2">
@@ -243,16 +342,16 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
           <Button onClick={handleConfirm} className="flex-1" disabled={effectiveExecuting}>
             {effectiveExecuting ? (
               <>
-                <span className="inline-flex gap-1 mr-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "0ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "150ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "300ms" }} />
+                <span className="mr-2 inline-flex gap-1">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "0ms" }} />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "150ms" }} />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "300ms" }} />
                 </span>
                 Processando...
               </>
             ) : (
               <>
-                <Check className="h-4 w-4 mr-1" /> Confirmar
+                <Check className="mr-1 h-4 w-4" /> Confirmar
               </>
             )}
           </Button>

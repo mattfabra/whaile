@@ -104,6 +104,70 @@ export function useSolanaSign() {
   }, [findWallet, signTransaction, wallets]);
 
   /**
+   * Sign multiple VersionedTransactions in one wallet prompt when the
+   * standard wallet supports batch signTransaction(...inputs).
+   * Falls back to sequential prompts if the batch call is unsupported.
+   */
+  const signAllVersionedTxs = useCallback(async (
+    txs: VersionedTransaction[],
+    preferredAddress?: string,
+  ): Promise<VersionedTransaction[]> => {
+    if (!txs.length) return [];
+    if (txs.length === 1) {
+      return [await signVersionedTx(txs[0]!, preferredAddress)];
+    }
+
+    const wallet = findWallet(preferredAddress);
+    if (!wallet) {
+      throw new Error('Nenhuma carteira Solana disponível. Verifique se está logado.');
+    }
+
+    console.log('[SolanaSign] Batch signing', {
+      count: txs.length,
+      walletAddress: wallet.address?.slice(0, 8),
+      walletName: (wallet as any).meta?.name || (wallet as any).walletClientType,
+    });
+
+    try {
+      const inputs = txs.map((tx) => ({
+        transaction: tx.serialize(),
+        wallet: wallet as any,
+      }));
+      const result = await (signTransaction as any)(...inputs);
+      const outputs = Array.isArray(result) ? result : [result];
+      if (outputs.length !== txs.length) {
+        throw new Error('A carteira não assinou todas as transações da cesta.');
+      }
+      return outputs.map((r: { signedTransaction: Uint8Array | ArrayBuffer }) =>
+        VersionedTransaction.deserialize(
+          r.signedTransaction instanceof Uint8Array
+            ? r.signedTransaction
+            : new Uint8Array(r.signedTransaction as ArrayBuffer),
+        ),
+      );
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '').toLowerCase();
+      const userCancel =
+        msg.includes('rejected') ||
+        msg.includes('cancelled') ||
+        msg.includes('canceled') ||
+        msg.includes('denied') ||
+        msg.includes('user exited') ||
+        msg.includes('user closed');
+      if (userCancel) {
+        throw normalizeWalletError(batchErr);
+      }
+
+      console.warn('[SolanaSign] Batch sign unavailable; sequential fallback', batchErr);
+      const signed: VersionedTransaction[] = [];
+      for (const tx of txs) {
+        signed.push(await signVersionedTx(tx, preferredAddress));
+      }
+      return signed;
+    }
+  }, [findWallet, signTransaction, signVersionedTx]);
+
+  /**
    * Sign a legacy Transaction using Privy's official hook
    */
   const signLegacyTx = useCallback(async (
@@ -242,6 +306,7 @@ export function useSolanaSign() {
 
   return {
     signVersionedTx,
+    signAllVersionedTxs,
     signLegacyTx,
     signAndSendVersionedTx,
     wallets,

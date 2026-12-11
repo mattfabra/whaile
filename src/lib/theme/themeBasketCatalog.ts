@@ -26,6 +26,12 @@ export interface ThemeBasketDefinition {
 /** xStocks com liquidez fraca / impacto alto — fora do basket MVP. */
 export const BASKET_BLOCKED_SYMBOLS = new Set(["CRWDx", "NEEx"]);
 
+/**
+ * Hard cap for atomic baskets: Jito bundles ≤5 txs, 1 tip + N swaps → max 4 legs.
+ * Also used as the default-selection soft cap.
+ */
+export const THEME_BASKET_MAX_LEGS = 4;
+
 function xstock(symbol: string, weight: number): ThemeBasketAsset | null {
   if (BASKET_BLOCKED_SYMBOLS.has(symbol)) return null;
   const row = XSTOCKS.find((x) => x.symbol === symbol);
@@ -131,7 +137,9 @@ export const THEME_BASKETS: ThemeBasketDefinition[] = [
 /** Peso 0 = disponível no tema mas desligado por padrão. */
 export function defaultSelected(assets: ThemeBasketAsset[]): ThemeBasketAsset[] {
   const on = assets.filter((a) => a.defaultWeight > 0);
-  return on.length ? on.slice(0, 5) : assets.slice(0, 3);
+  return on.length
+    ? on.slice(0, THEME_BASKET_MAX_LEGS)
+    : assets.slice(0, Math.min(3, THEME_BASKET_MAX_LEGS));
 }
 
 export function equalWeights(symbols: string[]): Record<string, number> {
