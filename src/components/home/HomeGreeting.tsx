@@ -13,7 +13,7 @@ import { portfolioMarketChange } from "@/utils/portfolioMarketChange";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { intlLocale } from "@/lib/i18n/messages";
 
-/** Berry-style hero balance: large at rest, shrinks while scrolling the app shell. */
+/** Berry-style hero balance: large and centered (no scroll shrink). */
 export const HomeGreeting: React.FC = () => {
   const reduced = useReducedMotion();
   const { profile } = useAuth();
@@ -23,29 +23,6 @@ export const HomeGreeting: React.FC = () => {
   const { assets: onchainAssets, balancesReady } = useOnchainAssets();
   const { rate: brlRate } = useUsdBrlRate();
   const { summary, isReady: positionsReady } = usePositionsSnapshot();
-  const [shrink, setShrink] = React.useState(0);
-
-  React.useEffect(() => {
-    const scroller =
-      document.querySelector<HTMLElement>(".app-shell-scroll") ||
-      (document.scrollingElement as HTMLElement | null);
-    if (!scroller) return;
-
-    let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const y = scroller.scrollTop || 0;
-        setShrink(Math.min(1, Math.max(0, y / 88)));
-      });
-    };
-    onScroll();
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      scroller.removeEventListener("scroll", onScroll);
-    };
-  }, []);
 
   const formatBRL = (v: number) =>
     v.toLocaleString(numberLocale, { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -83,24 +60,14 @@ export const HomeGreeting: React.FC = () => {
     : null;
   const isPositive = (marketChange?.amountBrl ?? 0) >= 0;
 
-  const scale = reduced ? 1 : 1 - shrink * 0.28;
-  const translateY = reduced ? 0 : -shrink * 10;
-
   return (
-    <div
-      className="mb-5 mt-2 space-y-1 text-left lg:mb-8 lg:mt-2"
-      style={{
-        transform: `translateY(${translateY}px) scale(${scale})`,
-        transformOrigin: "left top",
-        transition: reduced ? undefined : "transform 80ms linear",
-      }}
-    >
+    <div className="mb-5 mt-2 space-y-1 text-center lg:mb-8 lg:mt-2">
       <div className="text-xs font-medium text-muted-foreground">
         {name}
       </div>
       {showValue ? (
         <>
-          <span className="inline-flex items-baseline gap-1 whitespace-nowrap text-[2.5rem] font-bold leading-none tracking-tight tabular-nums text-foreground lg:text-5xl">
+          <span className="inline-flex items-baseline justify-center gap-1 whitespace-nowrap text-[2.5rem] font-bold leading-none tracking-tight tabular-nums text-foreground lg:text-5xl">
             <span className="text-[0.55em] font-semibold">R$</span>
             <NumberPuff value={valueBrl}>
               <AnimateNumber
@@ -112,7 +79,7 @@ export const HomeGreeting: React.FC = () => {
               />
             </NumberPuff>
           </span>
-          <div className="flex min-h-5 flex-wrap items-center gap-1 pt-1" aria-live="polite">
+          <div className="flex min-h-5 flex-wrap items-center justify-center gap-1 pt-1" aria-live="polite">
             {changeLoading ? (
               <Skeleton className="h-5 w-28 rounded-md" aria-label={t("common.loading")} />
             ) : marketChange ? (
@@ -129,8 +96,8 @@ export const HomeGreeting: React.FC = () => {
         </>
       ) : (
         <>
-          <div className="mt-1 h-11 w-48 rounded-lg bg-muted animate-pulse" aria-label={t("home.loadingBalance")} />
-          <Skeleton className="mt-2 h-5 w-28 rounded-md" aria-label={t("common.loading")} />
+          <div className="mx-auto mt-1 h-11 w-48 rounded-lg bg-muted animate-pulse" aria-label={t("home.loadingBalance")} />
+          <Skeleton className="mx-auto mt-2 h-5 w-28 rounded-md" aria-label={t("common.loading")} />
         </>
       )}
     </div>

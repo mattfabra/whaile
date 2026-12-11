@@ -46,44 +46,44 @@ export function HomeTopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 box-content pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-40 box-content bg-background/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-2 px-4 lg:max-w-7xl lg:px-6">
           <button
             type="button"
-            className="home-glass-pill"
+            className="home-glass-pill liquid-glass"
             aria-label={t("nav.settings")}
             onClick={() => navigate("/settings")}
           >
-            <Settings className="h-4 w-4" />
+            <Settings className="h-4 w-4" strokeWidth={2.25} />
           </button>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="home-glass-pill gap-1.5"
+              className="home-glass-pill liquid-glass gap-1.5"
               aria-label={t("nav.addFunds")}
               onClick={() => setShowAddFunds(true)}
             >
-              <Plus className="h-4 w-4" />
-              <span className="text-xs font-medium">{t("nav.funds")}</span>
+              <Plus className="h-4 w-4" strokeWidth={2.25} />
+              <span className="text-xs font-semibold tracking-tight">{t("nav.funds")}</span>
             </button>
 
             <button
               type="button"
-              className="home-glass-pill"
+              className="home-glass-pill liquid-glass"
               aria-label={t("nav.myWallet")}
               onClick={openWallet}
             >
-              <Wallet className="h-4 w-4" />
+              <Wallet className="h-4 w-4" strokeWidth={2.25} />
             </button>
 
             <button
               type="button"
-              className="home-glass-pill"
+              className="home-glass-pill liquid-glass"
               aria-label={hasWhatsApp ? t("nav.whatsappConnected") : t("nav.connectWhatsAppAria")}
               onClick={() => setWhatsappModalOpen(true)}
             >
-              <MessageCircle className="h-4 w-4" />
+              <MessageCircle className="h-4 w-4" strokeWidth={2.25} />
             </button>
           </div>
         </div>

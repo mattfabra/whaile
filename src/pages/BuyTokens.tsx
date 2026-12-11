@@ -8,7 +8,7 @@ const BuyTokens = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    document.title = "Comprar Tokens - Whaile";
+    document.title = "Comprar ações e criptos - Whaile";
   }, []);
 
   return (
@@ -19,7 +19,7 @@ const BuyTokens = () => {
       </Button>
 
       <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-2">Comprar Tokens</h1>
+        <h1 className="text-3xl font-bold mb-2">Comprar ações e criptos</h1>
         <p className="text-muted-foreground">
           Criptomoedas e xStocks, via Jupiter
         </p>

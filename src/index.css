@@ -196,8 +196,9 @@
     --secondary: 0 0% 96%;
     --secondary-foreground: 0 0% 9%;
 
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 40%;
+    --muted: 0 0% 94%;
+    /* Darker muted text for readable gray-on-white (was ~40% → hard to read). */
+    --muted-foreground: 0 0% 28%;
 
     --accent: 0 0% 94%;
     --accent-foreground: 0 0% 9%;
@@ -216,12 +217,18 @@
 
     --wealth-crypto: 219 88% 56%;
     --wealth-rwa: 43 55% 42%;
-    --wealth-stables: 0 0% 40%;
-    --wealth-yield: 158 50% 36%;
+    --wealth-stables: 0 0% 32%;
+    --wealth-yield: 158 50% 32%;
 
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
+    --border: 0 0% 88%;
+    --input: 0 0% 88%;
     --ring: 219 88% 56%;
+  }
+
+  /* Light: sticky header blur reads as white glass, not dark smear. */
+  :root[data-color-mode="light"] .header-top-blur,
+  :root.light .header-top-blur {
+    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.85), hsl(0 0% 100% / 0));
   }
 
   :root[data-color-mode="light"] [data-theme="custom"],
@@ -229,53 +236,137 @@
     color-scheme: light;
   }
 
-  .home-glass-pill {
+  /*
+   * Liquid Glass surface (Apple-inspired frosted pill).
+   * Used by Home header pills and the collapsed Alfred chat bar.
+   */
+  .liquid-glass,
+  .home-glass-pill,
+  .agentic-input-pill {
+    --lg-backdrop: blur(14px) saturate(170%) brightness(106%);
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    border: 0;
+    border-radius: 9999px;
+    color: hsl(var(--foreground));
+    background-color: rgb(255 255 255 / 0.12);
+    -webkit-backdrop-filter: var(--lg-backdrop);
+    backdrop-filter: var(--lg-backdrop);
+    box-shadow:
+      inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.55),
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+      inset -1.4px -1.4px 2px -1px rgb(255 255 255 / 0.18),
+      0 2px 8px rgb(0 0 0 / 0.18),
+      0 10px 28px -6px rgb(0 0 0 / 0.22);
+    transition:
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  .liquid-glass::before,
+  .home-glass-pill::before,
+  .agentic-input-pill::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.75),
+      transparent 42%,
+      transparent 58%,
+      rgb(255 255 255 / 0.28)
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .home-glass-pill {
     height: 2.75rem;
     min-width: 2.75rem;
     padding: 0 0.85rem;
-    border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.08);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    backdrop-filter: blur(16px) saturate(1.4);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
-    color: hsl(var(--foreground));
-    transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    gap: 0.35rem;
   }
 
-  .home-glass-pill:active {
-    transform: scale(0.96);
-    opacity: 0.9;
+  .home-glass-pill > *,
+  .agentic-input-pill > * {
+    position: relative;
+    z-index: 1;
   }
 
+  .home-glass-pill:active,
+  .agentic-input-pill:active {
+    transform: scale(0.97);
+  }
+
+  :root[data-color-mode="light"] .liquid-glass,
+  :root.light .liquid-glass,
   :root[data-color-mode="light"] .home-glass-pill,
-  :root.light .home-glass-pill {
-    border-color: rgba(0, 0, 0, 0.08);
-    background: rgba(255, 255, 255, 0.72);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  }
-
+  :root.light .home-glass-pill,
   :root[data-color-mode="light"] .agentic-input-pill,
   :root.light .agentic-input-pill {
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+    color: hsl(0 0% 8%);
+    background-color: rgb(255 255 255 / 0.62);
+    box-shadow:
+      inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.9),
+      inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+      inset -1px -1px 2px -1px rgb(0 0 0 / 0.04),
+      0 2px 10px rgb(0 0 0 / 0.08),
+      0 12px 32px -8px rgb(0 0 0 / 0.12);
   }
 
-  :root[data-color-mode="light"] .home-inline-chat-input.agentic-chat-sheet,
-  :root.light .home-inline-chat-input.agentic-chat-sheet {
-    background: rgba(255, 255, 255, 0.82);
+  /* Expanded half sheet only — collapsed pill keeps liquid-glass. */
+  :root[data-color-mode="light"] .agentic-chat-sheet-half,
+  :root.light .agentic-chat-sheet-half {
+    background: rgb(255 255 255 / 0.92) !important;
+    border-color: rgb(0 0 0 / 0.08) !important;
+    color: hsl(0 0% 8%);
+    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.1);
   }
 
-  :root[data-color-mode="dark"] .agentic-input-pill,
-  :root.dark .agentic-input-pill {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    backdrop-filter: blur(18px) saturate(1.5);
+  :root[data-color-mode="light"] .agentic-send-btn,
+  :root.light .agentic-send-btn {
+    background: rgb(0 0 0 / 0.08) !important;
+    color: hsl(0 0% 8%) !important;
+    border: 1px solid rgb(0 0 0 / 0.1) !important;
+  }
+
+  :root[data-color-mode="light"] .agentic-send-btn:hover,
+  :root.light .agentic-send-btn:hover {
+    background: rgb(0 0 0 / 0.12) !important;
+  }
+
+  :root[data-color-mode="light"] .agentic-sheet-handle,
+  :root.light .agentic-sheet-handle {
+    background: rgb(0 0 0 / 0.22);
+  }
+
+  /* Light mode: avoid washed-out /70 /80 muted text on white. */
+  :root[data-color-mode="light"] .text-muted-foreground\/80,
+  :root.light .text-muted-foreground\/80,
+  :root[data-color-mode="light"] .text-muted-foreground\/70,
+  :root.light .text-muted-foreground\/70 {
+    color: hsl(var(--muted-foreground)) !important;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .liquid-glass,
+    .home-glass-pill,
+    .agentic-input-pill {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: hsl(var(--card));
+    }
   }
   
   /* Ensure theme color properties are applied globally with !important */
@@ -633,15 +724,11 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
   .agentic-chat-backdrop { transition: none; }
 }
 
-.agentic-chat-sheet {
-  background: rgba(12, 14, 18, 0.92);
-  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
-}
-/* Half Kuro-style: superfície contínua, sem borda/sombra marcando “caixa”. */
+/* Expanded sheets only — collapsed pill uses .liquid-glass. */
 .agentic-chat-sheet.agentic-chat-sheet-half {
   border: 0;
   background: rgba(14, 16, 20, 0.97);
-  box-shadow: none;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
 }
 /* Full Kuro-style: sem caixa/borda — só o blur contínuo + conteúdo do chat. */
 .agentic-chat-sheet.agentic-chat-sheet-full {
@@ -666,9 +753,31 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
 @media (prefers-reduced-motion: reduce) {
   .agentic-sheet-motion { transition: none; }
 }
-.home-inline-chat-input.agentic-chat-sheet {
-  background: rgba(22, 26, 32, 0.88);
-  box-shadow: none;
+/* Collapsed chat pill: full-width liquid glass (no opaque sheet fill). */
+.home-inline-chat-input.agentic-chat-sheet.liquid-glass,
+.home-inline-chat-input.liquid-glass {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+  background-image: none;
+  background-color: rgb(255 255 255 / 0.12);
+  box-shadow:
+    inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.55),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+    inset -1.4px -1.4px 2px -1px rgb(255 255 255 / 0.18),
+    0 2px 8px rgb(0 0 0 / 0.18),
+    0 10px 28px -6px rgb(0 0 0 / 0.22);
+}
+
+:root[data-color-mode="light"] .home-inline-chat-input.liquid-glass,
+:root.light .home-inline-chat-input.liquid-glass {
+  background-color: rgb(255 255 255 / 0.62);
+  box-shadow:
+    inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.9),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+    inset -1px -1px 2px -1px rgb(0 0 0 / 0.04),
+    0 2px 10px rgb(0 0 0 / 0.08),
+    0 12px 32px -8px rgb(0 0 0 / 0.12);
 }
 
 .agentic-sheet-handle {
@@ -681,24 +790,35 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
 }
 
 .agentic-agent-text {
-  color: rgba(255, 255, 255, 0.94);
-}
-
-.agentic-input-pill {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: hsl(var(--foreground) / 0.94);
 }
 
 .agentic-send-btn {
-  background: rgba(255, 255, 255, 0.12) !important;
-  color: #fff !important;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: hsl(var(--foreground)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .agentic-send-btn:hover {
-  background: rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.2) !important;
 }
 .agentic-send-btn:disabled {
   opacity: 0.45;
+}
+
+:root[data-color-mode="light"] .agentic-user-pill,
+:root.light .agentic-user-pill {
+  background: rgb(0 0 0 / 0.04);
+  border: 1px solid rgb(0 0 0 / 0.08);
+}
+
+:root[data-color-mode="light"] .agentic-chat-backdrop,
+:root.light .agentic-chat-backdrop {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+:root[data-color-mode="light"] .agentic-chat-backdrop-full,
+:root.light .agentic-chat-backdrop-full {
+  background: rgba(255, 255, 255, 0.55);
 }
 
 /* Edge-to-edge sheet while open; keep collapsed pill padded by the dock. */

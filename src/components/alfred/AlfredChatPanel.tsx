@@ -31,6 +31,7 @@ import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemor
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 import { chatProductLabels } from '@/services/alfred/chatProductLabels';
 import { readFinancialAgentEnabled, subscribeFinancialAgent } from '@/services/banker/financialAgentPref';
+import { readColorMode, subscribeColorMode, type ColorMode } from '@/lib/theme/colorMode';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
@@ -209,6 +210,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     subscribeFinancialAgent,
     () => readFinancialAgentEnabled(bankerOwner),
     () => true,
+  );
+  const colorMode = React.useSyncExternalStore(
+    subscribeColorMode,
+    readColorMode,
+    (): ColorMode => "dark",
   );
   const bankerUnread = useBankerUnreadBadge(bankerOwner);
   useBankerAgent({ chatOpen: isExpanded, enabled: financialAgentOn });
@@ -612,7 +618,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               key={chip.labelKey}
               onClick={() => handleChipClick(t(chip.messageKey))}
               variant="ghost"
-              className="h-9 shrink-0 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-foreground/90 hover:bg-white/10 hover:text-foreground"
+              className="h-9 shrink-0 rounded-full border border-border bg-muted/60 px-3 text-xs text-foreground hover:bg-muted hover:text-foreground"
             >
               {t(chip.labelKey)}
             </Button>
@@ -683,7 +689,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <BorderBeam
           size="sm"
           colorVariant="ocean"
-          theme="dark"
+          theme={colorMode === "light" ? "light" : "dark"}
           strength={0.6}
           brightness={1.15}
           saturation={1.1}
@@ -700,7 +706,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 ? "home-chat-expanded agentic-chat-sheet-full"
                 : sheetMode === "half"
                   ? "home-chat-expanded agentic-chat-sheet-half rounded-t-[28px]"
-                  : "home-inline-chat-input rounded-full border border-white/10"
+                  : "home-inline-chat-input liquid-glass agentic-input-pill w-full rounded-full"
             )}
             style={{ height: heightForMode }}
           >
@@ -736,7 +742,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{askPlaceholder}</span>
+                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground md:text-sm">{askPlaceholder}</span>
                 <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
                   <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
                 </span>
