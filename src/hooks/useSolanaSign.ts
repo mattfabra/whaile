@@ -50,12 +50,15 @@ export function useSolanaSign() {
     if (!wallets || wallets.length === 0) return null;
 
     if (preferredAddress) {
-      // Match by address first
+      // Match by address first — Privy embedded, Phantom, Solflare, etc.
       const match = wallets.find(w => w.address === preferredAddress);
       if (match) return match;
+      const lower = preferredAddress.toLowerCase();
+      const loose = wallets.find(w => (w.address || '').toLowerCase() === lower);
+      if (loose) return loose;
     }
 
-    // Fallback: first Privy wallet, then any
+    // Fallback only when no preferred address: Privy embedded, else any connected wallet.
     const privyWallet = wallets.find(w => (w as any).walletClientType === 'privy' || (w as any).meta?.name === 'Privy');
     return privyWallet ?? wallets[0] ?? null;
   }, [wallets]);
