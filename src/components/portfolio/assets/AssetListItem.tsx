@@ -44,7 +44,7 @@ export const AssetListItem = ({
       data-crypto-value={currentValue}
       data-crypto-price={currentPrice}
       onClick={onOpenDetail}
-      aria-label={`Detalhe de ${asset.symbol}`}
+      aria-label={`Detalhe de ${asset.name || asset.symbol}`}
     >
       <div className="flex min-w-0 items-center gap-3">
         <CryptoLogo
@@ -55,8 +55,8 @@ export const AssetListItem = ({
           size="lg"
         />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-base font-bold text-foreground" title={asset.name}>
-            {asset.symbol}
+          <span className="truncate text-base font-bold text-foreground" title={asset.symbol}>
+            {asset.name || asset.symbol}
           </span>
           <div className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
             <CryptoBalanceDisplay value={availableBalance} symbol={asset.symbol} maxDecimals={6} />

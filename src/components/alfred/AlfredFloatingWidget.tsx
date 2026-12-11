@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
+import { MessageCircle } from "lucide-react";
 import { useBankerUnreadBadge } from "@/hooks/useBankerAgent";
 import { FinancialAgentToggle } from "@/components/alfred/FinancialAgentToggle";
 import { useAuth } from "@/contexts/AuthContext";
@@ -66,11 +68,17 @@ export const AlfredFloatingWidget: React.FC = () => {
           )}
         >
           <span className="relative inline-flex">
-            <WhaileAvatar
-              size={96}
-              interactive={preferences.eyeTracking !== false}
-              className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28"
-            />
+            {SHOW_WHAILE_MASCOT ? (
+              <WhaileAvatar
+                size={96}
+                interactive={preferences.eyeTracking !== false}
+                className="drop-shadow-lg transition-transform duration-200 active:scale-90 sm:[&>svg]:h-28 sm:[&>svg]:w-28"
+              />
+            ) : (
+              <span className="home-glass-pill flex h-14 w-14 items-center justify-center shadow-lg">
+                <MessageCircle className="h-6 w-6" />
+              </span>
+            )}
             {financialAgentOn && bankerUnread > 0 && (
               <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-semibold leading-none text-white shadow">
                 {bankerUnread > 9 ? "9+" : bankerUnread}
@@ -105,7 +113,9 @@ export const AlfredFloatingWidget: React.FC = () => {
               </div>
               <div className="flex min-w-0 items-center justify-between gap-2 pb-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <WhaileAvatar size={56} interactive={preferences.eyeTracking !== false} />
+                  {SHOW_WHAILE_MASCOT ? (
+                    <WhaileAvatar size={56} interactive={preferences.eyeTracking !== false} />
+                  ) : null}
                   <FinancialAgentToggle owner={bankerOwner} />
                 </div>
                 <Button

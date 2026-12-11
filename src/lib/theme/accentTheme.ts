@@ -1,12 +1,11 @@
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { supabase } from "@/integrations/supabase/client";
 
-export type AccentPreset = "blue" | "pink";
+/** Accent is blue-only; pink preset kept only for migrating old localStorage. */
+export type AccentPreset = "blue";
 
-/** Azul atual do app (--primary padrão) e rosa de marca. */
 export const ACCENT_PRESETS: Record<AccentPreset, { hex: string; label: string }> = {
   blue: { hex: "#6BA3F7", label: "Azul" },
-  pink: { hex: "#EA34B0", label: "Rosa" },
 };
 
 const STORAGE_KEY = "whaile_accent_preset";
@@ -22,40 +21,27 @@ export function subscribeAccentPreset(listener: () => void) {
 }
 
 export function readAccentPreset(): AccentPreset {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "pink" || stored === "blue") return stored;
-    const legacy = localStorage.getItem("whAileUserData");
-    if (legacy) {
-      const data = JSON.parse(legacy);
-      if (data?.customThemeColor?.toLowerCase?.() === ACCENT_PRESETS.pink.hex.toLowerCase()) {
-        return "pink";
-      }
-    }
-  } catch {
-    // ignore
-  }
+  // Always blue — rosa removed from product UI.
   return "blue";
 }
 
-export function applyAccentPreset(preset: AccentPreset) {
-  const { hex } = ACCENT_PRESETS[preset];
+export function applyAccentPreset(_preset: AccentPreset = "blue") {
+  const { hex } = ACCENT_PRESETS.blue;
   const hsl = hexToHslConverter(hex);
   const root = document.documentElement;
   root.style.setProperty("--primary", hsl);
   root.style.setProperty("--ring", hsl);
   root.style.setProperty("--wealth-crypto", hsl);
-  root.setAttribute("data-accent", preset);
-  root.setAttribute("data-theme", "custom");
+  root.setAttribute("data-accent", "blue");
 }
 
-export function persistAccentPreset(preset: AccentPreset) {
-  localStorage.setItem(STORAGE_KEY, preset);
+export function persistAccentPreset(preset: AccentPreset = "blue") {
+  localStorage.setItem(STORAGE_KEY, "blue");
   try {
     const raw = localStorage.getItem("whAileUserData");
     const data = raw ? JSON.parse(raw) : {};
     data.theme = "custom";
-    data.customThemeColor = ACCENT_PRESETS[preset].hex;
+    data.customThemeColor = ACCENT_PRESETS.blue.hex;
     localStorage.setItem("whAileUserData", JSON.stringify(data));
   } catch {
     // ignore
@@ -64,10 +50,10 @@ export function persistAccentPreset(preset: AccentPreset) {
   notify();
 }
 
+/** No-op toggle — accent is fixed to blue. */
 export function toggleAccentPreset(): AccentPreset {
-  const next: AccentPreset = readAccentPreset() === "pink" ? "blue" : "pink";
-  persistAccentPreset(next);
-  return next;
+  persistAccentPreset("blue");
+  return "blue";
 }
 
 /** Persiste no perfil quando houver sessão (best-effort). */
@@ -82,8 +68,8 @@ export async function syncAccentPresetToProfile(preset: AccentPreset, userId?: s
         preferences: {
           ...prefs,
           theme: "custom",
-          customThemeColor: ACCENT_PRESETS[preset].hex,
-          accentPreset: preset,
+          customThemeColor: ACCENT_PRESETS.blue.hex,
+          accentPreset: "blue",
         },
       } as any)
       .eq("user_id", userId);

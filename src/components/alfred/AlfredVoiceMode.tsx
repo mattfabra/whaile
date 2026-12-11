@@ -10,6 +10,7 @@ import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationM
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
 import { unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
 
 const STATE_LABEL: Record<string, string> = {
   idle: "Pausado",
@@ -156,11 +157,15 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 style={{ transform: `scale(${1 + conversation.level * 0.5})`, transition: "transform 80ms linear" }}
               />
             )}
-            <WhaileAvatar
-              size={40}
-              busy={busy || conversation.state === "speaking"}
-              className="relative z-10"
-            />
+            {SHOW_WHAILE_MASCOT ? (
+              <WhaileAvatar
+                size={40}
+                busy={busy || conversation.state === "speaking"}
+                className="relative z-10"
+              />
+            ) : (
+              <span className="relative z-10 text-sm font-semibold">W</span>
+            )}
           </div>
 
           <div className="min-w-0 flex-1">

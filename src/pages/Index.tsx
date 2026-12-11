@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from "react";
 import { preloadSwap } from "@/components/trading/preloadSwap";
 
 const SwapDialog = lazy(() => preloadSwap().then(m => ({ default: m.SwapDialog })));
-import { Header } from "@/components/layout/Header";
+import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
@@ -148,7 +148,7 @@ const Index = () => {
 
   return (
     <div className="home-page min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      <Header />
+      <HomeTopBar />
 
       <main className="home-content px-4 pt-1 pb-4 lg:px-6 lg:py-6">
         {!isLoaded && (

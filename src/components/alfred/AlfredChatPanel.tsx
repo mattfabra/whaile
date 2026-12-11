@@ -16,6 +16,7 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
 import { useBankerAgent, useBankerUnreadBadge } from "@/hooks/useBankerAgent";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
 import { detectMarketFocus, detectChatVisual } from "@/services/alfred/marketFocus";
@@ -488,7 +489,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           {/* Half: mascote à esquerda (maior); controles leves à direita. */}
           <div className="flex items-center justify-between px-1 pb-1.5">
             <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
-              <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              {SHOW_WHAILE_MASCOT ? (
+                <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              ) : (
+                <span className="text-sm font-semibold text-foreground/80">W</span>
+              )}
               {financialAgentOn && bankerUnread > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
                   {bankerUnread > 9 ? "9+" : bankerUnread}
@@ -532,9 +537,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onPointerCancel={onHandlePointerUp}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
-              <WhaileAvatar size={56} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-            </span>
+            {SHOW_WHAILE_MASCOT ? (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
+                <WhaileAvatar size={56} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              </span>
+            ) : null}
             <FinancialAgentToggle owner={bankerOwner} />
           </div>
           <Button
@@ -720,7 +727,9 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
-                  <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                  {SHOW_WHAILE_MASCOT ? (
+                    <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                  ) : null}
                   {financialAgentOn && bankerUnread > 0 && (
                     <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
                       {bankerUnread > 9 ? "9+" : bankerUnread}

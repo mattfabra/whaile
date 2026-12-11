@@ -2,31 +2,20 @@ import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  ACCENT_PRESETS,
   applyAccentPreset,
   persistAccentPreset,
   readAccentPreset,
-  type AccentPreset,
 } from "@/lib/theme/accentTheme";
-
-function presetFromColor(color: unknown): AccentPreset | null {
-  if (typeof color !== "string") return null;
-  const hex = color.toLowerCase();
-  if (hex === ACCENT_PRESETS.pink.hex.toLowerCase() || hex === "#ec4899") return "pink";
-  if (
-    hex === ACCENT_PRESETS.blue.hex.toLowerCase() ||
-    hex === "#3b82f6" ||
-    hex === "#6ba3f7"
-  ) {
-    return "blue";
-  }
-  return null;
-}
+import {
+  applyColorMode,
+  persistColorMode,
+  readColorMode,
+  type ColorMode,
+} from "@/lib/theme/colorMode";
 
 /**
- * localStorage (`whaile_accent_preset`) is the immediate source of truth so a
- * Home/Settings toggle survives route changes. Profile is only used when local
- * has never been set (cross-device first paint).
+ * Accent is always blue. Color mode (light/dark) comes from localStorage,
+ * with profile preferences as a first-paint fallback when local is unset.
  */
 export const ThemeManager = () => {
   const location = useLocation();
@@ -35,26 +24,31 @@ export const ThemeManager = () => {
   useEffect(() => {
     const applyTheme = () => {
       try {
-        const local = localStorage.getItem("whaile_accent_preset");
-        if (local === "pink" || local === "blue") {
-          applyAccentPreset(local);
+        // Force blue accent (rosa removed).
+        persistAccentPreset(readAccentPreset());
+
+        const localMode = localStorage.getItem("whaile_color_mode");
+        if (localMode === "light" || localMode === "dark") {
+          applyColorMode(localMode);
           return;
         }
 
         const prefs = profile?.preferences as Record<string, unknown> | undefined;
         const fromProfile =
-          prefs?.accentPreset === "pink" || prefs?.accentPreset === "blue"
-            ? (prefs.accentPreset as AccentPreset)
-            : presetFromColor(prefs?.customThemeColor);
+          prefs?.colorMode === "light" || prefs?.colorMode === "dark"
+            ? (prefs.colorMode as ColorMode)
+            : null;
 
         if (fromProfile) {
-          persistAccentPreset(fromProfile);
+          persistColorMode(fromProfile);
           return;
         }
 
-        applyAccentPreset(readAccentPreset());
+        applyColorMode(readColorMode());
       } catch (error) {
         console.error("Error applying theme in ThemeManager:", error);
+        applyAccentPreset("blue");
+        applyColorMode("dark");
       }
     };
 
@@ -65,5 +59,3 @@ export const ThemeManager = () => {
 
   return null;
 };
-
-export type { AccentPreset };
