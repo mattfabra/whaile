@@ -149,7 +149,7 @@ export const HomeActionGrid: React.FC = () => {
                 setActiveId(card.id);
               }}
               transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-              className={`home-action-card w-full min-w-0 items-start flex flex-col justify-between gap-3 whitespace-normal rounded-xl border border-border bg-card p-3.5 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-card lg:p-3 ${
+              className={`home-action-card w-full min-w-0 items-start flex flex-col justify-between gap-3 whitespace-normal rounded-xl border border-border bg-card p-3.5 text-left shadow-sm transition-transform duration-150 active:scale-[0.98] hover:border-primary/40 hover:bg-card lg:p-3 ${
                 activeId ? "h-auto !min-h-[120px] lg:h-20 lg:!min-h-0" : "h-auto !min-h-[120px] lg:h-28 lg:!min-h-0"
               }`}
             >

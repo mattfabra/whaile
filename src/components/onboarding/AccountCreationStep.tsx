@@ -5,6 +5,7 @@ import { Mail, Sparkles } from "lucide-react";
 import { usePrivy } from "@privy-io/react-auth";
 import { WhaileLoading } from "@/components/whaile/WhaileLoading";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
 import { toast } from "sonner";
 import { TERMS_VERSION, stashPendingTermsAcceptance } from "@/lib/legal/termsAcceptance";
 import { writeStoredLocale, type AppLocale } from "@/lib/i18n/locale";
@@ -79,9 +80,11 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
     <div className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="w-full max-w-md space-y-8 animate-fade-in">
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center mb-4">
-            <WhaileAvatar size={72} interactive title="whaile" />
-          </div>
+          {SHOW_WHAILE_MASCOT ? (
+            <div className="inline-flex items-center justify-center mb-4">
+              <WhaileAvatar size={72} interactive title="whaile" />
+            </div>
+          ) : null}
           <h1 className="text-3xl font-bold tracking-tight">{t("onboarding.createTitle")}</h1>
           <p className="text-muted-foreground text-lg">{t("onboarding.createSubtitle")}</p>
         </div>

@@ -19,18 +19,17 @@ import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
 import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { toast } from "sonner";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ExportPrivyKeyButton } from "@/components/legal/ExportPrivyKeyButton";
 import { ExternalWalletLogo, getExternalWalletLabel } from "@/components/wallet/ExternalWalletLogo";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import {
-  ACCENT_PRESETS,
-  persistAccentPreset,
-  readAccentPreset,
-  subscribeAccentPreset,
-  syncAccentPresetToProfile,
-  type AccentPreset,
-} from "@/lib/theme/accentTheme";
+  persistColorMode,
+  readColorMode,
+  subscribeColorMode,
+  type ColorMode,
+} from "@/lib/theme/colorMode";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
@@ -66,12 +65,27 @@ const Settings: React.FC = () => {
 
   // Loading
   const [saving, setSaving] = useState(false);
-  const [accentPreset, setAccentPreset] = useState<AccentPreset>(() => readAccentPreset());
+  const [colorMode, setColorMode] = useState<ColorMode>(() => readColorMode());
 
   useEffect(() => {
-    const unsubscribe = subscribeAccentPreset(() => setAccentPreset(readAccentPreset()));
+    const unsubscribe = subscribeColorMode(() => setColorMode(readColorMode()));
     return () => { unsubscribe(); };
   }, []);
+
+  const syncColorModeToProfile = async (mode: ColorMode) => {
+    const uid = user?.id ?? profile?.user_id;
+    if (!uid) return;
+    try {
+      const { data } = await supabase.from("profiles").select("preferences").eq("user_id", uid).maybeSingle();
+      const prefs = (data?.preferences && typeof data.preferences === "object" ? data.preferences : {}) as Record<string, unknown>;
+      await supabase
+        .from("profiles")
+        .update({ preferences: { ...prefs, colorMode: mode } } as any)
+        .eq("user_id", uid);
+    } catch {
+      /* best-effort */
+    }
+  };
 
   // Load profile data on mount / profile change
   useEffect(() => {
@@ -397,7 +411,7 @@ const Settings: React.FC = () => {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
               <div className="flex items-center gap-3">
-                <WhaileAvatar size={32} interactive={false} />
+                {SHOW_WHAILE_MASCOT ? <WhaileAvatar size={32} interactive={false} /> : null}
                 <div>
                   <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
                   <p className="text-xs text-muted-foreground">
@@ -447,14 +461,14 @@ const Settings: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">{t("settings.appearance")}</CardTitle>
-            <CardDescription>Cor de destaque da whaile (azul ou rosa)</CardDescription>
+            <CardDescription>{t("settings.appearanceHint")}</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3">
-            {(Object.keys(ACCENT_PRESETS) as AccentPreset[]).map((preset) => {
-              const selected = accentPreset === preset;
+            {(["dark", "light"] as ColorMode[]).map((mode) => {
+              const selected = colorMode === mode;
               return (
                 <button
-                  key={preset}
+                  key={mode}
                   type="button"
                   className={`min-h-11 rounded-xl border px-3 py-3 text-sm font-medium transition ${
                     selected
@@ -462,18 +476,13 @@ const Settings: React.FC = () => {
                       : "border-border bg-muted/30 text-muted-foreground hover:bg-muted/60"
                   }`}
                   onClick={() => {
-                    persistAccentPreset(preset);
-                    setAccentPreset(preset);
-                    void syncAccentPresetToProfile(preset, user?.id ?? profile?.user_id);
-                    toast.success(preset === "pink" ? t("nav.accentPink") : t("nav.accentBlue"));
+                    persistColorMode(mode);
+                    setColorMode(mode);
+                    void syncColorModeToProfile(mode);
+                    toast.success(mode === "light" ? t("settings.lightMode") : t("settings.darkMode"));
                   }}
                 >
-                  <span
-                    className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
-                    style={{ backgroundColor: ACCENT_PRESETS[preset].hex }}
-                    aria-hidden
-                  />
-                  {preset === "pink" ? t("nav.accentPink") : t("nav.accentBlue")}
+                  {mode === "light" ? t("settings.lightMode") : t("settings.darkMode")}
                 </button>
               );
             })}

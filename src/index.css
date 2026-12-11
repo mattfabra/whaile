@@ -173,6 +173,110 @@
   [data-theme="custom"] {
     color-scheme: dark;
   }
+
+  /* Light mode: white background, black text (Berry-inspired). Accent stays blue. */
+  :root[data-color-mode="light"],
+  :root.light {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --background-deep: 0 0% 98%;
+    --foreground: 0 0% 4%;
+
+    --card: 0 0% 100%;
+    --surface-elevated: 0 0% 98%;
+    --surface-highest: 0 0% 96%;
+    --card-foreground: 0 0% 4%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
+
+    --primary: 219 88% 56%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 9%;
+
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 40%;
+
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 347 100% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 70% 36%;
+    --success-foreground: 0 0% 100%;
+    --portfolio-chart-up: 142 70% 36%;
+    --outline: 0 0% 70%;
+    --outline-dark: 0 0% 55%;
+
+    --warning: 38 92% 42%;
+    --warning-foreground: 0 0% 100%;
+
+    --wealth-crypto: 219 88% 56%;
+    --wealth-rwa: 43 55% 42%;
+    --wealth-stables: 0 0% 40%;
+    --wealth-yield: 158 50% 36%;
+
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
+    --ring: 219 88% 56%;
+  }
+
+  :root[data-color-mode="light"] [data-theme="custom"],
+  :root.light [data-theme="custom"] {
+    color-scheme: light;
+  }
+
+  .home-glass-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 0.85rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+    color: hsl(var(--foreground));
+    transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+  }
+
+  .home-glass-pill:active {
+    transform: scale(0.96);
+    opacity: 0.9;
+  }
+
+  :root[data-color-mode="light"] .home-glass-pill,
+  :root.light .home-glass-pill {
+    border-color: rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  :root[data-color-mode="light"] .agentic-input-pill,
+  :root.light .agentic-input-pill {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  }
+
+  :root[data-color-mode="light"] .home-inline-chat-input.agentic-chat-sheet,
+  :root.light .home-inline-chat-input.agentic-chat-sheet {
+    background: rgba(255, 255, 255, 0.82);
+  }
+
+  :root[data-color-mode="dark"] .agentic-input-pill,
+  :root.dark .agentic-input-pill {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
   
   /* Ensure theme color properties are applied globally with !important */
   .theme-primary {
