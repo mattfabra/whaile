@@ -1856,6 +1856,41 @@ async function buildUserAssetsContext(
     const c = change24hMap[mint];
     return c != null ? ` | 24h: ${c >= 0 ? "+" : ""}${c.toFixed(2)}%` : "";
   };
+  const STABLE_SYMS = new Set(["USDC", "USDT", "USDY", "syrupUSDC"]);
+  const waBrl = (v: number) =>
+    v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const waPct = (c: number) => {
+    const abs = Math.abs(c).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    if (c > 0) return `+${abs}%`;
+    if (c < 0) return `−${abs}%`;
+    return "0,0%";
+  };
+  const waImpact = (valueBrl: number, changePct: number) => {
+    if (!(valueBrl > 0) || !Number.isFinite(changePct) || changePct <= -99.9) return null;
+    const impact = Math.abs((valueBrl * changePct) / (100 + changePct));
+    if (!(impact >= 0.01)) return null;
+    const signed = changePct >= 0 ? `+R$ ${waBrl(impact)}` : `−R$ ${waBrl(impact)}`;
+    return `(${signed})`;
+  };
+  const waMoldLines: string[] = [];
+  const pushWaLine = (symbol: string, brl: number, mint: string) => {
+    if (!(brl > 0.009)) return;
+    if (STABLE_SYMS.has(symbol)) {
+      waMoldLines.push(`• *${symbol}* — R$ ${waBrl(brl)}  ·  0,0%`);
+      return;
+    }
+    const c = change24hMap[mint];
+    if (c == null || !Number.isFinite(c)) {
+      waMoldLines.push(`• *${symbol}* — R$ ${waBrl(brl)}`);
+      return;
+    }
+    const impact = waImpact(brl, c);
+    waMoldLines.push(
+      impact
+        ? `• *${symbol}* — R$ ${waBrl(brl)}  ·  ${waPct(c)}  ${impact}`
+        : `• *${symbol}* — R$ ${waBrl(brl)}  ·  ${waPct(c)}`,
+    );
+  };
 
   // SOL
   const solMint = "So11111111111111111111111111111111111111112";
@@ -1866,6 +1901,7 @@ async function buildUserAssetsContext(
     const brl = usd * usdBrlRate;
     totalUsd += usd;
     lines.push(`SOL: ${solBal.toFixed(6)} SOL = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(solMint)}`);
+    pushWaLine("SOL", brl, solMint);
   }
 
   // SPL tokens
@@ -1878,6 +1914,7 @@ async function buildUserAssetsContext(
     const brl = usd * usdBrlRate;
     totalUsd += usd;
     lines.push(`${symbol}: ${t.amount.toFixed(6)} ${symbol} = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(t.mint)}`);
+    pushWaLine(symbol, brl, t.mint);
   }
 
   let block = walletHeader + "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
@@ -2060,6 +2097,20 @@ async function buildUserAssetsContext(
   }
 
   block += formatWealthContext(assets.portfolioAnalytics);
+
+  // Molde curto do WhatsApp (só snapshot real — o canal WHATSAPP deve copiar à risca).
+  if (waMoldLines.length) {
+    const totalBrl = (assets.portfolioTotals?.totalBrl && assets.portfolioTotals.totalBrl > 0)
+      ? assets.portfolioTotals.totalBrl
+      : totalUsd * usdBrlRate;
+    block +=
+      `\n\nWHATSAPP_CARTEIRA_MOLDE (use EXATAMENTE se perguntarem carteira/patrimônio/como está):\n` +
+      `*Sua carteira*\n\n` +
+      waMoldLines.join("\n") +
+      `\n\nTotal ≈ *R$ ${waBrl(totalBrl)}*\n` +
+      `Quer detalhe de algum?`;
+  }
+
   return block;
 }
 
@@ -2875,6 +2926,7 @@ serve(async (req: Request) => {
         "- Mercado, noticias e 'estou de olho em X': diga o essencial (1 fato + 1 contexto + 1 pergunta curta). Sem analise longa.\n" +
         "- Sintaxe: paragrafos curtos, bullets '•' se houver 2+ itens, *negrito* nos termos-chave. Sem headings (#), code blocks, tabelas ou links markdown.\n" +
         "- Numeros de saldo/investido/rendimento vem do snapshot e devem bater EXATAMENTE com o site. Nunca recalcule.\n" +
+        "- CARTEIRA / PATRIMONIO / 'como esta minha carteira' / 'meus saldos': se existir o bloco WHATSAPP_CARTEIRA_MOLDE no contexto, responda COPIANDO esse bloco na integra (sem inventar linhas, sem reordenar, sem recalcular). Stablecoins ficam com 0,0%. Pode fechar so com a pergunta do molde.\n" +
         "- Operacoes financeiras: UMA frase curta + JSON de confirmacao no fim (mesmo formato do site). Nada depois do JSON.\n" +
         "- NUNCA peca chave privada, seed ou senha. Assinatura so na Whaile.\n" +
         "- Alerta de preco: UMA frase + JSON no fim:\n" +

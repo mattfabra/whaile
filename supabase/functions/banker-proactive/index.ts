@@ -18,8 +18,32 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const DISCLAIMER = "\n\n_Isso não é recomendação de investimento._";
+const DISCLAIMER = "\nIsso não é recomendação de investimento.";
 const STOP_HINT = "\nPara parar estes avisos, responda *parar*.";
+const ACTIONS =
+  "O que você pode fazer: ficar na posição · revisar · pedir rebalance pra assinar — nada roda sozinho.";
+
+function truncateNewsSource(source: string, max = 28): string {
+  const clean = String(source || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max - 1)}…`;
+}
+
+function isClearNewsHeadline(title: string): boolean {
+  const t = String(title || "").replace(/\s+/g, " ").trim();
+  if (t.length < 28 || t.length > 160) return false;
+  const words = t.split(" ").filter((w) => /[A-Za-zÀ-ÿ]{3,}/.test(w));
+  if (words.length < 4) return false;
+  if (/^[A-Z0-9\s\-_|]+$/.test(t) && t === t.toUpperCase()) return false;
+  return true;
+}
+
+function closeMessage(extraFonte?: string | null): string {
+  const fonte = extraFonte
+    ? `\nfonte: CoinGecko (preço) · ${truncateNewsSource(extraFonte)} (notícia)`
+    : "\nfonte: CoinGecko (preço)";
+  return `\n\n${ACTIONS}${fonte}${DISCLAIMER}${STOP_HINT}`;
+}
 
 function brtParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -190,24 +214,30 @@ function dedupeProfilesByPhone<T extends {
   return [...best.values()];
 }
 
-const DISCLAIMER_EN =
-  "\n\n_Market data: CoinGecko when shown. Not investment advice._";
-const STOP_HINT_EN = "\nReply *stop* to unsubscribe from WhatsApp alerts.";
+const DISCLAIMER_EN = "\nThis is not investment advice.";
+const STOP_HINT_EN = "\nReply *stop* to unsubscribe from these alerts.";
+const ACTIONS_EN =
+  "What you can do: hold · review · ask for a rebalance to sign — nothing runs alone.";
+
+function closeMessageEn(extraFonte?: string | null): string {
+  const fonte = extraFonte
+    ? `\nsource: CoinGecko (price) · ${truncateNewsSource(extraFonte)} (news)`
+    : "\nsource: CoinGecko (price)";
+  return `\n\n${ACTIONS_EN}${fonte}${DISCLAIMER_EN}${STOP_HINT_EN}`;
+}
 
 // deno-lint-ignore no-explicit-any
 function buildMessageEn(topic: Topic, ctx: any): string | null {
   const name = ctx.name || "there";
-  const close = DISCLAIMER_EN + STOP_HINT_EN;
   if (topic === "holding_move") {
     const m = ctx.holdingMove;
     if (!m?.symbol || !(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
     return (
-      `*whaile · portfolio move*\n\n` +
-      `${name}, *${m.symbol}* ${up ? "rose" : "fell"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* in 24h.\n` +
-      `In your position that is about *R$ ${brl(m.impactBrl)}* (position ~R$ ${brl(m.valueBrl)}).\n` +
-      `Source: CoinGecko. Not a buy/sell order — open the app to review or rebalance.` +
-      close
+      `*${m.symbol} ${up ? "rose" : "fell"} ~${Math.abs(m.change24hPct).toFixed(1)}% in 24h*\n\n` +
+      `${m.symbol} ${up ? "rose" : "fell"} ~${Math.abs(m.change24hPct).toFixed(1)}% in 24h.\n\n` +
+      `In your portfolio: ~R$ ${brl(m.impactBrl)} (position ~R$ ${brl(m.valueBrl)}).` +
+      closeMessageEn()
     );
   }
   if (topic === "why_moved") {
@@ -216,63 +246,137 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     if (!m?.symbol || !n?.title || !n?.url || !String(n.url).startsWith("https://")) return null;
     if (!(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
-    return (
-      `*whaile · why it moved*\n\n` +
-      `${name}, *${m.symbol}* ${up ? "rose" : "fell"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* (CoinGecko) — impact ~*R$ ${brl(m.impactBrl)}*.\n` +
-      `News: “${n.title}” — ${truncateNewsSource(n.source || "source")}\n${n.url}` +
-      close
+    const clear = isClearNewsHeadline(n.title);
+    const src = truncateNewsSource(n.source || "source");
+    const lines = [
+      `*Why did ${m.symbol} ${up ? "rise" : "fall"}?*`,
+      "",
+      `${n.title} — ${src}`,
+      n.url,
+      "",
+      `${m.symbol} ${up ? "rose" : "fell"} ~${Math.abs(m.change24hPct).toFixed(1)}% in 24h.`,
+    ];
+    if (clear) {
+      lines.push("", `Why: the headline points to “${n.title}” as context for the move.`);
+    }
+    lines.push(
+      "",
+      `In your portfolio: ~R$ ${brl(m.impactBrl)} (position ~R$ ${brl(m.valueBrl)}).`,
     );
+    return lines.join("\n") + closeMessageEn(n.source || src);
   }
   if (topic === "related_news") {
     const n = ctx.news;
     const sym = ctx.newsSymbol;
     const valueBrl = Number(ctx.newsValueBrl || 0);
     if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
-    return (
-      `*whaile · news for your wallet*\n\n` +
-      `${name}, you hold ~*R$ ${brl(valueBrl)}* in *${sym}*.\n` +
-      `Headline: “${n.title}” — ${truncateNewsSource(n.source || "source")}\n${n.url}` +
-      close
-    );
+    const clear = isClearNewsHeadline(n.title);
+    const src = truncateNewsSource(n.source || "source");
+    const lines = [
+      `*News that touches your ${sym}*`,
+      "",
+      `${n.title} — ${src}`,
+      n.url,
+    ];
+    if (clear) {
+      lines.push("", `Why: the headline may affect sentiment around ${sym}, which already weighs in your portfolio.`);
+    }
+    lines.push("", `In your portfolio: ~R$ ${brl(valueBrl)} in ${sym}.`);
+    return lines.join("\n") + closeMessageEn(n.source || src);
   }
   if (topic === "rebalance_proposal") {
     const r = ctx.rebalance;
     if (!r?.symbol || !(r.deltaBrl >= 15) || !(r.fromPct >= 60)) return null;
     return (
-      `*whaile · rebalance idea*\n\n` +
-      `${name}, *${r.symbol}* is ~*${Math.round(r.fromPct)}%* of your portfolio.\n` +
-      `Suggestion: trim toward ~50% (about *R$ ${brl(r.deltaBrl)}* into USDC).\n` +
-      `Open Whaile to review and sign — nothing runs alone.` +
-      close
+      `*Rebalance idea · ${r.symbol}*\n\n` +
+      `${r.symbol} is ~${Math.round(r.fromPct)}% of your portfolio.\n\n` +
+      `Idea: trim toward ~50% (about R$ ${brl(r.deltaBrl)} into USDC).` +
+      closeMessageEn()
     );
   }
   if (topic === "concentration") {
     const top = ctx.topHolding;
     if (!top?.symbol || !(top.pct >= 40)) return null;
     return (
-      `*whaile · concentration*\n\n` +
-      `${name}, about *${Math.round(top.pct)}%* of your wallet is in *${top.symbol}*. Worth checking if that still matches your plan.` +
-      close
+      `*High concentration in ${top.symbol}*\n\n` +
+      `About ${Math.round(top.pct)}% of what shows in the wallet is in ${top.symbol}.` +
+      closeMessageEn()
     );
   }
   if (topic === "idle_cash") {
     const cash = ctx.usdcBrl;
     if (!(cash >= 50)) return null;
     return (
-      `*whaile · idle cash*\n\n` +
-      `${name}, about *R$ ${brl(cash)}* sits idle in stables. Liquidity vs yield is your call — open the app if you want a lending prep.` +
-      close
+      `*Idle cash*\n\n` +
+      `About R$ ${brl(cash)} sits idle in stablecoins.` +
+      closeMessageEn()
     );
   }
   if (topic === "education") {
     return (
-      `*whaile · tip*\n\n` +
-      `${name}, on Whaile every trade only runs after you sign.\n` +
+      `*Reminder*\n\n` +
+      `${name}, on Whaile every trade only runs after you sign.\n\n` +
       `The AI informs and prepares — you decide.` +
-      close
+      closeMessageEn()
     );
   }
-  // Fallback: still send a short English wrapper if PT body exists.
+  if (topic === "weekly_summary") {
+    const total = ctx.totalBrl;
+    if (!(typeof total === "number" && Number.isFinite(total) && total > 0)) return null;
+    return (
+      `*Weekly summary*\n\n` +
+      `Hi, ${name}. Your wallet is around R$ ${brl(total)} right now.\n\n` +
+      `Snapshot of the moment — the value moves up and down all the time.` +
+      closeMessageEn()
+    );
+  }
+  if (topic === "usdbrl") {
+    const rate = ctx.usdBrl;
+    if (!(rate > 0)) return null;
+    return (
+      `*Dollar*\n\n` +
+      `USDBRL is around R$ ${brl(rate)} now.\n\n` +
+      `A higher dollar usually lifts BRL values of USD-quoted assets; a lower dollar does the opposite.` +
+      closeMessageEn()
+    );
+  }
+  if (topic === "fear_greed") {
+    const fg = ctx.fearGreed;
+    if (fg == null) return null;
+    if (fg > 25 && fg < 75) return null;
+    if (fg <= 25) {
+      return (
+        `*Fear & Greed*\n\n` +
+        `The index is at ${fg} (extreme fear).\n\n` +
+        `Sentiment gauge (0 = panic, 100 = euphoria) — not a buy/sell order.` +
+        closeMessageEn()
+      );
+    }
+    return (
+      `*Fear & Greed*\n\n` +
+      `The index is at ${fg} (extreme greed).\n\n` +
+      `Sentiment gauge (0 = panic, 100 = euphoria) — use it to review risk, not to “sell everything”.` +
+      closeMessageEn()
+    );
+  }
+  if (topic === "portfolio_milestone") {
+    const total = ctx.totalBrl;
+    if (!(total >= 1000)) return null;
+    return (
+      `*Portfolio milestone*\n\n` +
+      `${name}, your wallet is around R$ ${brl(total)} on the current reading.` +
+      closeMessageEn()
+    );
+  }
+  if (topic === "lending_rate") {
+    const lend = ctx.lending;
+    if (!lend?.token || !(lend.apy > 0)) return null;
+    return (
+      `*Yield · ${lend.token}*\n\n` +
+      `Your ${lend.token} lending position shows estimated APY near ${lend.apy.toFixed(1)}% a.a. (not guaranteed).` +
+      closeMessageEn()
+    );
+  }
   return null;
 }
 
@@ -283,36 +387,34 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (en) return en;
   }
   const name = ctx.name || "você";
-  const close = DISCLAIMER + STOP_HINT;
 
   if (topic === "weekly_summary") {
     const total = ctx.totalBrl;
     if (!(typeof total === "number" && Number.isFinite(total) && total > 0)) return null;
     return (
-      `*whaile · resumo da semana*\n\n` +
-      `Oi, ${name}. Sua carteira está em torno de *R$ ${brl(total)}* agora.\n` +
-      `Serve como foto do momento: ajuda a ver se o tamanho da posição mudou — o valor sobe e desce o tempo todo.` +
-      close
+      `*Resumo da semana*\n\n` +
+      `Oi, ${name}. Sua carteira está em torno de R$ ${brl(total)} agora.\n\n` +
+      `Foto do momento — o valor sobe e desce o tempo todo.` +
+      closeMessage()
     );
   }
   if (topic === "concentration") {
     const top = ctx.topHolding;
     if (!top?.symbol || !(top.pct >= 40)) return null;
     return (
-      `*whaile · concentração*\n\n` +
-      `${name}, cerca de *${Math.round(top.pct)}%* do que aparece na carteira está em *${top.symbol}*.\n` +
-      `Quando um ativo pesa muito, a carteira tende a acompanhar mais os movimentos dele (pra cima e pra baixo). Vale só olhar se essa concentração ainda faz sentido pro seu plano.` +
-      close
+      `*Concentração alta em ${top.symbol}*\n\n` +
+      `Cerca de ${Math.round(top.pct)}% do que aparece na carteira está em ${top.symbol}.` +
+      closeMessage()
     );
   }
   if (topic === "usdbrl") {
     const rate = ctx.usdBrl;
     if (!(rate > 0)) return null;
     return (
-      `*whaile · dólar*\n\n` +
-      `O USDBRL está em torno de *R$ ${brl(rate)}* agora.\n` +
-      `Dólar mais alto costuma aumentar o valor em reais de ativos cotados em USD; dólar mais baixo faz o contrário. Quem tem cripto/stable em dólar sente isso na conversão pra BRL.` +
-      close
+      `*Dólar*\n\n` +
+      `O USDBRL está em torno de R$ ${brl(rate)} agora.\n\n` +
+      `Dólar mais alto costuma aumentar o valor em reais de ativos cotados em USD; dólar mais baixo faz o contrário.` +
+      closeMessage()
     );
   }
   if (topic === "fear_greed") {
@@ -321,80 +423,74 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (fg > 25 && fg < 75) return null;
     if (fg <= 25) {
       return (
-        `*whaile · Fear & Greed*\n\n` +
-        `O índice está em *${fg}* (*medo extremo*).\n` +
-        `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
-        `Em faixas baixas (abaixo de ~25), o mercado costuma estar mais pessimista — historicamente muita gente trata isso como momento de *estudar* oportunidades de compra com calma, não como ordem automática. Em pânico também há mais volatilidade e risco de cair mais.` +
-        close
+        `*Fear & Greed*\n\n` +
+        `O índice está em ${fg} (medo extremo).\n\n` +
+        `Termômetro de sentimento (0 = pânico, 100 = euforia) — não é ordem de compra/venda.` +
+        closeMessage()
       );
     }
     return (
-      `*whaile · Fear & Greed*\n\n` +
-      `O índice está em *${fg}* (*ganância extrema*).\n` +
-      `É um termômetro de sentimento do mercado (0 = pânico, 100 = euforia).\n` +
-      `Em faixas altas (acima de ~75), o clima costuma ser de euforia — historicamente isso aparece perto de correções. Serve pra lembrar de revisar risco e tamanho de posição, não pra “sair vendendo tudo”.` +
-      close
+      `*Fear & Greed*\n\n` +
+      `O índice está em ${fg} (ganância extrema).\n\n` +
+      `Termômetro de sentimento (0 = pânico, 100 = euforia) — serve pra revisar risco, não pra “sair vendendo tudo”.` +
+      closeMessage()
     );
   }
   if (topic === "idle_cash") {
     const cash = ctx.usdcBrl;
     if (!(cash >= 50)) return null;
     return (
-      `*whaile · caixa*\n\n` +
-      `${name}, há cerca de *R$ ${brl(cash)}* em stablecoin ociosa na carteira.\n` +
-      `Caixa parado preserva liquidez e reduz oscilação; em troca, não busca rendimento. Alternativas comuns (com riscos próprios): emprestar em protocolo, diversificar ou manter reserva. A escolha e a assinatura são suas.` +
-      close
+      `*Caixa parado*\n\n` +
+      `Há cerca de R$ ${brl(cash)} em stablecoin ociosa.` +
+      closeMessage()
     );
   }
   if (topic === "portfolio_milestone") {
     const total = ctx.totalBrl;
     if (!(total >= 1000)) return null;
     return (
-      `*whaile · marco*\n\n` +
-      `${name}, sua carteira está em torno de *R$ ${brl(total)}* na leitura atual.\n` +
-      `Marcos ajudam a acompanhar o tamanho da posição ao longo do tempo — não são meta nem sinal de comprar/vender.` +
-      close
+      `*Marco da carteira*\n\n` +
+      `${name}, sua carteira está em torno de R$ ${brl(total)} na leitura atual.` +
+      closeMessage()
     );
   }
   if (topic === "lending_rate") {
     const lend = ctx.lending;
     if (!lend?.token || !(lend.apy > 0)) return null;
     return (
-      `*whaile · rendimento*\n\n` +
-      `Sua posição de emprestar em *${lend.token}* mostra APY estimado perto de *${lend.apy.toFixed(1)}%* a.a. (fonte do protocolo).\n` +
-      `Esse percentual muda com a demanda por empréstimo no protocolo e *não* é garantia de quanto você vai receber. Risco de smart contract e de liquidez continua existindo.` +
-      close
+      `*Rendimento · ${lend.token}*\n\n` +
+      `Sua posição de emprestar em ${lend.token} mostra APY estimado perto de ${lend.apy.toFixed(1)}% a.a. (não é garantia).` +
+      closeMessage()
     );
   }
   if (topic === "education") {
     return (
-      `*whaile · educação*\n\n` +
-      `${name}, na whaile cada operação só roda depois da sua assinatura.\n` +
-      `A IA informa, compara cenários e prepara o passo — você decide. Se algum termo ou número da carteira confundir, pergunta aqui ou no chat.` +
-      close
+      `*Lembrete*\n\n` +
+      `${name}, na Whaile cada operação só roda depois da sua assinatura.\n\n` +
+      `A IA informa e prepara — você decide.` +
+      closeMessage()
     );
   }
   if (topic === "holding_move") {
     const m = ctx.holdingMove;
     if (!m?.symbol || !(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
+    const sym = m.symbol;
     return (
-      `*whaile · movimento na carteira*\n\n` +
-      `${name}, *${m.symbol}* ${up ? "subiu" : "caiu"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* em 24h.\n` +
-      `Na sua posição isso mexe cerca de *R$ ${brl(m.impactBrl)}* (posição ~R$ ${brl(m.valueBrl)}).\n` +
-      `Fonte: CoinGecko. Isso não é ordem de compra/venda — no app eu posso explicar ou montar um rebalance pra você assinar.` +
-      close
+      `*${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(m.change24hPct).toFixed(1)}% em 24h*\n\n` +
+      `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(m.change24hPct).toFixed(1)}% em 24h.\n\n` +
+      `Na sua carteira: ~R$ ${brl(m.impactBrl)} (posição ~R$ ${brl(m.valueBrl)}).` +
+      closeMessage()
     );
   }
   if (topic === "rebalance_proposal") {
     const r = ctx.rebalance;
     if (!r?.symbol || !(r.deltaBrl >= 15) || !(r.fromPct >= 60)) return null;
     return (
-      `*whaile · proposta de rebalance*\n\n` +
-      `${name}, *${r.symbol}* está com ~*${Math.round(r.fromPct)}%* da carteira.\n` +
-      `Sugestão: reduzir para ~50% (cerca de *R$ ${brl(r.deltaBrl)}* para USDC/reserva) pra baixar concentração.\n` +
-      `Não garante ganho. Abra o app Whaile pra revisar e assinar o passo — nada executa sozinho.` +
-      close
+      `*Proposta de rebalance · ${r.symbol}*\n\n` +
+      `${r.symbol} está com ~${Math.round(r.fromPct)}% da carteira.\n\n` +
+      `Ideia: reduzir para ~50% (cerca de R$ ${brl(r.deltaBrl)} para USDC).` +
+      closeMessage()
     );
   }
   if (topic === "why_moved") {
@@ -403,26 +499,43 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     if (!m?.symbol || !n?.title || !n?.url || !String(n.url).startsWith("https://")) return null;
     if (!(Math.abs(m.change24hPct) >= 5) || !(m.impactBrl >= 15)) return null;
     const up = m.change24hPct > 0;
-    return (
-      `*whaile · por que moveu*\n\n` +
-      `${name}, *${m.symbol}* ${up ? "subiu" : "caiu"} ~*${Math.abs(m.change24hPct).toFixed(1)}%* (CoinGecko) — impacto ~*R$ ${brl(m.impactBrl)}* na sua posição.\n` +
-      `Notícia: “${n.title}” — ${truncateNewsSource(n.source || "fonte")}\n${n.url}\n` +
-      `Abra o app se quiser rebalance ou só acompanhar.` +
-      close
+    const clear = isClearNewsHeadline(n.title);
+    const src = truncateNewsSource(n.source || "fonte");
+    const lines = [
+      `*Por que ${m.symbol} ${up ? "subiu" : "caiu"}?*`,
+      "",
+      `${n.title} — ${src}`,
+      n.url,
+      "",
+      `${m.symbol} ${up ? "subiu" : "caiu"} ~${Math.abs(m.change24hPct).toFixed(1)}% em 24h.`,
+    ];
+    if (clear) {
+      lines.push("", `Por quê: a notícia aponta “${n.title}” como contexto do movimento.`);
+    }
+    lines.push(
+      "",
+      `Na sua carteira: ~R$ ${brl(m.impactBrl)} (posição ~R$ ${brl(m.valueBrl)}).`,
     );
+    return lines.join("\n") + closeMessage(n.source || src);
   }
   if (topic === "related_news") {
     const n = ctx.news;
     const sym = ctx.newsSymbol;
     const valueBrl = Number(ctx.newsValueBrl || 0);
     if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
-    return (
-      `*whaile · notícia da sua carteira*\n\n` +
-      `${name}, você tem ~*R$ ${brl(valueBrl)}* em *${sym}*.\n` +
-      `Saiu: “${n.title}” — ${truncateNewsSource(n.source || "fonte")}\n${n.url}\n` +
-      `Isso não é recomendação — só um aviso do que toca o que você já tem.` +
-      close
-    );
+    const clear = isClearNewsHeadline(n.title);
+    const src = truncateNewsSource(n.source || "fonte");
+    const lines = [
+      `*Notícia que toca seu ${sym}*`,
+      "",
+      `${n.title} — ${src}`,
+      n.url,
+    ];
+    if (clear) {
+      lines.push("", `Por quê: a manchete pode afetar o humor em torno de ${sym}, que já pesa na sua carteira.`);
+    }
+    lines.push("", `Na sua carteira: ~R$ ${brl(valueBrl)} em ${sym}.`);
+    return lines.join("\n") + closeMessage(n.source || src);
   }
   return null;
 }

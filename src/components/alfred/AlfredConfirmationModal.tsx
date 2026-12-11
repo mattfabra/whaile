@@ -23,6 +23,7 @@ interface Props {
 
 const operationLabels: Record<string, string> = {
   swap: "Trocar moedas",
+  theme_basket: "Cesta temática",
   staking: "Staking",
   farming: "Grupo de Investimento",
   liquidez: "Liquidez",

@@ -52,27 +52,43 @@ describe("banker agentRules", () => {
     expect(fresh.every((e) => e.dedupeKey !== "holding_move:SOL")).toBe(true);
   });
 
-  it("formats message with CoinGecko attribution", () => {
-    const [ev] = evaluateBankerPortfolio({
+  it("formats message with CoinGecko attribution and new mold", () => {
+    const events = evaluateBankerPortfolio({
       totalBrl: 500,
       usdcBrl: 0,
       holdings: [{ symbol: "SOL", valueBrl: 500, change24hPct: -10 }],
     });
-    expect(formatBankerMessage(ev)).toMatch(/CoinGecko/);
-    expect(formatBankerMessage(ev)).toMatch(/whaile/);
-    expect(formatBankerMessage(ev)).not.toMatch(/🐳/);
+    const move = events.find((e) => e.type === "holding_move")!;
+    const text = formatBankerMessage(move);
+    expect(text).toMatch(/CoinGecko/);
+    expect(text).toMatch(/ficar na posição/);
+    expect(text).not.toMatch(/whaile ·/);
+    expect(text).not.toMatch(/🐳/);
   });
 
   it("builds why_moved only with real https news", () => {
     const h = { symbol: "SOL", valueBrl: 500, change24hPct: -10 };
     expect(buildWhyMovedEvent(h, { title: "X", source: "Y", url: "http://insecure.example" })).toBeNull();
     const why = buildWhyMovedEvent(h, {
-      title: "Solana cai após notícia",
+      title: "Solana cai após atraso regulatório nos EUA",
       source: "Reuters",
       url: "https://example.com/sol",
     });
     expect(why?.type).toBe("why_moved");
-    expect(why?.body).toMatch(/Reuters/);
+    expect(why?.payload?.newsSource).toMatch(/Reuters/);
+    expect(formatBankerMessage(why!)).toMatch(/Reuters/);
+    expect(formatBankerMessage(why!)).toMatch(/Por quê:/);
+  });
+
+  it("omits why line when headline is weak", () => {
+    const h = { symbol: "SOL", valueBrl: 500, change24hPct: -10 };
+    const why = buildWhyMovedEvent(h, {
+      title: "SOL",
+      source: "Feed",
+      url: "https://example.com/x",
+    });
+    expect(why?.payload?.headlineClear).toBe(false);
+    expect(formatBankerMessage(why!)).not.toMatch(/Por quê:/);
   });
 
   it("builds related_news for meaningful holdings only", () => {

@@ -105,24 +105,29 @@ export function filterFreshBankerEvents(
   return events.filter((e) => !recent.has(e.dedupeKey));
 }
 
+/** Manchete clara o bastante para uma linha "Por quê" (sem inventar além do título). */
+export function isClearNewsHeadline(title: string): boolean {
+  const t = title.replace(/\s+/g, " ").trim();
+  if (t.length < 28 || t.length > 160) return false;
+  const words = t.split(" ").filter((w) => /[A-Za-zÀ-ÿ]{3,}/.test(w));
+  if (words.length < 4) return false;
+  if (/^[A-Z0-9\s\-_|]+$/.test(t) && t === t.toUpperCase()) return false;
+  return true;
+}
+
 export function buildHoldingMoveEvent(h: BankerHolding): BankerEvent | null {
   const ch = h.change24hPct;
   if (ch == null || !shouldAlertHoldingMove(h.valueBrl, ch)) return null;
   const impact = holdingImpactBrl(h.valueBrl, ch);
   const up = ch > 0;
   const sym = h.symbol.toUpperCase();
+  const title = `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h`;
   return {
     type: "holding_move",
     dedupeKey: `holding_move:${sym}`,
     severity: up ? "opportunity" : "caution",
-    title: `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h`,
-    body:
-      `Na sua carteira isso mexe cerca de **R$ ${brlFmt(impact)}** agora ` +
-      `(posição ~R$ ${brlFmt(h.valueBrl)}).\n` +
-      `Dado: CoinGecko (variação 24h). Isso não é ordem de compra/venda.\n` +
-      (up
-        ? `Se quiser, posso explicar o movimento ou montar um plano pra realizar parte do ganho.`
-        : `Se quiser, posso explicar o risco ou montar um rebalance pra reduzir concentração.`),
+    title,
+    body: title,
     payload: { symbol: sym, mint: h.mint, change24hPct: ch, valueBrl: h.valueBrl, impactBrl: impact },
   };
 }
@@ -139,12 +144,9 @@ export function buildConcentrationEvent(snap: BankerPortfolioSnapshot): BankerEv
     type: "concentration_risk",
     dedupeKey: `concentration:${sym}`,
     severity: "caution",
-    title: `Carteira concentrada em ${sym}`,
-    body:
-      `Cerca de **${pct.toFixed(0)}%** do patrimônio (~R$ ${brlFmt(top.valueBrl)}) está em ${sym}.\n` +
-      `Se ${sym} cair 20%, o impacto aproximado é **R$ ${brlFmt(drop20)}**.\n` +
-      `Posso montar um rebalance sugerido pra você só revisar e assinar — nada executa sozinho.`,
-    payload: { symbol: sym, weightPct: pct, valueBrl: top.valueBrl },
+    title: `Concentração alta em ${sym}`,
+    body: `Concentração alta em ${sym}`,
+    payload: { symbol: sym, weightPct: pct, valueBrl: top.valueBrl, drop20Brl: drop20 },
   };
 }
 
@@ -241,24 +243,26 @@ export function buildWhyMovedEvent(
   const impact = holdingImpactBrl(h.valueBrl, ch);
   const up = ch > 0;
   const sym = h.symbol.toUpperCase();
-  const source = truncateNewsSource(article.source.trim());
+  const clear = isClearNewsHeadline(article.title);
+  const title = `Por que ${sym} ${up ? "subiu" : "caiu"}?`;
   return {
     type: "why_moved",
     dedupeKey: `why_moved:${sym}`,
     severity: up ? "opportunity" : "caution",
-    title: `Por que ${sym} ${up ? "subiu" : "caiu"}?`,
-    body:
-      `*${sym}* moveu ~**${Math.abs(ch).toFixed(1)}%** em 24h (CoinGecko) — na sua carteira ~**R$ ${brlFmt(impact)}**.\n` +
-      `Notícia: “${article.title.trim()}” — [${source}](${article.url})\n` +
-      `Isso ajuda a contextualizar o movimento; não é ordem de compra/venda.`,
+    title,
+    body: title,
     payload: {
       symbol: sym,
       change24hPct: ch,
       valueBrl: h.valueBrl,
       impactBrl: impact,
-      newsTitle: article.title,
+      newsTitle: article.title.trim(),
       newsUrl: article.url,
-      newsSource: article.source,
+      newsSource: article.source.trim(),
+      headlineClear: clear,
+      whyExplanation: clear
+        ? `A notícia aponta “${article.title.trim()}” como contexto do movimento.`
+        : null,
     },
   };
 }
@@ -276,22 +280,25 @@ export function buildRelatedNewsEvent(
   const weight = (h.valueBrl / totalBrl) * 100;
   if (weight < 5) return null;
   const sym = h.symbol.toUpperCase();
-  const source = truncateNewsSource(article.source.trim());
+  const clear = isClearNewsHeadline(article.title);
+  const title = `Notícia que toca seu ${sym}`;
   return {
     type: "related_news",
     dedupeKey: `related_news:${sym}`,
     severity: "info",
-    title: `Notícia que toca seu ${sym}`,
-    body:
-      `Você tem ~**R$ ${brlFmt(h.valueBrl)}** em **${sym}** (~${weight.toFixed(0)}% da carteira).\n` +
-      `Saiu: “${article.title.trim()}” — [${source}](${article.url})\n` +
-      `Quer que eu resuma o impacto possível na sua posição?`,
+    title,
+    body: title,
     payload: {
       symbol: sym,
       valueBrl: h.valueBrl,
-      newsTitle: article.title,
+      weightPct: weight,
+      newsTitle: article.title.trim(),
       newsUrl: article.url,
-      newsSource: article.source,
+      newsSource: article.source.trim(),
+      headlineClear: clear,
+      whyExplanation: clear
+        ? `A manchete pode afetar o humor em torno de ${sym}, que já pesa na sua carteira.`
+        : null,
     },
   };
 }
@@ -332,6 +339,47 @@ export function evaluateBankerPortfolio(snap: BankerPortfolioSnapshot): BankerEv
   return events;
 }
 
+function newsHeadlineLine(title: string, source: string, url: string): string {
+  const src = truncateNewsSource(source);
+  return `[${title.trim()}](${url}) — ${src}`;
+}
+
+function actionsLine(locale: "pt" | "en"): string {
+  return locale === "en"
+    ? "What you can do: hold · review · ask for a rebalance to sign — nothing runs alone."
+    : "O que você pode fazer: ficar na posição · revisar · pedir rebalance pra assinar — nada roda sozinho.";
+}
+
+function footerLines(
+  locale: "pt" | "en",
+  opts: { newsSource?: string | null },
+): string[] {
+  const news = opts.newsSource ? truncateNewsSource(opts.newsSource) : null;
+  if (locale === "en") {
+    return [
+      news ? `source: CoinGecko (price) · ${news} (news)` : "source: CoinGecko (price)",
+      "This is not investment advice.",
+    ];
+  }
+  return [
+    news ? `fonte: CoinGecko (preço) · ${news} (notícia)` : "fonte: CoinGecko (preço)",
+    "Isso não é recomendação de investimento.",
+  ];
+}
+
+function composeBankerMessage(
+  locale: "pt" | "en",
+  title: string,
+  blocks: Array<string | null | undefined>,
+  footer: { newsSource?: string | null },
+): string {
+  const body = blocks.filter((b) => !!b && String(b).trim()).join("\n\n");
+  return [`*${title}*`, body, footerLines(locale, footer).join("\n")]
+    .filter(Boolean)
+    .join("\n\n")
+    .replace(/\*\*/g, "*");
+}
+
 function formatBankerMessageEn(event: BankerEvent): string {
   const p = event.payload || {};
   const sym = String(p.symbol || "");
@@ -340,83 +388,208 @@ function formatBankerMessageEn(event: BankerEvent): string {
   const value = Number(p.valueBrl);
   const newsTitle = String(p.newsTitle || "");
   const newsUrl = String(p.newsUrl || "");
-  const newsSource = String(p.newsSource || "source");
-  let title = event.title;
-  let body = event.body;
+  const newsSource = String(p.newsSource || "");
+  const why =
+    p.headlineClear && p.whyExplanation
+      ? `Why: ${String(p.whyExplanation).replace(/^A notícia aponta/, "The headline points to").replace(/^A manchete pode afetar/, "The headline may affect")}`
+      : p.headlineClear && newsTitle
+        ? `Why: the headline points to “${newsTitle}” as context for the move.`
+        : null;
+
   switch (event.type) {
     case "holding_move": {
       const up = ch > 0;
-      title = `${sym} ${up ? "up" : "down"} ~${Math.abs(ch).toFixed(1)}% in 24h`;
-      body =
-        `In your wallet that moves about **R$ ${brlFmt(impact)}** now ` +
-        `(position ~R$ ${brlFmt(value)}).\n` +
-        `Source: CoinGecko (24h change). This is not a buy/sell order.`;
-      break;
+      const title = `${sym} ${up ? "up" : "down"} ~${Math.abs(ch).toFixed(1)}% in 24h`;
+      return composeBankerMessage(
+        "en",
+        title,
+        [
+          `${sym} moved ~${Math.abs(ch).toFixed(1)}% in 24h.`,
+          `In your wallet: about R$ ${brlFmt(impact)} (position ~R$ ${brlFmt(value)}).`,
+          actionsLine("en"),
+        ],
+        {},
+      );
     }
     case "why_moved": {
       const up = ch > 0;
-      const source = truncateNewsSource(newsSource);
-      title = `Why did ${sym} ${up ? "rise" : "fall"}?`;
-      body =
-        `*${sym}* moved ~**${Math.abs(ch).toFixed(1)}%** in 24h (CoinGecko) — about **R$ ${brlFmt(impact)}** in your position.\n` +
-        `Related news: “${newsTitle}” — [${source}](${newsUrl})\n` +
-        `Context only — not a trade instruction.`;
-      break;
+      const title = `Why did ${sym} ${up ? "rise" : "fall"}?`;
+      return composeBankerMessage(
+        "en",
+        title,
+        [
+          newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
+          `${sym} ${up ? "rose" : "fell"} ~${Math.abs(ch).toFixed(1)}% in 24h.`,
+          why,
+          `In your wallet: about R$ ${brlFmt(impact)} (position ~R$ ${brlFmt(value)}).`,
+          actionsLine("en"),
+        ],
+        { newsSource },
+      );
     }
     case "related_news": {
-      const source = truncateNewsSource(newsSource);
-      title = `News touching your ${sym}`;
-      body =
-        `You hold ~**R$ ${brlFmt(value)}** in **${sym}**.\n` +
-        `Headline: “${newsTitle}” — [${source}](${newsUrl})\n` +
-        `Want a short take on possible impact?`;
-      break;
+      const weight = Number(p.weightPct || 0);
+      return composeBankerMessage(
+        "en",
+        `News touching your ${sym}`,
+        [
+          newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
+          why,
+          `In your wallet: ~R$ ${brlFmt(value)} in ${sym}${weight > 0 ? ` (~${weight.toFixed(0)}% of net worth)` : ""}.`,
+          actionsLine("en"),
+        ],
+        { newsSource },
+      );
     }
     case "concentration_risk":
-      title = `Portfolio concentrated in ${sym}`;
-      body =
-        `About **${Number(p.weightPct || 0).toFixed(0)}%** of your net worth (~R$ ${brlFmt(value)}) is in ${sym}.\n` +
-        `I can draft a rebalance for you to review and sign — nothing runs alone.`;
-      break;
+      return composeBankerMessage(
+        "en",
+        `High concentration in ${sym}`,
+        [
+          `About ${Number(p.weightPct || 0).toFixed(0)}% of your net worth (~R$ ${brlFmt(value)}) is in ${sym}.`,
+          actionsLine("en"),
+        ],
+        {},
+      );
     case "idle_cash":
-      title = "Idle cash in your wallet";
-      body =
-        `About **R$ ${brlFmt(Number(p.usdcBrl || 0))}** sits in stablecoins unused.\n` +
-        `Want me to prepare a lending deposit for you to review?`;
-      break;
+      return composeBankerMessage(
+        "en",
+        "Idle cash",
+        [
+          `About R$ ${brlFmt(Number(p.usdcBrl || 0))} sits in stablecoins unused.`,
+          actionsLine("en"),
+        ],
+        {},
+      );
     case "lending_opportunity":
-      title = `Idle cash could earn · ${p.lendingToken || "USDC"}`;
-      body =
-        `~**R$ ${brlFmt(Number(p.usdcBrl || 0))}** is idle and ${p.lendingToken || "USDC"} lending shows ~**${Number(p.lendingApyPct || 0).toFixed(1)}% APY**.\n` +
-        `APY changes and is not guaranteed. I can prepare a deposit for you to sign.`;
-      break;
+      return composeBankerMessage(
+        "en",
+        `Idle cash could earn · ${p.lendingToken || "USDC"}`,
+        [
+          `~R$ ${brlFmt(Number(p.usdcBrl || 0))} is idle and ${p.lendingToken || "USDC"} lending shows ~${Number(p.lendingApyPct || 0).toFixed(1)}% APY (not guaranteed).`,
+          actionsLine("en"),
+        ],
+        {},
+      );
     case "rebalance_proposal":
-      title = `Rebalance proposal · ${sym}`;
-      body =
-        `*${sym}* is ~${Number(p.fromPct || 0).toFixed(0)}% of your portfolio.\n` +
-        `Suggestion: trim toward ~${Number(p.toPct || 50).toFixed(0)}% (move about **R$ ${brlFmt(Number(p.deltaBrl || 0))}** into USDC).\n` +
-        `If you want, I open the swap confirmation for you to review and sign.`;
-      break;
+      return composeBankerMessage(
+        "en",
+        `Rebalance idea · ${sym}`,
+        [
+          `${sym} is ~${Number(p.fromPct || 0).toFixed(0)}% of your portfolio.`,
+          `Idea: trim toward ~${Number(p.toPct || 50).toFixed(0)}% (about R$ ${brlFmt(Number(p.deltaBrl || 0))} into USDC).`,
+          actionsLine("en"),
+        ],
+        {},
+      );
     default:
-      break;
+      return composeBankerMessage("en", event.title, [event.body], {});
   }
-  const sourceLine =
-    event.type === "why_moved" || event.type === "related_news"
-      ? "_Price: CoinGecko · news: cited source. Not investment advice._"
-      : "_Market data: CoinGecko. Not investment advice._";
-  return `*whaile · ${title}*\n\n${body.replace(/\*\*/g, "*")}\n\n${sourceLine}`;
 }
 
-/** Texto WhatsApp / chat com atribuição e disclaimer (sem emoji). */
+/** Texto WhatsApp / chat — molde limpo (sem "whaile ·", sem emoji). */
 export function formatBankerMessage(event: BankerEvent, locale: "pt" | "en" = "pt"): string {
   if (locale === "en") return formatBankerMessageEn(event);
-  const sourceLine =
-    event.type === "why_moved" || event.type === "related_news"
-      ? "_Preço: CoinGecko · notícia: fonte citada. Isso não é recomendação de investimento._"
-      : "_Dados de mercado: CoinGecko. Isso não é recomendação de investimento._";
-  return (
-    `*whaile · ${event.title}*\n\n` +
-    event.body.replace(/\*\*/g, "*") +
-    `\n\n${sourceLine}`
-  );
+
+  const p = event.payload || {};
+  const sym = String(p.symbol || "");
+  const ch = Number(p.change24hPct);
+  const impact = Number(p.impactBrl);
+  const value = Number(p.valueBrl);
+  const newsTitle = String(p.newsTitle || "");
+  const newsUrl = String(p.newsUrl || "");
+  const newsSource = String(p.newsSource || "");
+  const why =
+    p.headlineClear && p.whyExplanation
+      ? `Por quê: ${String(p.whyExplanation)}`
+      : null;
+
+  switch (event.type) {
+    case "holding_move": {
+      const up = ch > 0;
+      const title = `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h`;
+      return composeBankerMessage(
+        "pt",
+        title,
+        [
+          `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h.`,
+          `Na sua carteira: ~R$ ${brlFmt(impact)} (posição ~R$ ${brlFmt(value)}).`,
+          actionsLine("pt"),
+        ],
+        {},
+      );
+    }
+    case "why_moved": {
+      const up = ch > 0;
+      return composeBankerMessage(
+        "pt",
+        `Por que ${sym} ${up ? "subiu" : "caiu"}?`,
+        [
+          newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
+          `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h.`,
+          why,
+          `Na sua carteira: ~R$ ${brlFmt(impact)} (posição ~R$ ${brlFmt(value)}).`,
+          actionsLine("pt"),
+        ],
+        { newsSource },
+      );
+    }
+    case "related_news": {
+      const weight = Number(p.weightPct || 0);
+      return composeBankerMessage(
+        "pt",
+        `Notícia que toca seu ${sym}`,
+        [
+          newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
+          why,
+          `Na sua carteira: ~R$ ${brlFmt(value)} em ${sym}${weight > 0 ? ` (~${weight.toFixed(0)}% do patrimônio)` : ""}.`,
+          actionsLine("pt"),
+        ],
+        { newsSource },
+      );
+    }
+    case "concentration_risk":
+      return composeBankerMessage(
+        "pt",
+        `Concentração alta em ${sym}`,
+        [
+          `Cerca de ${Number(p.weightPct || 0).toFixed(0)}% do patrimônio (~R$ ${brlFmt(value)}) está em ${sym}.`,
+          actionsLine("pt"),
+        ],
+        {},
+      );
+    case "idle_cash":
+      return composeBankerMessage(
+        "pt",
+        "Caixa parado",
+        [
+          `Há cerca de R$ ${brlFmt(Number(p.usdcBrl || 0))} em stablecoin ociosa.`,
+          actionsLine("pt"),
+        ],
+        {},
+      );
+    case "lending_opportunity":
+      return composeBankerMessage(
+        "pt",
+        `Caixa pode render · ${p.lendingToken || "USDC"}`,
+        [
+          `Há ~R$ ${brlFmt(Number(p.usdcBrl || 0))} parado e o lending de ${p.lendingToken || "USDC"} mostra APY estimado ~${Number(p.lendingApyPct || 0).toFixed(1)}% a.a. (não é garantia).`,
+          actionsLine("pt"),
+        ],
+        {},
+      );
+    case "rebalance_proposal":
+      return composeBankerMessage(
+        "pt",
+        `Proposta de rebalance · ${sym}`,
+        [
+          `${sym} está com ~${Number(p.fromPct || 0).toFixed(0)}% da carteira.`,
+          `Ideia: reduzir para ~${Number(p.toPct || 50).toFixed(0)}% (cerca de R$ ${brlFmt(Number(p.deltaBrl || 0))} para USDC).`,
+          actionsLine("pt"),
+        ],
+        {},
+      );
+    default:
+      return composeBankerMessage("pt", event.title, [event.body], {});
+  }
 }

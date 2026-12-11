@@ -1,6 +1,7 @@
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 import { XSTOCKS } from '@/config/xstocks';
 import { parseSimulationRequest, type SimulationRequest } from './readOnlyWealth';
+import { resolveThemeBasket, type ThemeBasketDefinition } from '@/lib/theme/themeBasketCatalog';
 
 const assets = [
   { symbol: 'SOL', names: ['solana'] }, { symbol: 'BTC', names: ['bitcoin', 'wbtc'] },
@@ -30,7 +31,8 @@ export type ChatVisual =
   | { kind: 'wealth' }
   | { kind: 'rebalance' }
   | { kind: 'idle' }
-  | { kind: 'macro' };
+  | { kind: 'macro' }
+  | { kind: 'theme_basket'; theme: ThemeBasketDefinition };
 
 const isOperation = (t: string) => /confirmation_required|fromAmount|preparei|assinar|confirme|transação enviada/i.test(t);
 
@@ -40,6 +42,15 @@ export function detectChatVisual(userText: string, assistantText: string): ChatV
   const u = userText;
   const simulation = parseSimulationRequest(u);
   if (simulation) return { kind: 'simulation', request: simulation };
+  // Só abre cesta com intenção explícita (não confundir com cotação de um ativo).
+  const wantsBasket =
+    /\b(?:cesta|basket|montar\s+(?:uma\s+)?carteira|alocar\s+em|bullish\s+em|tema\s+de|exposto\s+a)\b/i.test(u) ||
+    (/\b(?:investir|comprar|alocar)\b/i.test(u) &&
+      /\b(?:ia|ai|chips?|tesla|defi|big\s*tech|semicondut)\b/i.test(u));
+  if (wantsBasket) {
+    const theme = resolveThemeBasket(u, assistantText);
+    if (theme) return { kind: 'theme_basket', theme };
+  }
   if (/rebalance|rebalancea|diversific|take ?profit|realizar lucro|concentra[çc][ãa]o/i.test(u)) return { kind: 'rebalance' };
   if (/dinheiro parado|caixa (?:ocioso|parado)|otimizar.*(?:patrim|carteira|lucro)|onde (?:investir|aplicar)|o que fa[çc]o com.*(?:usdc|caixa|dinheiro)/i.test(u)) return { kind: 'idle' };
   if (/carteira|patrim[oô]nio|aloca[çc][ãa]o|composi[çc][ãa]o|rebalance|dinheiro parado|caixa ocioso|concentra[çc][ãa]o/i.test(u)) return { kind: 'wealth' };
