@@ -34,8 +34,11 @@ import { JUPITER_EARN, lendingIntent, jupiterLendingAction } from '@/services/so
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { getSolanaConnection } from '@/services/solana/rpc';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
-import { availableUsdc, canInvestUsdc } from '@/components/earn/rwa/investBalance';
 import { BASKET_BLOCKED_SYMBOLS } from '@/lib/theme/themeBasketCatalog';
+import {
+  canSpendForBasket,
+  maxSpendForBasket,
+} from '@/lib/theme/themeBasketSpend';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0; // Taxas temporariamente desativadas — restaurar para 0.001 quando reativar.
@@ -340,11 +343,15 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, signVersionedTx, solBalance, tokens, refreshBalance]);
 
-  /** Cesta temática: swaps USDC→ativo em sequência (MVP; Jito bundle fica pra fase seguinte). */
+  /**
+   * Cesta temática: swaps moeda→ativo em sequência.
+   * Assina com a carteira ativa (Privy embutida, Phantom ou Solflare) via signVersionedTx(address).
+   * Jito bundle fica pra fase seguinte.
+   */
   const executeThemeBasket = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
-    let legs: Array<{ symbol: string; mint?: string; weightPct?: number; usdcAmount: number }> = [];
+    let legs: Array<{ symbol: string; mint?: string; weightPct?: number; fromAmount?: number; usdcAmount?: number }> = [];
     try {
       const raw = data.details?.legsJson;
       legs = raw ? JSON.parse(String(raw)) : [];
@@ -358,38 +365,50 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: 'Um dos ativos da cesta está bloqueado por liquidez/impacto.' };
     }
 
+    const fromToken = String(data.fromToken || data.details?.pagarCom || 'USDC').trim();
+    const fromMint = String(data.details?.fromMint || '').trim() || undefined;
+    if (!fromToken) return { success: false, error: 'Moeda de pagamento da cesta ausente.' };
+
     const fresh = await refreshBalance().catch(() => null);
+    const liveSol = fresh?.solBalance ?? solBalance;
     const liveTokens = fresh?.tokens ?? tokens;
-    const usdcBal = availableUsdc(liveTokens || []);
-    const totalUsdc = legs.reduce((a, l) => a + (Number(l.usdcAmount) || 0), 0);
-    if (!canInvestUsdc(totalUsdc, usdcBal, true)) {
+    const totalFrom = legs.reduce((a, l) => {
+      const amt = Number(l.fromAmount ?? l.usdcAmount);
+      return a + (Number.isFinite(amt) && amt > 0 ? amt : 0);
+    }, 0);
+    const maxSpend = maxSpendForBasket(fromToken, fromMint, liveSol, liveTokens || []);
+    if (!canSpendForBasket(totalFrom, maxSpend, true)) {
       return {
         success: false,
-        error: usdcBal > 0
-          ? `USDC insuficiente para a cesta (precisa ~${totalUsdc.toFixed(2)}, tem ${usdcBal.toFixed(2)}).`
-          : 'Saldo USDC canônico indisponível — cesta bloqueada.',
+        error: maxSpend > 0
+          ? `${fromToken} insuficiente para a cesta (precisa ~${totalFrom.toFixed(4)}, disponível ${maxSpend.toFixed(4)}).`
+          : `Saldo de ${fromToken} indisponível — cesta bloqueada.`,
       };
     }
 
     let lastSig: string | undefined;
     for (let i = 0; i < legs.length; i++) {
       const leg = legs[i];
-      const amount = Number(leg.usdcAmount);
+      const amount = Number(leg.fromAmount ?? leg.usdcAmount);
       const to = String(leg.symbol || '').trim();
       if (!(amount > 0) || !to) {
         return { success: false, error: `Perna ${i + 1} inválida.`, txSignature: lastSig };
       }
+      if (to.toUpperCase() === fromToken.toUpperCase()) {
+        return { success: false, error: `Perna ${i + 1}: origem e destino iguais (${to}).`, txSignature: lastSig };
+      }
       const legData: ConfirmationData = {
         type: 'confirmation_required',
         operation: 'swap',
-        summary: `Trocar ${amount} USDC por ${to} (cesta ${i + 1}/${legs.length})`,
+        summary: `Trocar ${amount} ${fromToken} por ${to} (cesta ${i + 1}/${legs.length})`,
         message: data.message,
-        fromToken: 'USDC',
+        fromToken,
         toToken: to,
         amount,
-        details: { de: `${amount} USDC`, para: to, basketLeg: String(i + 1) },
+        details: { de: `${amount} ${fromToken}`, para: to, basketLeg: String(i + 1) },
       };
       // Não usar wrappedCb.onSignatureSent que zera isExecuting no meio da cesta.
+      // executeSwap já assina com a carteira do address ativo (Phantom/Solflare/Privy).
       const result = await executeSwap(legData, undefined);
       if (!result.success) {
         return {
@@ -408,7 +427,7 @@ export function useAlfredOperationExecutor() {
       detail: { timestamp: Date.now(), source: 'alfred-theme-basket' },
     }));
     return { success: true, txSignature: lastSig, outputSymbol: legs.map((l) => l.symbol).join('+') };
-  }, [ensureReady, refreshBalance, tokens, executeSwap]);
+  }, [ensureReady, refreshBalance, solBalance, tokens, executeSwap]);
 
   const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }

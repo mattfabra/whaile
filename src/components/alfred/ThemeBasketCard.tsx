@@ -1,33 +1,40 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { availableUsdc, canInvestUsdc } from "@/components/earn/rwa/investBalance";
 import {
   catalogWeights,
   redistributeWeights,
   type ThemeBasketDefinition,
   type ThemeBasketAsset,
 } from "@/lib/theme/themeBasketCatalog";
+import { themeBasketBrandColor } from "@/lib/theme/themeBasketColors";
+import {
+  canSpendForBasket,
+  defaultSpendOption,
+  listSpendOptions,
+  maxSpendForBasket,
+  type SpendOption,
+} from "@/lib/theme/themeBasketSpend";
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
 const shell =
   "agentic-user-pill mt-1 w-full min-w-0 max-w-full rounded-[22px] p-3";
 
-const BAR_COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--chart-2, var(--primary)))",
-  "hsl(var(--chart-3, var(--muted-foreground)))",
-  "hsl(var(--chart-4, var(--accent)))",
-  "hsl(var(--chart-5, var(--secondary-foreground)))",
-];
-
-function moneyUsdc(n: number) {
-  return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function fmtAmt(n: number, digits = 4) {
+  return n.toLocaleString("pt-BR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  });
 }
 
 function moneyBrl(n: number) {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function parseDecimal(raw: string): number {
+  const n = Number(String(raw).trim().replace(",", "."));
+  return Number.isFinite(n) ? n : NaN;
 }
 
 interface Props {
@@ -35,10 +42,14 @@ interface Props {
 }
 
 export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Props) {
-  const { tokens, isConnected, isLoadingBalance } = useUnifiedWallet();
+  const { tokens, solBalance, isConnected, isLoadingBalance } = useUnifiedWallet();
   const { rate: usdBrl } = useUsdBrlRate();
-  const usdcBal = availableUsdc(tokens || []);
   const ready = isConnected && !isLoadingBalance;
+
+  const spendOptions = useMemo(
+    () => listSpendOptions(solBalance, tokens || []),
+    [solBalance, tokens],
+  );
 
   const [step, setStep] = useState<"allocate" | "preview">("allocate");
   const [mode, setMode] = useState<"equal" | "custom">("custom");
@@ -48,10 +59,23 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
   const [weights, setWeights] = useState<Record<string, number>>(() =>
     catalogWeights(theme.assets),
   );
-  const [totalUsdc, setTotalUsdc] = useState("100");
+  const [payWith, setPayWith] = useState<SpendOption | null>(null);
+  const [totalRaw, setTotalRaw] = useState("100");
   const [error, setError] = useState<string | null>(null);
 
-  const totalNum = Number(String(totalUsdc).replace(",", "."));
+  useEffect(() => {
+    if (!payWith || !spendOptions.some((o) => o.mint === payWith.mint)) {
+      setPayWith(defaultSpendOption(spendOptions));
+    }
+  }, [spendOptions, payWith]);
+
+  const paySymbol = payWith?.symbol || "USDC";
+  const payMint = payWith?.mint;
+  const maxSpend = payWith
+    ? maxSpendForBasket(payWith.symbol, payWith.mint, solBalance, tokens || [])
+    : 0;
+
+  const totalNum = parseDecimal(totalRaw);
   const totalOk = Number.isFinite(totalNum) && totalNum > 0;
 
   const rows = useMemo(() => {
@@ -60,11 +84,14 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
         const asset = theme.assets.find((a) => a.symbol === symbol);
         if (!asset) return null;
         const pct = weights[symbol] ?? 0;
-        const usdc = totalOk ? (totalNum * pct) / 100 : 0;
-        return { asset, pct, usdc };
+        const fromAmount = totalOk ? (totalNum * pct) / 100 : 0;
+        return { asset, pct, fromAmount };
       })
-      .filter(Boolean) as Array<{ asset: ThemeBasketAsset; pct: number; usdc: number }>;
+      .filter(Boolean) as Array<{ asset: ThemeBasketAsset; pct: number; fromAmount: number }>;
   }, [enabled, weights, theme.assets, totalOk, totalNum]);
+
+  const sumPct = rows.reduce((a, r) => a + r.pct, 0);
+  const sumOk = sumPct >= 99.5 && sumPct <= 100.5;
 
   const toggle = (symbol: string) => {
     setError(null);
@@ -84,21 +111,38 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
     setWeights((prev) => redistributeWeights(prev, enabled, next));
   };
 
+  const setCustomPct = (symbol: string, raw: string) => {
+    setError(null);
+    setMode("custom");
+    if (raw.trim() === "") {
+      setWeights((prev) => ({ ...prev, [symbol]: 0 }));
+      return;
+    }
+    const n = parseDecimal(raw);
+    if (!Number.isFinite(n)) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(n * 10) / 10));
+    setWeights((prev) => ({ ...prev, [symbol]: clamped }));
+  };
+
   const goPreview = () => {
     setError(null);
     if (!ready) {
       setError("Conecte a carteira e aguarde os saldos.");
       return;
     }
-    if (!totalOk || totalNum < 1) {
-      setError("Informe um total em USDC válido (mín. 1).");
+    if (!payWith) {
+      setError("Sem saldo spendável na carteira para montar a cesta.");
       return;
     }
-    if (!canInvestUsdc(totalNum, usdcBal, ready)) {
+    if (!totalOk || totalNum <= 0) {
+      setError(`Informe um total válido em ${paySymbol}.`);
+      return;
+    }
+    if (!canSpendForBasket(totalNum, maxSpend, ready)) {
       setError(
-        usdcBal > 0
-          ? `USDC insuficiente (disponível ${moneyUsdc(usdcBal)}).`
-          : "Saldo USDC canônico indisponível — não dá pra montar a cesta.",
+        maxSpend > 0
+          ? `${paySymbol} insuficiente (disponível p/ cesta ${fmtAmt(maxSpend)}).`
+          : `Saldo de ${paySymbol} indisponível — cesta bloqueada.`,
       );
       return;
     }
@@ -106,9 +150,12 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       setError("Selecione ao menos um ativo.");
       return;
     }
-    const sumPct = rows.reduce((a, r) => a + r.pct, 0);
-    if (sumPct < 99 || sumPct > 101) {
-      setError("Os pesos precisam somar 100%.");
+    if (!sumOk) {
+      setError(`Os pesos precisam somar 100% (agora ${sumPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%).`);
+      return;
+    }
+    if (rows.some((r) => r.asset.symbol.toUpperCase() === paySymbol.toUpperCase())) {
+      setError(`Remova ${paySymbol} da cesta ou escolha outra moeda de pagamento.`);
       return;
     }
     setStep("preview");
@@ -116,17 +163,19 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
 
   const propose = () => {
     setError(null);
-    if (!canInvestUsdc(totalNum, usdcBal, ready)) {
-      setError("Saldo USDC insuficiente na leitura atual.");
+    if (!payWith || !canSpendForBasket(totalNum, maxSpend, ready)) {
+      setError(`Saldo de ${paySymbol} insuficiente na leitura atual.`);
       return;
     }
     const legs = rows.map((r) => ({
       symbol: r.asset.symbol,
       mint: r.asset.mint,
       weightPct: r.pct,
-      usdcAmount: Number(r.usdc.toFixed(6)),
+      fromAmount: Number(r.fromAmount.toFixed(8)),
+      // compat legado
+      usdcAmount: paySymbol === "USDC" ? Number(r.fromAmount.toFixed(6)) : undefined,
     }));
-    const summary = `Cesta ${theme.label}: ${moneyUsdc(totalNum)} USDC → ${legs
+    const summary = `Cesta ${theme.label}: ${fmtAmt(totalNum)} ${paySymbol} → ${legs
       .map((l) => `${l.symbol} ${l.weightPct}%`)
       .join(" · ")}`;
     const proposal: ConfirmationData = {
@@ -134,13 +183,17 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       operation: "theme_basket",
       summary,
       message:
-        "Revise a cesta e assine. Cada perna é um swap USDC → ativo; nada roda sozinho.",
-      fromToken: "USDC",
+        "Revise a cesta e assine. Cada perna é um swap da moeda escolhida → ativo. Phantom/Solflare pedem assinatura por perna — nada roda sozinho.",
+      fromToken: paySymbol,
       amount: totalNum,
       details: {
         tema: theme.label,
-        totalUSDC: moneyUsdc(totalNum),
-        pernas: legs.map((l) => `${l.symbol} ${l.weightPct}% (~${moneyUsdc(l.usdcAmount)} USDC)`).join("; "),
+        pagarCom: paySymbol,
+        fromMint: payMint || "",
+        total: `${fmtAmt(totalNum)} ${paySymbol}`,
+        pernas: legs
+          .map((l) => `${l.symbol} ${l.weightPct}% (~${fmtAmt(l.fromAmount)} ${paySymbol})`)
+          .join("; "),
         legsJson: JSON.stringify(legs),
         aviso: "Criptoativos podem perder todo o valor.",
       },
@@ -164,16 +217,17 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                 className="block h-full"
                 style={{
                   width: `${r.pct}%`,
-                  background: BAR_COLORS[i % BAR_COLORS.length],
+                  background: themeBasketBrandColor(r.asset.symbol, i),
                 }}
               />
             ))}
           </div>
 
           <ul className="mt-3 space-y-2">
-            {theme.assets.map((asset) => {
+            {theme.assets.map((asset, i) => {
               const on = enabled.includes(asset.symbol);
               const pct = weights[asset.symbol] ?? 0;
+              const color = themeBasketBrandColor(asset.symbol, i);
               return (
                 <li key={asset.symbol} className="flex items-center gap-2 text-xs">
                   <input
@@ -183,27 +237,73 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                     className="h-4 w-4 accent-primary"
                     aria-label={`Incluir ${asset.symbol}`}
                   />
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full border border-border/60"
+                    style={{ background: color }}
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0 flex-1 truncate text-foreground">
                     {asset.symbol}
                     <span className="text-muted-foreground"> · {asset.name}</span>
                   </span>
-                  <span className="tabular-nums text-muted-foreground">
-                    {on ? `${pct}%` : "—"}
-                  </span>
+                  {on && mode === "custom" ? (
+                    <label className="flex items-center gap-0.5 text-muted-foreground">
+                      <input
+                        inputMode="decimal"
+                        value={String(pct)}
+                        onChange={(e) => setCustomPct(asset.symbol, e.target.value)}
+                        className="h-7 w-14 rounded-md border border-border bg-background px-1.5 text-right text-xs tabular-nums text-foreground"
+                        aria-label={`Porcentagem de ${asset.symbol}`}
+                      />
+                      %
+                    </label>
+                  ) : (
+                    <span className="tabular-nums text-muted-foreground">
+                      {on ? `${pct}%` : "—"}
+                    </span>
+                  )}
                 </li>
               );
             })}
           </ul>
 
+          <p
+            className={`mt-1 text-[10px] tabular-nums ${sumOk ? "text-muted-foreground" : "text-destructive"}`}
+          >
+            Soma: {sumPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
+            {!sumOk ? " — precisa 100%" : ""}
+          </p>
+
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              Total USDC
+              Pagar com
+              <select
+                value={payWith?.mint || ""}
+                onChange={(e) => {
+                  const next = spendOptions.find((o) => o.mint === e.target.value) || null;
+                  setPayWith(next);
+                  setError(null);
+                }}
+                disabled={!spendOptions.length}
+                className="h-8 max-w-[7.5rem] rounded-md border border-border bg-background px-2 text-xs text-foreground"
+              >
+                {!spendOptions.length && <option value="">Sem saldo</option>}
+                {spendOptions.map((o) => (
+                  <option key={o.mint} value={o.mint}>
+                    {o.symbol}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              Total
               <input
                 inputMode="decimal"
-                value={totalUsdc}
-                onChange={(e) => setTotalUsdc(e.target.value)}
+                value={totalRaw}
+                onChange={(e) => setTotalRaw(e.target.value)}
                 className="h-8 w-24 rounded-md border border-border bg-background px-2 text-right text-xs text-foreground"
               />
+              <span className="tabular-nums">{paySymbol}</span>
             </label>
             <div className="ml-auto flex gap-1">
               <Button
@@ -228,8 +328,11 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
           </div>
 
           <p className="mt-2 text-[10px] text-muted-foreground">
-            Disponível: {ready ? `${moneyUsdc(usdcBal)} USDC` : "aguardando saldos"}
-            {usdBrl ? ` · ~${moneyBrl(totalOk ? totalNum * usdBrl : 0)}` : ""}
+            Disponível p/ cesta:{" "}
+            {ready && payWith ? `${fmtAmt(maxSpend)} ${paySymbol}` : "aguardando saldos"}
+            {usdBrl && paySymbol === "USDC" && totalOk
+              ? ` · ~${moneyBrl(totalNum * usdBrl)}`
+              : ""}
           </p>
 
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
@@ -240,22 +343,32 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
         </>
       ) : (
         <>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Pagar com <span className="font-medium text-foreground">{paySymbol}</span>
+            {" · "}
+            total {fmtAmt(totalNum)} {paySymbol}
+          </p>
           <ul className="mt-3 divide-y divide-border text-xs">
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <li key={r.asset.symbol} className="flex items-center justify-between gap-2 py-2">
-                <span className="min-w-0 truncate text-foreground">
+                <span className="flex min-w-0 items-center gap-2 truncate text-foreground">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: themeBasketBrandColor(r.asset.symbol, i) }}
+                    aria-hidden="true"
+                  />
                   {r.asset.symbol}
                   <span className="text-muted-foreground"> · {r.pct}%</span>
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  ~{moneyUsdc(r.usdc)} USDC
+                  ~{fmtAmt(r.fromAmount)} {paySymbol}
                 </span>
               </li>
             ))}
           </ul>
           <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-            Cotação e quantidade estimada são confirmadas na assinatura. Taxas de rede e spread
-            Jupiter/Titan aplicam. Criptoativos podem perder todo o valor.
+            Cotação na assinatura. Cada perna é um swap (Privy, Phantom ou Solflare). Taxas de rede
+            e spread Jupiter/Titan aplicam. Criptoativos podem perder todo o valor.
           </p>
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
           <div className="mt-3 flex gap-2">
