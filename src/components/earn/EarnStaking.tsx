@@ -222,8 +222,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
           <Coins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
             Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia.
-            Resgate instantâneo usa swap Jupiter (com slippage). Unstake com espera usa o stake pool
-            (desativa a stake e libera SOL após ~1–2 épocas, sem slippage de mercado).
+            Resgate instantâneo usa swap Jupiter (com slippage).
           </p>
         </div>
       </Card>
