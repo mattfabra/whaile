@@ -34,11 +34,19 @@ import { JUPITER_EARN, lendingIntent, jupiterLendingAction } from '@/services/so
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { getSolanaConnection } from '@/services/solana/rpc';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
-import { BASKET_BLOCKED_SYMBOLS } from '@/lib/theme/themeBasketCatalog';
+import { BASKET_BLOCKED_SYMBOLS, THEME_BASKET_MAX_LEGS } from '@/lib/theme/themeBasketCatalog';
 import {
   canSpendForBasket,
   maxSpendForBasket,
 } from '@/lib/theme/themeBasketSpend';
+import {
+  buildJitoTipTransaction,
+  resolveJitoTipLamports,
+  sendJitoBundle,
+  sendSignedTransactionsSequentially,
+  versionedTxSignature,
+  waitForJitoBundle,
+} from '@/services/solana/jitoBundle';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0; // Taxas temporariamente desativadas — restaurar para 0.001 quando reativar.
@@ -130,7 +138,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address, solBalance, tokens, refreshBalance } = useUnifiedWallet();
-  const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
+  const { signVersionedTx, signAllVersionedTxs, signLegacyTx, validateSignReady } = useSolanaSign();
   const navigate = useNavigate();
   const kaminoProduct = useOndoUsdyDR();
   const mapleProduct = useMapleSyrup();
@@ -344,12 +352,13 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx, solBalance, tokens, refreshBalance]);
 
   /**
-   * Cesta temática: swaps moeda→ativo em sequência.
-   * Assina com a carteira ativa (Privy embutida, Phantom ou Solflare) via signVersionedTx(address).
-   * Jito bundle fica pra fase seguinte.
+   * Cesta temática: quote all → build Jupiter txs → tip → signAll once → Jito sendBundle.
+   * Max THEME_BASKET_MAX_LEGS (4) so tip fits in the 5-tx Jito limit.
+   * If the bundle does not land, already-signed swaps are sent sequentially (no tip).
    */
   const executeThemeBasket = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
+    if (!address) return { success: false, error: 'Carteira não conectada' };
 
     let legs: Array<{ symbol: string; mint?: string; weightPct?: number; fromAmount?: number; usdcAmount?: number }> = [];
     try {
@@ -361,6 +370,12 @@ export function useAlfredOperationExecutor() {
     if (!Array.isArray(legs) || !legs.length) {
       return { success: false, error: 'Cesta sem pernas válidas.' };
     }
+    if (legs.length > THEME_BASKET_MAX_LEGS) {
+      return {
+        success: false,
+        error: `Cesta atômica aceita no máximo ${THEME_BASKET_MAX_LEGS} ativos (limite Jito + tip).`,
+      };
+    }
     if (legs.some((l) => BASKET_BLOCKED_SYMBOLS.has(String(l.symbol || '')))) {
       return { success: false, error: 'Um dos ativos da cesta está bloqueado por liquidez/impacto.' };
     }
@@ -368,6 +383,18 @@ export function useAlfredOperationExecutor() {
     const fromToken = String(data.fromToken || data.details?.pagarCom || 'USDC').trim();
     const fromMint = String(data.details?.fromMint || '').trim() || undefined;
     if (!fromToken) return { success: false, error: 'Moeda de pagamento da cesta ausente.' };
+
+    for (let i = 0; i < legs.length; i++) {
+      const leg = legs[i]!;
+      const amount = Number(leg.fromAmount ?? leg.usdcAmount);
+      const to = String(leg.symbol || '').trim();
+      if (!(amount > 0) || !to) {
+        return { success: false, error: `Perna ${i + 1} inválida.` };
+      }
+      if (to.toUpperCase() === fromToken.toUpperCase()) {
+        return { success: false, error: `Perna ${i + 1}: origem e destino iguais (${to}).` };
+      }
+    }
 
     const fresh = await refreshBalance().catch(() => null);
     const liveSol = fresh?.solBalance ?? solBalance;
@@ -386,48 +413,157 @@ export function useAlfredOperationExecutor() {
       };
     }
 
-    let lastSig: string | undefined;
+    const tipLamports = await resolveJitoTipLamports();
+    const tipSol = tipLamports / 1e9;
+    // Priority fees + tip + base fees across legs (buffer already in maxSpend for SOL pay).
+    const minSolForFees = tipSol + 0.005 * legs.length;
+    if (!(liveSol >= minSolForFees)) {
+      return {
+        success: false,
+        error: `SOL insuficiente para tip Jito e taxas da cesta (precisa ~${minSolForFees.toFixed(4)} SOL).`,
+      };
+    }
+
+    // 1) Quote all legs with Jupiter only (need wire quote for batch build).
+    type LegQuote = { to: string; amount: number; quote: NonNullable<Awaited<ReturnType<typeof jupiterService.getQuote>>> };
+    const quoted: LegQuote[] = [];
     for (let i = 0; i < legs.length; i++) {
-      const leg = legs[i];
+      const leg = legs[i]!;
       const amount = Number(leg.fromAmount ?? leg.usdcAmount);
       const to = String(leg.symbol || '').trim();
-      if (!(amount > 0) || !to) {
-        return { success: false, error: `Perna ${i + 1} inválida.`, txSignature: lastSig };
-      }
-      if (to.toUpperCase() === fromToken.toUpperCase()) {
-        return { success: false, error: `Perna ${i + 1}: origem e destino iguais (${to}).`, txSignature: lastSig };
-      }
-      const legData: ConfirmationData = {
-        type: 'confirmation_required',
-        operation: 'swap',
-        summary: `Trocar ${amount} ${fromToken} por ${to} (cesta ${i + 1}/${legs.length})`,
-        message: data.message,
-        fromToken,
-        toToken: to,
-        amount,
-        details: { de: `${amount} ${fromToken}`, para: to, basketLeg: String(i + 1) },
-      };
-      // Não usar wrappedCb.onSignatureSent que zera isExecuting no meio da cesta.
-      // executeSwap já assina com a carteira do address ativo (Phantom/Solflare/Privy).
-      const result = await executeSwap(legData, undefined);
-      if (!result.success) {
+      let quote;
+      try {
+        quote = await jupiterService.getQuote(fromToken, to, amount, 50, {
+          priority: true,
+          jupiterOnly: true,
+          userPublicKey: address,
+        });
+      } catch (e: any) {
         return {
           success: false,
-          error: result.error
-            ? `Perna ${i + 1}/${legs.length} (${to}): ${result.error}`
-            : `Falha na perna ${i + 1}/${legs.length} (${to}).`,
-          txSignature: result.txSignature || lastSig,
+          error: `Cotação da perna ${i + 1}/${legs.length} (${to}): ${e?.message || 'falhou'}`,
         };
       }
-      lastSig = result.txSignature || lastSig;
-      try { cb?.onSignatureSent?.(lastSig!); } catch { /* ignore */ }
+      if (!quote?.rawQuote) {
+        return { success: false, error: `Sem cotação Jupiter para ${fromToken} → ${to}.` };
+      }
+      const impact = assessPriceImpact({ priceImpactFraction: quote.priceImpact });
+      if (impact.level === 'blocked') {
+        return {
+          success: false,
+          error: `Perna ${to} bloqueada: impacto ${formatImpactPct(impact.impactPct)}.`,
+        };
+      }
+      quoted.push({ to, amount, quote });
+    }
+
+    // 2) Build unsigned swap txs (defer shared blockhash).
+    const swapTxs: VersionedTransaction[] = [];
+    for (let i = 0; i < quoted.length; i++) {
+      const { to, quote } = quoted[i]!;
+      const built = await jupiterService.buildSwapTransaction(quote, address, {
+        refreshBlockhash: false,
+      });
+      if (!built.ok) {
+        return {
+          success: false,
+          error: `Montagem da perna ${i + 1}/${quoted.length} (${to}): ${built.error}`,
+        };
+      }
+      swapTxs.push(built.transaction);
+    }
+
+    // 3) Shared fresh blockhash + tip tx.
+    const connection = getSolanaConnection();
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+    for (const tx of swapTxs) {
+      tx.message.recentBlockhash = blockhash;
+    }
+
+    let tipTx: VersionedTransaction;
+    try {
+      tipTx = await buildJitoTipTransaction({
+        payer: new PublicKey(address),
+        recentBlockhash: blockhash,
+        tipLamports,
+      });
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Não foi possível montar o tip Jito.' };
+    }
+
+    const unsignedBundle = [...swapTxs, tipTx];
+
+    // 4) One wallet approval for all txs (swap legs + tip).
+    let signedBundle: VersionedTransaction[];
+    try {
+      signedBundle = await signAllVersionedTxs(unsignedBundle, address);
+    } catch (signErr: any) {
+      return {
+        success: false,
+        error: signErr?.message || 'Assinatura da cesta cancelada ou falhou.',
+      };
+    }
+    if (signedBundle.length !== unsignedBundle.length) {
+      return { success: false, error: 'Assinatura incompleta da cesta.' };
+    }
+
+    const signedSwaps = signedBundle.slice(0, swapTxs.length);
+    const primarySig = versionedTxSignature(signedSwaps[0]!);
+    try { cb?.onSignatureSent?.(primarySig); } catch { /* ignore */ }
+
+    // 5) Prefer atomic Jito bundle; fall back to sequential send of swaps only.
+    let lastSig = primarySig;
+    let landedViaJito = false;
+    try {
+      const bundleId = await sendJitoBundle(signedBundle);
+      console.log('[AlfredExecutor] Theme basket Jito bundle', bundleId);
+      const wait = await waitForJitoBundle({
+        bundleId,
+        primarySignature: primarySig,
+        connection,
+        timeoutMs: 45_000,
+      });
+      if (wait.landed) {
+        landedViaJito = true;
+        lastSig = primarySig;
+      } else {
+        console.warn('[AlfredExecutor] Jito bundle did not land:', wait.error);
+      }
+    } catch (jitoErr) {
+      console.warn('[AlfredExecutor] Jito sendBundle failed:', jitoErr);
+    }
+
+    if (!landedViaJito) {
+      console.log('[AlfredExecutor] Falling back to sequential send of signed swaps');
+      const seq = await sendSignedTransactionsSequentially(
+        connection,
+        signedSwaps,
+        (sig) => {
+          lastSig = sig;
+          try { cb?.onSignatureSent?.(sig); } catch { /* ignore */ }
+        },
+        { blockhash, lastValidBlockHeight },
+      );
+      if (!seq.success) {
+        return {
+          success: false,
+          error: seq.error || 'Falha ao enviar pernas da cesta.',
+          txSignature: seq.lastSignature || lastSig,
+        };
+      }
+      lastSig = seq.lastSignature || lastSig;
     }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
       detail: { timestamp: Date.now(), source: 'alfred-theme-basket' },
     }));
-    return { success: true, txSignature: lastSig, outputSymbol: legs.map((l) => l.symbol).join('+') };
-  }, [ensureReady, refreshBalance, solBalance, tokens, executeSwap]);
+    void refreshBalance();
+    return {
+      success: true,
+      txSignature: lastSig,
+      outputSymbol: legs.map((l) => l.symbol).join('+'),
+    };
+  }, [address, ensureReady, refreshBalance, signAllVersionedTxs, solBalance, tokens]);
 
   const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }

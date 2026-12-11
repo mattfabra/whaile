@@ -526,6 +526,82 @@ class JupiterService {
   }
 
   /**
+   * Build an unsigned Jupiter swap VersionedTransaction (no sign / send).
+   * Used by theme-basket Jito bundles so many legs share one approval + blockhash.
+   */
+  async buildSwapTransaction(
+    quote: JupiterQuoteResponse | QuoteResult,
+    userPublicKey: string,
+    opts?: { refreshBlockhash?: boolean },
+  ): Promise<
+    | { ok: true; transaction: VersionedTransaction; blockhash: string; lastValidBlockHeight: number }
+    | { ok: false; error: string }
+  > {
+    const quoteResult = isQuoteResult(quote) ? quote : null;
+    const jupiterWire: JupiterQuoteResponse | null = quoteResult
+      ? quoteResult.rawQuote
+      : (quote as JupiterQuoteResponse);
+
+    if (quoteResult?.source === 'titan' && !jupiterWire) {
+      return {
+        ok: false,
+        error: 'Cesta atômica exige cotação Jupiter (Titan sem wire quote).',
+      };
+    }
+    if (!jupiterWire) {
+      return { ok: false, error: 'Cotação inválida para montar a transação.' };
+    }
+
+    try {
+      console.log('🪐 [Jupiter] Building swap transaction (no send)...', { userPublicKey });
+
+      const swapData = await callJupiterProxy('swap', {
+        quoteResponse: jupiterWire,
+        userPublicKey,
+        wrapAndUnwrapSol: true,
+        dynamicComputeUnitLimit: true,
+        prioritizationFeeLamports: {
+          priorityLevelWithMaxLamports: {
+            maxLamports: 1_500_000,
+            priorityLevel: 'veryHigh',
+          },
+        },
+      }, 20000);
+
+      const { swapTransaction } = swapData;
+      if (!swapTransaction) {
+        return { ok: false, error: 'Jupiter não retornou transação. Tente novamente.' };
+      }
+
+      const transaction = VersionedTransaction.deserialize(
+        Buffer.from(swapTransaction, 'base64'),
+      );
+
+      let blockhash: string;
+      let lastValidBlockHeight: number;
+      if (opts?.refreshBlockhash !== false) {
+        const fresh = await this.getConnection().getLatestBlockhash('confirmed');
+        blockhash = fresh.blockhash;
+        lastValidBlockHeight = fresh.lastValidBlockHeight;
+        transaction.message.recentBlockhash = blockhash;
+      } else {
+        blockhash = transaction.message.recentBlockhash;
+        lastValidBlockHeight = 0;
+      }
+
+      return { ok: true, transaction, blockhash, lastValidBlockHeight };
+    } catch (buildErr: any) {
+      console.error('[Jupiter] Build failed:', buildErr);
+      return {
+        ok: false,
+        error: buildErr.message?.includes('demorou')
+          ? 'Jupiter demorou para responder. Tente novamente.'
+          : `Não foi possível preparar a transação: ${buildErr.message || 'erro desconhecido'}`,
+      };
+    }
+  }
+
+  /**
    * Build and execute a swap transaction via Jupiter API proxy.
    *
    * Reliability rules:
@@ -594,59 +670,15 @@ class JupiterService {
       return { success: false, error: 'Cotação inválida para execução.' };
     }
 
-    // 1) Build transaction via Jupiter proxy
-    let transaction: VersionedTransaction;
-    let blockhash: string;
-    let lastValidBlockHeight: number;
-    try {
-      console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey });
-
-      const swapData = await callJupiterProxy('swap', {
-        quoteResponse: jupiterWire,
-        userPublicKey,
-        wrapAndUnwrapSol: true,
-        dynamicComputeUnitLimit: true,
-        // Prioridade alta com teto de 0.0015 SOL: a transação entra em bloco
-        // muito mais rápido do que com 'auto' em momentos de congestionamento.
-        prioritizationFeeLamports: {
-          priorityLevelWithMaxLamports: {
-            maxLamports: 1_500_000,
-            priorityLevel: 'veryHigh',
-          },
-        },
-      }, 20000);
-
-      const { swapTransaction } = swapData;
-      if (!swapTransaction) {
-        return { success: false, error: 'Jupiter não retornou transação. Tente novamente.' };
-      }
-
-      const transactionBuffer = Buffer.from(swapTransaction, 'base64');
-      transaction = VersionedTransaction.deserialize(transactionBuffer);
-
-      // 1b) Replace blockhash with a FRESH one (every attempt)
-      // Jupiter embeds a blockhash, but it can be ~30s old by the time
-      // the user signs. We overwrite it just before signing so the network
-      // never rejects the tx as expired.
-      const fresh = await this.getConnection().getLatestBlockhash('confirmed');
-      blockhash = fresh.blockhash;
-      lastValidBlockHeight = fresh.lastValidBlockHeight;
-      transaction.message.recentBlockhash = blockhash;
-      console.log(`🪐 [Jupiter] Using fresh blockhash: ${blockhash.slice(0, 8)}…`);
-    } catch (buildErr: any) {
-      console.error('[Jupiter] Build failed:', buildErr);
-      return {
-        success: false,
-        error: buildErr.message?.includes('demorou')
-          ? 'Jupiter demorou para responder. Tente novamente.'
-          : `Não foi possível preparar a transação: ${buildErr.message || 'erro desconhecido'}`,
-      };
+    const built = await this.buildSwapTransaction(jupiterWire, userPublicKey);
+    if (!built.ok) {
+      return { success: false, error: built.error };
     }
 
     return this.sendSignedSwap(
-      transaction,
-      blockhash,
-      lastValidBlockHeight,
+      built.transaction,
+      built.blockhash,
+      built.lastValidBlockHeight,
       signTransaction,
       onSignatureSent,
       'Jupiter',
