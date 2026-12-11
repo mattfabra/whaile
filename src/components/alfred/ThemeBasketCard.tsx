@@ -195,8 +195,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       type: "confirmation_required",
       operation: "theme_basket",
       summary,
-      message:
-        "Revise a cesta e assine uma vez. As pernas vão juntas num bundle Jito (swaps + tip); nada roda sem a sua aprovação.",
+      message: "Nada roda sem a sua aprovação na carteira.",
       fromToken: paySymbol,
       amount: totalNum,
       details: {
@@ -204,6 +203,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
         pagarCom: paySymbol,
         fromMint: payMint || "",
         total: `${fmtAmt(totalNum)} ${paySymbol}`,
+        // pernas/legsJson: execução + drawer estruturado (legsJson não aparece na UI)
         pernas: legs
           .map((l) => `${l.symbol} ${l.weightPct}% (~${fmtAmt(l.fromAmount)} ${paySymbol})`)
           .join("; "),

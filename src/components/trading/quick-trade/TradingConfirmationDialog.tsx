@@ -302,25 +302,28 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
                 <span className="font-medium">{formattedFee} {tradeDetails.fromCrypto}</span>
               </div>
             )}
-            <div className="flex justify-between items-center border-t border-border/50 pt-2 mt-2">
-              <span className="text-muted-foreground flex items-center gap-1">
-                {t("swap.whaileFee")}
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
-                    <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </span>
-              <span className="text-xs font-medium">
-                {whaileFeeDisplay} {tradeDetails.fromCrypto}
-                {usdBrlRate && (
-                  <span className="text-muted-foreground ml-1">
-                    (≈ R$ {(whaileFeeUsd * usdBrlRate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
-                  </span>
-                )}
-              </span>
-            </div>
+            {/* Taxa Whaile só quando a taxa estiver ativa (hoje SWAP_FEE_RATE = 0). */}
+            {whaileFee > 0 && (
+              <div className="flex justify-between items-center border-t border-border/50 pt-2 mt-2 gap-3 min-w-0">
+                <span className="text-muted-foreground flex items-center gap-1 shrink-0">
+                  {t("swap.whaileFee")}
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
+                      <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </span>
+                <span className="text-xs font-medium min-w-0 break-words text-right">
+                  {whaileFeeDisplay} {tradeDetails.fromCrypto}
+                  {usdBrlRate && (
+                    <span className="text-muted-foreground ml-1">
+                      (≈ R$ {(whaileFeeUsd * usdBrlRate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
 
           {impact && <PriceImpactNotice assessment={impact} />}

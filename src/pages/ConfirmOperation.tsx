@@ -239,10 +239,17 @@ export default function ConfirmOperation() {
           <p className="text-sm text-muted-foreground">Link válido por {minutesLeft} minutos</p>
         </header>
         {confirmationData?.summary && <p className="text-sm text-foreground text-center">{confirmationData.summary}</p>}
-        <div className="border border-border rounded-lg p-4 space-y-2 text-sm">
-          {Object.entries(details).filter(([key]) => !["summary", "message", "type"].includes(key)).map(([key, value]) => (
-            <div key={key} className="flex justify-between gap-4"><span className="text-muted-foreground capitalize">{key.replace(/_/g, " ")}</span><span className="font-medium text-foreground text-right break-words">{typeof value === "object" ? JSON.stringify(value) : String(value)}</span></div>
-          ))}
+        <div className="border border-border rounded-lg p-4 space-y-2 text-sm overflow-x-hidden min-w-0">
+          {Object.entries(details)
+            .filter(([key]) => !["summary", "message", "type", "whaileFee", "whaileFeeBRL", "legsJson", "fromMint"].includes(key))
+            .map(([key, value]) => (
+              <div key={key} className="flex justify-between gap-4 min-w-0">
+                <span className="text-muted-foreground capitalize shrink-0">{key.replace(/_/g, " ")}</span>
+                <span className="font-medium text-foreground text-right break-words min-w-0">
+                  {typeof value === "object" ? JSON.stringify(value) : String(value)}
+                </span>
+              </div>
+            ))}
         </div>
         {!isConnected && (
           <div className="space-y-2"><Button onClick={login} className="w-full"><Wallet className="h-4 w-4 mr-2" />Conectar Whaile Wallet</Button><Button variant="outline" onClick={connectExternalWallet} className="w-full">Conectar carteira externa</Button></div>
