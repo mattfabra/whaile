@@ -59,7 +59,9 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       loadingRef.current = true;
       setIsLoadingQuote(true);
       setQuoteError(null);
-      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
+      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount, 50, {
+        userPublicKey: solanaAddress || undefined,
+      });
       if (latestRequestRef.current !== requestId) return;
       if (result) {
         setQuote(result);
@@ -94,7 +96,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         setIsLoadingQuote(false);
       }
     }
-  }, []);
+  }, [solanaAddress]);
 
   const debouncedFetch = useCallback(
     debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
@@ -150,7 +152,9 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   }, [debouncedFetch]);
 
   const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
-    if (!quote?.rawQuote) return { success: false, error: 'Nenhuma cotação disponível' };
+    if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
+      return { success: false, error: 'Nenhuma cotação disponível' };
+    }
     if (!solanaAddress) return { success: false, error: 'Conecte sua carteira para realizar a troca' };
 
     // Pre-flight: ensure Privy/wallet are hydrated so we never hang waiting for a signer.
@@ -168,7 +172,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         return await signVersionedTx(tx, solanaAddress);
       };
 
-      const result = await jupiterService.executeSwap(quote.rawQuote, solanaAddress, signTransaction);
+      const result = await jupiterService.executeSwap(quote, solanaAddress, signTransaction);
 
       if (result.success) {
         try {
@@ -179,7 +183,12 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
               from_asset: quote.inputSymbol, to_asset: quote.outputSymbol,
               from_amount: quote.inputAmount, to_amount: quote.outputAmount,
               tx_hash: result.txSignature || null, status: 'confirmed',
-              metadata: { source: 'jupiter', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
+              metadata: {
+                source: quote.source || 'jupiter',
+                priceImpact: quote.priceImpact,
+                fee: quote.fee,
+                route: quote.route,
+              },
             });
           }
         } catch (dbError) { console.warn('[Jupiter] Failed to save transaction to DB:', dbError); }

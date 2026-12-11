@@ -243,12 +243,19 @@ export function useAlfredOperationExecutor() {
 
     let quote;
     try {
-      quote = await withTimeout(jupiterService.getQuote(fromNorm, toNorm, finalAmount, 50, { priority: true }), 30000, 'Cotação');
+      quote = await withTimeout(
+        jupiterService.getQuote(fromNorm, toNorm, finalAmount, 50, {
+          priority: true,
+          userPublicKey: address || undefined,
+        }),
+        30000,
+        'Cotação',
+      );
     } catch (quoteErr: any) {
       return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} ${toNorm}` };
     }
 
-    if (!quote || !quote.rawQuote) {
+    if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
       return { success: false, error: `Não foi possível obter cotação para ${fromNorm} ${toNorm}. Tente novamente.` };
     }
 
@@ -282,7 +289,7 @@ export function useAlfredOperationExecutor() {
       // confirmation poll with graceful "sent but unconfirmed" fallback.
       // A second timeout here only cuts off legitimate confirmations and
       // leaves the toast stuck.
-      result = await jupiterService.executeSwap(quote.rawQuote, address, signTransaction, (sig) => {
+      result = await jupiterService.executeSwap(quote, address, signTransaction, (sig) => {
         lastSignature = sig;
         try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] onSignatureSent callback error:', e); }
       });
@@ -307,7 +314,13 @@ export function useAlfredOperationExecutor() {
           from_asset: fromNorm, to_asset: toNorm,
           from_amount: quote.inputAmount, to_amount: quote.outputAmount,
           tx_hash: result.txSignature || null, status: 'confirmed' as const,
-          metadata: { source: 'alfred_chat', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
+          metadata: {
+            source: 'alfred_chat',
+            aggregator: quote.source || 'jupiter',
+            priceImpact: quote.priceImpact,
+            fee: quote.fee,
+            route: quote.route,
+          },
         });
       }
     } catch (e) { console.warn('[AlfredExecutor] DB save failed:', e); }

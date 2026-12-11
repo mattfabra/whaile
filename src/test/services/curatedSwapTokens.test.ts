@@ -49,10 +49,10 @@ describe('Curated manual swap tokens', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const paying = await jupiterService.getQuote(symbol, 'USDC', 1);
-    expect(paying?.rawQuote.inputMint).toBe(mint);
-    expect(paying?.rawQuote.inAmount).toBe(String(10 ** decimals));
+    expect(paying?.rawQuote?.inputMint).toBe(mint);
+    expect(paying?.rawQuote?.inAmount).toBe(String(10 ** decimals));
     const receiving = await jupiterService.getQuote('USDC', symbol, 1);
-    expect(receiving?.rawQuote.outputMint).toBe(mint);
+    expect(receiving?.rawQuote?.outputMint).toBe(mint);
     expect(receiving?.outputAmount).toBe(1000000 / 10 ** decimals);
   });
 
@@ -69,7 +69,7 @@ describe('Curated manual swap tokens', () => {
     }));
 
     const paying = await jupiterService.getQuote('SNDKx', 'USDC', 1);
-    expect(paying?.rawQuote.inAmount).toBe('12500000');
+    expect(paying?.rawQuote?.inAmount).toBe('12500000');
     const receiving = await jupiterService.getQuote('USDC', 'SNDKx', 1);
     expect(receiving?.outputAmount).toBe(0.08);
     expect(receiving?.minimumReceived).toBeCloseTo(0.0792, 8);
