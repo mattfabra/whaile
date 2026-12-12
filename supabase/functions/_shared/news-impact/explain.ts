@@ -29,8 +29,8 @@ export function explainFallback(
   if (!primary) {
     const text =
       lang === "en"
-        ? `${holding.symbol} is ~${value}${weight ? ` (~${weight}% of portfolio)` : ""}; 24h ${change}. No recent headline clearly tied to this holding.`
-        : `${holding.symbol} está ~${value}${weight ? ` (~${weight}% da carteira)` : ""}; 24h ${change}. Sem manchete recente claramente ligada a esse ativo.`;
+        ? `You hold about ${value} in ${holding.symbol}${weight ? ` (~${weight}% of your portfolio)` : ""}; in 24h it moved ${change}. We didn’t find a recent headline clearly about this asset.`
+        : `Você tem cerca de ${value} em ${holding.symbol}${weight ? ` (~${weight}% da carteira)` : ""}; em 24h variou ${change}. Não achamos uma manchete recente claramente sobre esse ativo.`;
     return { text, explainsMove: "nao", primaryIndex: null, usedLlm: false };
   }
 
@@ -38,8 +38,8 @@ export function explainFallback(
   const title = primary.title.slice(0, 120);
   const text =
     lang === "en"
-      ? `${holding.symbol} (~${value}${weight ? `, ${weight}%` : ""}) moved ${change} in 24h. Related: "${title}" (${src}). Correlation ≠ causation — review before acting.`
-      : `${holding.symbol} (~${value}${weight ? `, ${weight}%` : ""}) variou ${change} em 24h. Relacionado: "${title}" (${src}). Correlação ≠ causa — revise antes de agir.`;
+      ? `${holding.symbol} (about ${value}${weight ? `, ${weight}% of your portfolio` : ""}) moved ${change} in 24h. A related headline: "${title}" (${src}). A news story can line up with a move without being the only cause — check before you decide anything.`
+      : `${holding.symbol} (cerca de ${value}${weight ? `, ${weight}% da carteira` : ""}) variou ${change} em 24h. Manchete relacionada: "${title}" (${src}). Uma notícia pode coincidir com a variação sem ser a única causa — confira antes de decidir qualquer coisa.`;
 
   return {
     text,
@@ -54,7 +54,15 @@ function buildPrompt(holding: HoldingImpactInput, headlines: RankedHeadline[], l
     return `${i}. [${h.source}] ${h.title}${h.snippet ? ` — ${h.snippet.slice(0, 140)}` : ""}`;
   });
   const localeHint = lang === "en" ? "English" : "Portuguese (Brazil)";
-  return `You explain how news may relate to ONE crypto/RWA holding. Never invent prices, %, or R$ amounts — only use placeholders below. Never recommend buy/sell/trade. Max 2 short sentences + optional one-line disclaimer.
+  return `You explain how ONE news headline may relate to ONE crypto/RWA holding the user already owns.
+
+Audience: beginner and intermediate investors. Use plain, everyday language. Avoid jargon (no "mark-to-market", "risk premium", "liquidity", "float", "microstructure", "venues", "narrative catalyst"). Prefer words like: price went up/down on the screen, fear, rules/government, more tokens for sale, partnership, uncertainty.
+
+Rules:
+- Never invent prices, %, or R$ amounts — only use the placeholders below.
+- Never recommend buy/sell/trade or say what the user "should" do.
+- Max 2 short sentences. Be concrete: what the news is about + how it can touch THIS holding size.
+- Say clearly that the portfolio value on screen can change even if the user did nothing.
 
 HOLDING:
 - symbol: ${holding.symbol}

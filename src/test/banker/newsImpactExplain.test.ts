@@ -2,15 +2,16 @@ import { describe, expect, it } from "vitest";
 import { explainNewsForHoldingClient } from "@/lib/banker/newsImpactExplain";
 
 describe("explainNewsForHoldingClient", () => {
-  it("uses regulatory theme without inventing extra R$ amounts", () => {
+  it("uses regulatory theme in plain language without inventing R$ amounts", () => {
     const text = explainNewsForHoldingClient({
       symbol: "SOL",
       title: "Solana cai após atraso regulatório nos EUA pela SEC",
       valueBrl: 500,
       lang: "pt",
     });
-    expect(text).toMatch(/regulat/i);
+    expect(text).toMatch(/regras ou governo/i);
     expect(text).toMatch(/R\$ 500/);
+    expect(text).not.toMatch(/prêmio de risco|marcação a mercado|venues/i);
     expect(text).not.toMatch(/compre|venda/i);
   });
 

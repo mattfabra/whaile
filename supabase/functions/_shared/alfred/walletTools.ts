@@ -352,27 +352,35 @@ async function portfolioNewsImpact(
     lang: "pt",
   });
 
+  const explainsLabel =
+    explained.explainsMove === "sim"
+      ? "parece relacionada ao movimento"
+      : explained.explainsMove === "parcial"
+        ? "pode ter relação parcial"
+        : "não explica bem o movimento";
   const lines = [
-    `IMPACTO DE NOTÍCIA × HOLDING ${pick} (somente leitura; não é recomendação)`,
+    `Notícia × seu ${pick} (só leitura; não é recomendação de investimento)`,
     explained.text,
     holding.valueBrl > 0
-      ? `- Posição estimada: R$ ${holding.valueBrl.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}${weightPct != null ? ` (~${weightPct.toFixed(0)}% da carteira)` : ""}`
-      : "- Posição: valor em BRL indisponível neste momento (não inventado).",
+      ? `- Quanto você tem nisso (estimado): R$ ${holding.valueBrl.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}${weightPct != null ? ` (~${weightPct.toFixed(0)}% da carteira)` : ""}`
+      : "- Quanto você tem nisso: valor em R$ indisponível agora (não inventamos).",
     holding.change24hPct != null
-      ? `- Variação 24h (CoinGecko): ${holding.change24hPct > 0 ? "+" : ""}${holding.change24hPct.toFixed(1)}%`
-      : "- Variação 24h: indisponível.",
-    `- Explica o movimento?: ${explained.explainsMove}`,
+      ? `- Nos últimos 24h (CoinGecko): ${holding.change24hPct > 0 ? "+" : ""}${holding.change24hPct.toFixed(1)}%`
+      : "- Variação em 24h: indisponível.",
+    `- Essa notícia ${explainsLabel}.`,
   ];
   if (headlines.length) {
-    lines.push("Manchetes ranqueadas:");
+    lines.push("Manchetes encontradas:");
     for (const h of headlines.slice(0, 3)) {
       lines.push(`- [${sanitizeUntrusted(h.source, 28)}] ${sanitizeUntrusted(h.title, 140)}`);
       lines.push(`  ${h.url}`);
     }
   } else {
-    lines.push("- Nenhuma manchete https recente claramente ligada a este ativo.");
+    lines.push("- Nenhuma manchete recente claramente sobre este ativo.");
   }
-  lines.push("Regras: não invente preços/%; correlação ≠ causa; não sugira compra/venda.");
+  lines.push(
+    "Ao responder ao usuário: linguagem simples (iniciante/intermediário), sem jargão; não invente preços/%; não diga para comprar ou vender; diga que notícia e preço podem coincidir sem uma ser a única causa.",
+  );
   return lines.join("\n");
 }
 
