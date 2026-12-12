@@ -46,7 +46,8 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const { rate: usdBrlRate } = useUsdBrlRate();
   const txToast = useTransactionToast();
 
-  const isSwapImpactTracked = typeof tradeDetails.priceImpact === "number";
+  const isSwapImpactTracked =
+    typeof tradeDetails.priceImpact === "number" || tradeDetails.priceImpact === null;
   const impact = isSwapImpactTracked
     ? assessPriceImpact({
         priceImpactFraction: tradeDetails.priceImpact,
@@ -54,6 +55,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         outputAmount: tradeDetails.toAmount,
         inputPriceUsd: tradeDetails.inputPriceUsd,
         outputPriceUsd: tradeDetails.outputPriceUsd,
+        requireAssessment: tradeDetails.priceImpact == null,
       })
     : null;
   const impactBlocked = impact?.level === "blocked";
@@ -144,9 +146,10 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         outputAmount: quote.outputAmount,
         inputPriceUsd: tradeDetails.inputPriceUsd,
         outputPriceUsd: tradeDetails.outputPriceUsd,
+        requireAssessment: quote.priceImpact == null || quote.source === "titan",
       });
       if (freshImpact.level === "blocked") {
-        toast.error("Swap bloqueado: impacto de preço muito alto. O par está sem liquidez suficiente no momento.");
+        toast.error("Swap bloqueado: impacto de preço muito alto ou indisponível nesta rota. O par está sem liquidez suficiente no momento.");
         return;
       }
 

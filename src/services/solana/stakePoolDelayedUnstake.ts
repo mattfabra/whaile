@@ -187,35 +187,43 @@ export async function startDelayedUnstake(params: {
     onSignatureSent,
   );
 
-  // Desativa a stake para iniciar o cooldown.
-  const deactivateTx = StakeProgram.deactivate({
-    stakePubkey: stakeReceiver.publicKey,
-    authorizedPubkey: owner,
-  });
-  const deactivateSig = await sendLegacy(
-    connection,
-    deactivateTx,
-    owner,
-    signLegacy,
-    [],
-    onSignatureSent,
-  );
-
-  const epochInfo = await connection.getEpochInfo('confirmed');
-  const pending: PendingDelayedUnstake = {
+  // Persist BEFORE the second signature. If deactivate is rejected/fails, the LST
+  // is already burned into a stake account — without this row the UI loses track.
+  const epochInfo = await connection.getEpochInfo('confirmed').catch(() => null);
+  let pending: PendingDelayedUnstake = {
     id: `${product}:${stakeReceiver.publicKey.toBase58()}`,
     wallet,
     product,
     stakeAccount: stakeReceiver.publicKey.toBase58(),
     poolTokenAmount,
     estimatedSol: poolTokenAmount, // aproximação; UI mostra status on-chain
-    deactivateSignature: deactivateSig,
     createdAt: new Date().toISOString(),
-    deactivateEpoch: epochInfo.epoch,
+    deactivateEpoch: epochInfo?.epoch,
   };
   upsertPending(pending);
 
-  return { pending, signature: deactivateSig || withdrawSig };
+  // Desativa a stake para iniciar o cooldown.
+  const deactivateTx = StakeProgram.deactivate({
+    stakePubkey: stakeReceiver.publicKey,
+    authorizedPubkey: owner,
+  });
+  try {
+    const deactivateSig = await sendLegacy(
+      connection,
+      deactivateTx,
+      owner,
+      signLegacy,
+      [],
+      onSignatureSent,
+    );
+    pending = { ...pending, deactivateSignature: deactivateSig };
+    upsertPending(pending);
+    return { pending, signature: deactivateSig || withdrawSig };
+  } catch (e) {
+    // Keep the pending card so the user can still find the stake account on-chain.
+    console.warn('[delayedUnstake] deactivate failed after withdraw; pending kept', e);
+    throw e;
+  }
 }
 
 /**

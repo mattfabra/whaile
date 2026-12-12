@@ -625,10 +625,11 @@
 /* Layout metrics, not browser zoom: fixed controls keep their viewport anchor. */
 @media (max-width: 767px) {
   :root {
-    --home-inline-chat-height: 3.5rem;
+    /* Compact Claude-like collapsed chat pill (~44px). */
+    --home-inline-chat-height: 2.75rem;
     --home-content-gap: 1.5rem;
     --home-action-card-min-height: 120px;
-    --home-chat-reserve: 6.5rem;
+    --home-chat-reserve: 5.5rem;
   }
 
   .home-page {
@@ -681,8 +682,8 @@
     }
 
     :root {
-      /* Keep the touch target exactly 56px with the larger standalone base. */
-      --home-inline-chat-height: 56px;
+      /* Compact chat pill; keep ≥44px touch target on standalone. */
+      --home-inline-chat-height: 44px;
       --home-content-gap: 1.75rem;
     }
 
