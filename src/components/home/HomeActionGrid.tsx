@@ -53,7 +53,7 @@ export const HomeActionGrid: React.FC = () => {
     {
       id: "comprar",
       title: t("home.buyTokens"),
-      value: "",
+      value: t("home.buyTokensDesc"),
       path: "/comprar-tokens",
       icon: ShoppingCart,
     },
@@ -86,9 +86,11 @@ export const HomeActionGrid: React.FC = () => {
         >
           <card.icon className="h-5 w-5 shrink-0 text-foreground/80" strokeWidth={2} />
           <div className="w-full min-w-0">
-            <h4 className="truncate text-sm font-semibold leading-snug text-foreground">{card.title}</h4>
+            <h4 className="text-sm font-semibold leading-snug text-foreground break-words whitespace-normal">
+              {card.title}
+            </h4>
             {card.value ? (
-              <p className="home-action-value mt-0.5 truncate text-xs leading-snug text-muted-foreground">
+              <p className="home-action-value mt-0.5 text-xs leading-snug text-muted-foreground break-words whitespace-normal">
                 {card.value}
               </p>
             ) : null}

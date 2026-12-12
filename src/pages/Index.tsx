@@ -4,10 +4,10 @@ import { preloadSwap } from "@/components/trading/preloadSwap";
 const SwapDialog = lazy(() => preloadSwap().then(m => ({ default: m.SwapDialog })));
 import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
-import { HomeBottomNav } from "@/components/home/HomeBottomNav";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { PullToRefresh } from "@/components/home/PullToRefresh";
+import { HomeActionGrid } from "@/components/home/HomeActionGrid";
 import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
 import { useLocation } from "react-router-dom";
@@ -16,7 +16,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
-import type { AlfredChatSheetMode } from "@/components/alfred/AlfredChatPanel";
 
 
 const Index = () => {
@@ -26,7 +25,6 @@ const Index = () => {
   const [addFundsToken, setAddFundsToken] = useState<'SOL' | 'USDC'>('SOL');
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [withdrawToken, setWithdrawToken] = useState<'SOL' | 'USDC' | 'USDT'>('SOL');
-  const [chatSheetMode, setChatSheetMode] = useState<AlfredChatSheetMode>("collapsed");
 
   const [swapToken, setSwapToken] = useState<string | null>(null);
   const location = useLocation();
@@ -146,10 +144,8 @@ const Index = () => {
     return <OnboardingFlow onComplete={handleOnboardingComplete} />;
   }
 
-  const chatOpen = chatSheetMode !== "collapsed";
-
   return (
-    <div className="home-page min-h-screen bg-background pb-[calc(var(--home-chat-reserve,10.5rem)+env(safe-area-inset-bottom))]">
+    <div className="home-page min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <HomeTopBar />
 
       <main className="home-content px-4 pt-1 pb-4 lg:px-6 lg:py-6">
@@ -163,19 +159,21 @@ const Index = () => {
         <PullToRefresh onRefresh={refreshBalance}>
         <div className="mx-auto max-w-md lg:max-w-7xl">
           <div className="home-greeting"><HomeGreeting /></div>
-          <div className="min-w-0">
-            <HomeGrid />
+          <div className="lg:grid lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.35fr)] lg:items-start lg:gap-6">
+            <div className="mb-6 lg:mb-0">
+              <HomeActionGrid />
+            </div>
+            <div className="min-w-0">
+              <HomeGrid />
+            </div>
           </div>
         </div>
         </PullToRefresh>
       </main>
 
-      <div className="home-chat-dock fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none">
+      <div className="home-chat-dock fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none">
         <div className="mx-auto w-full max-w-md pointer-events-auto lg:max-w-2xl">
-          <HomeAlfredChat onSheetModeChange={setChatSheetMode} />
-        </div>
-        <div className="pointer-events-auto w-full max-w-md lg:max-w-2xl">
-          <HomeBottomNav hidden={chatOpen} />
+          <HomeAlfredChat />
         </div>
       </div>
 
