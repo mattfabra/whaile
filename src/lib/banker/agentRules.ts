@@ -2,6 +2,7 @@
  * Regras puras do Whaile Banker (agente proativo).
  * Sem I/O — testável e compartilhado entre app e edge.
  */
+import { explainNewsForHoldingClient } from "./newsImpactExplain";
 
 export type BankerEventType =
   | "holding_move"
@@ -234,6 +235,7 @@ export function buildRebalanceProposal(snap: BankerPortfolioSnapshot): BankerEve
 export function buildWhyMovedEvent(
   h: BankerHolding,
   article: BankerNewsArticle,
+  lang: "pt" | "en" = "pt",
 ): BankerEvent | null {
   const ch = h.change24hPct;
   if (ch == null || !shouldAlertHoldingMove(h.valueBrl, ch)) return null;
@@ -244,7 +246,9 @@ export function buildWhyMovedEvent(
   const up = ch > 0;
   const sym = h.symbol.toUpperCase();
   const clear = isClearNewsHeadline(article.title);
-  const title = `Por que ${sym} ${up ? "subiu" : "caiu"}?`;
+  const title = lang === "en"
+    ? `Why did ${sym} ${up ? "rise" : "fall"}?`
+    : `Por que ${sym} ${up ? "subiu" : "caiu"}?`;
   return {
     type: "why_moved",
     dedupeKey: `why_moved:${sym}`,
@@ -261,7 +265,13 @@ export function buildWhyMovedEvent(
       newsSource: article.source.trim(),
       headlineClear: clear,
       whyExplanation: clear
-        ? `A notícia aponta “${article.title.trim()}” como contexto do movimento.`
+        ? explainNewsForHoldingClient({
+            symbol: sym,
+            title: article.title.trim(),
+            valueBrl: h.valueBrl,
+            change24hPct: ch,
+            lang,
+          })
         : null,
     },
   };
@@ -272,6 +282,7 @@ export function buildRelatedNewsEvent(
   h: BankerHolding,
   article: BankerNewsArticle,
   totalBrl: number,
+  lang: "pt" | "en" = "pt",
 ): BankerEvent | null {
   if (!(h.valueBrl >= MOVE_BRL_THRESHOLD) || !(totalBrl > 0)) return null;
   if (!article.title?.trim() || !article.source?.trim() || !article.url?.startsWith("https://")) {
@@ -281,7 +292,7 @@ export function buildRelatedNewsEvent(
   if (weight < 5) return null;
   const sym = h.symbol.toUpperCase();
   const clear = isClearNewsHeadline(article.title);
-  const title = `Notícia que toca seu ${sym}`;
+  const title = lang === "en" ? `News that touches your ${sym}` : `Notícia que toca seu ${sym}`;
   return {
     type: "related_news",
     dedupeKey: `related_news:${sym}`,
@@ -297,7 +308,14 @@ export function buildRelatedNewsEvent(
       newsSource: article.source.trim(),
       headlineClear: clear,
       whyExplanation: clear
-        ? `A manchete pode afetar o humor em torno de ${sym}, que já pesa na sua carteira.`
+        ? explainNewsForHoldingClient({
+            symbol: sym,
+            title: article.title.trim(),
+            valueBrl: h.valueBrl,
+            weightPct: weight,
+            change24hPct: h.change24hPct,
+            lang,
+          })
         : null,
     },
   };
@@ -391,7 +409,7 @@ function formatBankerMessageEn(event: BankerEvent): string {
   const newsSource = String(p.newsSource || "");
   const why =
     p.headlineClear && p.whyExplanation
-      ? `Why: ${String(p.whyExplanation).replace(/^A notícia aponta/, "The headline points to").replace(/^A manchete pode afetar/, "The headline may affect")}`
+      ? `Why: ${String(p.whyExplanation)}`
       : p.headlineClear && newsTitle
         ? `Why: the headline points to “${newsTitle}” as context for the move.`
         : null;
