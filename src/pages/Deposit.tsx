@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
 import { 
-  ArrowLeft, 
   Copy, 
   CheckCircle, 
   AlertCircle, 
@@ -64,12 +64,6 @@ const DepositPage = () => {
   const [buyCryptoSelected, setBuyCryptoSelected] = useState("BTC");
   const [buyAmount, setBuyAmount] = useState("");
   
-  const handleBack = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    navigate(-1);
-  };
-
   const cryptoAddresses = {
     BTC: {
       BTC: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh",
@@ -158,21 +152,13 @@ const DepositPage = () => {
 
   return (
     <div className="container mx-auto p-4 pb-20 lg:max-w-6xl lg:px-6 lg:py-8">
-      <Button 
-        variant="ghost" 
-        onClick={handleBack}
-        className="mb-6" 
-        size="sm"
-      >
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Voltar
-      </Button>
+      <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label="Voltar" />
 
       <main className="max-w-md mx-auto lg:max-w-3xl">
         <Card className="p-6">
           <h1 className="text-2xl font-bold mb-6">Movimentar Ativos</h1>
           
-          <Tabs defaultValue="receive" className="w-full">
+          <Tabs defaultValue="send" className="w-full">
             <TabsList className="grid grid-cols-3 mb-6 w-full">
               <TabsTrigger value="receive" className="flex items-center gap-1.5">
                 <QrCode className="h-4 w-4" />

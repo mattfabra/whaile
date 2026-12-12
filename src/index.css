@@ -628,7 +628,8 @@
     --home-inline-chat-height: 3.5rem;
     --home-content-gap: 1.5rem;
     --home-action-card-min-height: 120px;
-    --home-chat-reserve: 6.5rem;
+    /* Chat pill + Claude-style bottom nav under it. */
+    --home-chat-reserve: 10.5rem;
   }
 
   .home-page {

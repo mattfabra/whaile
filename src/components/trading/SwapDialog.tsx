@@ -50,7 +50,10 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // modal={false}: Vaul's modal layer marks the rest of document.body as inert /
+    // pointer-events:none. TokenPicker portals to body, so with modal=true the
+    // search field and list look visible but cannot focus, type, or scroll.
+    <Dialog open={open} onOpenChange={onOpenChange} modal={false}>
       <DialogContent 
         className="h-[min(90dvh,760px)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[500px]"
         onPointerDownOutside={(e) => {
@@ -73,6 +76,10 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
           ) {
             e.preventDefault();
           }
+        }}
+        onFocusOutside={(e) => {
+          const target = e.target as Element;
+          if (target.closest("[data-token-picker]")) e.preventDefault();
         }}
       >
         <DialogHeader>

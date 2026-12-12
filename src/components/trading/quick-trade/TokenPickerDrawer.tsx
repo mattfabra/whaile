@@ -189,6 +189,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 
   // Portal to body: Vaul swap drawer creates a containing block; without a portal
   // the picker looks "squeezed" inside the swap sheet. z must beat DrawerContent (9999).
+  // pointer-events-auto + data-vaul-no-drag: modal drawers mark body inert / steal drag.
   const sheet = (
     <AnimatePresence>
       {open && (
@@ -196,24 +197,34 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
           <motion.button
             type="button"
             data-token-picker=""
+            data-vaul-no-drag=""
             aria-label={t("common.closeTokenPicker")}
             onClick={onClose}
+            onPointerDown={(e) => e.stopPropagation()}
             initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[10050] bg-background/70 backdrop-blur-sm"
+            className="pointer-events-auto fixed inset-0 z-[10050] bg-background/70 backdrop-blur-sm"
           />
 
           <motion.div
             data-token-picker=""
+            data-vaul-no-drag=""
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("common.selectToken")}
             initial={reduce ? false : { y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: reduce ? 0.15 : 0.45, ease: EASE_DRAWER }}
-            className="fixed inset-x-0 bottom-0 z-[10060] mx-auto w-full max-w-none rounded-t-3xl border border-border bg-card p-4 shadow-2xl sm:max-w-lg"
-            style={{ paddingBottom: keyboardOffset > 0 ? keyboardOffset + 16 : undefined }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto fixed inset-x-0 bottom-0 z-[10060] mx-auto flex w-full max-w-none flex-col rounded-t-3xl border border-border bg-card p-4 shadow-2xl sm:max-w-lg"
+            style={{
+              paddingBottom: keyboardOffset > 0 ? keyboardOffset + 16 : undefined,
+              maxHeight: "min(85dvh, 720px)",
+            }}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex shrink-0 items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-foreground">{t("common.selectToken")}</p>
                 <p className="text-xs text-muted-foreground">
@@ -229,18 +240,26 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
               </button>
             </div>
 
-            <div className="relative mb-3">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative mb-3 shrink-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 // Sem autoFocus: o teclado só abre quando o usuário toca no campo.
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onPointerDown={(e) => e.stopPropagation()}
                 placeholder={t("common.searchToken")}
                 className="pl-9"
+                autoComplete="off"
+                enterKeyHint="search"
               />
             </div>
 
-            <div className="max-h-[45vh] space-y-1 overflow-auto pr-1">
+            <div
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 [-webkit-overflow-scrolling:touch]"
+              style={{ maxHeight: "min(50vh, 420px)" }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+            >
               {isLoading && options.length === 0 ? (
                 <div className="space-y-2 p-2">
                   {[1, 2, 3, 4].map((i) => (
