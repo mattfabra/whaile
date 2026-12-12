@@ -301,9 +301,12 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
         </div>
       )}
       {view === 'send' && (
-        <div className={variant === 'page' ? 'space-y-1' : 'mt-6 space-y-1'}>
-          <h2 className="text-lg font-semibold text-foreground">{t("common.send")}</h2>
-          <p className="text-xs text-muted-foreground">Envie tokens para outro endereço Solana</p>
+        <div className={variant === 'page' ? 'flex items-center gap-3' : 'mt-6 flex items-center gap-3'}>
+          <GlassBackButton onClick={() => setView('main')} label={t("common.back")} />
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-lg font-semibold text-foreground">{t("common.send")}</h2>
+            <p className="text-xs text-muted-foreground">Envie tokens para outro endereço Solana</p>
+          </div>
         </div>
       )}
 
