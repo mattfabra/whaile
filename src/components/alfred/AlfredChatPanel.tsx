@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import { ArrowUp, X, Loader2, Maximize2, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,7 +41,8 @@ const FOCUS_DELAY = () =>
   typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? 420 : 100;
 
 
-type SheetMode = "collapsed" | "half" | "full";
+export type AlfredChatSheetMode = "collapsed" | "half" | "full";
+type SheetMode = AlfredChatSheetMode;
 
 const HALF_HEIGHT =
   "min(52dvh, calc(100dvh - 9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))";
@@ -146,17 +148,26 @@ export interface AlfredChatPanelProps {
   className?: string;
   /** Chamado quando o chat quer ser aberto (evento alfred:open no modo flutuante). */
   onRequestOpen?: () => void;
+  /** Home dock uses this to hide the Claude-style bottom nav while the sheet is open. */
+  onSheetModeChange?: (mode: AlfredChatSheetMode) => void;
 }
 
 export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   variant = "inline",
   className,
   onRequestOpen,
+  onSheetModeChange,
 }) => {
   const isFloating = variant === "floating";
   const reduceMotion = useReducedMotion();
   const [sheetMode, setSheetMode] = useState<SheetMode>("collapsed");
   const isExpanded = isFloating ? true : sheetMode !== "collapsed";
+
+  React.useEffect(() => {
+    if (isFloating) return;
+    onSheetModeChange?.(sheetMode);
+  }, [isFloating, onSheetModeChange, sheetMode]);
+
   const openSheet = useCallback((mode: SheetMode = "half") => {
     if (isFloating) {
       onRequestOpen?.();
@@ -512,6 +523,13 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <Mic className="h-4 w-4" />
         )}
       </Button>
+      {!isFloating && isExpanded && (
+        <GlassBackButton
+          onClick={closeSheet}
+          label={t("common.back")}
+          className="h-11 w-11 md:h-10 md:w-10"
+        />
+      )}
       <Button
         size="icon"
         className="agentic-send-btn mr-0.5 h-11 w-11 shrink-0 rounded-full md:h-10 md:w-10"

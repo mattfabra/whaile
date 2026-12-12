@@ -1,6 +1,14 @@
 import React from "react";
-import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
+import { AlfredChatPanel, type AlfredChatSheetMode } from "@/components/alfred/AlfredChatPanel";
 
-export const HomeAlfredChat: React.FC = () => {
-  return <AlfredChatPanel variant="inline" className="home-chat-panel" />;
+export const HomeAlfredChat: React.FC<{
+  onSheetModeChange?: (mode: AlfredChatSheetMode) => void;
+}> = ({ onSheetModeChange }) => {
+  return (
+    <AlfredChatPanel
+      variant="inline"
+      className="home-chat-panel"
+      onSheetModeChange={onSheetModeChange}
+    />
+  );
 };
