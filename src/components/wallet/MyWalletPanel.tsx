@@ -2,7 +2,9 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut, AlertTriangle, CheckCircle2, ChevronDown, Building2 } from 'lucide-react';
+import { Copy, ExternalLink, Loader2, Coins, Send, QrCode, History, LogOut, AlertTriangle, CheckCircle2, ChevronDown, Building2 } from 'lucide-react';
+import { GlassBackButton } from '@/components/ui/glass-back-button';
+import { displayAssetName, displayAssetTicker } from '@/lib/assetDisplay';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
@@ -44,6 +46,8 @@ export interface PendingTransferRequest {
   nonce: number;
 }
 
+type PanelView = 'main' | 'send' | 'review';
+
 interface MyWalletContentProps {
   variant?: 'panel' | 'page';
   resetSignal?: number;
@@ -51,9 +55,8 @@ interface MyWalletContentProps {
   onRequestClose?: () => void;
   pendingTransfer?: PendingTransferRequest | null;
   onSigningChange?: (signing: boolean) => void;
+  onViewChange?: (view: PanelView) => void;
 }
-
-type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
 // O usuário precisa confirmar no modal do Privy — dar tempo suficiente.
@@ -86,8 +89,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onRequestClose,
   pendingTransfer = null,
   onSigningChange,
+  onViewChange,
 }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
   const { t } = useLanguage();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
   const { rate: usdBrl } = useUsdBrlRate();
@@ -96,6 +100,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const { getUsdPrice: getRwaUsdPrice, isRwaToken } = useRwaTokenPrices();
 
   const [view, setView] = useState<PanelView>('main');
+  useEffect(() => {
+    onViewChange?.(view);
+  }, [view, onViewChange]);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [exchangeOpen, setExchangeOpen] = useState(false);
@@ -159,10 +166,6 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     }
   };
 
-  const handleLock = () => {
-    lock();
-    onRequestClose?.();
-  };
   const handleConnectExternal = () => connectExternalWallet();
   const handleViewHistory = () => {
     if (walletAddress) window.open(`https://solscan.io/account/${walletAddress}`, '_blank');
@@ -288,17 +291,19 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
   return (
     <>
-      {view !== 'main' && (
-        <div className={variant === 'page' ? 'flex items-center gap-2' : 'mt-6 flex items-center gap-2'}>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setView(view === 'review' ? 'send' : 'main')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+      {view === 'review' && (
+        <div className={variant === 'page' ? 'flex items-center gap-3' : 'mt-6 flex items-center gap-3'}>
+          <GlassBackButton onClick={() => setView('send')} />
           <div>
-            <h2 className="text-lg font-semibold text-foreground">{view === 'review' ? 'Revisar envio' : t("common.send")}</h2>
-            <p className="text-xs text-muted-foreground">
-              {view === 'review' ? 'Confira os detalhes antes de assinar' : 'Envie tokens para outro endereço Solana'}
-            </p>
+            <h2 className="text-lg font-semibold text-foreground">Revisar envio</h2>
+            <p className="text-xs text-muted-foreground">Confira os detalhes antes de assinar</p>
           </div>
+        </div>
+      )}
+      {view === 'send' && (
+        <div className={variant === 'page' ? 'space-y-1' : 'mt-6 space-y-1'}>
+          <h2 className="text-lg font-semibold text-foreground">{t("common.send")}</h2>
+          <p className="text-xs text-muted-foreground">Envie tokens para outro endereço Solana</p>
         </div>
       )}
 
@@ -385,9 +390,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               <div className="space-y-2">
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
-                  const displaySymbol = token.symbol || resolved.symbol;
-                  const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
-                  const sym = (displaySymbol || '').toUpperCase();
+                  const rawSymbol = token.symbol || resolved.symbol;
+                  const displaySymbol = displayAssetTicker(rawSymbol) || rawSymbol;
+                  const displayName = displayAssetName(
+                    rawSymbol,
+                    resolved.name !== 'Unknown Token' ? resolved.name : null,
+                  );
+                  const sym = (rawSymbol || '').toUpperCase();
                   const isStable = STABLE_SYMBOLS.has(sym);
                   const rwaPrice = getRwaUsdPrice(sym);
                   const usdPrice = isStable
@@ -421,10 +430,10 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                       <div className="flex items-center gap-3 min-w-0">
                         <TokenLogo symbol={displaySymbol} mint={token.mint} logoURI={resolved.logoURI} />
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
-                          <p className="text-xs text-muted-foreground truncate">{displayName}</p>
-                          {getWhaileTokenRole(displaySymbol) && (
-                            <p className="text-[11px] text-primary mt-0.5">{getWhaileTokenRole(displaySymbol)}</p>
+                          <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
+                          <p className="text-xs text-muted-foreground truncate">{displaySymbol}</p>
+                          {getWhaileTokenRole(rawSymbol) && (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">{getWhaileTokenRole(rawSymbol)}</p>
                           )}
                         </div>
                       </div>
@@ -480,10 +489,6 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           </div>
 
           <div className="space-y-2 pt-2">
-            <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
-              {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {t("wallet.refresh")}
-            </Button>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={handleConnectExternal}>
               <ExternalLink className="h-4 w-4" />
@@ -496,10 +501,6 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             </Button>
             ) : null}
             </div>
-            <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
-              <Lock className="h-4 w-4" />
-              {t("wallet.lock")}
-            </Button>
             <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
               <LogOut className="h-4 w-4" />
               {t("nav.logout")}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
+import { Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -39,10 +39,7 @@ const Earn = () => {
   if (!isConnected) {
     return (
       <div className="container mx-auto p-4 pb-20 lg:max-w-7xl lg:px-6 lg:py-8">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6" size="sm">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t("common.back")}
-        </Button>
+        <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label={t("common.back")} />
         <WalletGate />
       </div>
     );
@@ -50,10 +47,7 @@ const Earn = () => {
 
   return (
     <div className="container mx-auto p-4 pb-20 lg:max-w-7xl lg:px-6 lg:py-8">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6" size="sm">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        {t("common.back")}
-      </Button>
+      <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label={t("common.back")} />
 
       <div className="mb-6">
         <h1 className="text-3xl font-bold mb-2">{t("earn.invest")}</h1>

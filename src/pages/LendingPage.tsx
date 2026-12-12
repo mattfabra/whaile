@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, HandCoins, Wallet, Clock } from "lucide-react";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
+import { HandCoins, Wallet, Clock } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FluidTabs, type FluidTabItem } from "@/components/ui/fluid-tabs";
@@ -31,15 +31,7 @@ const LendingPage = () => {
   return (
     <div className="min-h-screen overflow-y-auto pb-20">
       <div className="container mx-auto p-4 lg:max-w-6xl lg:px-6 lg:py-8">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleBack}
-          className="flex items-center gap-2 mb-4"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("common.back")}
-        </Button>
+        <GlassBackButton onClick={handleBack} className="mb-4" label={t("common.back")} />
 
         <div className="mb-6">
           <h1 className="text-3xl font-bold">{t("lending.title")}</h1>

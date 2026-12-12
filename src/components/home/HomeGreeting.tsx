@@ -67,7 +67,7 @@ export const HomeGreeting: React.FC = () => {
       </div>
       {showValue ? (
         <>
-          <span className="inline-flex items-baseline justify-center gap-1 whitespace-nowrap text-[2.5rem] font-bold leading-none tracking-tight tabular-nums text-foreground lg:text-5xl">
+          <span className="inline-flex items-baseline justify-center gap-1 whitespace-nowrap text-[2.85rem] font-bold leading-none tracking-tight tabular-nums text-foreground lg:text-[3.35rem]">
             <span className="text-[0.55em] font-semibold">R$</span>
             <NumberPuff value={valueBrl}>
               <AnimateNumber
@@ -87,7 +87,6 @@ export const HomeGreeting: React.FC = () => {
                 {isPositive ? "+" : ""}
                 {formatBRL(marketChange.amountBrl)} ({isPositive ? "+" : ""}
                 {marketChange.percent.toLocaleString(numberLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)
-                <span className="ml-1 font-normal text-muted-foreground">{t("home.lastDay")}</span>
               </span>
             ) : (
               <span className="text-sm text-muted-foreground">{t("home.changeUnavailable")}</span>

@@ -7,6 +7,7 @@ import { MoneyDisplay } from "@/components/common/MoneyDisplay";
 import { Lock } from "lucide-react";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { portfolioMarketChange, previousMarketValue } from "@/utils/portfolioMarketChange";
+import { displayAssetName } from "@/lib/assetDisplay";
 
 interface AssetListItemProps {
   asset: Asset;
@@ -38,7 +39,7 @@ export const AssetListItem = ({
   return (
     <button
       type="button"
-      className="flex min-h-20 min-w-0 w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-20 min-w-0 w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-0"
       data-crypto-symbol={asset.symbol}
       data-crypto-amount={asset.amount}
       data-crypto-value={currentValue}
@@ -56,7 +57,7 @@ export const AssetListItem = ({
         />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-base font-bold text-foreground" title={asset.symbol}>
-            {asset.name || asset.symbol}
+            {displayAssetName(asset.symbol, asset.name)}
           </span>
           <div className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
             <CryptoBalanceDisplay value={availableBalance} symbol={asset.symbol} maxDecimals={6} />

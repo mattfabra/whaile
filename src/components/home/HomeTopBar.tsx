@@ -46,7 +46,8 @@ export function HomeTopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 box-content bg-background/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <header className="home-top-glass sticky top-0 z-40 box-content pt-[env(safe-area-inset-top)]">
+        <div className="pointer-events-none absolute inset-0 -z-10 home-top-glass-blur" aria-hidden />
         <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-2 px-4 lg:max-w-7xl lg:px-6">
           <button
             type="button"

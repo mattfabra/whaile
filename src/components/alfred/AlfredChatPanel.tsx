@@ -742,10 +742,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground md:text-sm">{askPlaceholder}</span>
-                <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
-                  <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
-                </span>
+                <span className="min-w-0 flex-1 truncate pr-3 text-base text-muted-foreground md:text-sm">{askPlaceholder}</span>
               </div>
             )}
           </div>

@@ -17,6 +17,7 @@ import {
   parseThemeBasketLegs,
   visibleConfirmDetails,
 } from "@/components/alfred/confirmationDetails";
+import { ConfirmDistortionWave, useConfirmWave } from "@/components/ui/confirm-distortion-wave";
 
 const TIMEOUT_MS = 90000;
 
@@ -211,7 +212,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     };
   }, [effectiveExecuting]);
 
-  const handleConfirm = async () => {
+  const runConfirm = () => {
     setHasCompleted(true);
     onConfirm();
     if (hasWhatsApp) {
@@ -219,12 +220,51 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
       sendOperationNotification(msg);
     }
   };
+  const { active: waveActive, buttonRef: confirmBtnRef, trigger: triggerConfirmWave } = useConfirmWave(runConfirm);
 
   return (
     <Dialog open onOpenChange={(open) => {
       if (!open && !effectiveExecuting && !hasCompleted) onCancel();
     }}>
       <DialogContent className="max-w-sm mx-auto overflow-x-hidden">
+        <ConfirmDistortionWave
+          active={waveActive || effectiveExecuting}
+          className="bg-background"
+          revealedContent={
+            <div className="flex min-h-[12rem] flex-col items-center justify-center gap-2 bg-background p-6 text-center">
+              <p className="text-sm font-medium text-foreground">Abrindo assinatura…</p>
+              <p className="text-xs text-muted-foreground">Confirme na carteira quando o Privy aparecer.</p>
+            </div>
+          }
+          overlay={
+            <DialogFooter className="mt-2 flex gap-2 bg-background/80 p-1 backdrop-blur-sm">
+              <Button variant="outline" onClick={onCancel} className="flex-1" disabled={(effectiveExecuting || waveActive) && !timeoutReached}>
+                <X className="mr-1 h-4 w-4" /> Cancelar
+              </Button>
+              <Button
+                ref={confirmBtnRef}
+                onClick={triggerConfirmWave}
+                className="flex-1"
+                disabled={effectiveExecuting || waveActive}
+              >
+                {effectiveExecuting || waveActive ? (
+                  <>
+                    <span className="mr-2 inline-flex gap-1">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "0ms" }} />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "150ms" }} />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "300ms" }} />
+                    </span>
+                    Processando...
+                  </>
+                ) : (
+                  <>
+                    <Check className="mr-1 h-4 w-4" /> Confirmar
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          }
+        >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             Confirmar {label}
@@ -334,28 +374,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             </p>
           ) : null}
         </div>
-
-        <DialogFooter className="flex gap-2">
-          <Button variant="outline" onClick={onCancel} className="flex-1" disabled={effectiveExecuting && !timeoutReached}>
-            <X className="h-4 w-4 mr-1" /> Cancelar
-          </Button>
-          <Button onClick={handleConfirm} className="flex-1" disabled={effectiveExecuting}>
-            {effectiveExecuting ? (
-              <>
-                <span className="mr-2 inline-flex gap-1">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "0ms" }} />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "150ms" }} />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "300ms" }} />
-                </span>
-                Processando...
-              </>
-            ) : (
-              <>
-                <Check className="mr-1 h-4 w-4" /> Confirmar
-              </>
-            )}
-          </Button>
-        </DialogFooter>
+        </ConfirmDistortionWave>
       </DialogContent>
     </Dialog>
   );

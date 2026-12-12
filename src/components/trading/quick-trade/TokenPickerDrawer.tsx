@@ -158,7 +158,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       const existing = bySymbol.get(key);
       bySymbol.set(key, {
         symbol: s.symbol,
-        name: `${s.name} (Ação tokenizada)`,
+        name: s.name,
         address: s.mint,
         decimals: s.decimals,
         logoURI: existing?.logoURI || s.logoURI,
@@ -262,8 +262,10 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                     >
                       <CryptoLogo symbol={token.symbol} logoURI={token.logoURI} mint={token.address} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <span className="font-semibold text-foreground">{token.symbol}</span>
-                        <p className="truncate text-xs text-muted-foreground">{token.name}</p>
+                        <span className="font-semibold text-foreground">{token.name}</span>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {token.symbol.replace(/x$/i, "")}
+                        </p>
                       </div>
                       {balance > 0 && (
                         <span className="text-sm text-muted-foreground">{formatAmount(balance)}</span>
