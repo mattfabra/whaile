@@ -54,16 +54,23 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
       <DialogContent 
         className="h-[min(90dvh,760px)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[500px]"
         onPointerDownOutside={(e) => {
-          // Prevent closing when clicking on dropdown elements
+          // Portaled token picker / dropdowns live outside Vaul content — don't dismiss Swap.
           const target = e.target as Element;
-          if (target.closest('[data-radix-popper-content-wrapper]') || target.closest('[role="listbox"]')) {
+          if (
+            target.closest("[data-token-picker]") ||
+            target.closest("[data-radix-popper-content-wrapper]") ||
+            target.closest('[role="listbox"]')
+          ) {
             e.preventDefault();
           }
         }}
         onInteractOutside={(e) => {
-          // Prevent closing when interacting with dropdown elements
           const target = e.target as Element;
-          if (target.closest('[data-radix-popper-content-wrapper]') || target.closest('[role="listbox"]')) {
+          if (
+            target.closest("[data-token-picker]") ||
+            target.closest("[data-radix-popper-content-wrapper]") ||
+            target.closest('[role="listbox"]')
+          ) {
             e.preventDefault();
           }
         }}

@@ -190,20 +190,21 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     if (voice.error) toast.error(voice.error);
   }, [voice.error]);
 
-  const toggleMic = async (e?: React.SyntheticEvent) => {
+  // Same tap-to-talk in collapsed + open chat. Never await start() — Web Speech must
+  // begin in the click stack; awaiting also lets a second click stop an empty take.
+  const toggleMic = (e?: React.SyntheticEvent) => {
     e?.stopPropagation();
-    e?.preventDefault();
-    if (!isExpanded) openSheet("half");
     if (voice.isTranscribing) return;
+    if (!isExpanded) openSheet("half");
     if (voice.isRecording) {
-      const text = await voice.stopAndTranscribe();
-      if (text) {
+      void voice.stopAndTranscribe().then((text) => {
+        if (!text) return;
         setInputValue((prev) => (prev ? `${prev.trim()} ${text}` : text));
         window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 80);
-      }
+      });
       return;
     }
-    await voice.start();
+    void voice.start();
   };
 
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
@@ -461,12 +462,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   // Native textarea placeholders are vertically centered by WebKit independently of
   // padding/line-height, which leaves the caret above/below the hint. Draw our own.
   const composer = (
-    <div className="agentic-input-pill flex min-w-0 shrink-0 items-center gap-1.5 rounded-full px-2 py-1">
+    <div className="agentic-input-pill flex min-w-0 shrink-0 items-center gap-2 rounded-full px-2 py-1.5">
       <div className="relative min-w-0 flex-1">
         {!inputValue && (
           <span
             aria-hidden
-            className="pointer-events-none absolute left-3 right-20 top-2.5 overflow-hidden text-ellipsis whitespace-nowrap text-[15px] leading-5 text-muted-foreground/70 md:text-sm"
+            className="pointer-events-none absolute left-3 right-20 top-3 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-5 text-muted-foreground/70 md:text-sm"
           >
             {composerPlaceholder}
           </span>
@@ -482,10 +483,10 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           rows={1}
           enterKeyHint="send"
           className={cn(
-            "block box-border h-10 min-h-[40px] max-h-32 w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[15px] leading-5 text-foreground shadow-none placeholder:text-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm",
+            "block box-border h-11 min-h-[44px] max-h-32 w-full resize-none border-0 bg-transparent px-3 py-3 text-base leading-5 text-foreground shadow-none placeholder:text-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm",
             inputValue ? "overflow-y-auto" : "overflow-hidden",
           )}
-          style={{ height: 40 }}
+          style={{ height: 44 }}
           disabled={isLoading || privyLoading}
         />
       </div>
@@ -494,10 +495,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         size="icon"
         variant="ghost"
         className={cn(
-          "h-9 w-9 shrink-0 rounded-full text-foreground/80 hover:bg-muted/50 hover:text-foreground",
+          "h-11 w-11 shrink-0 rounded-full text-foreground/80 hover:bg-muted/50 hover:text-foreground md:h-10 md:w-10",
           voice.isRecording && "bg-destructive/15 text-destructive",
         )}
-        onClick={(e) => { void toggleMic(e); }}
+        onClick={(e) => toggleMic(e)}
+        onPointerDown={(e) => e.stopPropagation()}
         disabled={isLoading || privyLoading || voice.isTranscribing}
         aria-label={voice.isRecording ? "Parar ditado" : "Falar"}
         aria-pressed={voice.isRecording}
@@ -512,7 +514,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       </Button>
       <Button
         size="icon"
-        className="agentic-send-btn mr-0.5 h-9 w-9 shrink-0 rounded-full md:h-9 md:w-9"
+        className="agentic-send-btn mr-0.5 h-11 w-11 shrink-0 rounded-full md:h-10 md:w-10"
         onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
         disabled={isLoading || privyLoading}
         aria-label={t("chat.send")}
@@ -713,7 +715,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const heightForMode =
     sheetMode === "collapsed"
-      ? "var(--home-inline-chat-height, 2.75rem)"
+      ? "3.5rem"
       : sheetMode === "half"
         ? HALF_HEIGHT
         : FULL_HEIGHT;
@@ -774,11 +776,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                 onPointerMove={onHandlePointerMove}
                 onPointerUp={onHandlePointerUp}
                 onPointerCancel={onHandlePointerUp}
-                className="flex h-full w-full cursor-grab touch-none items-center gap-2 pl-2.5 pr-1.5 active:cursor-grabbing"
+                className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
-                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
                   {SHOW_WHAILE_MASCOT ? (
-                    <WhaileAvatar size={36} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                    <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
                   ) : null}
                   {financialAgentOn && bankerUnread > 0 && (
                     <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
@@ -786,15 +788,15 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[15px] text-muted-foreground md:text-sm">{askPlaceholder}</span>
+                <span className="min-w-0 flex-1 truncate pr-3 text-base text-muted-foreground md:text-sm">{askPlaceholder}</span>
                 <button
                   type="button"
                   className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground/80",
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground/80",
                     voice.isRecording && "bg-destructive/15 text-destructive",
                   )}
                   aria-label={voice.isRecording ? "Parar ditado" : "Falar"}
-                  onClick={(e) => { void toggleMic(e); }}
+                  onClick={(e) => toggleMic(e)}
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   {voice.isTranscribing ? (
