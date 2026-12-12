@@ -53,7 +53,7 @@ export const HomeActionGrid: React.FC = () => {
     {
       id: "comprar",
       title: t("home.buyTokens"),
-      value: t("home.buyTokensDesc"),
+      value: "",
       path: "/comprar-tokens",
       icon: ShoppingCart,
     },
@@ -84,7 +84,7 @@ export const HomeActionGrid: React.FC = () => {
           onClick={() => navigate(card.path)}
           className="home-action-card flex min-h-[96px] w-full min-w-0 flex-col items-start justify-between gap-2 rounded-2xl border border-border/80 bg-card p-3 text-left shadow-none transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-0 active:bg-muted/50 lg:min-h-[88px] lg:p-2.5"
         >
-          <card.icon className="h-5 w-5 shrink-0 text-foreground/80" strokeWidth={2} />
+          <card.icon className="h-5 w-5 shrink-0 text-[hsl(219_88%_73%)]" strokeWidth={2} />
           <div className="w-full min-w-0">
             <h4 className="text-sm font-semibold leading-snug text-foreground break-words whitespace-normal">
               {card.title}
