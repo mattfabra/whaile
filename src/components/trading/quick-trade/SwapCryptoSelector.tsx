@@ -42,7 +42,7 @@ export const SwapCryptoSelector: React.FC<SwapCryptoSelectorProps> = ({
   const customTokens = useMemo(() => {
     return XSTOCKS.filter((s) => tradable.has(s.symbol.toUpperCase())).map((s) => ({
       symbol: s.symbol,
-      name: `${s.name} (Ação tokenizada)`,
+      name: s.name,
       address: s.mint,
       decimals: s.decimals,
       logoURI: s.logoURI,

@@ -190,7 +190,8 @@
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 4%;
 
-    --primary: 219 88% 56%;
+    /* Light: Whaile blue → black (Berry). Keep text contrast on primary fills. */
+    --primary: 0 0% 8%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 96%;
@@ -215,20 +216,46 @@
     --warning: 38 92% 42%;
     --warning-foreground: 0 0% 100%;
 
-    --wealth-crypto: 219 88% 56%;
+    --wealth-crypto: 0 0% 8%;
     --wealth-rwa: 43 55% 42%;
     --wealth-stables: 0 0% 32%;
     --wealth-yield: 158 50% 32%;
 
     --border: 0 0% 88%;
     --input: 0 0% 88%;
-    --ring: 219 88% 56%;
+    --ring: 0 0% 8%;
   }
 
   /* Light: sticky header blur reads as white glass, not dark smear. */
   :root[data-color-mode="light"] .header-top-blur,
   :root.light .header-top-blur {
     background: linear-gradient(to bottom, hsl(0 0% 100% / 0.85), hsl(0 0% 100% / 0));
+  }
+
+  /* Home header: real frosted band behind glass pills (Berry). */
+  .home-top-glass {
+    position: sticky;
+    isolation: isolate;
+  }
+  .home-top-glass-blur {
+    background: hsl(var(--background) / 0.55);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
+    mask-image: linear-gradient(to bottom, black 55%, transparent);
+  }
+  :root[data-color-mode="light"] .home-top-glass-blur,
+  :root.light .home-top-glass-blur {
+    background: hsl(0 0% 100% / 0.72);
+  }
+
+  /* Kill blue focus rings globally (Berry: no chrome outline). */
+  *:focus {
+    outline: none;
+  }
+  *:focus-visible {
+    outline: none;
+    box-shadow: none;
   }
 
   :root[data-color-mode="light"] [data-theme="custom"],

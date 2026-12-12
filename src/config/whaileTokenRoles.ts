@@ -23,6 +23,7 @@ export function getWhaileTokenRole(symbol?: string): string | null {
   if (!symbol) return null;
   const sym = symbol.toUpperCase();
   if (ROLES[sym]) return ROLES[sym];
-  if (XSTOCK_SYMBOLS.has(sym)) return 'Ação tokenizada';
+  // xStocks: company name is shown as the title — no secondary "Ação tokenizada" label.
+  if (XSTOCK_SYMBOLS.has(sym)) return null;
   return null;
 }

@@ -139,7 +139,7 @@ export const XSTOCKS: XStock[] = [
   {
     symbol: 'AMDx',
     ticker: 'AMD',
-    name: 'AMD',
+    name: 'Advanced Micro Devices',
     mint: 'XsXcJ6GZ9kVnjqGsjBnktRcuwMBmvKWh8S93RefZ1rF',
     decimals: 8,
     logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/AMDx.png',

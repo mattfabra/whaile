@@ -19,6 +19,8 @@ import { watchSignature } from "@/utils/solanaConfirm";
 import { assessPriceImpact } from "@/lib/swap/priceImpactGuard";
 import { PriceImpactNotice } from "./PriceImpactNotice";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { ConfirmDistortionWave } from "@/components/ui/confirm-distortion-wave";
+import { displayAssetName, displayAssetTicker } from "@/lib/assetDisplay";
 
 const EXECUTION_TIMEOUT_MS = 30000;
 const ALLOW_CLOSE_AFTER_MS = 15000;
@@ -95,6 +97,9 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       default: return t("common.send");
     }
   };
+
+  const [waveActive, setWaveActive] = useState(false);
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const handleConfirm = async () => {
     // Block double-clicks while a swap is already running
@@ -269,9 +274,53 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     onClose();
   };
 
+  const fromLabel = displayAssetName(tradeDetails.fromCrypto) || displayAssetTicker(tradeDetails.fromCrypto);
+  const toLabel = displayAssetName(tradeDetails.toCrypto) || displayAssetTicker(tradeDetails.toCrypto);
+
+  const startConfirm = () => {
+    if (isExecuting || waveActive || impactBlocked) return;
+    setWaveActive(true);
+    window.setTimeout(() => {
+      void handleConfirm();
+    }, 340);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
+        <ConfirmDistortionWave
+          active={waveActive || isExecuting}
+          className="bg-background"
+          revealedContent={
+            <div className="flex min-h-[10rem] flex-col items-center justify-center gap-2 bg-background p-6 text-center">
+              <Loader2 className="h-5 w-5 animate-spin text-foreground" />
+              <p className="text-sm font-medium text-foreground">{executionStep || t("common.processing")}</p>
+            </div>
+          }
+          overlay={
+            <DialogFooter className="mt-2 bg-background/80 p-1 backdrop-blur-sm">
+              {canForceClose && isExecuting ? (
+                <Button variant="outline" onClick={handleForceClose} className="flex-1">
+                  {t("common.close")}
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={handleCancel} disabled={isExecuting || waveActive} className="flex-1">
+                  {t("common.cancel")}
+                </Button>
+              )}
+              <Button
+                ref={confirmBtnRef}
+                onClick={startConfirm}
+                disabled={isExecuting || waveActive || impactBlocked}
+                className="flex-1"
+              >
+                {isExecuting || waveActive ? (
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || t("common.processing")}</>
+                ) : getTradeActionLabel()}
+              </Button>
+            </DialogFooter>
+          }
+        >
         <DialogHeader>
           <DialogTitle className="text-center text-xl flex items-center justify-center gap-2">
             <CircleDollarSign className="h-5 w-5" />
@@ -286,15 +335,15 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           <div className="bg-accent/30 p-4 rounded-md space-y-2">
             <div className="flex justify-between">
               <span className="text-muted-foreground">{getPaymentLabel()}</span>
-              <span className="font-medium">{formattedFromAmount} {tradeDetails.fromCrypto}</span>
+              <span className="font-medium">{formattedFromAmount} {fromLabel}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("common.receiving")}</span>
-              <span className="font-medium">{formattedToAmount} {tradeDetails.toCrypto}</span>
+              <span className="font-medium">{formattedToAmount} {toLabel}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("common.exchangeRate")}</span>
-              <span className="font-medium">1 {tradeDetails.toCrypto} = {formattedPrice} {tradeDetails.fromCrypto}</span>
+              <span className="font-medium">1 {toLabel} = {formattedPrice} {fromLabel}</span>
             </div>
             {tradeDetails.fee > 0 && (
               <div className="flex justify-between">
@@ -337,23 +386,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
             </p>
           )}
         </div>
-
-        <DialogFooter>
-          {canForceClose && isExecuting ? (
-            <Button variant="outline" onClick={handleForceClose} className="flex-1">
-              {t("common.close")}
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={handleCancel} disabled={isExecuting} className="flex-1">
-              {t("common.cancel")}
-            </Button>
-          )}
-          <Button onClick={handleConfirm} disabled={isExecuting || impactBlocked} className="flex-1">
-            {isExecuting ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || t("common.processing")}</>
-            ) : getTradeActionLabel()}
-          </Button>
-        </DialogFooter>
+        </ConfirmDistortionWave>
       </DialogContent>
     </Dialog>
   );

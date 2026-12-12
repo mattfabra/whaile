@@ -40,7 +40,7 @@ export function FluidTabs({ tabs, value, className, label = "Seções" }: FluidT
           <TabsTrigger
             key={tab.id}
             value={tab.id}
-            className="group relative isolate min-h-10 overflow-hidden rounded-md px-1 py-2 text-muted-foreground shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none sm:px-3"
+            className="group relative isolate min-h-10 overflow-hidden rounded-md px-1 py-2 text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none sm:px-3"
           >
             {isActive && (
               <motion.span

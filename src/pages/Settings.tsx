@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
+import { Save, Pencil, MessageCircle, Phone } from "lucide-react";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
 import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
 
@@ -311,9 +312,7 @@ const Settings: React.FC = () => {
     <div className="min-h-screen bg-background pb-20">
       {/* Top bar */}
       <div className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border px-4 py-3 flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
+        <GlassBackButton onClick={() => navigate(-1)} />
         <h1 className="text-lg font-semibold text-foreground">{t("settings.title")}</h1>
       </div>
 

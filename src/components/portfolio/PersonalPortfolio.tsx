@@ -9,7 +9,6 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { AssetList } from "./assets/AssetList";
 
 import { LockedCollateralSection } from "./LockedCollateralSection";
-import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { LiquidityPositionsBlock } from "./LiquidityPositionsBlock";
 import { ProtectedInvestmentBlock } from "./ProtectedInvestmentBlock";
 import { RealYieldBlock } from "./RealYieldBlock";
@@ -22,19 +21,18 @@ import { useLanguage } from "@/contexts/LanguageContext";
 const DUST_THRESHOLD = 0;
 const LOCAL_DUST = 0.00001;
 
-export const PersonalPortfolio: React.FC = () => {  const { t } = useLanguage();
+export const PersonalPortfolio: React.FC = () => {
+  const { t } = useLanguage();
 
   const { assets: localAssets, setAssets, borrowingPositions } = useWallet();
   // UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected, walletType } = useUnifiedWallet();
   // UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
-  const { 
-    assets: onchainAssets, 
-    isLoading: isLoadingOnchain,
+  const {
+    assets: onchainAssets,
     pricesReady,
     balancesReady,
-    lastUpdated,
-    refresh: refreshOnchain 
+    refresh: refreshOnchain,
   } = useOnchainAssets();
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -225,19 +223,11 @@ export const PersonalPortfolio: React.FC = () => {  const { t } = useLanguage();
       <section className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
           <h2 className="text-xl font-bold text-foreground">{t("portfolio.title")}</h2>
-          <div className="flex items-center gap-2 min-w-0">
-              <OnchainBalanceIndicator 
-                isLoading={isLoadingOnchain}
-                lastUpdated={lastUpdated}
-                onRefresh={handleRefreshPortfolio}
-              />
-
-              {userImpact.hasEcoMode && (
-                <Badge className="bg-success/20 text-success hover:bg-success/30 shrink-0">
-                  <Leaf className="h-3 w-3 mr-1" /> {t("portfolio.greenBadge")}
-                </Badge>
-              )}
-          </div>
+          {userImpact.hasEcoMode ? (
+            <Badge className="shrink-0 bg-success/20 text-success hover:bg-success/30">
+              <Leaf className="mr-1 h-3 w-3" /> {t("portfolio.greenBadge")}
+            </Badge>
+          ) : null}
         </div>
         <div>
           {isConnected && !balancesReady ? (
