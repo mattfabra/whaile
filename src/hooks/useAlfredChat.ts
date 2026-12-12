@@ -217,10 +217,13 @@ async function enrichSwapConfirmation(
     outputAmount: outAmount,
     inputPriceUsd: STABLE_USD.has(fromTok) ? 1 : 0,
     outputPriceUsd: STABLE_USD.has(toTok) ? 1 : 0,
+    requireAssessment: quote.priceImpact == null || quote.source === 'titan',
   });
   if (impactCheck.level === 'blocked') {
     throw new SwapSanityError(
-      `Swap bloqueado pela trava de segurança da Whaile: impacto de preço de ${formatImpactPct(impactCheck.impactPct)}${impactCheck.valueLossPct !== null ? ` e perda estimada de ${formatImpactPct(impactCheck.valueLossPct)}` : ''}. Esse par está sem liquidez suficiente no momento. Tente um valor menor ou mais tarde.`
+      quote.priceImpact == null
+        ? 'Swap bloqueado pela trava de segurança da Whaile: impacto de preço indisponível para esta rota. Tente um valor menor ou mais tarde.'
+        : `Swap bloqueado pela trava de segurança da Whaile: impacto de preço de ${formatImpactPct(impactCheck.impactPct)}${impactCheck.valueLossPct !== null ? ` e perda estimada de ${formatImpactPct(impactCheck.valueLossPct)}` : ''}. Esse par está sem liquidez suficiente no momento. Tente um valor menor ou mais tarde.`,
     );
   }
 

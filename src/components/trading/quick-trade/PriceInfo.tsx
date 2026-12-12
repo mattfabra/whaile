@@ -45,12 +45,17 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       rate: 0,
       rateFormatted: "—",
       fee: 0,
-      priceImpact: 0,
+      priceImpact: null as number | null,
       minimumReceived: 0,
       route: [],
       isJupiter: false,
     };
   }, [fromCrypto, toCrypto, amount, prices, type, jupiterQuote]);
+
+  const impactPct =
+    calculationResult.priceImpact == null
+      ? null
+      : jupiterImpactToPercent(calculationResult.priceImpact);
   
   const getDecimalPrecision = (symbol: string) => {
     return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
@@ -111,12 +116,18 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         </span>
       </div>
 
-      {calculationResult.isJupiter && calculationResult.priceImpact > 0 && (
+      {calculationResult.isJupiter && impactPct != null && impactPct > 0 && (
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t("common.priceImpact")}:</span>
-          <span className={jupiterImpactToPercent(calculationResult.priceImpact) > 3 ? 'text-destructive' : ''}>
-            {jupiterImpactToPercent(calculationResult.priceImpact).toFixed(2)}%
+          <span className={impactPct > 3 ? 'text-destructive' : ''}>
+            {impactPct.toFixed(2)}%
           </span>
+        </div>
+      )}
+      {calculationResult.isJupiter && impactPct == null && (
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">{t("common.priceImpact")}:</span>
+          <span className="text-muted-foreground">—</span>
         </div>
       )}
 

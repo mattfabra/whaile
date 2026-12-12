@@ -296,9 +296,17 @@ export const usePaxgGold = (): UseRwaProduct => {
 };
 
 /** Blocks PAXG deposits/redeems when the Jupiter route impact is harmful (> 10%). */
-function assertPaxgImpact(priceImpactFraction: number | undefined) {
-  const impact = assessPriceImpact({ priceImpactFraction });
+function assertPaxgImpact(priceImpactFraction: number | null | undefined) {
+  const impact = assessPriceImpact({
+    priceImpactFraction,
+    // Missing impact must not look safe for RWA gold swaps.
+    requireAssessment: priceImpactFraction == null,
+  });
   if (impact.level === 'blocked') {
-    throw new Error(`Operação bloqueada pela trava de segurança: impacto de preço de ${formatImpactPct(impact.impactPct)}. O ouro está sem liquidez suficiente agora. Tente um valor menor ou mais tarde.`);
+    throw new Error(
+      priceImpactFraction == null
+        ? 'Operação bloqueada pela trava de segurança: impacto de preço indisponível para esta rota. Tente novamente em instantes.'
+        : `Operação bloqueada pela trava de segurança: impacto de preço de ${formatImpactPct(impact.impactPct)}. O ouro está sem liquidez suficiente agora. Tente um valor menor ou mais tarde.`,
+    );
   }
 }

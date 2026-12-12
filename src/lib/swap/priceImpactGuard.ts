@@ -39,8 +39,14 @@ export function assessPriceImpact(params: {
   outputAmount?: number;
   inputPriceUsd?: number;
   outputPriceUsd?: number;
+  /** When true, missing impact + missing market prices fails closed (Titan-only). */
+  requireAssessment?: boolean;
 }): PriceImpactAssessment {
-  const impactPct = jupiterImpactToPercent(params.priceImpactFraction);
+  const impactKnown =
+    params.priceImpactFraction !== null &&
+    params.priceImpactFraction !== undefined &&
+    Number.isFinite(Number(params.priceImpactFraction));
+  const impactPct = impactKnown ? jupiterImpactToPercent(params.priceImpactFraction) : 0;
   let valueLossPct: number | null = null;
   const inUsd = (params.inputAmount ?? 0) * (params.inputPriceUsd ?? 0);
   const outUsd = (params.outputAmount ?? 0) * (params.outputPriceUsd ?? 0);
@@ -49,6 +55,10 @@ export function assessPriceImpact(params: {
   }
   const worstPct = Math.max(impactPct, valueLossPct ?? 0);
   const loss = valueLossPct ?? 0;
+  // Titan (or any route) with no impact report and no market baseline must not look "safe".
+  if (params.requireAssessment && !impactKnown && valueLossPct === null) {
+    return { level: "blocked", impactPct: 0, valueLossPct: null, worstPct: 100 };
+  }
   const level: PriceImpactLevel =
     impactPct > PRICE_IMPACT_BLOCK_PCT || loss > VALUE_LOSS_BLOCK_PCT
       ? "blocked"

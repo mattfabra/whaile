@@ -1,4 +1,5 @@
-import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard";
+import { assessPriceImpact, formatImpactPct, marketUsdPrice } from "@/lib/swap/priceImpactGuard";
+import { priceStore } from "@/services/crypto/price/priceStore";
 /**
  * useAlfredOperationExecutor (v4 — Privy Solana SDK signing)
  * 
@@ -273,9 +274,25 @@ export function useAlfredOperationExecutor() {
     }
 
     {
-      const impact = assessPriceImpact({ priceImpactFraction: quote.priceImpact });
+      const impact = assessPriceImpact({
+        priceImpactFraction: quote.priceImpact,
+        inputAmount: quote.inputAmount,
+        outputAmount: quote.outputAmount,
+        inputPriceUsd: marketUsdPrice(priceStore.prices, quote.inputSymbol),
+        outputPriceUsd: marketUsdPrice(priceStore.prices, quote.outputSymbol),
+        requireAssessment: quote.priceImpact == null || quote.source === 'titan',
+      });
       if (impact.level === 'blocked') {
-        return { success: false, error: `Swap bloqueado pela trava de segurança: impacto de preço de ${formatImpactPct(impact.impactPct)}. O par está sem liquidez suficiente no momento.` };
+        const detail =
+          impact.valueLossPct != null
+            ? `perda estimada de ${formatImpactPct(impact.valueLossPct)} vs. mercado`
+            : impact.impactPct > 0
+              ? `impacto de preço de ${formatImpactPct(impact.impactPct)}`
+              : 'impacto de preço indisponível nesta rota';
+        return {
+          success: false,
+          error: `Swap bloqueado pela trava de segurança (${detail}). O par está sem liquidez suficiente no momento.`,
+        };
       }
     }
 
@@ -447,11 +464,17 @@ export function useAlfredOperationExecutor() {
       if (!quote?.rawQuote) {
         return { success: false, error: `Sem cotação Jupiter para ${fromToken} → ${to}.` };
       }
-      const impact = assessPriceImpact({ priceImpactFraction: quote.priceImpact });
+      const impact = assessPriceImpact({
+        priceImpactFraction: quote.priceImpact,
+        requireAssessment: quote.priceImpact == null || quote.source === 'titan',
+      });
       if (impact.level === 'blocked') {
         return {
           success: false,
-          error: `Perna ${to} bloqueada: impacto ${formatImpactPct(impact.impactPct)}.`,
+          error:
+            quote.priceImpact == null
+              ? `Perna ${to} bloqueada: impacto de preço indisponível.`
+              : `Perna ${to} bloqueada: impacto ${formatImpactPct(impact.impactPct)}.`,
         };
       }
       quoted.push({ to, amount, quote });
@@ -464,7 +487,7 @@ export function useAlfredOperationExecutor() {
       const built = await jupiterService.buildSwapTransaction(quote, address, {
         refreshBlockhash: false,
       });
-      if (!built.ok) {
+      if (built.ok === false) {
         return {
           success: false,
           error: `Montagem da perna ${i + 1}/${quoted.length} (${to}): ${built.error}`,

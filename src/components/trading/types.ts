@@ -14,8 +14,8 @@ export interface TradeDetails {
   availableBalance: number;
   fromCryptoName?: string;
   toCryptoName?: string;
-  /** Jupiter price impact as a fraction (0.01 = 1%). */
-  priceImpact?: number;
+  /** Jupiter price impact as a fraction (0.01 = 1%). Null when route does not report it (e.g. Titan-only). */
+  priceImpact?: number | null;
   /** Market value of input/output in USD, when known. */
   inputPriceUsd?: number;
   outputPriceUsd?: number;

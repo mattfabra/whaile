@@ -75,7 +75,12 @@ export interface QuoteResult {
   outputAmount: number;
   inputSymbol: string;
   outputSymbol: string;
-  priceImpact: number;
+  /**
+   * Jupiter-reported impact as a fraction (0.01 = 1%).
+   * `null` when the route does not report impact (Titan-only) — callers must
+   * use market value loss via assessPriceImpact, never treat missing as 0%.
+   */
+  priceImpact: number | null;
   fee: number;
   feeUsd: number;
   minimumReceived: number;
@@ -474,7 +479,8 @@ class JupiterService {
         outputAmount,
         inputSymbol: inputSymbol.toUpperCase(),
         outputSymbol: outputSymbol.toUpperCase(),
-        priceImpact: 0,
+        // Titan does not report pool impact — never fake 0% (that skipped safety).
+        priceImpact: null,
         fee: 0,
         feeUsd: 0,
         minimumReceived,
@@ -503,8 +509,12 @@ class JupiterService {
       const jNet = netOutAfterWhaileFee(jupiterQuote.outputAmount);
       const tNet = netOutAfterWhaileFee(titanQuote.outputAmount);
       if (tNet > jNet) {
-        // Keep Jupiter wire quote as emergency fallback payload if Titan build fails later.
-        return { ...titanQuote, rawQuote: jupiterQuote.rawQuote };
+        // Keep Jupiter wire quote as emergency fallback + borrow its impact signal.
+        return {
+          ...titanQuote,
+          rawQuote: jupiterQuote.rawQuote,
+          priceImpact: jupiterQuote.priceImpact,
+        };
       }
       console.log(
         `🪐 [BestOf] Jupiter wins (${jNet.toFixed(6)} ≥ Titan ${tNet.toFixed(6)} net after Whaile fee)`,
@@ -671,7 +681,7 @@ class JupiterService {
     }
 
     const built = await this.buildSwapTransaction(jupiterWire, userPublicKey);
-    if (!built.ok) {
+    if (built.ok === false) {
       return { success: false, error: built.error };
     }
 

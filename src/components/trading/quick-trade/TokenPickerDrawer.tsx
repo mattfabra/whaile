@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -186,7 +187,9 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 
   const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 
-  return (
+  // Portal to body: Vaul swap drawer creates a containing block; without a portal
+  // the picker looks "squeezed" inside the swap sheet (max-w + nested chrome).
+  const sheet = (
     <AnimatePresence>
       {open && (
         <>
@@ -197,7 +200,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
             initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[200] bg-background/70 backdrop-blur-sm"
           />
 
           <motion.div
@@ -205,7 +208,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: reduce ? 0.15 : 0.45, ease: EASE_DRAWER }}
-            className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border border-border bg-card p-4 shadow-2xl"
+            className="fixed inset-x-0 bottom-0 z-[210] mx-auto w-full max-w-none rounded-t-3xl border border-border bg-card p-4 shadow-2xl sm:max-w-lg"
             style={{ paddingBottom: keyboardOffset > 0 ? keyboardOffset + 16 : undefined }}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -291,4 +294,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === "undefined") return sheet;
+  return createPortal(sheet, document.body);
 };

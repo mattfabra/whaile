@@ -153,7 +153,7 @@ export async function getZapInPreview(
         errors.push(`Não foi possível obter cotação ${source} ${pool.tokenA.displayName}.`);
       } else {
         amountAEstimated = swapAQuote.outputAmount;
-        if (swapAQuote.priceImpact > 2) {
+        if (swapAQuote.priceImpact != null && swapAQuote.priceImpact > 2) {
           warnings.push(`Impacto de preço alto na conversão para ${pool.tokenA.displayName}: ${swapAQuote.priceImpact.toFixed(2)}%`);
         }
       }
@@ -172,7 +172,7 @@ export async function getZapInPreview(
         errors.push(`Não foi possível obter cotação ${source} ${pool.tokenB.displayName}.`);
       } else {
         amountBEstimated = swapBQuote.outputAmount;
-        if (swapBQuote.priceImpact > 2) {
+        if (swapBQuote.priceImpact != null && swapBQuote.priceImpact > 2) {
           warnings.push(`Impacto de preço alto na conversão para ${pool.tokenB.displayName}: ${swapBQuote.priceImpact.toFixed(2)}%`);
         }
       }
@@ -182,8 +182,8 @@ export async function getZapInPreview(
   }
 
   const totalPriceImpactPct = Math.max(
-    swapAQuote?.priceImpact || 0,
-    swapBQuote?.priceImpact || 0,
+    swapAQuote?.priceImpact ?? 0,
+    swapBQuote?.priceImpact ?? 0,
   );
 
   return {

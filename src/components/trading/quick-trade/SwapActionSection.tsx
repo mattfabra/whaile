@@ -50,6 +50,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         outputAmount: jupiterQuote.outputAmount,
         inputPriceUsd: marketUsdPrice(referencePrices, fromCrypto),
         outputPriceUsd: marketUsdPrice(referencePrices, toCrypto),
+        requireAssessment: jupiterQuote.priceImpact == null || jupiterQuote.source === "titan",
       })
     : null;
   return (
