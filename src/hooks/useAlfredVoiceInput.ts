@@ -135,6 +135,11 @@ export function useAlfredVoiceInput() {
   const speechWaitersRef = useRef<Array<(text: string | null) => void>>([]);
   /** After an empty Web Speech capture, force cloud path once. */
   const preferCloudOnceRef = useRef(false);
+  /** Sync recording flag for click handlers (React state lags one frame). */
+  const recordingLiveRef = useRef(false);
+  /** Ignore accidental stop from the same tap / double-fire right after start. */
+  const recordingStartedAtRef = useRef(0);
+  const MIN_RECORD_MS = 650;
 
   const mounted = useRef(true);
   const generation = useRef(0);
@@ -235,6 +240,8 @@ export function useAlfredVoiceInput() {
       modeRef.current = "mediarecorder";
       // No timeslice on iOS — Safari often emits corrupt/empty fragments with start(250).
       recorder.start();
+      recordingLiveRef.current = true;
+      recordingStartedAtRef.current = Date.now();
       setIsRecording(true);
       return;
     }
@@ -257,6 +264,8 @@ export function useAlfredVoiceInput() {
     nodeRef.current = node;
     gainRef.current = gain;
     modeRef.current = "pcm";
+    recordingLiveRef.current = true;
+    recordingStartedAtRef.current = Date.now();
     setIsRecording(true);
   }, []);
 
@@ -320,6 +329,7 @@ export function useAlfredVoiceInput() {
             } catch (err) {
               console.warn("[voice-input] webspeech restart failed", err);
               wantListenRef.current = false;
+              recordingLiveRef.current = false;
               setIsRecording(false);
               const text = harvestTranscript(transcriptRef.current, interimRef.current);
               resolveSpeechWaiters(text || null);
@@ -330,6 +340,7 @@ export function useAlfredVoiceInput() {
           return;
         }
 
+        recordingLiveRef.current = false;
         setIsRecording(false);
         const text = harvestTranscript(transcriptRef.current, interimRef.current);
         resolveSpeechWaiters(text || null);
@@ -342,6 +353,8 @@ export function useAlfredVoiceInput() {
       wantListenRef.current = true;
       // Sync start inside the click stack (required on iOS).
       recognition.start();
+      recordingLiveRef.current = true;
+      recordingStartedAtRef.current = Date.now();
       setIsRecording(true);
       return true;
     } catch (error) {
@@ -390,15 +403,24 @@ export function useAlfredVoiceInput() {
     chunksRef.current = [];
     transcriptRef.current = "";
     interimRef.current = "";
+    recordingLiveRef.current = false;
+    recordingStartedAtRef.current = 0;
     setIsRecording(false);
   }, [cleanup, resolveSpeechWaiters]);
 
   const stopAndTranscribe = useCallback(async (): Promise<string | null> => {
     const mode = modeRef.current;
     const leftover = harvestTranscript(transcriptRef.current, interimRef.current);
+    const live = recordingLiveRef.current || isRecording;
+
+    // Same-tap / double-fire right after start: keep listening (esp. open chat composer).
+    if (live && recordingStartedAtRef.current > 0) {
+      const elapsed = Date.now() - recordingStartedAtRef.current;
+      if (elapsed < MIN_RECORD_MS) return null;
+    }
 
     // Recognition may have already ended; still deliver any captured text.
-    if (mode !== "webspeech" && !isRecording) {
+    if (mode !== "webspeech" && !live) {
       if (leftover) {
         transcriptRef.current = "";
         interimRef.current = "";
@@ -424,6 +446,8 @@ export function useAlfredVoiceInput() {
         }, 1800);
       });
       if (mounted.current) setIsTranscribing(false);
+      recordingLiveRef.current = false;
+      recordingStartedAtRef.current = 0;
       setIsRecording(false);
       recognitionRef.current = null;
       modeRef.current = null;
@@ -460,12 +484,16 @@ export function useAlfredVoiceInput() {
       });
       filename = `recording.${extensionForMime(mimeRef.current)}`;
       cleanup();
+      recordingLiveRef.current = false;
+      recordingStartedAtRef.current = 0;
       setIsRecording(false);
     } else {
       const sampleRate = ctxRef.current?.sampleRate ?? 44100;
       const chunks = pcmRef.current;
       cleanup();
       pcmRef.current = [];
+      recordingLiveRef.current = false;
+      recordingStartedAtRef.current = 0;
       setIsRecording(false);
       blob = encodeWav(chunks, sampleRate);
       filename = "recording.wav";
