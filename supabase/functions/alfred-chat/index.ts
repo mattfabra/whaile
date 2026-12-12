@@ -3045,8 +3045,10 @@ serve(async (req: Request) => {
       // No WhatsApp/Telegram: sem tool rounds nativos (o prefetch Tavily/RSS já
       // enriqueceu o prompt quando doSearch=true). Tool loops dobram a latência.
       const allowTools = !messagingChannel && !smallTalk && !voiceMode && !isDirectCommand(String(message || ""));
+      // Wallet tools (incl. portfolio_news_impact) whenever tools are on and the
+      // user has a connected wallet — not only classic "extrato" phrasing.
       const walletToolsCtx: WalletToolContext | undefined =
-        allowTools && walletReadAsk && userId && walletAddress && (caller.kind === "user" || caller.kind === "internal")
+        allowTools && userId && walletAddress && (caller.kind === "user" || caller.kind === "internal")
           ? { admin: supabaseAdmin, userId, walletAddress: String(walletAddress) }
           : undefined;
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel, {

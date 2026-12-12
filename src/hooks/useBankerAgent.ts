@@ -48,6 +48,7 @@ async function enrichWithPortfolioNews(
   baseEvents: BankerEvent[],
   locale: AppLocale,
 ): Promise<BankerEvent[]> {
+  // locale selects headline language (market-news) and explain copy.
   const moved = new Set(
     baseEvents.filter((e) => e.type === "holding_move").map((e) => String(e.payload?.symbol || "")),
   );
@@ -66,10 +67,10 @@ async function enrichWithPortfolioNews(
       if (!top) continue;
       const article = { title: top.title, source: top.source, url: top.url, date: top.date };
       if (moved.has(sym)) {
-        const why = buildWhyMovedEvent(h, article);
+        const why = buildWhyMovedEvent(h, article, locale === "en" ? "en" : "pt");
         if (why) extra.push(why);
       } else {
-        const news = buildRelatedNewsEvent(h, article, totalBrl);
+        const news = buildRelatedNewsEvent(h, article, totalBrl, locale === "en" ? "en" : "pt");
         if (news) extra.push(news);
       }
     } catch {

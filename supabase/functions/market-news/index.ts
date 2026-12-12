@@ -1,5 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { parseNewsFeed } from './feed.ts';
+import { getRankedNews, newsSearchTerms } from '../_shared/news-impact/index.ts';
 
 // Public, read-only news. No wallet, user data or financial execution access.
 const cache = new Map<string, { at: number; articles: ReturnType<typeof parseNewsFeed> }>();
@@ -14,7 +16,7 @@ function feedLocale(lang: NewsLang) {
     : { hl: 'pt-BR', gl: 'BR', ceid: 'BR:pt-419' };
 }
 
-async function readFeed(query: string, lang: NewsLang) {
+async function readGoogleFeed(query: string, lang: NewsLang) {
   const loc = feedLocale(lang);
   const url =
     `https://news.google.com/rss/search?q=${encodeURIComponent(query + ' when:7d')}` +
@@ -25,13 +27,36 @@ async function readFeed(query: string, lang: NewsLang) {
 }
 
 function queryForSymbol(key: string, lang: NewsLang): string {
-  const namesPt: Record<string, string> = { ZEC: 'Zcash', HYPE: 'Hyperliquid', BTC: 'Bitcoin', SOL: 'Solana', ETH: 'Ethereum', XRP: 'XRP Ripple', XMR: 'Monero' };
-  const namesEn: Record<string, string> = { ZEC: 'Zcash', HYPE: 'Hyperliquid', BTC: 'Bitcoin', SOL: 'Solana', ETH: 'Ethereum', XRP: 'XRP Ripple', XMR: 'Monero' };
+  const terms = newsSearchTerms(key);
+  const primary = terms[0] || key.toLowerCase();
   if (lang === 'en') {
-    const base = namesEn[key] ?? (key.endsWith('X') ? `${key.slice(0, -1)} stock` : `${key} cryptocurrency`);
-    return base;
+    return key.endsWith('X') ? `${key.slice(0, -1)} stock` : `${primary} cryptocurrency`;
   }
-  return namesPt[key] ?? (key.endsWith('X') ? `${key.slice(0, -1)} ações` : `${key} criptomoeda`);
+  return key.endsWith('X') ? `${key.slice(0, -1)} ações` : `${primary} criptomoeda`;
+}
+
+function serviceClient() {
+  const url = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
+type Article = ReturnType<typeof parseNewsFeed>[number];
+
+function rankedToArticles(
+  ranked: Array<{ id: string; title: string; url: string; source: string; publishedAt: string; snippet?: string }>,
+): Article[] {
+  return ranked.map((r) => ({
+    id: r.id || r.url,
+    title: r.title,
+    summary: r.snippet || '',
+    imageUrl: '',
+    source: r.source,
+    date: r.publishedAt,
+    sentiment: 'neutral' as const,
+    url: r.url,
+  }));
 }
 
 Deno.serve(async (req) => {
@@ -49,10 +74,30 @@ Deno.serve(async (req) => {
     let request = pending.get(key);
     if (!request) {
       request = (async () => {
-        const query = queryForSymbol(symbol.toUpperCase(), lang);
-        const relevant = await readFeed(query, lang);
-        const fallback = lang === 'en' ? 'cryptocurrency market' : 'criptomoedas mercado';
-        const articles = relevant.length ? relevant : await readFeed(fallback, lang);
+        const sym = symbol.toUpperCase();
+        // Prefer shared ranked pool (RSS + CoinGecko News + optional Tavily).
+        let articles: Article[] = [];
+        try {
+          const ranked = await getRankedNews({
+            symbols: [sym],
+            lang,
+            limit: 8,
+            supabase: serviceClient(),
+            ttlMinutes: 20,
+          });
+          articles = rankedToArticles(ranked);
+        } catch (e) {
+          console.warn('[market-news] ranked fail', e);
+        }
+
+        // Fallback: Google News RSS (locale-aware) when ranked pool is empty.
+        if (!articles.length) {
+          const query = queryForSymbol(sym, lang);
+          const relevant = await readGoogleFeed(query, lang);
+          const fallback = lang === 'en' ? 'cryptocurrency market' : 'criptomoedas mercado';
+          articles = relevant.length ? relevant : await readGoogleFeed(fallback, lang);
+        }
+
         if (articles.length) {
           if (cache.size >= 100) cache.delete(cache.keys().next().value ?? '');
           cache.set(key, { at: Date.now(), articles });

@@ -12,6 +12,11 @@ import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 import { fetchSimplePrices } from "../_shared/coingeckoPro.ts";
+import {
+  explainNewsImpact,
+  getRankedNewsForHolding,
+  type RankedHeadline,
+} from "../_shared/news-impact/index.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,95 +41,6 @@ function isClearNewsHeadline(title: string): boolean {
   if (words.length < 4) return false;
   if (/^[A-Z0-9\s\-_|]+$/.test(t) && t === t.toUpperCase()) return false;
   return true;
-}
-
-/** Short, concrete “what the story is + how it can touch this holding” — never the generic sentiment line. */
-function explainNewsForHolding(
-  symbol: string,
-  title: string,
-  valueBrl: number,
-  lang: "pt" | "en",
-): string {
-  const t = String(title || "").replace(/\s+/g, " ").trim();
-  const lower = t.toLowerCase();
-  const size =
-    valueBrl >= 500 ? (lang === "en" ? "meaningful" : "relevante") :
-    valueBrl >= 100 ? (lang === "en" ? "noticeable" : "perceptível") :
-    (lang === "en" ? "small but real" : "modesta, mas real");
-
-  type Theme = {
-    re: RegExp;
-    pt: (sym: string) => string;
-    en: (sym: string) => string;
-  };
-  const themes: Theme[] = [
-    {
-      re: /\b(hack|exploit|breach|drain|vulnerab|security incident|ataque|invas[aã]o)\b/i,
-      pt: (sym) =>
-        `A matéria fala de risco de segurança. Para quem segura ${sym}, isso costuma pressionar preço no curto prazo (saída de liquidez / medo de fundos em risco) — sua fatia (~R$ ${brl(valueBrl)}) sente na marcação a mercado, não porque a Whaile “venda sozinha”.`,
-      en: (sym) =>
-        `The story is about a security risk. For ${sym} holders that often hits price short-term (liquidity fleeing / fear of at-risk funds) — your slice (~R$ ${brl(valueBrl)}) marks to market; nothing sells itself on Whaile.`,
-    },
-    {
-      re: /\b(sec|cftc|regulat|ban|lawsuit|processo|regula[cç][aã]o|proibi|multa|enforcement)\b/i,
-      pt: (sym) =>
-        `O fio é regulatório. Isso muda o prêmio de risco de ${sym}: mais fricção pra exchanges/market makers → spread e volatilidade sobem. Com ~R$ ${brl(valueBrl)} na posição, o efeito é ${size} no valor em reais, sem alterar o que você tem on-chain.`,
-      en: (sym) =>
-        `This is a regulatory thread. It changes ${sym}'s risk premium: more friction for venues/makers → wider spreads and volatility. With ~R$ ${brl(valueBrl)} in the position, the BRL mark is ${size}; your on-chain size is unchanged.`,
-    },
-    {
-      re: /\b(etf|list(ing|ed)|listagem|launch|lan[cç]a|mainnet|upgrade|hard fork|airdrop)\b/i,
-      pt: (sym) =>
-        `A manchete aponta catalisador de narrativa/fluxo (listagem, produto ou upgrade). Isso pode atrair ou redistribuir liquidez em ${sym}; sua exposição (~R$ ${brl(valueBrl)}) amplifica o movimento percentual — pra cima ou pra baixo — sem ser “sinal de compra”.`,
-      en: (sym) =>
-        `The headline points to a flow/narrative catalyst (listing, product, or upgrade). That can pull or reshuffle liquidity in ${sym}; your ~R$ ${brl(valueBrl)} exposure amplifies the % move either way — not a buy signal.`,
-    },
-    {
-      re: /\b(partner|parceria|integrat|collab|binance|coinbase|okx|bybit|funding|raise|investimento de)\b/i,
-      pt: (sym) =>
-        `Trata-se de parceria/distribuição/funding. Em tokens como ${sym}, isso altera percepção de adoção e de quem faz mercado. Impacto na sua carteira: a posição de ~R$ ${brl(valueBrl)} marca o sentimento do fluxo, não o “lucro realizado”.`,
-      en: (sym) =>
-        `It's about partnership/distribution/funding. For names like ${sym}, that shifts adoption and who makes markets. Portfolio impact: your ~R$ ${brl(valueBrl)} marks flow sentiment, not realized P&L.`,
-    },
-    {
-      re: /\b(unlock|vesting|desbloqueio|token unlock|cliff)\b/i,
-      pt: (sym) =>
-        `Desbloqueio/vesting aumenta oferta potencial. Se o mercado precificar pressão vendedora em ${sym}, sua fatia (~R$ ${brl(valueBrl)}) cai na marcação mesmo sem você vender — conceito: diluição de float, não “falência do protocolo”.`,
-      en: (sym) =>
-        `Unlock/vesting raises potential float. If markets price selling pressure in ${sym}, your ~R$ ${brl(valueBrl)} marks down without you selling — float dilution, not “protocol death”.`,
-    },
-    {
-      re: /\b(volume|open interest|oi|liquidat|funding rate|perp|futures|futuros)\b/i,
-      pt: (sym) =>
-        `A notícia é de microestrutura (volume/OI/funding/liquidações). Isso move ${sym} via alavancagem e short squeeze/long flush. Sua posição spot (~R$ ${brl(valueBrl)}) herda a volatilidade do perp sem necessariamente mudar o fundamentals.`,
-      en: (sym) =>
-        `This is microstructure (volume/OI/funding/liquidations). It moves ${sym} via leverage and squeezes/flushes. Your spot (~R$ ${brl(valueBrl)}) inherits perp volatility without the fundamentals necessarily changing.`,
-    },
-    {
-      re: /\b(compet|rival|vs\.?|versus|market share|quota|war)\b/i,
-      pt: (sym) =>
-        `A matéria compara competidores. Para ${sym}, disputa de share muda múltiplo de narrativa (quem captura fees/usuários). Com ~R$ ${brl(valueBrl)} na carteira, o risco é relativo: ${sym} pode sobrar ou sobrar menos vs. pares — não é um veredito absoluto.`,
-      en: (sym) =>
-        `The piece is competitive. For ${sym}, share fights change narrative multiples (who captures fees/users). With ~R$ ${brl(valueBrl)} held, risk is relative: ${sym} can win or lag peers — not an absolute verdict.`,
-    },
-  ];
-
-  for (const theme of themes) {
-    if (theme.re.test(lower)) return lang === "en" ? theme.en(symbol) : theme.pt(symbol);
-  }
-
-  // Fallback: paraphrase the headline + portfolio mechanics — still no generic “humor/sentiment” line.
-  const clipped = t.length > 110 ? `${t.slice(0, 107)}…` : t;
-  if (lang === "en") {
-    return (
-      `In plain terms: “${clipped}”. ` +
-      `If the market treats that as new information on ${symbol}, price can re-rate; your ~R$ ${brl(valueBrl)} (${size} slice) only moves on the mark-to-market — review whether the thesis still matches why you hold it.`
-    );
-  }
-  return (
-    `Em português direto: “${clipped}”. ` +
-    `Se o mercado tratar isso como informação nova sobre ${symbol}, o preço pode se reavaliar; seus ~R$ ${brl(valueBrl)} (fatia ${size}) só mexem na marcação a mercado — vale checar se a tese de por que você segura ainda bate com o fato.`
-  );
 }
 
 function closeMessage(extraFonte?: string | null): string {
@@ -226,46 +142,47 @@ const SYMBOL_TO_CG: Record<string, string> = {
   MSOL: "msol",
 };
 
-const NEWS_QUERY: Record<string, string> = {
-  SOL: "Solana",
-  BTC: "Bitcoin",
-  ETH: "Ethereum",
-  JITOSOL: "Jito Solana",
-  BSOL: "Solana staking",
-};
-
-function truncateNewsSource(source: string, max = 28): string {
-  const clean = source.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  return `${clean.slice(0, max - 1)}…`;
-}
-
-async function fetchRelatedNews(
+async function fetchRankedHoldingNews(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
   symbol: string,
-  lang: "pt" | "en" = "pt",
-): Promise<{ title: string; source: string; url: string } | null> {
+  lang: "pt" | "en",
+  holding: { valueBrl: number; change24hPct?: number | null; weightPct?: number | null },
+): Promise<{
+  news: { title: string; source: string; url: string } | null;
+  headlines: RankedHeadline[];
+  explain: string | null;
+}> {
   try {
-    const q = lang === "en"
-      ? (NEWS_QUERY[symbol] || `${symbol} cryptocurrency`)
-      : (NEWS_QUERY[symbol] || `${symbol} criptomoeda`);
-    const loc = lang === "en"
-      ? "hl=en-US&gl=US&ceid=US:en"
-      : "hl=pt-BR&gl=BR&ceid=BR:pt-419";
-    const url =
-      `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:7d")}&${loc}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
-    if (!res.ok) return null;
-    const xml = await res.text();
-    const item = xml.match(/<item>[\s\S]*?<\/item>/);
-    if (!item) return null;
-    const title = (item[0].match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/)?.[1]
-      || item[0].match(/<title>(.*?)<\/title>/)?.[1] || "").replace(/<[^>]*>/g, "").trim();
-    const link = (item[0].match(/<link>(.*?)<\/link>/)?.[1] || "").trim();
-    const source = (item[0].match(/<source[^>]*>(.*?)<\/source>/)?.[1] || (lang === "en" ? "news" : "notícia")).trim();
-    if (!title || !link.startsWith("https://")) return null;
-    return { title, source: truncateNewsSource(source), url: link };
-  } catch {
-    return null;
+    const headlines = await getRankedNewsForHolding({
+      symbol,
+      lang,
+      limit: 5,
+      supabase: admin,
+    });
+    const top = headlines[0];
+    if (!top?.title || !top.url?.startsWith("https://")) {
+      return { news: null, headlines: [], explain: null };
+    }
+    const news = {
+      title: top.title,
+      source: truncateNewsSource(top.source || (lang === "en" ? "news" : "notícia")),
+      url: top.url,
+    };
+    const explained = await explainNewsImpact({
+      holding: {
+        symbol,
+        valueBrl: holding.valueBrl,
+        change24hPct: holding.change24hPct,
+        weightPct: holding.weightPct,
+      },
+      headlines,
+      lang,
+    });
+    return { news, headlines, explain: explained.text };
+  } catch (e) {
+    console.warn("[banker-proactive] ranked news fail", e);
+    return { news: null, headlines: [], explain: null };
   }
 }
 
@@ -345,8 +262,8 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
       "",
       `${m.symbol} ${up ? "rose" : "fell"} ~${Math.abs(m.change24hPct).toFixed(1)}% in 24h.`,
     ];
-    if (clear) {
-      lines.push("", explainNewsForHolding(m.symbol, n.title, m.valueBrl, "en"));
+    if (clear && ctx.newsExplain) {
+      lines.push("", String(ctx.newsExplain));
     }
     lines.push(
       "",
@@ -367,8 +284,8 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
       `${n.title} — ${src}`,
       n.url,
     ];
-    if (clear) {
-      lines.push("", explainNewsForHolding(sym, n.title, valueBrl, "en"));
+    if (clear && ctx.newsExplain) {
+      lines.push("", String(ctx.newsExplain));
     }
     lines.push("", `In your portfolio: ~R$ ${brl(valueBrl)} in ${sym}.`);
     return lines.join("\n") + closeMessageEn(n.source || src);
@@ -598,8 +515,8 @@ function buildMessage(topic: Topic, ctx: any): string | null {
       "",
       `${m.symbol} ${up ? "subiu" : "caiu"} ~${Math.abs(m.change24hPct).toFixed(1)}% em 24h.`,
     ];
-    if (clear) {
-      lines.push("", explainNewsForHolding(m.symbol, n.title, m.valueBrl, "pt"));
+    if (clear && ctx.newsExplain) {
+      lines.push("", String(ctx.newsExplain));
     }
     lines.push(
       "",
@@ -620,8 +537,8 @@ function buildMessage(topic: Topic, ctx: any): string | null {
       `${n.title} — ${src}`,
       n.url,
     ];
-    if (clear) {
-      lines.push("", explainNewsForHolding(sym, n.title, valueBrl, "pt"));
+    if (clear && ctx.newsExplain) {
+      lines.push("", String(ctx.newsExplain));
     }
     lines.push("", `Na sua carteira: ~R$ ${brl(valueBrl)} em ${sym}.`);
     return lines.join("\n") + closeMessage(n.source || src);
@@ -842,20 +759,32 @@ serve(async (req: Request) => {
 
       if (hadDaily && !forceTest) continue;
 
-      // Notícia cruzada: só do holding que moveu ou do top holding.
+      // Notícia cruzada: ranked RSS/CG + Haiku explain (placeholders; never invents %).
       let news: { title: string; source: string; url: string } | null = null;
+      let newsExplain: string | null = null;
       const newsSymbol = holdingMove?.symbol || top?.symbol || null;
       const newsValueBrl = holdingMove?.valueBrl
         || (top && totalBrl > 0 ? (top.pct / 100) * totalBrl : 0);
+      const newsLang =
+        (profile as { preferred_language?: string }).preferred_language === "en" ? "en" as const : "pt" as const;
       if (newsSymbol) {
-        news = await fetchRelatedNews(
+        const packed = await fetchRankedHoldingNews(
+          admin,
           String(newsSymbol).toUpperCase(),
-          (profile as { preferred_language?: string }).preferred_language === "en" ? "en" : "pt",
+          newsLang,
+          {
+            valueBrl: newsValueBrl,
+            change24hPct: holdingMove?.change24hPct ?? null,
+            weightPct: top && newsSymbol === top.symbol ? top.pct : null,
+          },
         );
+        news = packed.news;
+        newsExplain = packed.explain;
       }
-      (ctx as { news?: typeof news; newsSymbol?: string | null; newsValueBrl?: number }).news = news;
+      (ctx as { news?: typeof news; newsSymbol?: string | null; newsValueBrl?: number; newsExplain?: string | null }).news = news;
       (ctx as { newsSymbol?: string | null }).newsSymbol = newsSymbol;
       (ctx as { newsValueBrl?: number }).newsValueBrl = newsValueBrl;
+      (ctx as { newsExplain?: string | null }).newsExplain = newsExplain;
 
       // Prioriza alertas de carteira (movimento / notícia / rebalance).
       const available: Topic[] = [];
