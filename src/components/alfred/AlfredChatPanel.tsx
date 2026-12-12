@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import { ArrowUp, X, Loader2, Maximize2, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
-import { GlassBackButton } from "@/components/ui/glass-back-button";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -523,22 +522,19 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           <Mic className="h-4 w-4" />
         )}
       </Button>
-      {!isFloating && isExpanded && (
-        <GlassBackButton
-          onClick={closeSheet}
-          label={t("common.back")}
-          className="h-11 w-11 md:h-10 md:w-10"
-        />
-      )}
-      <Button
-        size="icon"
-        className="agentic-send-btn mr-0.5 h-11 w-11 shrink-0 rounded-full md:h-10 md:w-10"
+      <button
+        type="button"
+        className={cn(
+          "liquid-glass home-glass-pill mr-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-0 text-foreground md:h-10 md:w-10",
+          "hover:bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-0",
+          "disabled:pointer-events-none disabled:opacity-45",
+        )}
         onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
         disabled={isLoading || privyLoading}
         aria-label={t("chat.send")}
       >
-        <ArrowUp className="h-4 w-4" />
-      </Button>
+        <ArrowUp className="h-4 w-4" strokeWidth={2.25} />
+      </button>
     </div>
   );
 
