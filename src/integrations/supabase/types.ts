@@ -990,6 +990,31 @@ export type Database = {
         }
         Relationships: []
       }
+      news_cache: {
+        Row: {
+          articles: NonNullable<Json>
+          cache_key: string
+          expires_at: string
+          fetched_at: string
+          source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          articles?: NonNullable<Json>
+          cache_key: string
+          expires_at: string
+          fetched_at?: string
+          source?: string | null
+        }
+        Update: {
+          articles?: NonNullable<Json>
+          cache_key?: string
+          expires_at?: string
+          fetched_at?: string
+          source?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           action_url: string | null
