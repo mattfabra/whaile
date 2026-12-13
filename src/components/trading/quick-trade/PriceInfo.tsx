@@ -87,28 +87,28 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
   
   return (
     <div className="space-y-2 p-3 rounded-md bg-muted/50">
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{t("common.youPay")}:</span>
-        <span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.youPay")}:</span>
+        <span className="min-w-0 break-words text-right">
           {formatCurrency(calculationResult.fromValue, getDecimalPrecision(fromCrypto))} {fromCrypto}
         </span>
       </div>
       
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{t("common.youReceive")}:</span>
-        <span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.youReceive")}:</span>
+        <span className="min-w-0 break-words text-right">
           {formatCurrency(calculationResult.toValue, getDecimalPrecision(toCrypto))} {toCrypto}
         </span>
       </div>
       
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{t("common.exchangeRate")}:</span>
-        <span>{calculationResult.rateFormatted}</span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.exchangeRate")}:</span>
+        <span className="min-w-0 break-words text-right">{calculationResult.rateFormatted}</span>
       </div>
       
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{t("common.txFee")}:</span>
-        <span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.txFee")}:</span>
+        <span className="min-w-0 break-words text-right">
           {calculationResult.fee > 0 
             ? `${formatCurrency(calculationResult.fee, 6)} SOL`
             : `0,00 SOL`
@@ -141,9 +141,9 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       )}
 
       {calculationResult.isJupiter && calculationResult.route.length > 0 && (
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">{t("common.via")}:</span>
-          <span className="text-xs text-muted-foreground">
+        <div className="flex items-start justify-between gap-3 text-sm">
+          <span className="shrink-0 text-muted-foreground">{t("common.via")}:</span>
+          <span className="min-w-0 break-words text-right text-xs text-muted-foreground">
             {calculationResult.route.join('')}
           </span>
         </div>

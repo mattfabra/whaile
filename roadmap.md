@@ -1,3 +1,7 @@
+# Swap e inglês completo (13/12)
+- [ ] Organizar o drawer e a confirmação do Swap sem sobreposições, preservando animação, assinatura e execução
+- [ ] Cobrir páginas, drawers, pop-ups, mensagens e chat em inglês, com retorno integral ao português e avisos de risco preservados
+
 # Correções Project monitoring (08/12)
 - [x] Converter valores ScaledUiAmount para unidades base no Envio e na cotação Jupiter, mantendo valores exibidos na escala UI; 24 testes aprovados, sem transações
 - [x] Incluir Empréstimos no total e na contagem dos cartões de posições da Home; compilação geral limpa
