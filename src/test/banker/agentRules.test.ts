@@ -92,9 +92,26 @@ describe("banker agentRules", () => {
   });
 
   it("builds related_news for meaningful holdings only", () => {
-    const article = { title: "BTC sobe", source: "Folha", url: "https://example.com/btc" };
+    const article = {
+      title: "Bitcoin sobe após entrada em ETFs nos Estados Unidos",
+      source: "Folha",
+      url: "https://example.com/btc",
+    };
     expect(buildRelatedNewsEvent({ symbol: "BTC", valueBrl: 10 }, article, 1000)).toBeNull();
-    const news = buildRelatedNewsEvent({ symbol: "BTC", valueBrl: 200 }, article, 1000);
+    const news = buildRelatedNewsEvent(
+      { symbol: "BTC", valueBrl: 200, change24hPct: 1.2 },
+      article,
+      1000,
+    );
     expect(news?.type).toBe("related_news");
+    const text = formatBankerMessage(news!);
+    expect(text).toMatch(/Notícia sobre o seu BTC/);
+    expect(text).toMatch(/Na sua carteira: R\$ 200,00 em BTC \(20% do patrimônio\)/);
+    expect(text).toMatch(/Últimas 24h: \+1\.2%/);
+    expect(text).toMatch(/whaile IA/);
+    expect(text).not.toMatch(/pedir rebalance|ficar na posição/);
+    expect(text).not.toMatch(/Em palavras simples|só mudam na tela|parte importante/);
+    // Value line once
+    expect(text.match(/Na sua carteira:/g)?.length).toBe(1);
   });
 });

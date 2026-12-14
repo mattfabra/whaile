@@ -3,7 +3,7 @@ import type { ExplainResult, HoldingImpactInput, NewsLang, RankedHeadline } from
 const HAIKU = "claude-haiku-4-5-20251001";
 
 function moneyBrl(n: number): string {
-  return `R$ ${n.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
+  return `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function pct(n: number | null | undefined): string {
@@ -12,34 +12,33 @@ function pct(n: number | null | undefined): string {
   return `${sign}${n.toFixed(1)}%`;
 }
 
-/** Deterministic template when LLM is off or fails. */
+/** Deterministic template when LLM is off or fails — no pasted headline as "why". */
 export function explainFallback(
   holding: HoldingImpactInput,
   headlines: RankedHeadline[],
   lang: NewsLang,
 ): ExplainResult {
   const primary = headlines[0];
+  const change = pct(holding.change24hPct);
+  const value = moneyBrl(holding.valueBrl);
   const weight =
     holding.weightPct != null && Number.isFinite(holding.weightPct)
       ? holding.weightPct.toFixed(0)
       : null;
-  const change = pct(holding.change24hPct);
-  const value = moneyBrl(holding.valueBrl);
+  const sym = holding.symbol.toUpperCase();
 
   if (!primary) {
     const text =
       lang === "en"
-        ? `You hold about ${value} in ${holding.symbol}${weight ? ` (~${weight}% of your portfolio)` : ""}; in 24h it moved ${change}. We didn’t find a recent headline clearly about this asset.`
-        : `Você tem cerca de ${value} em ${holding.symbol}${weight ? ` (~${weight}% da carteira)` : ""}; em 24h variou ${change}. Não achamos uma manchete recente claramente sobre esse ativo.`;
+        ? `No recent headline clearly about ${sym}. In your wallet: ${value}${weight ? ` (${weight}% of net worth)` : ""}; 24h: ${change}.`
+        : `Não achamos uma manchete recente claramente sobre ${sym}. Na sua carteira: ${value}${weight ? ` (${weight}% do patrimônio)` : ""}; 24h: ${change}.`;
     return { text, explainsMove: "nao", primaryIndex: null, usedLlm: false };
   }
 
-  const src = primary.source;
-  const title = primary.title.slice(0, 120);
   const text =
     lang === "en"
-      ? `${holding.symbol} (about ${value}${weight ? `, ${weight}% of your portfolio` : ""}) moved ${change} in 24h. A related headline: "${title}" (${src}). A news story can line up with a move without being the only cause — check before you decide anything.`
-      : `${holding.symbol} (cerca de ${value}${weight ? `, ${weight}% da carteira` : ""}) variou ${change} em 24h. Manchete relacionada: "${title}" (${src}). Uma notícia pode coincidir com a variação sem ser a única causa — confira antes de decidir qualquer coisa.`;
+      ? `The news mentions ${sym} directly; the price may react in the coming hours.`
+      : `A notícia fala diretamente de ${sym}; o preço pode reagir nas próximas horas.`;
 
   return {
     text,
@@ -56,51 +55,31 @@ function buildPrompt(holding: HoldingImpactInput, headlines: RankedHeadline[], l
   const localeHint = lang === "en" ? "English" : "Portuguese (Brazil)";
   return `You explain how ONE news headline may relate to ONE crypto/RWA holding the user already owns.
 
-Audience: beginner and intermediate investors. Use plain, everyday language. Avoid jargon (no "mark-to-market", "risk premium", "liquidity", "float", "microstructure", "venues", "narrative catalyst"). Prefer words like: price went up/down on the screen, fear, rules/government, more tokens for sale, partnership, uncertainty.
+Audience: beginner and intermediate investors. Use plain, everyday language. Avoid jargon.
 
 Rules:
-- Never invent prices, %, or R$ amounts — only use the placeholders below.
+- Never invent prices, %, or R$ amounts.
 - Never recommend buy/sell/trade or say what the user "should" do.
-- Max 2 short sentences. Be concrete: what the news is about + how it can touch THIS holding size.
-- Say clearly that the portfolio value on screen can change even if the user did nothing.
+- Never paste or quote the headline in English as the explanation — paraphrase the theme only from the given title/snippet.
+- Max 2 short sentences: what the news is about + that the price may react. Do NOT include wallet value (the UI prints that once).
+- No "buy", "sell", "invest", "allocate", "rebalance" language.
 
-HOLDING:
-- symbol: ${holding.symbol}
-- VALUE_BRL_PLACEHOLDER (use exactly): {{VALUE_BRL}}
-- CHANGE_24H_PLACEHOLDER (use exactly): {{CHANGE_24H}}
-- WEIGHT_PLACEHOLDER (use exactly if weight known): {{WEIGHT_PCT}}
-- risk notes: ${holding.riskNotes || "none"}
-- parent: ${holding.parentSymbol || "n/a"}
+HOLDING symbol: ${holding.symbol}
 
 HEADLINES (0-indexed; pick at most one as primary):
 ${lines.join("\n") || "(none)"}
 
 Reply ONLY JSON:
-{"text":"...use placeholders...","explains_move":"sim"|"parcial"|"nao","primary_index":number|null}
+{"text":"...","explains_move":"sim"|"parcial"|"nao","primary_index":number|null}
 
-Language: ${localeHint}.`;
-}
-
-function fillPlaceholders(text: string, holding: HoldingImpactInput): string {
-  const weight =
-    holding.weightPct != null && Number.isFinite(holding.weightPct)
-      ? `${holding.weightPct.toFixed(0)}%`
-      : "—";
-  return text
-    .replaceAll("{{VALUE_BRL}}", moneyBrl(holding.valueBrl))
-    .replaceAll("{{CHANGE_24H}}", pct(holding.change24hPct))
-    .replaceAll("{{WEIGHT_PCT}}", weight);
+Language: ${localeHint}. Brand: whaile (lowercase).`;
 }
 
 function looksInventedNumbers(raw: string, filled: string, holding: HoldingImpactInput): boolean {
-  // Reject if model left numbers that aren't our placeholders and aren't in headlines context loosely.
-  const forbiddenAdvice = /\b(compre|venda|buy|sell|alavanq|leverage|garanto|guaranteed)\b/i;
+  const forbiddenAdvice = /\b(compre|venda|buy|sell|invista|invest|alavanq|leverage|garanto|guaranteed|rebalance|aloque)\b/i;
   if (forbiddenAdvice.test(raw) || forbiddenAdvice.test(filled)) return true;
-
-  // Invented R$ amounts: any R$ in raw before fill that isn't placeholder
   if (/R\$\s*[\d.,]+/.test(raw) && !raw.includes("{{VALUE_BRL}}")) return true;
-  // Invented percent in raw that isn't placeholder
-  const pcts = raw.match(/[+-]?\d+[.,]\d+\s*%/g) || [];
+  const pcts = raw.match(/[+-]?\d+[.,]?\d*\s*%/g) || [];
   for (const p of pcts) {
     if (!raw.includes("{{CHANGE_24H}}") && !raw.includes("{{WEIGHT_PCT}}")) {
       const n = Number(p.replace(",", ".").replace("%", "").trim());
@@ -165,8 +144,9 @@ export async function explainNewsImpact(opts: {
       return explainFallback(holding, headlines, lang);
     }
 
-    const filled = fillPlaceholders(draft, holding);
-    if (looksInventedNumbers(draft, filled, holding)) {
+    // Reject if model just quoted the English headline.
+    const primaryTitle = headlines[0]?.title || "";
+    if (primaryTitle && draft.includes(primaryTitle.slice(0, Math.min(40, primaryTitle.length)))) {
       return explainFallback(holding, headlines, lang);
     }
 
@@ -180,7 +160,7 @@ export async function explainNewsImpact(opts: {
     const explainsMove: ExplainResult["explainsMove"] =
       move === "sim" || move === "parcial" || move === "nao" ? move : "parcial";
 
-    return { text: filled, explainsMove, primaryIndex, usedLlm: true };
+    return { text: draft, explainsMove, primaryIndex, usedLlm: true };
   } catch (e) {
     console.warn("[news-explain] fail", e);
     return explainFallback(holding, headlines, lang);

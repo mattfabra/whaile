@@ -8,8 +8,11 @@ export type NewsCatalogEntry = {
 
 const ENTRIES: NewsCatalogEntry[] = [
   { symbol: "BTC", coingeckoId: "bitcoin", aliases: ["bitcoin", "btc", "btc-usd"] },
+  { symbol: "WBTC", coingeckoId: "wrapped-bitcoin", aliases: ["wrapped bitcoin", "wbtc", "bitcoin"] },
+  { symbol: "CBBTC", coingeckoId: "coinbase-wrapped-btc", aliases: ["coinbase wrapped btc", "cbbtc", "bitcoin"] },
   { symbol: "ETH", coingeckoId: "ethereum", aliases: ["ethereum", "eth", "ether"] },
   { symbol: "SOL", coingeckoId: "solana", aliases: ["solana", "sol"] },
+  { symbol: "HYPE", coingeckoId: "hyperliquid", aliases: ["hyperliquid", "hype"] },
   { symbol: "JTO", coingeckoId: "jito-governance-token", aliases: ["jito", "jto"] },
   { symbol: "JUP", coingeckoId: "jupiter-exchange-solana", aliases: ["jupiter", "jup"] },
   { symbol: "RAY", coingeckoId: "raydium", aliases: ["raydium", "ray"] },
@@ -24,22 +27,33 @@ const ENTRIES: NewsCatalogEntry[] = [
   { symbol: "JLP", coingeckoId: "jupiter-perpetuals-liquidity-provider-token", aliases: ["jlp", "jupiter lp", "jupiter perpetuals"] },
   { symbol: "USDT", coingeckoId: "tether", aliases: ["tether", "usdt"] },
   { symbol: "USDC", coingeckoId: "usd-coin", aliases: ["usd coin", "usdc", "circle"] },
-  { symbol: "AAPL", coingeckoId: "apple", aliases: ["apple", "aapl", "aapl.x"] },
-  { symbol: "TSLA", coingeckoId: "tesla", aliases: ["tesla", "tsla", "tsla.x"] },
-  { symbol: "NVDA", coingeckoId: "nvidia", aliases: ["nvidia", "nvda", "nvda.x"] },
-  { symbol: "MSFT", coingeckoId: "microsoft", aliases: ["microsoft", "msft"] },
-  { symbol: "AMZN", coingeckoId: "amazon", aliases: ["amazon", "amzn"] },
-  { symbol: "GOOGL", coingeckoId: "alphabet", aliases: ["alphabet", "google", "googl"] },
-  { symbol: "META", coingeckoId: "meta", aliases: ["meta", "facebook"] },
-  { symbol: "COIN", coingeckoId: "coinbase", aliases: ["coinbase", "coin"] },
-  { symbol: "MSTR", coingeckoId: "microstrategy", aliases: ["microstrategy", "strategy", "mstr"] },
+  // xStocks / equity wrappers (Backed / similar)
+  { symbol: "AAPL", coingeckoId: "apple", aliases: ["apple", "aapl", "aapl.x", "aaplx"] },
+  { symbol: "AAPLX", coingeckoId: "apple", aliases: ["apple", "aapl", "aapl.x", "aaplx"] },
+  { symbol: "TSLA", coingeckoId: "tesla", aliases: ["tesla", "tsla", "tsla.x", "tslax"] },
+  { symbol: "TSLAX", coingeckoId: "tesla", aliases: ["tesla", "tsla", "tsla.x", "tslax"] },
+  { symbol: "NVDA", coingeckoId: "nvidia", aliases: ["nvidia", "nvda", "nvda.x", "nvdax"] },
+  { symbol: "NVDAX", coingeckoId: "nvidia", aliases: ["nvidia", "nvda", "nvda.x", "nvdax"] },
+  { symbol: "MSFT", coingeckoId: "microsoft", aliases: ["microsoft", "msft", "msft.x", "msftx"] },
+  { symbol: "MSFTX", coingeckoId: "microsoft", aliases: ["microsoft", "msft", "msft.x", "msftx"] },
+  { symbol: "AMZN", coingeckoId: "amazon", aliases: ["amazon", "amzn", "amzn.x", "amznx"] },
+  { symbol: "AMZNX", coingeckoId: "amazon", aliases: ["amazon", "amzn", "amzn.x", "amznx"] },
+  { symbol: "GOOGL", coingeckoId: "alphabet", aliases: ["alphabet", "google", "googl", "googlx"] },
+  { symbol: "GOOGLX", coingeckoId: "alphabet", aliases: ["alphabet", "google", "googl", "googlx"] },
+  { symbol: "META", coingeckoId: "meta", aliases: ["meta", "facebook", "metax"] },
+  { symbol: "METAX", coingeckoId: "meta", aliases: ["meta", "facebook", "metax"] },
+  { symbol: "COIN", coingeckoId: "coinbase", aliases: ["coinbase", "coin", "coinx"] },
+  { symbol: "COINX", coingeckoId: "coinbase", aliases: ["coinbase", "coin", "coinx"] },
+  { symbol: "MSTR", coingeckoId: "microstrategy", aliases: ["microstrategy", "strategy", "mstr", "mstrx"] },
+  { symbol: "MSTRX", coingeckoId: "microstrategy", aliases: ["microstrategy", "strategy", "mstr", "mstrx"] },
 ];
 
 const BY_SYMBOL = new Map(ENTRIES.map((e) => [e.symbol.toUpperCase(), e]));
 
 export function getNewsCatalogEntry(symbol: string): NewsCatalogEntry | null {
-  const s = symbol.trim().toUpperCase().replace(/\.X$/i, "");
-  return BY_SYMBOL.get(s) || null;
+  const raw = symbol.trim().toUpperCase();
+  const s = raw.replace(/\.X$/i, "");
+  return BY_SYMBOL.get(raw) || BY_SYMBOL.get(s) || null;
 }
 
 export function newsSearchTerms(symbol: string): string[] {

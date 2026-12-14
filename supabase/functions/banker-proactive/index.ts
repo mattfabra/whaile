@@ -27,6 +27,8 @@ const DISCLAIMER = "\nIsso não é recomendação de investimento.";
 const STOP_HINT = "\nPara parar estes avisos, responda *parar*.";
 const ACTIONS =
   "O que você pode fazer: ficar na posição · revisar · pedir rebalance pra assinar — nada roda sozinho.";
+const NEWS_ASK =
+  "Quer entender melhor? Pergunte para a whaile IA. Nada é feito sem a sua confirmação.";
 
 function truncateNewsSource(source: string, max = 28): string {
   const clean = String(source || "").replace(/\s+/g, " ").trim();
@@ -43,11 +45,12 @@ function isClearNewsHeadline(title: string): boolean {
   return true;
 }
 
-function closeMessage(extraFonte?: string | null): string {
+function closeMessage(extraFonte?: string | null, opts?: { news?: boolean }): string {
   const fonte = extraFonte
     ? `\nfonte: CoinGecko (preço) · ${truncateNewsSource(extraFonte)} (notícia)`
     : "\nfonte: CoinGecko (preço)";
-  return `\n\n${ACTIONS}${fonte}${DISCLAIMER}${STOP_HINT}`;
+  const action = opts?.news ? NEWS_ASK : ACTIONS;
+  return `\n\n${action}${fonte}${DISCLAIMER}${STOP_HINT}`;
 }
 
 function brtParts(now = new Date()) {
@@ -160,8 +163,13 @@ async function fetchRankedHoldingNews(
       limit: 5,
       supabase: admin,
     });
-    const top = headlines[0];
+    const want = symbol.trim().toUpperCase();
+    const top = headlines.find((h) => (h.matchedSymbol || "").toUpperCase() === want) || headlines[0];
     if (!top?.title || !top.url?.startsWith("https://")) {
+      return { news: null, headlines: [], explain: null };
+    }
+    // Hard gate: never attribute a headline to a holding it did not cite.
+    if ((top.matchedSymbol || "").toUpperCase() !== want) {
       return { news: null, headlines: [], explain: null };
     }
     const news = {
@@ -224,12 +232,15 @@ const DISCLAIMER_EN = "\nThis is not investment advice.";
 const STOP_HINT_EN = "\nReply *stop* to unsubscribe from these alerts.";
 const ACTIONS_EN =
   "What you can do: hold · review · ask for a rebalance to sign — nothing runs alone.";
+const NEWS_ASK_EN =
+  "Want to understand better? Ask whaile AI. Nothing happens without your confirmation.";
 
-function closeMessageEn(extraFonte?: string | null): string {
+function closeMessageEn(extraFonte?: string | null, opts?: { news?: boolean }): string {
   const fonte = extraFonte
     ? `\nsource: CoinGecko (price) · ${truncateNewsSource(extraFonte)} (news)`
     : "\nsource: CoinGecko (price)";
-  return `\n\n${ACTIONS_EN}${fonte}${DISCLAIMER_EN}${STOP_HINT_EN}`;
+  const action = opts?.news ? NEWS_ASK_EN : ACTIONS_EN;
+  return `\n\n${action}${fonte}${DISCLAIMER_EN}${STOP_HINT_EN}`;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -254,6 +265,7 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
     const up = m.change24hPct > 0;
     const clear = isClearNewsHeadline(n.title);
     const src = truncateNewsSource(n.source || "source");
+    const weight = Number(ctx.newsWeightPct || 0);
     const lines = [
       `*Why did ${m.symbol} ${up ? "rise" : "fall"}?*`,
       "",
@@ -263,32 +275,41 @@ function buildMessageEn(topic: Topic, ctx: any): string | null {
       `${m.symbol} ${up ? "rose" : "fell"} ~${Math.abs(m.change24hPct).toFixed(1)}% in 24h.`,
     ];
     if (clear && ctx.newsExplain) {
-      lines.push("", String(ctx.newsExplain));
+      lines.push("", `Why: ${String(ctx.newsExplain)}`);
     }
     lines.push(
       "",
-      `In your portfolio: ~R$ ${brl(m.impactBrl)} (position ~R$ ${brl(m.valueBrl)}).`,
+      `In your wallet: R$ ${brl(m.valueBrl)} in ${m.symbol}${weight > 0 ? ` (${Math.round(weight)}% of net worth)` : ""}. Last 24h: ${up ? "+" : ""}${Number(m.change24hPct).toFixed(1)}%.`,
     );
-    return lines.join("\n") + closeMessageEn(n.source || src);
+    return lines.join("\n") + closeMessageEn(n.source || src, { news: true });
   }
   if (topic === "related_news") {
     const n = ctx.news;
     const sym = ctx.newsSymbol;
     const valueBrl = Number(ctx.newsValueBrl || 0);
+    const weight = Number(ctx.newsWeightPct || 0);
+    const ch = ctx.newsChange24hPct != null ? Number(ctx.newsChange24hPct) : null;
     if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
     const clear = isClearNewsHeadline(n.title);
     const src = truncateNewsSource(n.source || "source");
     const lines = [
-      `*News that touches your ${sym}*`,
+      `*News about your ${sym}*`,
       "",
       `${n.title} — ${src}`,
       n.url,
     ];
     if (clear && ctx.newsExplain) {
-      lines.push("", String(ctx.newsExplain));
+      lines.push("", `Why: ${String(ctx.newsExplain)}`);
     }
-    lines.push("", `In your portfolio: ~R$ ${brl(valueBrl)} in ${sym}.`);
-    return lines.join("\n") + closeMessageEn(n.source || src);
+    const chPart =
+      ch != null && Number.isFinite(ch)
+        ? ` Last 24h: ${ch > 0 ? "+" : ""}${ch.toFixed(1)}%.`
+        : "";
+    lines.push(
+      "",
+      `In your wallet: R$ ${brl(valueBrl)} in ${sym}${weight > 0 ? ` (${Math.round(weight)}% of net worth)` : ""}.${chPart}`,
+    );
+    return lines.join("\n") + closeMessageEn(n.source || src, { news: true });
   }
   if (topic === "rebalance_proposal") {
     const r = ctx.rebalance;
@@ -507,6 +528,7 @@ function buildMessage(topic: Topic, ctx: any): string | null {
     const up = m.change24hPct > 0;
     const clear = isClearNewsHeadline(n.title);
     const src = truncateNewsSource(n.source || "fonte");
+    const weight = Number(ctx.newsWeightPct || 0);
     const lines = [
       `*Por que ${m.symbol} ${up ? "subiu" : "caiu"}?*`,
       "",
@@ -516,32 +538,41 @@ function buildMessage(topic: Topic, ctx: any): string | null {
       `${m.symbol} ${up ? "subiu" : "caiu"} ~${Math.abs(m.change24hPct).toFixed(1)}% em 24h.`,
     ];
     if (clear && ctx.newsExplain) {
-      lines.push("", String(ctx.newsExplain));
+      lines.push("", `Por quê: ${String(ctx.newsExplain)}`);
     }
     lines.push(
       "",
-      `Na sua carteira: ~R$ ${brl(m.impactBrl)} (posição ~R$ ${brl(m.valueBrl)}).`,
+      `Na sua carteira: R$ ${brl(m.valueBrl)} em ${m.symbol}${weight > 0 ? ` (${Math.round(weight)}% do patrimônio)` : ""}. Últimas 24h: ${up ? "+" : ""}${Number(m.change24hPct).toFixed(1)}%.`,
     );
-    return lines.join("\n") + closeMessage(n.source || src);
+    return lines.join("\n") + closeMessage(n.source || src, { news: true });
   }
   if (topic === "related_news") {
     const n = ctx.news;
     const sym = ctx.newsSymbol;
     const valueBrl = Number(ctx.newsValueBrl || 0);
+    const weight = Number(ctx.newsWeightPct || 0);
+    const ch = ctx.newsChange24hPct != null ? Number(ctx.newsChange24hPct) : null;
     if (!sym || !n?.title || !n?.url || !String(n.url).startsWith("https://") || !(valueBrl >= 15)) return null;
     const clear = isClearNewsHeadline(n.title);
     const src = truncateNewsSource(n.source || "fonte");
     const lines = [
-      `*Notícia que toca seu ${sym}*`,
+      `*Notícia sobre o seu ${sym}*`,
       "",
       `${n.title} — ${src}`,
       n.url,
     ];
     if (clear && ctx.newsExplain) {
-      lines.push("", String(ctx.newsExplain));
+      lines.push("", `Por quê: ${String(ctx.newsExplain)}`);
     }
-    lines.push("", `Na sua carteira: ~R$ ${brl(valueBrl)} em ${sym}.`);
-    return lines.join("\n") + closeMessage(n.source || src);
+    const chPart =
+      ch != null && Number.isFinite(ch)
+        ? ` Últimas 24h: ${ch > 0 ? "+" : ""}${ch.toFixed(1)}%.`
+        : "";
+    lines.push(
+      "",
+      `Na sua carteira: R$ ${brl(valueBrl)} em ${sym}${weight > 0 ? ` (${Math.round(weight)}% do patrimônio)` : ""}.${chPart}`,
+    );
+    return lines.join("\n") + closeMessage(n.source || src, { news: true });
   }
   return null;
 }
@@ -759,32 +790,61 @@ serve(async (req: Request) => {
 
       if (hadDaily && !forceTest) continue;
 
-      // Notícia cruzada: ranked RSS/CG + Haiku explain (placeholders; never invents %).
+      // Notícia cruzada: só se a manchete citar o ativo (matchedSymbol). Sem match → sem alerta.
       let news: { title: string; source: string; url: string } | null = null;
       let newsExplain: string | null = null;
-      const newsSymbol = holdingMove?.symbol || top?.symbol || null;
-      const newsValueBrl = holdingMove?.valueBrl
-        || (top && totalBrl > 0 ? (top.pct / 100) * totalBrl : 0);
+      let newsSymbol: string | null = null;
+      let newsValueBrl = 0;
+      let newsWeightPct: number | null = null;
+      let newsChange24hPct: number | null = null;
       const newsLang =
         (profile as { preferred_language?: string }).preferred_language === "en" ? "en" as const : "pt" as const;
-      if (newsSymbol) {
-        const packed = await fetchRankedHoldingNews(
-          admin,
-          String(newsSymbol).toUpperCase(),
-          newsLang,
-          {
-            valueBrl: newsValueBrl,
-            change24hPct: holdingMove?.change24hPct ?? null,
-            weightPct: top && newsSymbol === top.symbol ? top.pct : null,
-          },
-        );
+      const newsCandidates: Array<{ symbol: string; valueBrl: number; weightPct: number | null; change24hPct: number | null }> = [];
+      if (holdingMove?.symbol) {
+        newsCandidates.push({
+          symbol: String(holdingMove.symbol).toUpperCase(),
+          valueBrl: Number(holdingMove.valueBrl || 0),
+          weightPct: totalBrl > 0 ? (Number(holdingMove.valueBrl || 0) / totalBrl) * 100 : null,
+          change24hPct: holdingMove.change24hPct ?? null,
+        });
+      }
+      if (top?.symbol && (!holdingMove || String(top.symbol).toUpperCase() !== String(holdingMove.symbol).toUpperCase())) {
+        newsCandidates.push({
+          symbol: String(top.symbol).toUpperCase(),
+          valueBrl: totalBrl > 0 ? (top.pct / 100) * totalBrl : 0,
+          weightPct: top.pct,
+          change24hPct: null,
+        });
+      }
+      for (const cand of newsCandidates) {
+        if (!(cand.valueBrl >= 15)) continue;
+        const packed = await fetchRankedHoldingNews(admin, cand.symbol, newsLang, {
+          valueBrl: cand.valueBrl,
+          change24hPct: cand.change24hPct,
+          weightPct: cand.weightPct,
+        });
+        if (!packed.news) continue;
         news = packed.news;
         newsExplain = packed.explain;
+        newsSymbol = cand.symbol;
+        newsValueBrl = cand.valueBrl;
+        newsWeightPct = cand.weightPct;
+        newsChange24hPct = cand.change24hPct;
+        break;
       }
-      (ctx as { news?: typeof news; newsSymbol?: string | null; newsValueBrl?: number; newsExplain?: string | null }).news = news;
+      (ctx as {
+        news?: typeof news;
+        newsSymbol?: string | null;
+        newsValueBrl?: number;
+        newsExplain?: string | null;
+        newsWeightPct?: number | null;
+        newsChange24hPct?: number | null;
+      }).news = news;
       (ctx as { newsSymbol?: string | null }).newsSymbol = newsSymbol;
       (ctx as { newsValueBrl?: number }).newsValueBrl = newsValueBrl;
       (ctx as { newsExplain?: string | null }).newsExplain = newsExplain;
+      (ctx as { newsWeightPct?: number | null }).newsWeightPct = newsWeightPct;
+      (ctx as { newsChange24hPct?: number | null }).newsChange24hPct = newsChange24hPct;
 
       // Prioriza alertas de carteira (movimento / notícia / rebalance).
       const available: Topic[] = [];

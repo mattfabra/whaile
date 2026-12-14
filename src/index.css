@@ -741,6 +741,12 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
   -webkit-backdrop-filter: blur(28px);
   backdrop-filter: blur(28px);
 }
+/* Product-route floating chat: dim only — do not blur Invest/Buy/Lend pages. */
+.agentic-chat-backdrop-product {
+  background: rgba(0, 0, 0, 0.32);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .agentic-chat-backdrop-half {
   /* Kept for legacy class refs; half mode no longer mounts a backdrop. */
   background: transparent;
@@ -862,6 +868,13 @@ html.whaile-chat-open .home-chat-dock > div {
 
 /* Asset detail sheet owns the ask-Whaile CTA; keep chat mounted but invisible. */
 html.whaile-asset-sheet-open .home-chat-dock {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* My Wallet sheet must sit above the chat (global .fixed.z-40 → 9999 hack). */
+html.whaile-wallet-panel-open .home-chat-dock,
+html.whaile-wallet-panel-open .whaile-floating-chat {
   visibility: hidden;
   pointer-events: none;
 }

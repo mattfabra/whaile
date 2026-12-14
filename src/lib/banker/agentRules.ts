@@ -320,7 +320,7 @@ export function buildRelatedNewsEvent(
   if (weight < 5) return null;
   const sym = h.symbol.toUpperCase();
   const clear = isClearNewsHeadline(article.title);
-  const title = lang === "en" ? `News that touches your ${sym}` : `Notícia que toca seu ${sym}`;
+  const title = lang === "en" ? `News about your ${sym}` : `Notícia sobre o seu ${sym}`;
   return {
     type: "related_news",
     dedupeKey: `related_news:${sym}`,
@@ -331,6 +331,7 @@ export function buildRelatedNewsEvent(
       symbol: sym,
       valueBrl: h.valueBrl,
       weightPct: weight,
+      change24hPct: h.change24hPct ?? null,
       newsTitle: article.title.trim(),
       newsUrl: article.url,
       newsSource: article.source.trim(),
@@ -407,6 +408,36 @@ function actionsLine(locale: "pt" | "en"): string {
     : "O que você pode fazer: ficar na posição · revisar · pedir rebalance pra assinar — nada roda sozinho.";
 }
 
+/** Soft close for news alerts — no action jargon. */
+function newsAskLine(locale: "pt" | "en"): string {
+  return locale === "en"
+    ? "Want to understand better? Ask whaile AI. Nothing happens without your confirmation."
+    : "Quer entender melhor? Pergunte para a whaile IA. Nada é feito sem a sua confirmação.";
+}
+
+function walletHoldingLine(
+  locale: "pt" | "en",
+  opts: { symbol: string; valueBrl: number; weightPct?: number; change24hPct?: number | null },
+): string {
+  const sym = opts.symbol;
+  const value = brlFmt(opts.valueBrl);
+  const weight =
+    opts.weightPct != null && Number.isFinite(opts.weightPct) && opts.weightPct > 0
+      ? Math.round(opts.weightPct)
+      : null;
+  const ch = opts.change24hPct;
+  const chPart =
+    ch != null && Number.isFinite(ch)
+      ? locale === "en"
+        ? ` Last 24h: ${ch > 0 ? "+" : ""}${ch.toFixed(1)}%.`
+        : ` Últimas 24h: ${ch > 0 ? "+" : ""}${ch.toFixed(1)}%.`
+      : "";
+  if (locale === "en") {
+    return `In your wallet: R$ ${value} in ${sym}${weight != null ? ` (${weight}% of net worth)` : ""}.${chPart}`;
+  }
+  return `Na sua carteira: R$ ${value} em ${sym}${weight != null ? ` (${weight}% do patrimônio)` : ""}.${chPart}`;
+}
+
 function footerLines(
   locale: "pt" | "en",
   opts: { newsSource?: string | null },
@@ -449,9 +480,7 @@ function formatBankerMessageEn(event: BankerEvent): string {
   const why =
     p.headlineClear && p.whyExplanation
       ? `Why: ${String(p.whyExplanation)}`
-      : p.headlineClear && newsTitle
-        ? `Why: the headline points to “${newsTitle}” as context for the move.`
-        : null;
+      : null;
 
   switch (event.type) {
     case "holding_move": {
@@ -478,22 +507,33 @@ function formatBankerMessageEn(event: BankerEvent): string {
           newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
           `${sym} ${up ? "rose" : "fell"} ~${Math.abs(ch).toFixed(1)}% in 24h.`,
           why,
-          `In your wallet: about R$ ${brlFmt(impact)} (position ~R$ ${brlFmt(value)}).`,
-          actionsLine("en"),
+          walletHoldingLine("en", {
+            symbol: sym,
+            valueBrl: value,
+            weightPct: Number(p.weightPct || 0) || undefined,
+            change24hPct: Number.isFinite(ch) ? ch : null,
+          }),
+          newsAskLine("en"),
         ],
         { newsSource },
       );
     }
     case "related_news": {
       const weight = Number(p.weightPct || 0);
+      const change24 = p.change24hPct != null ? Number(p.change24hPct) : null;
       return composeBankerMessage(
         "en",
-        `News touching your ${sym}`,
+        `News about your ${sym}`,
         [
           newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
           why,
-          `In your wallet: ~R$ ${brlFmt(value)} in ${sym}${weight > 0 ? ` (~${weight.toFixed(0)}% of net worth)` : ""}.`,
-          actionsLine("en"),
+          walletHoldingLine("en", {
+            symbol: sym,
+            valueBrl: value,
+            weightPct: weight > 0 ? weight : undefined,
+            change24hPct: change24,
+          }),
+          newsAskLine("en"),
         ],
         { newsSource },
       );
@@ -585,22 +625,33 @@ export function formatBankerMessage(event: BankerEvent, locale: "pt" | "en" = "p
           newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
           `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h.`,
           why,
-          `Na sua carteira: ~R$ ${brlFmt(impact)} (posição ~R$ ${brlFmt(value)}).`,
-          actionsLine("pt"),
+          walletHoldingLine("pt", {
+            symbol: sym,
+            valueBrl: value,
+            weightPct: Number(p.weightPct || 0) || undefined,
+            change24hPct: Number.isFinite(ch) ? ch : null,
+          }),
+          newsAskLine("pt"),
         ],
         { newsSource },
       );
     }
     case "related_news": {
       const weight = Number(p.weightPct || 0);
+      const change24 = p.change24hPct != null ? Number(p.change24hPct) : null;
       return composeBankerMessage(
         "pt",
-        `Notícia que toca seu ${sym}`,
+        `Notícia sobre o seu ${sym}`,
         [
           newsTitle && newsUrl ? newsHeadlineLine(newsTitle, newsSource, newsUrl) : null,
           why,
-          `Na sua carteira: ~R$ ${brlFmt(value)} em ${sym}${weight > 0 ? ` (~${weight.toFixed(0)}% do patrimônio)` : ""}.`,
-          actionsLine("pt"),
+          walletHoldingLine("pt", {
+            symbol: sym,
+            valueBrl: value,
+            weightPct: weight > 0 ? weight : undefined,
+            change24hPct: change24,
+          }),
+          newsAskLine("pt"),
         ],
         { newsSource },
       );

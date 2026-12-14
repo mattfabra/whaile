@@ -6,7 +6,8 @@ import type { NewsLang, RankedHeadline } from "./types.ts";
 
 function cacheKeyFor(symbols: string[], lang: NewsLang): string {
   const sym = [...new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean))].sort().join(",");
-  return `ranked:v1:${lang}:${sym || "none"}`;
+  // v2: requires asset citation + matchedSymbol (do not reuse v1 theme-only rows).
+  return `ranked:v2:${lang}:${sym || "none"}`;
 }
 
 export async function getRankedNews(opts: {
@@ -49,10 +50,13 @@ export async function getRankedNewsForHolding(opts: {
   limit?: number;
   supabase?: SupabaseClient | null;
 }): Promise<RankedHeadline[]> {
-  return getRankedNews({
-    symbols: [opts.symbol],
+  const symbol = opts.symbol.trim().toUpperCase();
+  const ranked = await getRankedNews({
+    symbols: [symbol],
     lang: opts.lang,
     limit: opts.limit ?? 5,
     supabase: opts.supabase,
   });
+  // Never attribute a headline to a holding it did not cite.
+  return ranked.filter((h) => (h.matchedSymbol || "").toUpperCase() === symbol);
 }
