@@ -2631,7 +2631,7 @@ export function uiT(key: MessageKey): string {
 
 /** Fill `{0}`, `{1}`, … placeholders in a translated string. */
 export function fillMessage(template: string, ...args: Array<string | number>): string {
-  return args.reduce<string>((acc, arg, i) => acc.replaceAll(`{${i}}`, String(arg)), template);
+  return args.reduce<string>((acc, arg, i) => acc.split(`{${i}}`).join(String(arg)), template);
 }
 
 export function uiTf(key: MessageKey, ...args: Array<string | number>): string {
