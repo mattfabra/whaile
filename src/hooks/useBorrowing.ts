@@ -4,6 +4,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { BorrowingPosition } from "@/types/wallet";
 import { useWallet } from '@/contexts/WalletContext';
 import {
+import { uiT, uiTf } from '@/lib/i18n/messages';
   loadBorrowingPositions,
   createBorrowingPosition as createBorrowingPositionService,
   repayBorrowingPosition,
@@ -50,8 +51,8 @@ export function useBorrowing() {
       const userAsset = wallet.assets.find(a => a.symbol === collateralAsset);
       if (!userAsset || userAsset.amount < collateralAmount) {
         toast({
-          title: "Colateral insuficiente",
-          description: `Você não tem ${collateralAmount} ${collateralAsset} para usar como colateral.`,
+          title: uiT("borrow.toast.insufficientCollateral"),
+          description: uiTf("borrow.toast.insufficientCollateralDesc", collateralAmount, collateralAsset),
           variant: "destructive"
         });
         return false;
@@ -77,16 +78,16 @@ export function useBorrowing() {
       setBorrowingPositions(prev => [newPosition, ...prev]);
       
       toast({
-        title: "Empréstimo tomado",
-        description: `Você tomou emprestado ${amount} ${asset} usando ${collateralAmount} ${collateralAsset} como colateral.`,
+        title: uiT("borrow.toast.borrowed"),
+        description: uiTf("borrow.toast.borrowedDesc", amount, asset, collateralAmount, collateralAsset),
       });
       
       return true;
     } catch (error) {
       console.error("Error creating borrowing position:", error);
       toast({
-        title: "Erro ao tomar empréstimo",
-        description: "Não foi possível processar seu pedido de empréstimo.",
+        title: uiT("borrow.toast.borrowError"),
+        description: uiT("borrow.toast.borrowErrorDesc"),
         variant: "destructive",
       });
       return false;
@@ -104,8 +105,8 @@ export function useBorrowing() {
       
       if (!position) {
         toast({
-          title: "Posição não encontrada",
-          description: "Não foi possível encontrar sua posição de empréstimo.",
+          title: uiT("borrow.toast.positionNotFound"),
+          description: uiT("borrow.toast.positionNotFoundDesc"),
           variant: "destructive"
         });
         return false;
@@ -115,8 +116,8 @@ export function useBorrowing() {
       const userAsset = wallet.assets.find(a => a.symbol === position.asset);
       if (!userAsset || userAsset.amount < amount) {
         toast({
-          title: "Saldo insuficiente",
-          description: `Você não tem ${amount} ${position.asset} para repagar.`,
+          title: uiT("borrow.toast.insufficientBalance"),
+          description: uiTf("borrow.toast.insufficientBalanceDesc", amount, position.asset),
           variant: "destructive"
         });
         return false;
@@ -126,8 +127,8 @@ export function useBorrowing() {
       
       if (!result.success) {
         toast({
-          title: "Erro ao repagar",
-          description: "Não foi possível processar seu pagamento.",
+          title: uiT("borrow.toast.repayError"),
+          description: uiT("borrow.toast.repayErrorDesc"),
           variant: "destructive"
         });
         return false;
@@ -153,16 +154,16 @@ export function useBorrowing() {
       }
       
       toast({
-        title: "Pagamento realizado",
-        description: `Você repagou ${amount} ${position.asset} com sucesso.`,
+        title: uiT("borrow.toast.repaySuccess"),
+        description: uiTf("borrow.toast.repaySuccessDesc", amount, position.asset),
       });
       
       return result.success;
     } catch (error) {
       console.error("Error repaying borrowing position:", error);
       toast({
-        title: "Erro ao repagar",
-        description: "Não foi possível processar seu pagamento.",
+        title: uiT("borrow.toast.repayError"),
+        description: uiT("borrow.toast.repayErrorDesc"),
         variant: "destructive",
       });
       return false;

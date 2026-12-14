@@ -43,6 +43,7 @@ import { useCallback } from "react";
 import { getOrSetFirstSeen, clearFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 
 // Fallback só usado se as taxas ao vivo ainda não chegaram.
@@ -162,7 +163,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     return (
       <Card className="p-8 text-center space-y-4">
         <Wallet className="h-12 w-12 mx-auto text-muted-foreground" />
-        <h2 className="text-xl font-bold">Conecte sua carteira para ver suas posições</h2>
+        <h2 className="text-xl font-bold">{t("positions.connectTitle")}</h2>
         <Button onClick={login} size="lg">Conectar carteira</Button>
       </Card>
     );
@@ -346,7 +347,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               <TrendingUp className="h-5 w-5 text-primary" />
               <h3 className="font-semibold">Resumo Geral</h3>
             </div>
-            <p className="text-xs text-muted-foreground">Soma de todas as posições ativas.</p>
+            <p className="text-xs text-muted-foreground">{t("positions.sumActive")}</p>
           </div>
           <Button variant="outline" size="sm" onClick={refreshAll}>
             <RefreshCw className="h-4 w-4 mr-2" /> {t("common.refresh")}
@@ -505,7 +506,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                                 <Info className="h-3 w-3 text-muted-foreground cursor-help shrink-0" />
                               </TooltipTrigger>
                               <TooltipContent className="max-w-[260px] text-xs">
-                                O saldo pode diferir do depositado ({fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}) devido ao rebalanceamento automático da pool.
+                                {fillMessage(t("positions.balanceMayDiffer"), fmt(item.depositedA), item.tokenASymbol, fmt(item.depositedB, 2), item.tokenBSymbol)}
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
@@ -516,7 +517,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           Investido: {fmtBrl(investedBrl)}
                         </p>
                       )}
-                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : 'rendimento variável'}</p>
+                      <p className="text-xs text-muted-foreground">{t("positions.since")} {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : t("earn.variableYield")}</p>
                       <p className={`text-xs ${hasEarnings ? 'text-success' : 'text-muted-foreground'}`}>
                         Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
                         {pctLabel ? ` · ${pctLabel}` : ''})
@@ -580,7 +581,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       </p>
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
                       <p className={`text-xs ${hasEarnings ? 'text-success' : 'text-muted-foreground'}`}>
-                        Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
+                        {t("positions.yieldSoFar")} {fmtRealYield(earnUsd, brlRate)}
                       </p>
                     </div>
                     <div className="text-right shrink-0 flex items-start gap-1">
@@ -596,18 +597,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                             size="icon"
                             variant="ghost"
                             className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                            title="Remover card (se a posição já não existe mais)"
+                            title={t("positions.removeCardTitle")}
                           >
                             <X className="h-3.5 w-3.5" />
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Remover este card?</AlertDialogTitle>
+                            <AlertDialogTitle>{t("positions.removeCardConfirm")}</AlertDialogTitle>
                             <AlertDialogDescription>
-                              Use esta opção apenas se este card não corresponde a nenhuma posição ativa
-                              (por exemplo, foi um resgate que ficou preso). A remoção apenas apaga o
-                              registro visual, não movimenta fundos.
+                              {t("positions.removeCardBody")}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -621,14 +620,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                                   .eq('wallet_address', address)
                                   .eq('pool', item.poolKey);
                                 if (error) {
-                                  toast.error('Não foi possível remover o card');
+                                  toast.error(t('positions.removeCardError'));
                                 } else {
-                                  toast.success('Card removido');
+                                  toast.success(t('positions.cardRemoved'));
                                   farming.refreshData();
                                 }
                               }}
                             >
-                              Remover
+                              {t("positions.remove")}
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
@@ -647,7 +646,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <Button
                       size="sm" variant="outline"
                       disabled={!isWalletReady || busy || !hasEarnings}
-                      title={!hasEarnings ? 'O reinvestimento automático já está pegando esses ganhos.' : 'Sacar apenas o rendimento sem fechar a posição'}
+                      title={!hasEarnings ? t('positions.autoCompoundTip') : t('positions.claimYieldTip')}
 
                       onClick={async () => {
                         const ok = await farming.claimOnly(item.poolKey as any);
@@ -689,12 +688,12 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         </div>
         {(() => {
           const rwaList = ([
-            { key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR },
-            { key: 'maple',  name: 'Crédito Privado Americano', hook: maple },
+            { key: 'ondo-dr', name: t('rwa.dollarYieldTitle'), hook: ondoDR },
+            { key: 'maple',  name: t('rwa.maplePosName'), hook: maple },
             { key: 'gold', name: 'Ouro Digital', hook: gold },
             { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
             // Legacy: só aparece se ainda houver saldo residual em Kamino USDC (produto descontinuado)
-            ...(kamino.balance > 0 ? [{ key: 'kamino', name: 'Dólar Rendendo (Kamino - legado)', hook: kamino }] as const : []),
+            ...(kamino.balance > 0 ? [{ key: 'kamino', name: t('rwa.kaminoLegacyName'), hook: kamino }] as const : []),
           ] as const).filter(p => p.hook.balance > 0);
           const anyLoading =
             ondoDR.status === 'loading' || maple.status === 'loading' || protectedInv.status === 'loading' || gold.status === 'loading';
@@ -738,7 +737,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtInvested(investedUsd, brlRate, investedFrozenBrl)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
+                      {t("positions.investedPrefix")} {fmtInvested(investedUsd, brlRate, investedFrozenBrl)} • {isGold ? t('rwa.tracksGold') : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
 
                     <p className="text-xs text-muted-foreground">

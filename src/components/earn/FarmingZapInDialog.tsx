@@ -21,6 +21,8 @@ import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey } from '@/services/solana/meteor
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { FarmingPoolInfo, FARMING_SOL_BUFFER, PoolKey } from '@/services/solana/meteoraFarming';
 import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage } from '@/lib/i18n/messages';
 
 interface Props {
   open: boolean;
@@ -34,6 +36,7 @@ const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 const COFRE_SOL_BUFFER = Math.max(LIQUIDITY_SOL_BUFFER, FARMING_SOL_BUFFER);
 
 export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuccess }) => {
+  const { t } = useLanguage();
   const {
     isPreviewing, isExecuting, progress,
     solBalance, usdcBalance, usdtBalance,
@@ -130,12 +133,12 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
     if (!pool || !preview) return;
     const previewErrors = preview.errors ?? [];
     if (previewErrors.length > 0) {
-      toast.error(previewErrors[0] || 'Não foi possível cotar essa operação agora.');
+      toast.error(previewErrors[0] || t('liq.quoteFail'));
       return;
     }
     if (solInsufficient) {
       toast.error(
-        `SOL insuficiente. Mantenha pelo menos ${COFRE_SOL_BUFFER.toFixed(2)} SOL livre na carteira para taxas. Saldo: ${solBalance.toFixed(4)} SOL.`,
+        fillMessage(t('farm.solToast'), COFRE_SOL_BUFFER.toFixed(2), solBalance.toFixed(4)),
         { duration: 8000 }
       );
       return;
@@ -172,9 +175,9 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
   const hasPreviewErrors = previewErrors.length > 0;
 
   const stepLabel = (s: typeof progress[number]) => {
-    if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.symbol}`;
-    if (s.step === 'swap-b') return `Convertendo para ${pool?.tokenB.symbol}`;
-    return 'Depositando no cofre';
+    if (s.step === 'swap-a') return fillMessage(t('liq.convertingTo'), pool?.tokenA.symbol ?? '');
+    if (s.step === 'swap-b') return fillMessage(t('liq.convertingTo'), pool?.tokenB.symbol ?? '');
+    return t('farm.depositingVault');
   };
 
   return (
@@ -183,10 +186,10 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            Depositar no Cofre {pool?.tokenA.symbol}/{pool?.tokenB.symbol}
+            {fillMessage(t('farm.depositVault'), pool?.tokenA.symbol ?? '', pool?.tokenB.symbol ?? '')}
           </DialogTitle>
           <DialogDescription>
-            Informe quanto quer investir em reais. O rendimento será reinvestido automaticamente.
+            {t('farm.vaultDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -195,9 +198,9 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
           <div className="rounded-lg border border-accent/30 bg-accent/5 p-3 flex items-start gap-2">
             <Sparkles className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
             <p className="text-xs text-foreground">
-              <span className="font-semibold">Reinvestimento automático ativo.</span>{' '}
+              <span className="font-semibold">{t('farm.autoCompoundOn')}</span>{' '}
               <span className="text-muted-foreground">
-                Sempre que abrir a Whaile, seu rendimento é reinvestido, gerando juros sobre juros.
+                {t('farm.autoCompoundBody')}
               </span>
             </p>
           </div>
@@ -206,16 +209,16 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
             <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
               <div className="text-xs text-foreground space-y-1">
-                <p className="font-semibold">SOL insuficiente para criar o cofre</p>
+                <p className="font-semibold">{t('farm.solInsufficientTitle')}</p>
                 <p className="text-muted-foreground">
-                  Você precisa de pelo menos {COFRE_SOL_BUFFER.toFixed(2)} SOL livre {source === 'SOL' ? 'além do valor investido' : 'na carteira para taxas'}. Saldo atual: {solBalance.toFixed(4)} SOL.
+                  {fillMessage(t('farm.solNeedBody'), COFRE_SOL_BUFFER.toFixed(2), source === 'SOL' ? t('farm.solNeedBeyond') : t('farm.solNeedFees'), solBalance.toFixed(4))}
                 </p>
               </div>
             </div>
           )}
 
           <div>
-            <Label>Quanto quer investir? (em R$)</Label>
+            <Label>{t('liq.howMuchBrl')}</Label>
             <div className="relative mt-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
               <Input
@@ -229,13 +232,13 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
             </div>
             {belowMin && (
               <p className="text-xs text-destructive mt-1">
-                Valor mínimo: R$ 5,00 (necessário para cobrir taxas e aluguel da posição).
+                {t('farm.minBrl')}
               </p>
             )}
           </div>
 
           <div>
-            <Label className="mb-1 block">Pagar com</Label>
+            <Label className="mb-1 block">{t('common.payWith')}</Label>
             <div className="grid grid-cols-3 gap-2">
               {SOURCE_OPTIONS.map(opt => {
                 const isActive = source === opt;
@@ -263,20 +266,20 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
             </div>
             {sourceAmount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}.
+                {fillMessage(t('liq.equalsApprox'), sourceAmount.toFixed(source === 'SOL' ? 4 : 2), source)}.
                 {source === 'SOL'
-                  ? ` Reservaremos ~${COFRE_SOL_BUFFER.toFixed(2)} SOL para taxa de rede.`
-                  : ` Você precisa ter ~${COFRE_SOL_BUFFER.toFixed(2)} SOL livre para a taxa de rede.`}
+                  ? ` ${fillMessage(t('farm.reserveSol'), COFRE_SOL_BUFFER.toFixed(2))}`
+                  : ` ${fillMessage(t('farm.needFreeSol'), COFRE_SOL_BUFFER.toFixed(2))}`}
               </p>
             )}
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
-                <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
+                <Loader2 className="w-3 h-3 animate-spin" /> {t('liq.loadingSolPrice')}
               </p>
             )}
             {exceedsBalance && !solInsufficient && (
               <p className="text-xs text-destructive mt-1">
-                Saldo de {source} insuficiente. Disponível: {fmtBrl(balancesBrl[source])}.
+                {fillMessage(t('farm.insufficientSource'), source, fmtBrl(balancesBrl[source]))}
               </p>
             )}
           </div>
@@ -285,12 +288,12 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               {isPreviewing && !preview && (
                 <div className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Calculando preview...
+                  <Loader2 className="w-4 h-4 animate-spin" /> {t('farm.calculatingPreview')}
                 </div>
               )}
               {preview && (
                 <>
-                  <p className="text-xs font-medium text-muted-foreground">Como o seu depósito será dividido:</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t('farm.splitHow')}</p>
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="flex items-center gap-1">
                       <ArrowRight className="w-3 h-3" />
@@ -305,7 +308,7 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
                   {preview.totalPriceImpactPct > 1 && (
                     <p className="text-xs text-warning flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" />
-                      Impacto de preço: ~{preview.totalPriceImpactPct.toFixed(2)}%
+                      {fillMessage(t('liq.priceImpact'), preview.totalPriceImpactPct.toFixed(2))}
                     </p>
                   )}
                   {preview.warnings.map((w, i) => (
@@ -325,37 +328,37 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
           {brlNum > 0 && !belowMin && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Rendimento estimado</span>
+                <span className="text-muted-foreground">{t('farm.estYield')}</span>
                 <span>
                   {pool && pool.estimatedApy > 0
-                    ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
-                    : 'Rendimento variável (~10%)'}
+                    ? fillMessage(t('farm.perYearApy'), pool.estimatedApy.toFixed(1))
+                    : t('farm.variableYield10')}
                 </span>
               </div>
               <div className="border-t border-border pt-2 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado (com reinvestimento):</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">{t('farm.estGainCompound')}</p>
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Em 1 mês</span>
-                  <span className="text-success font-medium">+{fmtBrl(gain1m)} estimado</span>
+                  <span className="text-muted-foreground">{t('farm.in1Month')}</span>
+                  <span className="text-success font-medium">+{fmtBrl(gain1m)} {t('farm.estimated')}</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Em 6 meses</span>
-                  <span className="text-success font-medium">+{fmtBrl(gain6m)} estimado</span>
+                  <span className="text-muted-foreground">{t('farm.in6Months')}</span>
+                  <span className="text-success font-medium">+{fmtBrl(gain6m)} {t('farm.estimated')}</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Em 1 ano</span>
-                  <span className="text-success font-medium">+{fmtBrl(gain1y)} estimado</span>
+                  <span className="text-muted-foreground">{t('farm.in1Year')}</span>
+                  <span className="text-success font-medium">+{fmtBrl(gain1y)} {t('farm.estimated')}</span>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Taxa Whaile de 5% sobre o rendimento será descontada no resgate.
+                {t('farm.feeOnRedeem')}
               </p>
             </div>
           )}
 
           {progress.length > 0 && (
             <div className="rounded-lg border border-border p-3 space-y-2 text-sm">
-              <p className="text-xs font-medium text-muted-foreground">Andamento da operação</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('liq.progress')}</p>
               {progress.map((s, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs">
                   {s.state === 'done' && <CheckCircle2 className="w-4 h-4 text-success" />}
@@ -368,14 +371,14 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
-                Você precisará confirmar {progress.length} transações na sua carteira.
+                {fillMessage(t('liq.confirmNTx'), progress.length)}
               </p>
             </div>
           )}
 
           <div className="flex gap-2 pt-1">
             <Button variant="outline" onClick={onClose} disabled={isExecuting} className="flex-1">
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button
               className="flex-1"
@@ -392,9 +395,9 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
               }
             >
               {isExecuting ? (
-                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Processando...</>
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t('common.processing')}</>
               ) : (
-                'Depositar no cofre'
+                t('farm.depositCta')
               )}
             </Button>
           </div>

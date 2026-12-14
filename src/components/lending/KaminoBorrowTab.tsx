@@ -37,14 +37,16 @@ import {
 } from '@/services/solana/kaminoLendingService';
 import { calculateBorrowFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { useLanguage } from '@/contexts/LanguageContext';
+import type { MessageKey } from '@/lib/i18n/messages';
 
 const MAX_LTV_UX = 0.50; // Whaile UX cap, máximo 50% do colateral
 
-const RISK_META: Record<LiquidationRisk, { label: string; color: string; icon: typeof Shield }> = {
-  none:   { label: 'Sem dívida',  color: 'text-muted-foreground',                icon: Shield },
-  safe:   { label: 'Saudável',    color: 'text-success',                       icon: ShieldCheck },
-  warn:   { label: 'Atenção',     color: 'text-warning',                      icon: ShieldAlert },
-  danger: { label: 'Risco alto',  color: 'text-destructive',                     icon: AlertTriangle },
+const RISK_META: Record<LiquidationRisk, { labelKey: MessageKey; color: string; icon: typeof Shield }> = {
+  none:   { labelKey: 'borrow.risk.none',  color: 'text-muted-foreground',                icon: Shield },
+  safe:   { labelKey: 'borrow.risk.safe',  color: 'text-success',                       icon: ShieldCheck },
+  warn:   { labelKey: 'borrow.risk.warn',  color: 'text-warning',                      icon: ShieldAlert },
+  danger: { labelKey: 'borrow.risk.danger', color: 'text-destructive',                     icon: AlertTriangle },
 };
 
 function formatBrl(v: number) {
@@ -55,6 +57,7 @@ function formatUsd(v: number) {
 }
 
 export function KaminoBorrowTab() {
+  const { t } = useLanguage();
   const { address, isConnected } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
@@ -195,7 +198,7 @@ export function KaminoBorrowTab() {
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
       refresh();
     } catch (e: any) {
-      toast.error(e.message || 'Erro ao executar empréstimo');
+      toast.error(e.message || t('borrow.execError'));
     } finally {
       setSubmitting(false);
     }
@@ -210,21 +213,21 @@ export function KaminoBorrowTab() {
     const isAllIntent = payAll || (debt > 0 && !isNaN(numeric) && numeric >= debt * 0.995);
     const amount = isAllIntent ? ('all' as const) : numeric;
     if (!isAllIntent && (isNaN(amount as number) || (amount as number) <= 0)) {
-      toast.error('Valor inválido'); return;
+      toast.error(t('toast.invalidAmount')); return;
     }
     setRepaying(true);
     try {
       const tx = await buildKaminoRepayTx(new PublicKey(address), repayToken, amount);
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
-      if (!result.success) throw new Error(result.error || 'Falha ao pagar');
+      if (!result.success) throw new Error(result.error || t('borrow.repayFail'));
       emitOperationReceipt({ kind: 'pagar_emprestimo', sent: isAllIntent ? `tudo (${repayToken})` : `${numeric} ${repayToken}`, detail: 'Kamino', txSignature: result.txSignature });
       setRepayToken(null);
       setRepayAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
       refresh();
     } catch (e: any) {
-      toast.error(e.message || 'Erro ao pagar');
+      toast.error(e.message || t('borrow.repayError'));
     } finally {
       setRepaying(false);
     }
@@ -233,20 +236,20 @@ export function KaminoBorrowTab() {
   async function executeAddCollateral() {
     if (!address || !addCollatToken || !addCollatAmount) return;
     const amt = parseFloat(addCollatAmount);
-    if (isNaN(amt) || amt <= 0) { toast.error('Valor inválido'); return; }
+    if (isNaN(amt) || amt <= 0) { toast.error(t('toast.invalidAmount')); return; }
     setAddingCollat(true);
     try {
       const tx = await buildKaminoCollateralDepositTx(new PublicKey(address), addCollatToken, amt);
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
-      if (!result.success) throw new Error(result.error || 'Falha ao adicionar garantia');
-      emitOperationReceipt({ kind: 'emprestar', title: 'Garantia adicionada', sent: `${amt} ${addCollatToken}`, detail: 'Kamino', txSignature: result.txSignature });
+      if (!result.success) throw new Error(result.error || t('borrow.addCollateralFail'));
+      emitOperationReceipt({ kind: 'emprestar', title: t('borrow.addCollateralTitle'), sent: `${amt} ${addCollatToken}`, detail: 'Kamino', txSignature: result.txSignature });
       setAddCollatToken(null);
       setAddCollatAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
       refresh();
     } catch (e: any) {
-      toast.error(e.message || 'Erro');
+      toast.error(e.message || t('borrow.genericError'));
     } finally {
       setAddingCollat(false);
     }
@@ -255,7 +258,7 @@ export function KaminoBorrowTab() {
   if (!isConnected) {
     return (
       <Card className="p-8 text-center bg-muted/40">
-        <p className="text-muted-foreground">Conecte sua carteira Whaile para começar</p>
+        <p className="text-muted-foreground">{t('earn.connectWalletTitle')}</p>
       </Card>
     );
   }
@@ -265,9 +268,9 @@ export function KaminoBorrowTab() {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold mb-1">Pegar Emprestado</h2>
+        <h2 className="text-2xl font-bold mb-1">{t('borrow.title')}</h2>
         <p className="text-muted-foreground">
-          Use suas moedas como garantia e receba dinheiro sem precisar vender. Pague quando quiser.
+          {t('borrow.subtitle')}
         </p>
       </div>
 
@@ -277,9 +280,9 @@ export function KaminoBorrowTab() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <RiskIcon className={`h-5 w-5 ${riskMeta.color}`} />
-              <h3 className="font-semibold">Saúde do empréstimo</h3>
+              <h3 className="font-semibold">{t('borrow.healthTitle')}</h3>
               <Badge variant="outline" className={riskMeta.color}>
-                {riskMeta.label}
+                {t(riskMeta.labelKey)}
                 {snapshot.healthFactor != null && ` • HF ${snapshot.healthFactor.toFixed(2)}`}
               </Badge>
             </div>
@@ -289,8 +292,7 @@ export function KaminoBorrowTab() {
             <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 flex gap-2">
               <ShieldAlert className="h-4 w-4 text-warning mt-0.5" />
               <p className="text-sm text-yellow-200">
-                Seu empréstimo está ficando próximo da liquidação. Considere pagar parte da dívida ou
-                adicionar mais garantia.
+                {t('borrow.warnNearLiq')}
               </p>
             </div>
           )}
@@ -298,8 +300,8 @@ export function KaminoBorrowTab() {
             <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 flex gap-2">
               <AlertTriangle className="h-4 w-4 text-destructive mt-0.5" />
               <p className="text-sm">
-                <span className="font-semibold text-destructive">Risco alto de liquidação.</span>{' '}
-                Pague parte agora ou adicione garantia para evitar perder seu colateral.
+                <span className="font-semibold text-destructive">{t('borrow.dangerLiq')}</span>{' '}
+                {t('borrow.dangerLiqBody')}
               </p>
             </div>
           )}
@@ -313,7 +315,7 @@ export function KaminoBorrowTab() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">{tinfo?.icon}</span>
-                        <p className="font-medium">Devendo {tinfo?.label || b.token}</p>
+                        <p className="font-medium">{t('borrow.owing')} {tinfo?.label || b.token}</p>
                         <Badge variant="secondary" className="text-[10px]">Kamino</Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -327,7 +329,7 @@ export function KaminoBorrowTab() {
                       size="sm" className="flex-1"
                       onClick={() => { setRepayToken(b.token); setRepayAmount(''); }}
                     >
-                      Pagar
+                      {t('common.pay')}
                     </Button>
                   </div>
                 </Card>
@@ -341,7 +343,7 @@ export function KaminoBorrowTab() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">{tinfo?.icon}</span>
-                        <p className="font-medium">Garantia {tinfo?.label || d.token}</p>
+                        <p className="font-medium">{t('borrow.collateralLabel')} {tinfo?.label || d.token}</p>
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {d.amount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {d.token}
@@ -353,7 +355,7 @@ export function KaminoBorrowTab() {
                     size="sm" variant="outline" className="w-full"
                     onClick={() => { setAddCollatToken(d.token); setAddCollatAmount(''); }}
                   >
-                    Adicionar mais garantia
+                    {t('borrow.addMoreCollateral')}
                   </Button>
                 </Card>
               );
@@ -365,33 +367,31 @@ export function KaminoBorrowTab() {
       {/* CTA principal */}
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="font-semibold">Novo empréstimo com garantia</h4>
-          <Badge className="bg-success/15 text-success border-success/30">Disponível</Badge>
+          <h4 className="font-semibold">{t('borrow.newLoanTitle')}</h4>
+          <Badge className="bg-success/15 text-success border-success/30">{t("common.available")}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">
-          Deposite SOL ou USDC como garantia e receba USDC ou USDT emprestado via Kamino.
-          A Whaile limita o empréstimo a <span className="font-medium text-foreground">50% do valor da garantia</span> para te proteger.
+          {t('borrow.newLoanBodyBefore')}{' '}<span className="font-medium text-foreground">{t('borrow.newLoanBodyEmphasis')}</span>{' '}{t('borrow.newLoanBodyAfter')}
         </p>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">Avançado</span></div>
-          <div><span className="text-muted-foreground">LTV máx. Whaile:</span> <span className="font-medium">50%</span></div>
-          <div><span className="text-muted-foreground">Pagamento:</span> <span className="font-medium">Quando quiser</span></div>
-          <div><span className="text-muted-foreground">Taxa Whaile:</span> <span className="font-medium">0,1% sobre valor emprestado</span></div>
+          <div><span className="text-muted-foreground">{t('common.profile')}:</span> <span className="font-medium">{t('borrow.profileAdvanced')}</span></div>
+          <div><span className="text-muted-foreground">{t('borrow.ltvMax')}</span> <span className="font-medium">50%</span></div>
+          <div><span className="text-muted-foreground">{t('borrow.payment')}</span> <span className="font-medium">{t('borrow.paymentWhen')}</span></div>
+          <div><span className="text-muted-foreground">{t('borrow.whaileFeeLabel')}</span> <span className="font-medium">{t('borrow.whaileFeeValue')}</span></div>
         </div>
 
         <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 flex gap-2">
           <AlertTriangle className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
           <div className="text-xs text-yellow-200 space-y-1">
-            <p className="font-semibold">Atenção: empréstimo com garantia tem risco.</p>
+            <p className="font-semibold">{t('borrow.riskTitle')}</p>
             <p>
-              Se o preço da sua garantia cair muito, ela pode ser <span className="font-semibold">liquidada</span> (vendida automaticamente) e
-              você perde o colateral. Quanto menor o valor que você pega emprestado em relação à garantia, mais seguro.
+              {t('borrow.riskBodyBefore')}{' '}<span className="font-semibold">{t('borrow.riskLiquidated')}</span>{' '}{t('borrow.riskBodyAfter')}
             </p>
           </div>
         </div>
 
         <Button className="w-full" onClick={() => setOpenWizard(true)}>
-          Começar empréstimo
+          {t('borrow.startCta')}
         </Button>
       </Card>
 
@@ -399,26 +399,26 @@ export function KaminoBorrowTab() {
       <Dialog open={openWizard} onOpenChange={(o) => { if (!o) setOpenWizard(false); }}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Novo empréstimo</DialogTitle>
-            <DialogDescription>Defina sua garantia, quanto deseja pegar e revise os riscos.</DialogDescription>
+            <DialogTitle>{t('borrow.wizardTitle')}</DialogTitle>
+            <DialogDescription>{t('borrow.wizardDesc')}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5 py-2">
             {/* 1. Colateral */}
             <div className="space-y-2">
-              <label className="text-sm font-medium">1. Garantia</label>
+              <label className="text-sm font-medium">{t('borrow.step1')}</label>
               <div className="grid grid-cols-2 gap-2">
-                {COLLATERAL_TOKENS.map((t) => (
+                {COLLATERAL_TOKENS.map((tok) => (
                   <button
-                    key={t}
-                    onClick={() => setCollateralToken(t)}
+                    key={tok}
+                    onClick={() => setCollateralToken(tok)}
                     className={`p-3 rounded-lg border text-left transition ${
-                      collateralToken === t ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
+                      collateralToken === tok ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-lg">{KAMINO_TOKENS[t].icon}</span>
-                      <span className="font-medium">{KAMINO_TOKENS[t].label}</span>
+                      <span className="text-lg">{KAMINO_TOKENS[tok].icon}</span>
+                      <span className="font-medium">{KAMINO_TOKENS[tok].label}</span>
                     </div>
                   </button>
                 ))}
@@ -430,26 +430,26 @@ export function KaminoBorrowTab() {
               />
               {collateralUsd > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  ≈ {formatBrl(collateralUsd * brl)} de garantia
+                  ≈ {formatBrl(collateralUsd * brl)} {t('borrow.approxCollateral')}
                 </p>
               )}
             </div>
 
             {/* 2. Borrow token + slider */}
             <div className="space-y-3">
-              <label className="text-sm font-medium">2. Quanto pegar emprestado</label>
+              <label className="text-sm font-medium">{t('borrow.step2')}</label>
               <div className="grid grid-cols-2 gap-2">
-                {BORROWABLE_TOKENS.map((t) => (
+                {BORROWABLE_TOKENS.map((tok) => (
                   <button
-                    key={t}
-                    onClick={() => setBorrowToken(t)}
+                    key={tok}
+                    onClick={() => setBorrowToken(tok)}
                     className={`p-3 rounded-lg border text-left transition ${
-                      borrowToken === t ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
+                      borrowToken === tok ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-lg">{KAMINO_TOKENS[t].icon}</span>
-                      <span className="font-medium">{KAMINO_TOKENS[t].label}</span>
+                      <span className="text-lg">{KAMINO_TOKENS[tok].icon}</span>
+                      <span className="font-medium">{KAMINO_TOKENS[tok].label}</span>
                     </div>
                   </button>
                 ))}
@@ -457,9 +457,9 @@ export function KaminoBorrowTab() {
 
               <div className="space-y-2">
                 <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Conservador (10%)</span>
-                  <span className="font-medium text-foreground">{borrowPct}% do limite</span>
-                  <span>Máx Whaile (100%)</span>
+                  <span>{t('borrow.conservative')}</span>
+                  <span className="font-medium text-foreground">{borrowPct}% {t('borrow.pctOfLimit')}</span>
+                  <span>{t('borrow.maxWhaile')}</span>
                 </div>
                 <Slider
                   value={[borrowPct]} min={10} max={100} step={5}
@@ -467,17 +467,17 @@ export function KaminoBorrowTab() {
                 />
                 <div className="rounded-lg bg-muted/50 border p-3 text-sm space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Você recebe:</span>
+                    <span className="text-muted-foreground">{t('borrow.youReceive')}</span>
                     <span className="font-semibold">
                       {targetBorrowAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {borrowToken}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Em reais:</span>
+                    <span className="text-muted-foreground">{t('borrow.inBrl')}</span>
                     <span className="font-semibold">{formatBrl(targetBorrowUsd * brl)}</span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Taxa Whaile (0,1%):</span>
+                    <span className="text-muted-foreground">{t('borrow.fee01')}</span>
                     <span>{formatUsd(borrowFeeUsd)} • {formatBrl(borrowFeeUsd * brl)}</span>
                   </div>
                 </div>
@@ -487,12 +487,12 @@ export function KaminoBorrowTab() {
             {/* 3. Risco */}
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-2">
-                3. Revise o risco
+                {t('borrow.step3')}
                 <Info className="h-3.5 w-3.5 text-muted-foreground" />
               </label>
               <div className="rounded-lg border bg-card p-3 space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Saúde estimada (HF):</span>
+                  <span className="text-muted-foreground">{t('borrow.estHealth')}</span>
                   <span className={`font-semibold ${
                     !hypoHealthFactor ? '' :
                     hypoHealthFactor < 1.3 ? 'text-warning' :
@@ -503,15 +503,14 @@ export function KaminoBorrowTab() {
                 </div>
                 {liquidationPriceUsd && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Preço de liquidação do SOL:</span>
+                    <span className="text-muted-foreground">{t('borrow.liqPriceSol')}</span>
                     <span className="font-semibold">
                       {formatUsd(liquidationPriceUsd)} • {formatBrl(liquidationPriceUsd * brl)}
                     </span>
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground pt-1">
-                  Se o SOL chegar nesse preço, sua garantia pode ser vendida automaticamente para
-                  pagar a dívida (liquidação).
+                  {t('borrow.liqExplain')}
                 </p>
               </div>
 
@@ -522,8 +521,7 @@ export function KaminoBorrowTab() {
                   disabled={submitting}
                 />
                 <span>
-                  Entendi que posso perder minha garantia se o preço cair, e que a taxa Whaile de
-                  0,1% será cobrada sobre o valor emprestado.
+                  {t('borrow.ackRisk')}
                 </span>
               </label>
             </div>
@@ -531,12 +529,12 @@ export function KaminoBorrowTab() {
 
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setOpenWizard(false)} disabled={submitting}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button onClick={executeBorrow} disabled={!canSubmitBorrow || submitting}>
               {submitting
-                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</>
-                : 'Confirmar empréstimo'}
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('common.processing')}</>
+                : t('borrow.confirmBorrow')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -546,8 +544,8 @@ export function KaminoBorrowTab() {
       <Dialog open={!!repayToken} onOpenChange={(o) => { if (!o) setRepayToken(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Pagar {repayToken && KAMINO_TOKENS[repayToken]?.label}</DialogTitle>
-            <DialogDescription>Pague parte ou tudo da sua dívida.</DialogDescription>
+            <DialogTitle>{t('borrow.payTitle')} {repayToken && KAMINO_TOKENS[repayToken]?.label}</DialogTitle>
+            <DialogDescription>{t('borrow.payDesc')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <Input
@@ -558,10 +556,10 @@ export function KaminoBorrowTab() {
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" disabled={repaying || !repayAmount}
                 onClick={() => executeRepay(false)}>
-                {repaying ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Pagar valor'}
+                {repaying ? <Loader2 className="h-4 w-4 animate-spin" /> : t('borrow.payAmount')}
               </Button>
               <Button className="flex-1" disabled={repaying} onClick={() => executeRepay(true)}>
-                Pagar tudo
+                {t('borrow.payAll')}
               </Button>
             </div>
           </div>
@@ -572,8 +570,8 @@ export function KaminoBorrowTab() {
       <Dialog open={!!addCollatToken} onOpenChange={(o) => { if (!o) setAddCollatToken(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Adicionar garantia {addCollatToken && KAMINO_TOKENS[addCollatToken]?.label}</DialogTitle>
-            <DialogDescription>Quanto mais garantia, menor o risco de liquidação.</DialogDescription>
+            <DialogTitle>{t('borrow.addCollateralDialogTitle')} {addCollatToken && KAMINO_TOKENS[addCollatToken]?.label}</DialogTitle>
+            <DialogDescription>{t('borrow.addCollateralDesc')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <Input
@@ -584,8 +582,8 @@ export function KaminoBorrowTab() {
             <Button className="w-full" disabled={addingCollat || !addCollatAmount}
               onClick={executeAddCollateral}>
               {addingCollat
-                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</>
-                : 'Adicionar garantia'}
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('common.processing')}</>
+                : t('borrow.addCollateralCta')}
             </Button>
           </div>
         </DialogContent>

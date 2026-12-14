@@ -17,6 +17,7 @@ import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { solToBrlNow } from '@/services/exchange/costBasis';
 import { getSolanaConnection } from '@/services/solana/rpc';
 import { getStickyDate } from '@/utils/positionFirstSeen';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
 
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
@@ -456,11 +457,11 @@ export const useSolanaStaking = (
 
   const deposit = useCallback(async (type: StakingType, amount: number) => {
     if (!walletAddress || !signTransaction) {
-      toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para depositar.' });
+      toast({ variant: 'destructive', title: uiT('toast.walletNotConnected'), description: uiT('toast.connectToDeposit') });
       return;
     }
     if (amount <= 0) {
-      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para depositar.' });
+      toast({ variant: 'destructive', title: uiT('toast.invalidAmount'), description: uiT('toast.invalidDepositAmount') });
       return;
     }
 
@@ -470,7 +471,7 @@ export const useSolanaStaking = (
       const exchangeRate = await service.getExchangeRate(connection);
       const txId = await service.deposit(connection, signTransaction, walletAddress, amount);
       await addStoredDeposit(walletAddress, type, amount, exchangeRate);
-      toast({ title: 'Depósito realizado!', description: `${amount} SOL depositados com sucesso.` });
+      toast({ title: uiT('toast.depositSuccess'), description: uiTf('toast.depositSuccessDesc', amount) });
       // Only refresh the type that changed
       await refreshType(type);
       // Deferred refreshes to capture on-chain propagation
@@ -481,8 +482,8 @@ export const useSolanaStaking = (
       console.error('Deposit error:', error);
       toast({
         variant: 'destructive',
-        title: 'Erro ao depositar',
-        description: error?.message || 'Não foi possível processar seu depósito.'
+        title: uiT('toast.depositError'),
+        description: error?.message || uiT('toast.depositErrorDesc')
       });
       throw error;
     } finally {
@@ -504,11 +505,11 @@ export const useSolanaStaking = (
 
   const withdrawDelayed = useCallback(async (type: StakingType, poolTokenAmount: number) => {
     if (!walletAddress) {
-      toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
+      toast({ variant: 'destructive', title: uiT('toast.walletNotConnected'), description: uiT('toast.connectToRedeem') });
       return;
     }
     if (!(poolTokenAmount > 0)) {
-      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Informe a quantidade de tokens para o unstake com espera.' });
+      toast({ variant: 'destructive', title: uiT('toast.invalidAmount'), description: uiT('toast.invalidUnstakeAmount') });
       return;
     }
     setIsWithdrawing(true);
@@ -522,8 +523,8 @@ export const useSolanaStaking = (
       });
       refreshPendingDelayed();
       toast({
-        title: 'Unstake com espera iniciado',
-        description: 'A stake foi desativada. O SOL fica disponível após o cooldown (~1–2 épocas). Não é swap Jupiter.',
+        title: uiT('toast.delayedUnstakeStarted'),
+        description: uiT('toast.delayedUnstakeStartedDesc'),
       });
       window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-delayed-unstake' } }));
       await refreshType(type);
@@ -531,8 +532,8 @@ export const useSolanaStaking = (
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Erro no unstake com espera',
-        description: error?.message || 'Não foi possível iniciar o unstake com espera.',
+        title: uiT('toast.delayedUnstakeError'),
+        description: error?.message || uiT('toast.delayedUnstakeErrorDesc'),
       });
       throw error;
     } finally {
@@ -548,8 +549,8 @@ export const useSolanaStaking = (
       if (!status.ready) {
         toast({
           variant: 'destructive',
-          title: 'Ainda em espera',
-          description: `Estado atual: ${status.state}. Tente de novo depois do fim da época.`,
+          title: uiT('toast.stillWaiting'),
+          description: uiTf('toast.stillWaitingDesc', status.state),
         });
         return;
       }
@@ -559,14 +560,14 @@ export const useSolanaStaking = (
         signLegacy: (tx: Transaction) => signLegacyTx(tx, walletAddress),
       });
       refreshPendingDelayed();
-      toast({ title: 'SOL resgatado', description: 'Unstake com espera concluído.' });
+      toast({ title: uiT('toast.solRedeemed'), description: uiT('toast.delayedUnstakeDone') });
       window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-delayed-claim' } }));
       return sig;
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Erro ao sacar SOL',
-        description: error?.message || 'Não foi possível sacar a stake.',
+        title: uiT('toast.claimSolError'),
+        description: error?.message || uiT('toast.claimSolErrorDesc'),
       });
       throw error;
     } finally {
@@ -576,11 +577,11 @@ export const useSolanaStaking = (
 
   const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number, forceMax?: boolean) => {
     if (!walletAddress || !signTransaction) {
-      toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
+      toast({ variant: 'destructive', title: uiT('toast.walletNotConnected'), description: uiT('toast.connectToRedeem') });
       return;
     }
     if (!forceMax && amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
-      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para resgatar.' });
+      toast({ variant: 'destructive', title: uiT('toast.invalidAmount'), description: uiT('toast.invalidRedeemAmount') });
       return;
     }
 
@@ -615,7 +616,7 @@ export const useSolanaStaking = (
       }
       window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'staking-withdraw' } }));
       window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-withdraw' } }));
-      toast({ title: 'Resgate realizado!', description: forceMax ? 'Posição resgatada por completo.' : `${amount} SOL resgatados com sucesso.` });
+      toast({ title: uiT('toast.redeemSuccess'), description: forceMax ? uiT('toast.redeemFullDesc') : uiTf('toast.redeemPartialDesc', amount) });
       // Only refresh the type that was withdrawn
       await refreshType(type);
       // Deferred reconciliation — confirm propagation. Clear withdrawing flag after the last one.
@@ -634,8 +635,8 @@ export const useSolanaStaking = (
       void refreshType(type);
       toast({
         variant: 'destructive',
-        title: 'Erro ao resgatar',
-        description: error?.message || 'Não foi possível processar seu resgate.'
+        title: uiT('toast.redeemError'),
+        description: error?.message || uiT('toast.redeemErrorDesc')
       });
       throw error;
     } finally {
