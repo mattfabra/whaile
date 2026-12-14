@@ -27,7 +27,7 @@ BEGIN
   
   RETURN true;
 END;
-$function$
+$function$;
 
 -- Fix RLS policies to prevent data leaks
 
@@ -89,7 +89,7 @@ BEGIN
   
   RETURN total_value;
 END;
-$function$
+$function$;
 
 -- Update the get_recent_transactions to be more secure
 CREATE OR REPLACE FUNCTION public.get_recent_transactions_secure(p_user_id uuid, p_limit integer DEFAULT 10)
@@ -124,4 +124,4 @@ BEGIN
   ORDER BY t.created_at DESC
   LIMIT p_limit;
 END;
-$function$
+$function$;

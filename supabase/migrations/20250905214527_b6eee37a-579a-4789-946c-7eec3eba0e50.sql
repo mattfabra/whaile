@@ -17,4 +17,4 @@ BEGIN
   END IF;
   RETURN true;
 END;
-$function$
+$function$;
