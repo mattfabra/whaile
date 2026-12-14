@@ -2,6 +2,8 @@
 import { TooltipProps } from "recharts";
 import { TrendingUp, TrendingDown, Calendar, DollarSign } from "lucide-react";
 import { MoneyDisplay } from "@/components/common/MoneyDisplay";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
 
 interface CustomTooltipProps extends TooltipProps<number, string> {
   data?: Array<{ name: string; timestamp: number; value: number }>;
@@ -13,6 +15,7 @@ export const PortfolioChartTooltipModern = ({
   label,
   data = []
 }: CustomTooltipProps) => {
+  const { t, locale } = useLanguage();
   if (!active || !payload || !payload.length) {
     return null;
   }
@@ -36,7 +39,7 @@ export const PortfolioChartTooltipModern = ({
   const formattedDate = (() => {
     const ts = point?.timestamp;
     if (typeof ts === 'number' && Number.isFinite(ts)) {
-      return new Date(ts).toLocaleDateString('pt-BR', {
+      return new Date(ts).toLocaleDateString(intlLocale(locale), {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -59,7 +62,7 @@ export const PortfolioChartTooltipModern = ({
       <div className="flex items-center gap-2 mb-2">
         <DollarSign className="w-4 h-4 text-primary" />
         <div>
-          <p className="text-xs text-muted-foreground">Valor do Portfolio</p>
+          <p className="text-xs text-muted-foreground">{t("portfolio.chartValue")}</p>
           <p className="text-lg font-bold text-foreground">
             <MoneyDisplay value={currentValue || 0} size="lg" stack />
           </p>
@@ -75,7 +78,7 @@ export const PortfolioChartTooltipModern = ({
             <TrendingDown className="w-4 h-4 text-destructive" />
           )}
           <div>
-            <p className="text-xs text-muted-foreground">Variação</p>
+            <p className="text-xs text-muted-foreground">{t("portfolio.variation")}</p>
             <p className={`text-sm font-semibold ${
               isPositive ? 'text-success' : 'text-destructive'
             }`}>

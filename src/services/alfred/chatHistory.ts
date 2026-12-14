@@ -6,12 +6,15 @@ export function boundedLiveHistory<T>(messages: T[]): T[] {
   return messages.slice(-CHAT_PAGE_SIZE);
 }
 
+import type { BankerContext } from '@/lib/banker/bankerContext';
+
 export interface CachedChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
   isStreaming?: boolean;
+  bankerContext?: BankerContext;
 }
 const SESSION_PREFIX = 'whaile:web-chat:v1:';
 // Cache presentation only. Never store or restore confirmations or execution state.
@@ -23,7 +26,13 @@ export function readChatSession(owner: string | null): CachedChatMessage[] {
     return boundedLiveHistory(rows.filter(row => row && typeof row.id === 'string' &&
       (row.role === 'user' || row.role === 'assistant') && typeof row.content === 'string' &&
       Number.isFinite(new Date(row.timestamp).getTime())).map(row => ({
-        id: row.id, role: row.role, content: row.content, timestamp: new Date(row.timestamp),
+        id: row.id,
+        role: row.role,
+        content: row.content,
+        timestamp: new Date(row.timestamp),
+        bankerContext: row.bankerContext && typeof row.bankerContext === 'object'
+          ? row.bankerContext as BankerContext
+          : undefined,
       })));
   } catch { return []; }
 }
@@ -32,7 +41,11 @@ export function writeChatSession(owner: string | null, messages: CachedChatMessa
   try {
     sessionStorage.setItem(SESSION_PREFIX + owner, JSON.stringify(boundedLiveHistory(
       messages.filter(m => !m.isStreaming && m.content.trim()).map(m => ({
-        id: m.id, role: m.role, content: m.content, timestamp: m.timestamp,
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        timestamp: m.timestamp,
+        ...(m.bankerContext ? { bankerContext: m.bankerContext } : {}),
       })),
     )));
   } catch { /* Storage may be blocked; remote history remains unchanged. */ }

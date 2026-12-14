@@ -4,6 +4,8 @@ import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { getXStockUsdPrice, peekXStockUsdPrice } from "@/services/solana/xstockPriceCache";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
 
 const svgWidth = 150;
 const svgHeight = 60;
@@ -38,6 +40,8 @@ interface TokenStatsWidgetProps {
 }
 
 export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, compact = false }) => {
+  const { t, locale } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const gradientId = `token-stats-${useId().replace(/:/g, '')}`;
   const { getPriceBySymbol } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
@@ -134,17 +138,17 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
     const actualChange = hasHistory && series[0] > 0 ? (series[series.length - 1] / series[0] - 1) * 100 : null;
     return (
       <div className="min-w-0 text-card-foreground">
-        <p className="text-xs font-semibold text-foreground">{symbol} · Resumo de 7 dias</p>
+        <p className="text-xs font-semibold text-foreground">{fillMessage(t("tokenStats.compactTitle"), symbol)}</p>
         <div className="mt-2 grid min-w-0 grid-cols-1 gap-3">
           <div className="min-w-0">
             <p className="break-words text-lg font-semibold tabular-nums text-foreground">
-              {priceBrl > 0 ? priceBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: priceUsd < 1 ? 4 : 2 }) : 'Cotação indisponível'}
+              {priceBrl > 0 ? priceBrl.toLocaleString(numberLocale, { style: 'currency', currency: 'BRL', maximumFractionDigits: priceUsd < 1 ? 4 : 2 }) : t("market.quoteUnavailable")}
             </p>
             <p className={`mt-1 text-xs tabular-nums ${actualChange === null ? 'text-muted-foreground' : actualChange >= 0 ? 'text-success' : 'text-destructive'}`}>
-              {actualChange === null ? 'Histórico indisponível' : `${actualChange >= 0 ? '+' : ''}${actualChange.toFixed(2)}% · 7 dias`}
+              {actualChange === null ? t("tokenStats.historyUnavailable") : `${actualChange >= 0 ? '+' : ''}${actualChange.toFixed(2)}% · ${t("market.period7d")}`}
             </p>
           </div>
-          {hasHistory && <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} preserveAspectRatio="none" className="h-28 w-full sm:h-32" aria-label={`Histórico real de ${symbol} em 7 dias`} role="img">
+          {hasHistory && <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} preserveAspectRatio="none" className="h-28 w-full sm:h-32" aria-label={fillMessage(t("tokenStats.historyAria"), symbol)} role="img">
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={strokeColor} stopOpacity={0.4} />
@@ -162,19 +166,19 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
   return (
     <div className="w-full rounded-3xl border border-border bg-card p-4 text-card-foreground sm:p-6">
       <p className="mb-3 text-sm font-semibold leading-snug text-foreground">
-        Resumo de {symbol} nos últimos 7 dias
+        {fillMessage(t("tokenStats.summarySymbol7d"), symbol)}
       </p>
       <div className="flex items-center justify-between gap-3">
         <div className="flex shrink-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-            <span className="whitespace-nowrap">{symbol} · 7 dias</span>
+            <span className="whitespace-nowrap">{fillMessage(t("tokenStats.symbol7d"), symbol)}</span>
             <span className={`flex items-center whitespace-nowrap tabular-nums font-semibold ${changeColorClass}`}>
               {Math.abs(Number(change) || 0).toFixed(2)}%
               {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold whitespace-nowrap tabular-nums text-foreground sm:text-3xl">
-            {(rate ? priceBrl : priceUsd).toLocaleString("pt-BR", {
+            {(rate ? priceBrl : priceUsd).toLocaleString(numberLocale, {
               style: "currency",
               currency: rate ? "BRL" : "USD",
               minimumFractionDigits: 2,

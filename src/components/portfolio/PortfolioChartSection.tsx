@@ -4,6 +4,7 @@ import { WhaileLoading } from "@/components/whaile/WhaileLoading";
 import { Tabs } from "@/components/ui/tabs";
 import { FluidTabs } from "@/components/ui/fluid-tabs";
 import type { PortfolioHistoryPeriod } from "@/hooks/usePortfolioValueHistory";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface HistoricalDataPoint {
   name: string;
@@ -23,7 +24,9 @@ export const PortfolioChartSection = ({
   isLoading,
   period,
   onPeriodChange,
-}: PortfolioChartSectionProps) => (
+}: PortfolioChartSectionProps) => {
+  const { t } = useLanguage();
+  return (
   <div className="mt-3">
     <div className="h-[250px] w-full lg:h-[290px]">
       {isLoading && data.length === 0 ? (
@@ -44,17 +47,18 @@ export const PortfolioChartSection = ({
           className="w-full"
         >
           <FluidTabs
-            label="Período"
+            label={t("portfolio.periodLabel")}
             className="mb-0"
             value={String(period)}
             tabs={[
-              { id: "7", label: "7D" },
-              { id: "30", label: "30D" },
-              { id: "90", label: "90D" },
+              { id: "7", label: t("market.period7d") },
+              { id: "30", label: t("market.period30d") },
+              { id: "90", label: t("market.period90d") },
             ]}
           />
         </Tabs>
       </div>
     )}
   </div>
-);
+  );
+};

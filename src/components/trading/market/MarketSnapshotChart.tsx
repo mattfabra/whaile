@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { AnimateNumber } from "@/components/ui/animated-blur-number";
 import { NumberPuff } from "@/components/ui/number-puff";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, intlLocale, type MessageKey } from "@/lib/i18n/messages";
 
 const CHART_UP = "hsl(var(--success))";
 const CHART_DOWN = "hsl(var(--destructive))";
@@ -16,11 +18,11 @@ const TEXT = "hsl(var(--foreground))";
 const TEXT_MUTED = "hsl(var(--muted-foreground))";
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-const PERIODS = [
-  { label: "1D", range: "24h" as const },
-  { label: "1S", range: "7d" as const },
-  { label: "1M", range: "30d" as const },
-  { label: "3M", range: "90d" as const },
+const PERIODS: Array<{ range: "24h" | "7d" | "30d" | "90d"; labelKey: MessageKey; chatLabelKey: MessageKey }> = [
+  { range: "24h", labelKey: "market.period1d", chatLabelKey: "market.period24h" },
+  { range: "7d", labelKey: "market.period1w", chatLabelKey: "market.period7d" },
+  { range: "30d", labelKey: "market.period1m", chatLabelKey: "market.period30d" },
+  { range: "90d", labelKey: "market.period3m", chatLabelKey: "market.period90d" },
 ];
 
 const W = 600;
@@ -34,6 +36,8 @@ interface MarketSnapshotChartProps {
 }
 
 export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: MarketSnapshotChartProps) => {
+  const { t, locale } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const periodId = useId();
   const reduced = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -89,7 +93,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
 
   const fmt = (input: number) => {
     const value = Number.isFinite(Number(input)) ? Number(input) : 0;
-    return (value * (brl || 1)).toLocaleString("pt-BR", {
+    return (value * (brl || 1)).toLocaleString(numberLocale, {
       style: "currency",
       currency: brl ? "BRL" : "USD",
       minimumFractionDigits: 2,
@@ -109,8 +113,8 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
     if (!ts) return "";
     const d = new Date(ts);
     return period.range === "24h"
-      ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-      : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+      ? d.toLocaleTimeString(numberLocale, { hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleDateString(numberLocale, { day: "2-digit", month: "short" });
   };
 
   return (
@@ -121,7 +125,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
         <div className="min-w-0 flex-1">
           <div className="mt-1.5 flex min-h-[44px] flex-col justify-start tabular-nums">
             <span className="whitespace-nowrap text-[22px] font-semibold leading-7 text-foreground">
-              {price > 0 ? <span className="inline-flex items-baseline gap-1"><span>{brl ? "R$" : "US$"}</span>{chat ? <span>{(price * (brl || 1)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 })}</span> : <NumberPuff value={price * (brl || 1)}><AnimateNumber value={price * (brl || 1)} locale="pt-BR" blur={3} duration={reduced ? 0 : hover != null ? 180 : 450} format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /></NumberPuff>}</span> : "Cotação indisponível"}
+              {price > 0 ? <span className="inline-flex items-baseline gap-1"><span>{brl ? "R$" : "US$"}</span>{chat ? <span>{(price * (brl || 1)).toLocaleString(numberLocale, { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 })}</span> : <NumberPuff value={price * (brl || 1)}><AnimateNumber value={price * (brl || 1)} locale={numberLocale} blur={3} duration={reduced ? 0 : hover != null ? 180 : 450} format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: Math.abs(price * (brl || 1)) < 1 ? 6 : 2 }} /></NumberPuff>}</span> : t("market.quoteUnavailable")}
             </span>
             <span className={`min-h-4 text-[11px] font-semibold leading-4 transition-colors duration-300 ${positive ? "text-success" : "text-destructive"}`}>
               {data.length > 1 && (
@@ -157,7 +161,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
           onPointerCancel={() => setHover(null)}
           onPointerLeave={() => setHover(null)}
           role="img"
-          aria-label={`Preço de ${symbol}`}
+          aria-label={fillMessage(t("market.priceAria"), symbol)}
         >
           {!chat && [0.33, 0.66].map((p) => (
             <line
@@ -213,7 +217,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
             return (
               <Button
                 variant="ghost"
-                key={item.label}
+                key={item.range}
                 type="button"
                 onClick={() => {
                   setPeriodIndex(index);
@@ -226,7 +230,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
                   background: !chat && isActive ? "hsl(var(--muted))" : "transparent",
                 }}
               >
-                <span className="relative z-10">{chat ? ["24H", "7D", "30D", "90D"][index] : item.label}</span>
+                <span className="relative z-10">{t(chat ? item.chatLabelKey : item.labelKey)}</span>
                 {isActive && chat && <span className="absolute inset-0 rounded-full bg-accent" />}
                 {isActive && !chat && (
                   <motion.span
@@ -241,7 +245,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
           })}
         </div>
         <div className="mt-3 flex items-center justify-between text-[10px] tabular-nums" style={{ color: TEXT_MUTED }}>
-          <span>{isLoading ? "Atualizando..." : lastUpdate ? `Cotação ${lastUpdate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "Cotação indisponível"}</span>
+          <span>{isLoading ? t("market.updating") : lastUpdate ? fillMessage(t("market.quoteAt"), lastUpdate.toLocaleTimeString(numberLocale, { hour: "2-digit", minute: "2-digit" })) : t("market.quoteUnavailable")}</span>
           <span>{brl ? "BRL" : "USD"}</span>
         </div>
         {error && <p className="mt-2 text-xs text-muted-foreground" role="status">{error}</p>}

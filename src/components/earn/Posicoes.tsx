@@ -342,7 +342,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <div>
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-primary" />
-              <h3 className="font-semibold">Resumo Geral</h3>
+              <h3 className="font-semibold">{t("positions.generalSummary")}</h3>
             </div>
             <p className="text-xs text-muted-foreground">{t("positions.sumActive")}</p>
           </div>
@@ -681,7 +681,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Landmark className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold">Minha Renda Real</h3>
+          <h3 className="font-semibold">{t("earn.myRealYield")}</h3>
         </div>
         {(() => {
           const rwaList = ([

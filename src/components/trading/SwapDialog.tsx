@@ -82,6 +82,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
           if (target.closest("[data-token-picker]")) e.preventDefault();
         }}
       >
+        <div data-swap-dialog-portal className="contents">
         <DialogHeader>
           <DialogTitle>{t("swap.title")}</DialogTitle>
         </DialogHeader>
@@ -93,6 +94,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
             <Skeleton className="h-10 w-full" />
           </div>
         )}
+        </div>
         </div>
       </DialogContent>
 

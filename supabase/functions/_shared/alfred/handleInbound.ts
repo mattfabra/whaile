@@ -126,19 +126,26 @@ async function getOrCreateSession(admin: Admin, userId: string, channel: string,
 async function loadHistory(admin: Admin, sessionId: string, limit = 10) {
   const { data } = await admin
     .from("conversation_messages")
-    .select("role, content, created_at")
+    .select("role, content, created_at, metadata")
     .eq("session_id", sessionId)
     .order("created_at", { ascending: false })
     .limit(Math.max(2, Math.min(limit, 20)));
 
   return (data || [])
     .reverse()
-    .map((m: any) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      // Links são credenciais de uso único. Nunca entram novamente no contexto
-      // do modelo, evitando que uma nova operação reutilize um link consumido.
-      content: String(m.content || "").replace(CONFIRMATION_LINK_PATTERN, "[link de confirmação removido]"),
-    }));
+    .map((m: any) => {
+      const banker =
+        m?.metadata?.banker && typeof m.metadata.banker === "object"
+          ? m.metadata.banker
+          : undefined;
+      return {
+        role: m.role === "assistant" ? "assistant" : "user",
+        // Links são credenciais de uso único. Nunca entram novamente no contexto
+        // do modelo, evitando que uma nova operação reutilize um link consumido.
+        content: String(m.content || "").replace(CONFIRMATION_LINK_PATTERN, "[link de confirmação removido]"),
+        ...(banker ? { bankerContext: banker } : {}),
+      };
+    });
 }
 
 async function isRateLimited(admin: Admin, sessionId: string): Promise<boolean> {
@@ -587,18 +594,26 @@ export async function handleInbound(params: {
   console.log("[handleInbound] contexto pronto em", Date.now() - t0, "ms");
 
   const preferredLanguage = profile.preferred_language === "en" ? "en" : "pt";
+  const histForAlfred = history.slice(0, -1);
+  const recentBankerAlerts = histForAlfred
+    .map((m: { bankerContext?: Record<string, unknown> }) => m.bankerContext)
+    .filter((b): b is Record<string, unknown> => !!b && typeof b === "object" && typeof b.alertId === "string")
+    .slice(-5);
+  const activeBankerAlert = recentBankerAlerts.length === 1 ? recentBankerAlerts[0] : undefined;
   let reply = await callAlfred({
     message: userText,
     walletAddress: profile.wallet_address || undefined,
     userId: profile.user_id,
     channel,
     preferredLanguage,
-    conversationHistory: history.slice(0, -1),
+    conversationHistory: histForAlfred,
     userAssets: snapshot,
     userProfile: {
       userName: profile.display_name || profile.username || "Usuário",
       userLevel: "iniciante",
     },
+    activeBankerAlert,
+    recentBankerAlerts,
   });
 
   if (!reply) {

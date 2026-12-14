@@ -1,5 +1,7 @@
 import React from "react";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
 
 interface WalletBalanceHintProps {
   symbol: string;
@@ -17,10 +19,11 @@ export const WalletBalanceHint: React.FC<WalletBalanceHintProps> = ({
   onUseMax,
   className,
 }) => {
+  const { t, locale } = useLanguage();
   const { getAssetBalance } = useOnchainAssets();
   const balance = getAssetBalance(symbol) || 0;
 
-  const formatted = balance.toLocaleString("pt-BR", {
+  const formatted = balance.toLocaleString(intlLocale(locale), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
   });
@@ -28,7 +31,8 @@ export const WalletBalanceHint: React.FC<WalletBalanceHintProps> = ({
   return (
     <div className={`flex items-center justify-between text-xs text-muted-foreground ${className || ""}`}>
       <span>
-        Disponível na carteira: <span className="font-medium text-foreground">{formatted} {symbol}</span>
+        {t("common.availableInWallet")}{" "}
+        <span className="font-medium text-foreground">{formatted} {symbol}</span>
       </span>
       {onUseMax && (
         <button
@@ -36,7 +40,7 @@ export const WalletBalanceHint: React.FC<WalletBalanceHintProps> = ({
           onClick={() => onUseMax(balance)}
           className="text-primary font-medium hover:underline"
         >
-          Usar máximo
+          {t("common.useMax")}
         </button>
       )}
     </div>

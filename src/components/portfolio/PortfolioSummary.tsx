@@ -83,11 +83,11 @@ export const PortfolioSummary = () => {
     <div>
       <Tabs value={chartTab} onValueChange={setChartTab} className="mt-1 w-full">
         <FluidTabs
-          label="Tipo de gráfico"
+          label={t("portfolio.chartType")}
           className="mb-0"
           value={chartTab}
           tabs={[
-            { id: "line", label: "Gráfico de linha" },
+            { id: "line", label: t("portfolio.chartLine") },
             { id: "distribution", label: t("portfolio.assetDistribution") },
           ]}
         />

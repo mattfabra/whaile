@@ -11,7 +11,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller, rateLimit } from "../_shared/guard.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
-import { fetchSimplePrices } from "../_shared/coingeckoPro.ts";
+import {
+  fetchJupiterUsdPrices,
+  fetchSimplePrices,
+  fetchSolanaTokenPrices,
+} from "../_shared/coingeckoPro.ts";
 import {
   explainNewsImpact,
   getRankedNewsForHolding,
@@ -138,11 +142,35 @@ type Topic =
 const SYMBOL_TO_CG: Record<string, string> = {
   SOL: "solana",
   BTC: "bitcoin",
+  WBTC: "wrapped-bitcoin",
+  CBBTC: "coinbase-wrapped-btc",
   ETH: "ethereum",
+  HYPE: "hyperliquid",
   JITO: "jito-governance-token",
+  JTO: "jito-governance-token",
   JITOSOL: "jito-staked-sol",
   BSOL: "blazestake-staked-sol",
   MSOL: "msol",
+  JUP: "jupiter-exchange-solana",
+  RAY: "raydium",
+  PYTH: "pyth-network",
+  BONK: "bonk",
+  WIF: "dogwifcoin",
+  ZEC: "zcash",
+  // xStocks (Backed) — CG ids when available; Jupiter fallback used if missing
+  NVDAX: "nvidia",
+  TSLAX: "tesla",
+  AAPLX: "apple",
+  MSFTX: "microsoft",
+  GOOGLX: "alphabet",
+  METAX: "meta",
+  AMZNX: "amazon",
+  COINX: "coinbase",
+  MSTRX: "microstrategy",
+  SPYX: "spdr-s-p-500-etf-trust",
+  NFLXX: "netflix",
+  AVGOX: "broadcom",
+  AMDX: "amd",
 };
 
 async function fetchRankedHoldingNews(
@@ -709,7 +737,7 @@ serve(async (req: Request) => {
       const usdcBrl = Number(usdc?.valueBrl ?? usdc?.currentBrl ?? 0);
       const lending = Array.isArray(snapshot?.lendingPositions) ? snapshot.lendingPositions[0] : null;
 
-      // Movimento 24h via CoinGecko Pro (quando a key existir) nos maiores holdings.
+      // Movimento 24h: CoinGecko id → mint (token_price/solana) → Jupiter (usd only).
       let holdingMove: {
         symbol: string;
         change24hPct: number;
@@ -718,19 +746,44 @@ serve(async (req: Request) => {
       } | null = null;
       try {
         const ranked = holdings
-          .map((t: { symbol?: string; valueBrl?: number; currentBrl?: number }) => ({
+          .map((t: {
+            symbol?: string;
+            mint?: string;
+            valueBrl?: number;
+            currentBrl?: number;
+          }) => ({
             symbol: String(t.symbol || "").toUpperCase(),
+            mint: typeof t.mint === "string" ? t.mint.trim() : "",
             valueBrl: Number(t.valueBrl ?? t.currentBrl ?? 0),
           }))
-          .filter((t: { symbol: string; valueBrl: number }) => t.valueBrl >= 15 && SYMBOL_TO_CG[t.symbol])
+          .filter((t: { symbol: string; mint: string; valueBrl: number }) =>
+            t.valueBrl >= 15 && (SYMBOL_TO_CG[t.symbol] || t.mint)
+          )
           .sort((a: { valueBrl: number }, b: { valueBrl: number }) => b.valueBrl - a.valueBrl)
-          .slice(0, 5);
+          .slice(0, 8);
         if (ranked.length) {
-          const ids = ranked.map((t: { symbol: string }) => SYMBOL_TO_CG[t.symbol]);
-          const prices = await fetchSimplePrices(ids);
+          const ids = ranked
+            .map((t: { symbol: string }) => SYMBOL_TO_CG[t.symbol])
+            .filter(Boolean) as string[];
+          const prices = ids.length ? await fetchSimplePrices(ids) : {};
+          const needMint = ranked
+            .filter((h: { symbol: string; mint: string }) => {
+              const id = SYMBOL_TO_CG[h.symbol];
+              return h.mint && (!id || !Number.isFinite(Number(prices[id]?.usd_24h_change)));
+            })
+            .map((h: { mint: string }) => h.mint);
+          const byMint = needMint.length ? await fetchSolanaTokenPrices(needMint) : {};
+          const stillNeed = needMint.filter((m) => !Number.isFinite(Number(byMint[m]?.usd)));
+          const jup = stillNeed.length ? await fetchJupiterUsdPrices(stillNeed) : {};
+
           for (const h of ranked) {
             const id = SYMBOL_TO_CG[h.symbol];
-            const ch = Number(prices[id]?.usd_24h_change);
+            let ch = id != null ? Number(prices[id]?.usd_24h_change) : NaN;
+            if (!Number.isFinite(ch) && h.mint) {
+              ch = Number(byMint[h.mint]?.usd_24h_change);
+            }
+            // Jupiter has spot only — skip move alerts without a real 24h change.
+            if (!Number.isFinite(ch) && h.mint && jup[h.mint]) continue;
             if (!Number.isFinite(ch) || Math.abs(ch) < 5) continue;
             const impact = Math.abs((h.valueBrl * ch) / (100 + ch));
             if (impact < 15) continue;
@@ -881,6 +934,79 @@ serve(async (req: Request) => {
         phone,
         message_preview: message.slice(0, 180),
       });
+
+      // Persist into WhatsApp conversation history so "como isso me afeta?" has context.
+      try {
+        const { data: sess } = await admin
+          .from("conversation_sessions")
+          .select("id, updated_at")
+          .eq("user_id", profile.user_id)
+          .eq("channel", "whatsapp")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        let sessionId = sess?.id as string | undefined;
+        if (
+          !sessionId ||
+          !sess?.updated_at ||
+          Date.now() - new Date(sess.updated_at).getTime() >= 12 * 60 * 60 * 1000
+        ) {
+          const { data: created } = await admin
+            .from("conversation_sessions")
+            .insert({
+              user_id: profile.user_id,
+              channel: "whatsapp",
+              wallet_address: profile.wallet_address || null,
+            })
+            .select("id")
+            .single();
+          sessionId = created?.id as string | undefined;
+        }
+        if (sessionId) {
+          const bankerMeta = {
+            alertId: `wa-banker-${profile.user_id}-${Date.now()}-${topic}`,
+            type:
+              topic === "why_moved"
+                ? "why_moved"
+                : topic === "related_news"
+                  ? "related_news"
+                  : topic === "holding_move"
+                    ? "holding_move"
+                    : topic,
+            symbol:
+              topic === "related_news" || topic === "why_moved" || topic === "holding_move"
+                ? String(
+                  (ctx as { newsSymbol?: string }).newsSymbol ||
+                    (ctx as { holdingMove?: { symbol?: string } }).holdingMove?.symbol ||
+                    "",
+                ).toUpperCase() || undefined
+                : undefined,
+            headline: (ctx as { news?: { title?: string } }).news?.title,
+            source: (ctx as { news?: { source?: string } }).news?.source,
+            url: (ctx as { news?: { url?: string } }).news?.url,
+            valueBrl: Number((ctx as { newsValueBrl?: number }).newsValueBrl || 0) || undefined,
+            weightPct: Number((ctx as { newsWeightPct?: number }).newsWeightPct || 0) || undefined,
+            change24hPct: (ctx as { newsChange24hPct?: number | null }).newsChange24hPct ??
+              (ctx as { holdingMove?: { change24hPct?: number } }).holdingMove?.change24hPct ??
+              null,
+            priceSource: "CoinGecko",
+            createdAt: new Date().toISOString(),
+          };
+          await admin.from("conversation_messages").insert({
+            session_id: sessionId,
+            role: "assistant",
+            content: message,
+            metadata: { banker: bankerMeta, via: "banker_proactive", topic },
+          });
+          await admin
+            .from("conversation_sessions")
+            .update({ updated_at: new Date().toISOString() })
+            .eq("id", sessionId);
+        }
+      } catch (persistErr) {
+        console.warn("[banker-proactive] conversation_messages persist fail", persistErr);
+      }
+
       sent++;
       details.push({ userId: profile.user_id, kind: "daily", topic, phone });
     }

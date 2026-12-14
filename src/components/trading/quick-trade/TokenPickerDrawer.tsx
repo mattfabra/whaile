@@ -9,6 +9,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
 import {
   resolveToken,
   resolveTokenAsync,
@@ -38,11 +39,13 @@ interface TokenPickerDrawerProps {
   onClose: () => void;
 }
 
-const formatAmount = (value: number) => {
+const formatAmount = (value: number, numberLocale: string) => {
   if (!Number.isFinite(value) || value === 0) return "0";
-  if (value < 0.0001) return "<0,0001";
-  if (value < 1) return value.toFixed(4).replace(".", ",");
-  return value.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+  if (value < 0.0001) {
+    return `<${(0.0001).toLocaleString(numberLocale, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+  }
+  if (value < 1) return value.toLocaleString(numberLocale, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return value.toLocaleString(numberLocale, { maximumFractionDigits: 4 });
 };
 
 export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
@@ -53,7 +56,8 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   onSelect,
   onClose,
 }) => {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const reduce = useReducedMotion();
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -292,7 +296,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                         </p>
                       </div>
                       {balance > 0 && (
-                        <span className="text-sm text-muted-foreground">{formatAmount(balance)}</span>
+                        <span className="text-sm text-muted-foreground">{formatAmount(balance, numberLocale)}</span>
                       )}
                       {selected && <Check className="h-4 w-4 text-foreground" />}
                     </button>
@@ -306,7 +310,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                   onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
                   className="w-full rounded-2xl border border-border p-3 text-sm text-muted-foreground hover:bg-muted/50"
                 >
-                  Mostrar mais moedas
+                  {t("common.showMoreAssets")}
                 </button>
               )}
             </div>
@@ -317,5 +321,8 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   );
 
   if (typeof document === "undefined") return sheet;
-  return createPortal(sheet, document.body);
+  // Prefer portal inside open Swap dialog so focus trap / inert body cannot steal the search field.
+  const portalRoot =
+    (document.querySelector("[data-swap-dialog-portal]") as HTMLElement | null) || document.body;
+  return createPortal(sheet, portalRoot);
 };

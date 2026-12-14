@@ -5,6 +5,8 @@ import { AnimateNumber } from "@/components/ui/animated-blur-number";
 import { NumberPuff } from "@/components/ui/number-puff";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { WhaileLoading } from "@/components/whaile/WhaileLoading";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
 
 interface HistoricalDataPoint {
   name: string;
@@ -23,6 +25,8 @@ const TOP = 24;
 const BOTTOM = 174;
 
 export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps) => {
+  const { t, locale } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const { rate } = useUsdBrlRate();
   const reduced = useReducedMotion();
   const [isInteracting, setIsInteracting] = useState(false);
@@ -57,8 +61,8 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
   if (!chart) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-        <span>{data.length === 1 ? "Seu histórico começou hoje" : "Faça seu primeiro aporte para ver o gráfico"}</span>
-        {data.length === 1 && <span className="text-xs">A linha aparece com novos registros reais.</span>}
+        <span>{data.length === 1 ? t("portfolio.historyStartedToday") : t("portfolio.firstDepositForChart")}</span>
+        {data.length === 1 && <span className="text-xs">{t("portfolio.lineAppearsWithRecords")}</span>}
       </div>
     );
   }
@@ -79,12 +83,12 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     });
   };
 
-  const date = cursor && new Date(cursor.timestamp).toLocaleDateString("pt-BR", {
+  const date = cursor && new Date(cursor.timestamp).toLocaleDateString(numberLocale, {
     day: "2-digit", month: "short", year: "numeric",
   });
 
   return (
-    <div className="relative h-full w-full select-none" aria-label="Histórico real da carteira; toque ou mova o mouse para consultar valores">
+    <div className="relative h-full w-full select-none" aria-label={t("portfolio.historyAria")}>
       {cursor && (
         <div className="pointer-events-none absolute left-2 top-0 z-10 flex items-baseline gap-2" aria-live="off">
           <span className="inline-flex items-baseline gap-1 whitespace-nowrap text-base font-bold tabular-nums text-foreground">
@@ -92,7 +96,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
             <NumberPuff value={rate ? cursor.value * rate : cursor.value}>
               <AnimateNumber
                 value={rate ? cursor.value * rate : cursor.value}
-                locale="pt-BR"
+                locale={numberLocale}
                 blur={3}
                 duration={reduced ? 0 : isInteracting ? 180 : 450}
                 format={{ style: "decimal", minimumFractionDigits: 2, maximumFractionDigits: 2 }}
@@ -107,7 +111,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         preserveAspectRatio="none"
         className="h-full w-full touch-pan-y overflow-visible"
         role="img"
-        aria-label="Evolução do valor da carteira"
+        aria-label={t("portfolio.chartValueTitle")}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           updateCursor(event);
