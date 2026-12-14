@@ -165,7 +165,13 @@ export async function streamAlfred(
   try {
     // Informational questions only; trades retain the original confirmation path.
     const request = parseSimulationRequest(params.message);
-    const deterministic = buildReadOnlyAnswer(params.message, params.userAssets, request ? await getLiveApyRates() : undefined, readPortfolioPnl(params.walletAddress));
+    const deterministic = buildReadOnlyAnswer(
+      params.message,
+      params.userAssets,
+      request ? await getLiveApyRates() : undefined,
+      readPortfolioPnl(params.walletAddress),
+      params.preferredLanguage === 'en' ? 'en' : 'pt',
+    );
     if (deterministic) {
       onComplete(deterministic);
       return;

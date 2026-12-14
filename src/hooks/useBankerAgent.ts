@@ -212,7 +212,7 @@ export function useBankerAgent(opts?: {
           lendingToken: usdcLending ? "USDC" : "USDC",
         };
 
-        const base = evaluateBankerPortfolio(snap);
+        const base = evaluateBankerPortfolio(snap, locale === "en" ? "en" : "pt");
         const enriched = await enrichWithPortfolioNews(holdings, totalBrl, base, locale);
         const events = filterFreshBankerEvents(enriched, recentBankerDedupeKeys(owner));
         // Prioriza why_moved / related_news / rebalance no lote curto.

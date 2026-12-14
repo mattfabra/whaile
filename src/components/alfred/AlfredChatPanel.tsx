@@ -82,6 +82,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, children
   msg: import('@/hooks/useAlfredChat').AlfredMessage;
   children?: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const isUser = msg.role === "user";
   return (
             <div className={cn("chat-message-row flex min-w-0", isUser ? "justify-end" : "justify-start")}>
@@ -115,7 +116,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, children
                     {msg.isStreaming && msg.isPreparingOperation && !!msg.content && (
                       <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Preparando a operação
+                        {t("chat.preparingOp")}
                       </div>
                     )}
                   </div>
@@ -657,7 +658,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               memory={chatPreferences}
               tokens={memoryTokens}
               positions={lendingBriefPositions}
-              onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')}
+              onExplore={() => handleChipClick(t('chat.exploreIdleCash'))}
             />
           )}
         </div>
@@ -668,11 +669,11 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       </div>
 
       {!isFloating && isExpanded && (
-        <p className="mt-0.5 py-1 text-center text-[10px] leading-normal text-muted-foreground/80">O whaile é uma IA e pode errar. Confira antes de confirmar.</p>
+        <p className="mt-0.5 py-1 text-center text-[10px] leading-normal text-muted-foreground/80">{t("chat.disclaimer")}</p>
       )}
 
       {!hasUserMessages && !privyLoading && isExpanded && (
-        <div className="mt-2 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
+        <div className="mt-2 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("chat.quickPromptsAria")}>
           {SUGGESTION_CHIP_KEYS.map((chip) => (
             <Button
               key={chip.labelKey}
@@ -697,7 +698,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           data={confirmationData}
           onExecute={async (_data, txSignature) => {
             if (!txSignature) {
-              await confirmOperation({ success: false, error: 'Assinatura da transação não encontrada.' });
+              await confirmOperation({ success: false, error: t('chat.sigMissing') });
               return;
             }
             await confirmOperation({ success: true, txSignature });

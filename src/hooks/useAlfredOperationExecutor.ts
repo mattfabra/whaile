@@ -1,4 +1,6 @@
 import { assessPriceImpact, formatImpactPct, marketUsdPrice } from "@/lib/swap/priceImpactGuard";
+import { alfredCopy, alfredFmt } from '@/lib/i18n/alfredLocale';
+import { readStoredLocale, DEFAULT_LOCALE } from '@/lib/i18n/locale';
 import { priceStore } from "@/services/crypto/price/priceStore";
 /**
  * useAlfredOperationExecutor (v4 — Privy Solana SDK signing)
@@ -51,6 +53,13 @@ import {
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0; // Taxas temporariamente desativadas — restaurar para 0.001 quando reativar.
+
+/** User-facing executor errors via translate(readStoredLocale()) locale source. */
+const execMsg = (pt: string, en: string, vars: Array<string | number> = []) => {
+  const locale = readStoredLocale() || DEFAULT_LOCALE;
+  return vars.length ? alfredFmt(pt, en, vars, locale) : alfredCopy(pt, en, locale);
+};
+
 const SOL_FEE_BUFFER = 0.01;
 const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
@@ -129,7 +138,7 @@ function extractAmount(data: ConfirmationData): number {
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${label}: operação demorou mais de ${ms / 1000}s`)), ms);
+    const timer = setTimeout(() => reject(new Error(execMsg(`{0}: operação demorou mais de {1}s`, `{0}: operation took more than {1}s`, [label, ms / 1000]))), ms);
     promise
       .then((v) => { clearTimeout(timer); resolve(v); })
       .catch((e) => { clearTimeout(timer); reject(e); });
@@ -152,7 +161,7 @@ export function useAlfredOperationExecutor() {
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
   const ensureReady = useCallback((): { ok: true } | { ok: false; error: string } => {
-    if (!address) return { ok: false, error: 'Carteira não conectada' };
+    if (!address) return { ok: false, error: execMsg('Carteira não conectada', 'Wallet not connected') };
     const r = validateSignReady(address);
     if (r.ok === false) return { ok: false, error: r.reason };
     return { ok: true };
@@ -196,7 +205,7 @@ export function useAlfredOperationExecutor() {
     }
 
     if (!finalFrom || !finalTo || !finalAmount || finalAmount <= 0) {
-      return { success: false, error: `Dados insuficientes para executar o swap. Informe origem, destino e valor.` };
+      return { success: false, error: execMsg('Dados insuficientes para executar o swap. Informe origem, destino e valor.', 'Not enough data to run the swap. Provide source, destination and amount.') };
     }
 
     const tokenAliases: Record<string, string> = {
@@ -226,7 +235,7 @@ export function useAlfredOperationExecutor() {
     if (fromNorm === 'SOL') {
       const maxSendable = Math.max(0, liveSolBalance - SOL_FEE_BUFFER);
       if (maxSendable <= 0) {
-        return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
+        return { success: false, error: execMsg('Saldo de SOL insuficiente para cobrir taxas de rede.', 'Insufficient SOL balance to cover network fees.') };
       }
       if (isMaxIntent || finalAmount >= maxSendable * MAX_INTENT_RATIO) {
         console.log(`[AlfredExecutor] Max-intent SOL sweep: ${finalAmount} → ${maxSendable} (balance ${liveSolBalance})`);
@@ -244,12 +253,12 @@ export function useAlfredOperationExecutor() {
           finalAmount = matchingToken.amount;
         }
       } else if (isMaxIntent) {
-        return { success: false, error: `Não encontrei saldo de ${fromNorm} na leitura on-chain atual.` };
+        return { success: false, error: execMsg('Não encontrei saldo de {0} na leitura on-chain atual.', 'I could not find a {0} balance on the current on-chain read.', [fromNorm]) };
       }
     }
 
     if (finalAmount <= 0) {
-      return { success: false, error: `Saldo de ${fromNorm} insuficiente.` };
+      return { success: false, error: execMsg('Saldo de {0} insuficiente.', 'Insufficient {0} balance.', [fromNorm]) };
     }
 
 
@@ -263,14 +272,14 @@ export function useAlfredOperationExecutor() {
           userPublicKey: address || undefined,
         }),
         30000,
-        'Cotação',
+        execMsg('Cotação', 'Quote'),
       );
     } catch (quoteErr: any) {
-      return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} ${toNorm}` };
+      return { success: false, error: quoteErr.message || execMsg('Não foi possível obter cotação para {0} {1}', 'Could not get a quote for {0} {1}', [fromNorm, toNorm]) };
     }
 
     if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
-      return { success: false, error: `Não foi possível obter cotação para ${fromNorm} ${toNorm}. Tente novamente.` };
+      return { success: false, error: execMsg('Não foi possível obter cotação para {0} {1}. Tente novamente.', 'Could not get a quote for {0} {1}. Please try again.', [fromNorm, toNorm]) };
     }
 
     {
@@ -287,11 +296,11 @@ export function useAlfredOperationExecutor() {
           impact.valueLossPct != null
             ? `perda estimada de ${formatImpactPct(impact.valueLossPct)} vs. mercado`
             : impact.impactPct > 0
-              ? `impacto de preço de ${formatImpactPct(impact.impactPct)}`
-              : 'impacto de preço indisponível nesta rota';
+              ? execMsg('impacto de preço de {0}', 'price impact of {0}', [formatImpactPct(impact.impactPct)])
+              : execMsg('impacto de preço indisponível nesta rota', 'price impact unavailable on this route');
         return {
           success: false,
-          error: `Swap bloqueado pela trava de segurança (${detail}). O par está sem liquidez suficiente no momento.`,
+          error: execMsg('Swap bloqueado pela trava de segurança ({0}). O par está sem liquidez suficiente no momento.', 'Swap blocked by the safety lock ({0}). This pair lacks enough liquidity right now.', [detail]),
         };
       }
     }
@@ -303,9 +312,9 @@ export function useAlfredOperationExecutor() {
         return await signVersionedTx(tx, address);
       } catch (signErr: any) {
         if (signErr.message?.includes('cancelada') || signErr.message?.includes('rejected')) {
-          throw new Error('Transação cancelada pelo usuário');
+          throw new Error(execMsg('Transação cancelada pelo usuário', 'Transaction cancelled by the user'));
         }
-        throw new Error(`Erro ao assinar: ${signErr.message || 'Tente novamente'}`);
+        throw new Error(execMsg('Erro ao assinar: {0}', 'Signing error: {0}', [signErr.message || execMsg('Tente novamente', 'Please try again')]));
       }
     };
 
@@ -324,10 +333,10 @@ export function useAlfredOperationExecutor() {
         try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] onSignatureSent callback error:', e); }
       });
     } catch (execErr: any) {
-      return { success: false, error: execErr.message || 'Transação falhou', txSignature: lastSignature };
+      return { success: false, error: execErr.message || execMsg('Transação falhou', 'Transaction failed'), txSignature: lastSignature };
     }
 
-    if (!result.success) return { success: false, error: result.error || 'Transação falhou', txSignature: result.txSignature || lastSignature };
+    if (!result.success) return { success: false, error: result.error || execMsg('Transação falhou', 'Transaction failed'), txSignature: result.txSignature || lastSignature };
 
     console.log(`✅ [AlfredExecutor] Swap confirmed: ${result.txSignature}`);
 
@@ -375,41 +384,41 @@ export function useAlfredOperationExecutor() {
    */
   const executeThemeBasket = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: execMsg('Carteira não conectada', 'Wallet not connected') };
 
     let legs: Array<{ symbol: string; mint?: string; weightPct?: number; fromAmount?: number; usdcAmount?: number }> = [];
     try {
       const raw = data.details?.legsJson;
       legs = raw ? JSON.parse(String(raw)) : [];
     } catch {
-      return { success: false, error: 'Não consegui ler as pernas da cesta.' };
+      return { success: false, error: execMsg('Não consegui ler as pernas da cesta.', 'Could not read the basket legs.') };
     }
     if (!Array.isArray(legs) || !legs.length) {
-      return { success: false, error: 'Cesta sem pernas válidas.' };
+      return { success: false, error: execMsg('Cesta sem pernas válidas.', 'Basket has no valid legs.') };
     }
     if (legs.length > THEME_BASKET_MAX_LEGS) {
       return {
         success: false,
-        error: `Cesta atômica aceita no máximo ${THEME_BASKET_MAX_LEGS} ativos (limite Jito + tip).`,
+        error: execMsg('Cesta atômica aceita no máximo {0} ativos (limite Jito + tip).', 'Atomic basket accepts at most {0} assets (Jito + tip limit).', [THEME_BASKET_MAX_LEGS]),
       };
     }
     if (legs.some((l) => BASKET_BLOCKED_SYMBOLS.has(String(l.symbol || '')))) {
-      return { success: false, error: 'Um dos ativos da cesta está bloqueado por liquidez/impacto.' };
+      return { success: false, error: execMsg('Um dos ativos da cesta está bloqueado por liquidez/impacto.', 'One basket asset is blocked by liquidity/impact.') };
     }
 
     const fromToken = String(data.fromToken || data.details?.pagarCom || 'USDC').trim();
     const fromMint = String(data.details?.fromMint || '').trim() || undefined;
-    if (!fromToken) return { success: false, error: 'Moeda de pagamento da cesta ausente.' };
+    if (!fromToken) return { success: false, error: execMsg('Moeda de pagamento da cesta ausente.', 'Basket payment token is missing.') };
 
     for (let i = 0; i < legs.length; i++) {
       const leg = legs[i]!;
       const amount = Number(leg.fromAmount ?? leg.usdcAmount);
       const to = String(leg.symbol || '').trim();
       if (!(amount > 0) || !to) {
-        return { success: false, error: `Perna ${i + 1} inválida.` };
+        return { success: false, error: execMsg('Perna {0} inválida.', 'Leg {0} is invalid.', [i + 1]) };
       }
       if (to.toUpperCase() === fromToken.toUpperCase()) {
-        return { success: false, error: `Perna ${i + 1}: origem e destino iguais (${to}).` };
+        return { success: false, error: execMsg('Perna {0}: origem e destino iguais ({1}).', 'Leg {0}: source and destination are the same ({1}).', [i + 1, to]) };
       }
     }
 
@@ -425,8 +434,8 @@ export function useAlfredOperationExecutor() {
       return {
         success: false,
         error: maxSpend > 0
-          ? `${fromToken} insuficiente para a cesta (precisa ~${totalFrom.toFixed(4)}, disponível ${maxSpend.toFixed(4)}).`
-          : `Saldo de ${fromToken} indisponível — cesta bloqueada.`,
+          ? execMsg('{0} insuficiente para a cesta (precisa ~{1}, disponível {2}).', 'Insufficient {0} for the basket (needs ~{1}, available {2}).', [fromToken, totalFrom.toFixed(4), maxSpend.toFixed(4)])
+          : execMsg('Saldo de {0} indisponível — cesta bloqueada.', '{0} balance unavailable — basket blocked.', [fromToken]),
       };
     }
 
@@ -437,7 +446,7 @@ export function useAlfredOperationExecutor() {
     if (!(liveSol >= minSolForFees)) {
       return {
         success: false,
-        error: `SOL insuficiente para tip Jito e taxas da cesta (precisa ~${minSolForFees.toFixed(4)} SOL).`,
+        error: execMsg('SOL insuficiente para tip Jito e taxas da cesta (precisa ~{0} SOL).', 'Insufficient SOL for Jito tip and basket fees (needs ~{0} SOL).', [minSolForFees.toFixed(4)]),
       };
     }
 
@@ -455,14 +464,14 @@ export function useAlfredOperationExecutor() {
           jupiterOnly: true,
           userPublicKey: address,
         });
-      } catch (e: any) {
+      } catch (quoteErr: any) {
         return {
           success: false,
-          error: `Cotação da perna ${i + 1}/${legs.length} (${to}): ${e?.message || 'falhou'}`,
+          error: execMsg('Cotação da perna {0}/{1} ({2}): {3}', 'Quote for leg {0}/{1} ({2}): {3}', [i + 1, legs.length, to, quoteErr?.message || execMsg('falhou', 'failed')]),
         };
       }
       if (!quote?.rawQuote) {
-        return { success: false, error: `Sem cotação Jupiter para ${fromToken} → ${to}.` };
+        return { success: false, error: execMsg('Sem cotação Jupiter para {0} → {1}.', 'No Jupiter quote for {0} → {1}.', [fromToken, to]) };
       }
       const impact = assessPriceImpact({
         priceImpactFraction: quote.priceImpact,
@@ -473,8 +482,8 @@ export function useAlfredOperationExecutor() {
           success: false,
           error:
             quote.priceImpact == null
-              ? `Perna ${to} bloqueada: impacto de preço indisponível.`
-              : `Perna ${to} bloqueada: impacto ${formatImpactPct(impact.impactPct)}.`,
+              ? execMsg('Perna {0} bloqueada: impacto de preço indisponível.', 'Leg {0} blocked: price impact unavailable.', [to])
+              : execMsg('Perna {0} bloqueada: impacto {1}.', 'Leg {0} blocked: impact {1}.', [to, formatImpactPct(impact.impactPct)]),
         };
       }
       quoted.push({ to, amount, quote });
@@ -490,7 +499,7 @@ export function useAlfredOperationExecutor() {
       if (built.ok === false) {
         return {
           success: false,
-          error: `Montagem da perna ${i + 1}/${quoted.length} (${to}): ${built.error}`,
+          error: execMsg('Montagem da perna {0}/{1} ({2}): {3}', 'Building leg {0}/{1} ({2}): {3}', [i + 1, quoted.length, to, built.error]),
         };
       }
       swapTxs.push(built.transaction);
@@ -510,8 +519,8 @@ export function useAlfredOperationExecutor() {
         recentBlockhash: blockhash,
         tipLamports,
       });
-    } catch (e: any) {
-      return { success: false, error: e?.message || 'Não foi possível montar o tip Jito.' };
+    } catch (tipErr: any) {
+      return { success: false, error: tipErr?.message || execMsg('Não foi possível montar o tip Jito.', 'Could not build the Jito tip.') };
     }
 
     const unsignedBundle = [...swapTxs, tipTx];
@@ -523,11 +532,11 @@ export function useAlfredOperationExecutor() {
     } catch (signErr: any) {
       return {
         success: false,
-        error: signErr?.message || 'Assinatura da cesta cancelada ou falhou.',
+        error: signErr?.message || execMsg('Assinatura da cesta cancelada ou falhou.', 'Basket signature cancelled or failed.'),
       };
     }
     if (signedBundle.length !== unsignedBundle.length) {
-      return { success: false, error: 'Assinatura incompleta da cesta.' };
+      return { success: false, error: execMsg('Assinatura incompleta da cesta.', 'Incomplete basket signature.') };
     }
 
     const signedSwaps = signedBundle.slice(0, swapTxs.length);
@@ -570,7 +579,7 @@ export function useAlfredOperationExecutor() {
       if (!seq.success) {
         return {
           success: false,
-          error: seq.error || 'Falha ao enviar pernas da cesta.',
+          error: seq.error || execMsg('Falha ao enviar pernas da cesta.', 'Failed to send basket legs.'),
           txSignature: seq.lastSignature || lastSig,
         };
       }
@@ -592,7 +601,7 @@ export function useAlfredOperationExecutor() {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
+    if (!amount || amount <= 0) return { success: false, error: execMsg('Valor inválido para staking', 'Invalid staking amount') };
 
     // Pre-validation: SOL balance must cover deposit + fee buffer
     const requiredSol = amount + SOL_FEE_BUFFER;
@@ -600,7 +609,7 @@ export function useAlfredOperationExecutor() {
       const maxStakable = Math.max(0, solBalance - SOL_FEE_BUFFER);
       return {
         success: false,
-        error: `Saldo de SOL insuficiente: você tem ${solBalance.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (${amount.toFixed(4)} do staking + ${SOL_FEE_BUFFER.toFixed(3)} reservados para taxa de rede). Máximo possível: ${maxStakable.toFixed(4)} SOL.`,
+        error: execMsg('Saldo de SOL insuficiente: você tem {0} SOL e precisa de {1} SOL ({2} do staking + {3} reservados para taxa de rede). Máximo possível: {4} SOL.', 'Insufficient SOL: you have {0} SOL and need {1} SOL ({2} for staking + {3} reserved for network fees). Max possible: {4} SOL.', [solBalance.toFixed(4), requiredSol.toFixed(4), amount.toFixed(4), SOL_FEE_BUFFER.toFixed(3), maxStakable.toFixed(4)]),
       };
     }
 
@@ -632,14 +641,14 @@ export function useAlfredOperationExecutor() {
     let txId: string;
     try {
       txId = await stakingService.deposit(connection, versionedSign, address, amount, onSig);
-    } catch (e: any) {
-      if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário', txSignature: lastSignature };
+    } catch (stakeErr: any) {
+      if (stakeErr?.message?.includes('cancelada') || stakeErr?.message?.includes('rejected') || stakeErr?.message?.includes('cancelled')) {
+        return { success: false, error: execMsg('Transação cancelada pelo usuário', 'Transaction cancelled by the user'), txSignature: lastSignature };
       }
       // If signature was already broadcast, surface as a "timeout-like" result so the
       // chat layer can show "Enviada — confirmação pendente" with a Solscan link
       // instead of a hard-failed toast.
-      return { success: false, error: e?.message || 'Staking falhou', txSignature: lastSignature };
+      return { success: false, error: stakeErr?.message || execMsg('Staking falhou', 'Staking failed'), txSignature: lastSignature };
     }
 
     try {
@@ -687,14 +696,14 @@ export function useAlfredOperationExecutor() {
     }
 
     if (!balance.solEquivalent || balance.solEquivalent <= 0) {
-      return { success: false, error: `Você não tem posição de staking ${type === 'premium' ? 'premium' : 'clássico'} ativa.` };
+      return { success: false, error: execMsg('Você não tem posição de staking {0} ativa.', 'You do not have an active {0} staking position.', [type === 'premium' ? 'premium' : execMsg('clássico', 'classic')]) };
     }
 
     // Block dust positions outright (aligned with on-chain MIN_LAMPORTS = 0.001 SOL)
     if (balance.solEquivalent < 0.001) {
       return {
         success: false,
-        error: 'Sua posição é muito pequena para resgatar via swap (mínimo ~0.001 SOL). Esse valor é considerado dust e não compensa o custo de rede.',
+        error: execMsg('Sua posição é muito pequena para resgatar via swap (mínimo ~0.001 SOL). Esse valor é considerado dust e não compensa o custo de rede.', 'Your position is too small to withdraw via swap (min ~0.001 SOL). That amount is dust and is not worth the network cost.'),
       };
     }
 
@@ -760,16 +769,16 @@ export function useAlfredOperationExecutor() {
           success: true,
           txSignature: txId,
           actualOutput: amountSol,
-          outputSymbol: 'SOL (em espera)',
+          outputSymbol: execMsg('SOL (em espera)', 'SOL (pending)'),
           pending: true,
         };
       }
       txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut, undefined, onSig);
-    } catch (e: any) {
-      if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário', txSignature: lastSignature };
+    } catch (unstakeErr: any) {
+      if (unstakeErr?.message?.includes('cancelada') || unstakeErr?.message?.includes('rejected') || unstakeErr?.message?.includes('cancelled')) {
+        return { success: false, error: execMsg('Transação cancelada pelo usuário', 'Transaction cancelled by the user'), txSignature: lastSignature };
       }
-      return { success: false, error: e?.message || 'Resgate falhou', txSignature: lastSignature };
+      return { success: false, error: unstakeErr?.message || execMsg('Resgate falhou', 'Withdrawal failed'), txSignature: lastSignature };
     }
 
     // Subtract stored deposit (mirror useSolanaStaking pattern)
@@ -812,7 +821,7 @@ export function useAlfredOperationExecutor() {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para farming' };
+    if (!amount || amount <= 0) return { success: false, error: execMsg('Valor inválido para farming', 'Invalid farming amount') };
 
     const detailsStr = JSON.stringify(data.details || {}).toLowerCase();
     const poolMatch = detailsStr.match(/(sol\/usdc|sol\/usdt|usdt\/usdc|btc\/usdc|eth\/usdc)/i);
@@ -823,7 +832,7 @@ export function useAlfredOperationExecutor() {
     const amountB = data.details?.amountB ? parseFloat(String(data.details.amountB)) : amount / 2;
 
     const result = await addLiquidity(legacySign, address, poolKey, amountA, amountB);
-    if (!result.success) return { success: false, error: result.error || 'Farming falhou' };
+    if (!result.success) return { success: false, error: result.error || execMsg('Farming falhou', 'Farming failed') };
 
     try {
       await supabase.from('farming_deposits').insert({
@@ -856,7 +865,7 @@ export function useAlfredOperationExecutor() {
     const poolKey = (candidate || 'SOL/USDT') as LiquidityPoolKey;
 
     const pool = getLiquidityPoolByKey(poolKey);
-    if (!pool) return { success: false, error: `Par de liquidez "${poolKey}" não encontrado.` };
+    if (!pool) return { success: false, error: execMsg('Par de liquidez "{0}" não encontrado.', 'Liquidity pair "{0}" not found.', [poolKey]) };
 
     // Detect 1-coin (zap-in) vs 2-coin (legacy) flow
     // If the AI provided BOTH amountA and amountB explicitly, use legacy path.
@@ -884,7 +893,7 @@ export function useAlfredOperationExecutor() {
       if (d.amountToken) sourceAmount = parseNumeric(d.amountToken);
       if (!sourceAmount) sourceAmount = extractAmount(data);
       if (!sourceAmount || sourceAmount <= 0) {
-        return { success: false, error: 'Valor inválido para liquidez. Diga, por exemplo: "adicionar 0.05 SOL no par SOL/USDC".' };
+        return { success: false, error: execMsg('Valor inválido para liquidez. Diga, por exemplo: "adicionar 0.05 SOL no par SOL/USDC".', 'Invalid liquidity amount. For example: "add 0.05 SOL to the SOL/USDC pair".') };
       }
 
       // Read on-chain SPL balances for stablecoins
@@ -896,7 +905,7 @@ export function useAlfredOperationExecutor() {
       // Pre-validation BEFORE any signing
       const validation = validateZapInBalance(source, sourceAmount, solBalance, usdcBal, usdtBal);
       if (!validation.ok) {
-        return { success: false, error: validation.error || 'Saldo insuficiente para esta operação.' };
+        return { success: false, error: validation.error || execMsg('Saldo insuficiente para esta operação.', 'Insufficient balance for this operation.') };
       }
 
       // Build preview (also catches missing Jupiter routes BEFORE signing)
@@ -907,7 +916,7 @@ export function useAlfredOperationExecutor() {
       );
       const blocking = preview.warnings.filter(w => /não foi possível|falha ao cotar/i.test(w));
       if (blocking.length > 0) {
-        return { success: false, error: `Não foi possível preparar a operação: ${blocking.join(' • ')}` };
+        return { success: false, error: execMsg('Não foi possível preparar a operação: {0}', 'Could not prepare the operation: {0}', [blocking.join(' • ')]) };
       }
 
       console.log(`🐳 [AlfredExecutor] Liquidez zap-in ${sourceAmount} ${source} → ${poolKey}`);
@@ -929,7 +938,7 @@ export function useAlfredOperationExecutor() {
       });
 
       if (!zapResult.success) {
-        return { success: false, error: zapResult.error || 'Adição de liquidez falhou' };
+        return { success: false, error: zapResult.error || execMsg('Adição de liquidez falhou', 'Adding liquidity failed') };
       }
 
       try {
@@ -953,7 +962,7 @@ export function useAlfredOperationExecutor() {
     if (solBalance < LIQUIDITY_SOL_BUFFER) {
       return {
         success: false,
-        error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(3)} SOL livre na carteira para a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+        error: execMsg('Você precisa de pelo menos {0} SOL livre na carteira para a taxa de rede e o aluguel da posição. Saldo atual: {1} SOL.', 'You need at least {0} free SOL in the wallet for network fees and position rent. Current balance: {1} SOL.', [LIQUIDITY_SOL_BUFFER.toFixed(3), solBalance.toFixed(4)]),
       };
     }
     const symA = pool.tokenA.symbol.toUpperCase();
@@ -961,17 +970,17 @@ export function useAlfredOperationExecutor() {
     const balA = symA === 'SOL' ? solBalance - LIQUIDITY_SOL_BUFFER : (tokens.find(t => (t.symbol || '').toUpperCase() === symA)?.amount ?? 0);
     const balB = symB === 'SOL' ? solBalance - LIQUIDITY_SOL_BUFFER : (tokens.find(t => (t.symbol || '').toUpperCase() === symB)?.amount ?? 0);
     if (amountA > balA) {
-      return { success: false, error: `Saldo de ${pool.tokenA.displayName} insuficiente: tem ${balA.toFixed(4)}, precisa de ${amountA.toFixed(4)}.` };
+      return { success: false, error: execMsg('Saldo de {0} insuficiente: tem {1}, precisa de {2}.', 'Insufficient {0} balance: have {1}, need {2}.', [pool.tokenA.displayName, balA.toFixed(4), amountA.toFixed(4)]) };
     }
     if (amountB > balB) {
-      return { success: false, error: `Saldo de ${pool.tokenB.displayName} insuficiente: tem ${balB.toFixed(4)}, precisa de ${amountB.toFixed(4)}.` };
+      return { success: false, error: execMsg('Saldo de {0} insuficiente: tem {1}, precisa de {2}.', 'Insufficient {0} balance: have {1}, need {2}.', [pool.tokenB.displayName, balB.toFixed(4), amountB.toFixed(4)]) };
     }
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
     const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB, (sig) => {
       try { cb?.onSignatureSent?.(sig); } catch (_) {}
     });
-    if (!result.success) return { success: false, error: result.error || 'Liquidez falhou' };
+    if (!result.success) return { success: false, error: result.error || execMsg('Liquidez falhou', 'Liquidity failed') };
 
     try {
       await supabase.from('farming_deposits').insert({
@@ -1003,7 +1012,7 @@ export function useAlfredOperationExecutor() {
       .replace('BITCOIN', 'Bitcoin').replace('ETHEREUM', 'Ethereum');
 
     if (!candidate) {
-      return { success: false, error: 'Não identifiquei o par para resgatar. Diga, por exemplo: "resgatar liquidez do par SOL/USDC".' };
+      return { success: false, error: execMsg('Não identifiquei o par para resgatar. Diga, por exemplo: "resgatar liquidez do par SOL/USDC".', 'I could not identify the pair to withdraw. For example: "withdraw liquidity from SOL/USDC".') };
     }
     const poolKey = candidate as LiquidityPoolKey;
 
@@ -1011,7 +1020,7 @@ export function useAlfredOperationExecutor() {
     // caches (memória/localStorage/sessionStorage), marca recentlyWithdrawn e
     // deleta linhas do Supabase com pattern .like — mesmo caminho da UI direta.
     const ok = await liquidityHook.withdraw(poolKey);
-    if (!ok) return { success: false, error: 'Resgate de liquidez falhou' };
+    if (!ok) return { success: false, error: execMsg('Resgate de liquidez falhou', 'Liquidity withdrawal failed') };
 
     const signature = liquidityHook.getLastWithdrawSignature?.() || undefined;
     if (signature) cb?.onSignatureSent?.(signature);
@@ -1029,7 +1038,7 @@ export function useAlfredOperationExecutor() {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     let amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para Renda Real' };
+    if (!amount || amount <= 0) return { success: false, error: execMsg('Valor inválido para Renda Real', 'Invalid Real Yield amount') };
 
     const d: any = data.details || {};
     const productKey = String(d.product || d.productKey || '').toLowerCase();
@@ -1052,7 +1061,7 @@ export function useAlfredOperationExecutor() {
 
     const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
     if (!target) {
-      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".' };
+      return { success: false, error: execMsg('Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".', 'I could not identify the Real Yield product. Say "Yielding Dollar", "US Private Credit", "Digital Gold" or "Protected Investment".') };
     }
 
     // Max-intent sweep em USDC: se o usuário pediu praticamente todo o saldo,
@@ -1071,7 +1080,7 @@ export function useAlfredOperationExecutor() {
       : target === 'maple' ? mapleProduct
       : kaminoProduct;
     const res = await product.deposit(amount, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
-    if (!res.success) return { success: false, error: res.error || 'Falha no investimento de Renda Real' };
+    if (!res.success) return { success: false, error: res.error || execMsg('Falha no investimento de Renda Real', 'Real Yield investment failed') };
 
     return {
       success: true,
@@ -1094,7 +1103,7 @@ export function useAlfredOperationExecutor() {
     const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
 
     if (productKey === JUPITER_EARN.key) {
-      if (d.fullWithdraw !== true && !d.amount) return { success: false, error: 'Informe a quantia em USDC ou confirme explicitamente retirar tudo do Jupiter Lend.' };
+      if (d.fullWithdraw !== true && !d.amount) return { success: false, error: execMsg('Informe a quantia em USDC ou confirme explicitamente retirar tudo do Jupiter Lend.', 'Enter the USDC amount or explicitly confirm withdrawing everything from Jupiter Lend.') };
       return jupiterProduct.execute(d.fullWithdraw === true ? 'redeem' : 'withdraw', String(d.amount ?? ''), cb?.onSignatureSent);
     }
 
@@ -1111,7 +1120,7 @@ export function useAlfredOperationExecutor() {
     const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
 
     if (!target) {
-      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".' };
+      return { success: false, error: execMsg('Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".', 'Say which Real Yield product to withdraw: "Yielding Dollar", "US Private Credit", "Digital Gold" or "Protected Investment".') };
     }
 
     const product = target === 'protected' ? protectedProduct
@@ -1119,7 +1128,7 @@ export function useAlfredOperationExecutor() {
       : target === 'maple' ? mapleProduct
       : kaminoProduct;
     const res = await product.withdraw((sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
-    if (!res.success) return { success: false, error: res.error || 'Falha no resgate de Renda Real' };
+    if (!res.success) return { success: false, error: res.error || execMsg('Falha no resgate de Renda Real', 'Real Yield withdrawal failed') };
 
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
   }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct, jupiterProduct]);
@@ -1129,7 +1138,7 @@ export function useAlfredOperationExecutor() {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para empréstimo' };
+    if (!amount || amount <= 0) return { success: false, error: execMsg('Valor inválido para empréstimo', 'Invalid lending amount') };
 
     const d: any = data.details || {};
     const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
@@ -1137,15 +1146,15 @@ export function useAlfredOperationExecutor() {
     const token = tokenAliases[rawToken] || rawToken;
     const intent = lendingIntent(String(d.product || d.productKey || ''), token);
     if (intent === 'jupiter') return jupiterProduct.execute('deposit', String(d.amount ?? ''), cb?.onSignatureSent);
-    if (intent === 'blocked') return { success: false, error: 'Kamino Lending USDC ainda não está habilitado: falta validar a separação das posições antigas.' };
-    if (intent === 'clarify') return { success: false, error: 'Qual produto de USDC você deseja? Jupiter Lend, Kamino USDC JLP ou Kamino USDC legado?' };
+    if (intent === 'blocked') return { success: false, error: execMsg('Kamino Lending USDC ainda não está habilitado: falta validar a separação das posições antigas.', 'Kamino Lending USDC is not enabled yet: legacy position separation still needs validation.') };
+    if (intent === 'clarify') return { success: false, error: execMsg('Qual produto de USDC você deseja? Jupiter Lend, Kamino USDC JLP ou Kamino USDC legado?', 'Which USDC product do you want? Jupiter Lend, Kamino USDC JLP or legacy Kamino USDC?') };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
-      return { success: false, error: `Token ${token} ainda não suportado para emprestar. Use USDC, USDT ou SOL.` };
+      return { success: false, error: execMsg('Token {0} ainda não suportado para emprestar. Use USDC, USDT ou SOL.', 'Token {0} is not supported for lending yet. Use USDC, USDT or SOL.', [token]) };
     }
 
     // SOL: caução da conta Kamino + taxas
     if (token === 'SOL' && solBalance < amount + 0.028) {
-      return { success: false, error: 'Saldo insuficiente para depósito e taxas. É necessário manter ao menos 0,03 SOL livre para caução e taxas na rede Solana.' };
+      return { success: false, error: execMsg('Saldo insuficiente para depósito e taxas. É necessário manter ao menos 0,03 SOL livre para caução e taxas na rede Solana.', 'Insufficient balance for deposit and fees. Keep at least 0.03 SOL free for rent and Solana network fees.') };
     }
 
     const userPubkey = new PublicKey(address);
@@ -1153,7 +1162,7 @@ export function useAlfredOperationExecutor() {
     const signedTx = await signVersionedTx(tx, address);
     const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
 
-    if (!result.success) return { success: false, error: result.error || 'Depósito Kamino (Lending) falhou' };
+    if (!result.success) return { success: false, error: result.error || execMsg('Depósito Kamino (Lending) falhou', 'Kamino (Lending) deposit failed') };
 
     const previousAmount = kaminoLendingPositions.find((position) => position.token === token)?.amount || 0;
     try { recordPendingLending(address, token, amount, previousAmount); addLendingBasis(address, token, amount); } catch (_) {}
@@ -1177,12 +1186,12 @@ export function useAlfredOperationExecutor() {
     const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
     if (String(d.product || d.productKey || '') === JUPITER_EARN.key) {
-      if (d.fullWithdraw !== true && !d.amount) return { success: false, error: 'Informe a quantia em USDC ou confirme explicitamente resgatar tudo do Jupiter Lend.' };
+      if (d.fullWithdraw !== true && !d.amount) return { success: false, error: execMsg('Informe a quantia em USDC ou confirme explicitamente resgatar tudo do Jupiter Lend.', 'Enter the USDC amount or explicitly confirm withdrawing everything from Jupiter Lend.') };
       return jupiterProduct.execute(d.fullWithdraw === true ? 'redeem' : 'withdraw', String(d.amount ?? ''), cb?.onSignatureSent);
     }
-    if (token === 'USDC' && String(d.product || d.productKey || '') !== 'kamino-usdc-legacy') return { success: false, error: 'Identifique a posição USDC: Jupiter Lend, Kamino USDC JLP ou Kamino USDC legado. Não misturamos seus resgates.' };
+    if (token === 'USDC' && String(d.product || d.productKey || '') !== 'kamino-usdc-legacy') return { success: false, error: execMsg('Identifique a posição USDC: Jupiter Lend, Kamino USDC JLP ou Kamino USDC legado. Não misturamos seus resgates.', 'Identify the USDC position: Jupiter Lend, Kamino USDC JLP or legacy Kamino USDC. We do not mix withdrawals.') };
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
-      return { success: false, error: `Token ${token} ainda não suportado. Use USDC, USDT ou SOL.` };
+      return { success: false, error: execMsg('Token {0} ainda não suportado. Use USDC, USDT ou SOL.', 'Token {0} is not supported yet. Use USDC, USDT or SOL.', [token]) };
     }
 
     const amount = extractAmount(data);
@@ -1191,7 +1200,7 @@ export function useAlfredOperationExecutor() {
     const explicitFull = d.fullWithdraw === true || d.all === true || d.max === true ||
       /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|resgat[ae]\s+(?:toda|tudo|completo|integral|a\s+posi[cç][aã]o\s+inteira))\b/i.test(haystack);
     if (!explicitFull && (!amount || amount <= 0)) {
-      return { success: false, error: 'Informe o valor a resgatar ou confirme explicitamente resgatar tudo.' };
+      return { success: false, error: execMsg('Informe o valor a resgatar ou confirme explicitamente resgatar tudo.', 'Enter the amount to withdraw or explicitly confirm withdrawing everything.') };
     }
     const amt: number | 'all' = explicitFull ? 'all' : amount;
 
@@ -1205,7 +1214,7 @@ export function useAlfredOperationExecutor() {
       sign: (tx) => signVersionedTx(tx, address),
       onSignature: (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} },
     });
-    if (!result.success) return { success: false, error: result.error || 'Resgate Kamino falhou' };
+    if (!result.success) return { success: false, error: result.error || execMsg('Resgate Kamino falhou', 'Kamino withdrawal failed') };
 
     try { reduceLendingBasis(address, token, amt === 'all' ? 'all' : Number(amt)); } catch (_) {}
     if (result.alreadyClosed || amt === 'all') {
@@ -1246,7 +1255,7 @@ export function useAlfredOperationExecutor() {
     // Abre o wizard; nenhuma assinatura foi pedida ainda — não marcar sucesso/recibo.
     return {
       success: false,
-      error: 'Revise o risco em Pegar Emprestado e assine no wizard. Nenhuma transação foi enviada.',
+      error: execMsg('Revise o risco em Pegar Emprestado e assine no wizard. Nenhuma transação foi enviada.', 'Review the risk in Borrow and sign in the wizard. No transaction was sent.'),
     };
   }, [navigate]);
 
@@ -1259,7 +1268,7 @@ export function useAlfredOperationExecutor() {
     const rawToken = String(d.token || d.borrowToken || d.moeda || 'USDC').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
     if (!['USDC', 'USDT', 'SOL'].includes(token)) {
-      return { success: false, error: `Token ${token} não suportado para pagamento. Use USDC, USDT ou SOL.` };
+      return { success: false, error: execMsg('Token {0} não suportado para pagamento. Use USDC, USDT ou SOL.', 'Token {0} is not supported for repayment. Use USDC, USDT or SOL.', [token]) };
     }
 
     const amount = extractAmount(data);
@@ -1272,7 +1281,7 @@ export function useAlfredOperationExecutor() {
     const tx = await buildKaminoRepay(new PublicKey(address), amt, token);
     const signedTx = await signVersionedTx(tx, address);
     const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
-    if (!result.success) return { success: false, error: result.error || 'Pagamento falhou' };
+    if (!result.success) return { success: false, error: result.error || execMsg('Pagamento falhou', 'Repayment failed') };
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-borrow-repay' } }));
     return { success: true, txSignature: result.txSignature, outputSymbol: `${token} pago` };
@@ -1283,23 +1292,23 @@ export function useAlfredOperationExecutor() {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para garantia' };
+    if (!amount || amount <= 0) return { success: false, error: execMsg('Valor inválido para garantia', 'Invalid collateral amount') };
 
     const d: any = data.details || {};
     const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
     const rawToken = String(d.token || d.collateralToken || 'SOL').trim().toUpperCase();
     const token = tokenAliases[rawToken] || rawToken;
     if (!['SOL', 'USDC'].includes(token)) {
-      return { success: false, error: `Garantia ${token} não suportada. Use SOL ou USDC.` };
+      return { success: false, error: execMsg('Garantia {0} não suportada. Use SOL ou USDC.', 'Collateral {0} is not supported. Use SOL or USDC.', [token]) };
     }
     if (token === 'SOL' && solBalance - amount < SOL_FEE_BUFFER) {
-      return { success: false, error: `Saldo de SOL insuficiente: reserve ${SOL_FEE_BUFFER} SOL para taxas.` };
+      return { success: false, error: execMsg('Saldo de SOL insuficiente: reserve {0} SOL para taxas.', 'Insufficient SOL: reserve {0} SOL for fees.', [SOL_FEE_BUFFER]) };
     }
 
     const tx = await buildKaminoDepositTx(new PublicKey(address), amount, token);
     const signedTx = await signVersionedTx(tx, address);
     const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
-    if (!result.success) return { success: false, error: result.error || 'Falha ao adicionar garantia' };
+    if (!result.success) return { success: false, error: result.error || execMsg('Falha ao adicionar garantia', 'Failed to add collateral') };
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-borrow-collateral' } }));
     return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: `${token} (garantia)` };
@@ -1323,16 +1332,16 @@ export function useAlfredOperationExecutor() {
     const amount = extractAmount(data);
 
     if (!toAddress) {
-      return { success: false, error: 'Informe o endereço de destino para continuar.' };
+      return { success: false, error: execMsg('Informe o endereço de destino para continuar.', 'Enter the destination address to continue.') };
     }
     if (!isValidSolanaAddress(toAddress)) {
-      return { success: false, error: 'Endereço de destino inválido. Verifique se é um endereço Solana válido.' };
+      return { success: false, error: execMsg('Endereço de destino inválido. Verifique se é um endereço Solana válido.', 'Invalid destination address. Check that it is a valid Solana address.') };
     }
     if (toAddress === address) {
-      return { success: false, error: 'Você não pode enviar para o seu próprio endereço.' };
+      return { success: false, error: execMsg('Você não pode enviar para o seu próprio endereço.', 'You cannot send to your own address.') };
     }
     if (!amount || amount <= 0) {
-      return { success: false, error: 'Informe um valor válido para o envio.' };
+      return { success: false, error: execMsg('Informe um valor válido para o envio.', 'Enter a valid amount to send.') };
     }
 
     // Resolve mint (para SPL) e valida saldo
@@ -1340,16 +1349,16 @@ export function useAlfredOperationExecutor() {
     if (tokenSymbol === 'SOL') {
       const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
       if (amount > maxSendable) {
-        return { success: false, error: `Saldo insuficiente. Máximo disponível: ${maxSendable.toFixed(6)} SOL (reserva 0.01 SOL para taxa).` };
+        return { success: false, error: execMsg('Saldo insuficiente. Máximo disponível: {0} SOL (reserva 0.01 SOL para taxa).', 'Insufficient balance. Max available: {0} SOL (0.01 SOL reserved for fees).', [maxSendable.toFixed(6)]) };
       }
     } else {
       const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === tokenSymbol);
       mint = (d.mint as string | undefined) || matchingToken?.mint || null;
       if (!mint) {
-        return { success: false, error: `Não encontrei o token ${tokenSymbol} na sua carteira.` };
+        return { success: false, error: execMsg('Não encontrei o token {0} na sua carteira.', 'I could not find token {0} in your wallet.', [tokenSymbol]) };
       }
       if (matchingToken && amount > matchingToken.amount) {
-        return { success: false, error: `Saldo de ${tokenSymbol} insuficiente. Disponível: ${matchingToken.amount}.` };
+        return { success: false, error: execMsg('Saldo de {0} insuficiente. Disponível: {1}.', 'Insufficient {0} balance. Available: {1}.', [tokenSymbol, matchingToken.amount]) };
       }
     }
 
@@ -1365,7 +1374,7 @@ export function useAlfredOperationExecutor() {
         success: false,
         pending: Boolean(result.pending && result.signature),
         txSignature: result.signature,
-        error: result.error || 'Não foi possível concluir o envio.',
+        error: result.error || execMsg('Não foi possível concluir o envio.', 'Could not complete the transfer.'),
       };
     }
 
@@ -1402,17 +1411,17 @@ export function useAlfredOperationExecutor() {
       if (explicitProduct === KAMINO_JLP.key) {
         const deposit = ['emprestar', 'lending', 'lending_deposit'].includes(data.operation);
         const withdraw = ['emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar'].includes(data.operation);
-        if ((!deposit && !withdraw) || String(data.details?.token || '').toUpperCase() !== 'USDC') return { success: false, error: 'Kamino JLP aceita apenas emprestar ou resgatar USDC na revisão própria de Empréstimos.' };
+        if ((!deposit && !withdraw) || String(data.details?.token || '').toUpperCase() !== 'USDC') return { success: false, error: execMsg('Kamino JLP aceita apenas emprestar ou resgatar USDC na revisão própria de Empréstimos.', 'Kamino JLP only accepts lending or withdrawing USDC in the dedicated Lending review.') };
         const fullWithdraw = String(data.details?.fullWithdraw) === 'true';
         const params = new URLSearchParams({ product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amount: String(data.details?.amount ?? ''), all: String(fullWithdraw) });
         navigate(`/lending?${params}`);
         window.dispatchEvent(new CustomEvent('alfred-open-lending', { detail: { product: KAMINO_JLP.key, action: withdraw ? 'withdraw' : 'deposit', amountUsdc: data.details?.amount, fullWithdraw } }));
-        return { success: false, error: 'Revise Kamino USDC, mercado JLP, em Empréstimos e confirme os riscos antes de assinar. Nenhuma transação foi enviada.' };
+        return { success: false, error: execMsg('Revise Kamino USDC, mercado JLP, em Empréstimos e confirme os riscos antes de assinar. Nenhuma transação foi enviada.', 'Review Kamino USDC, JLP market, in Lending and confirm the risks before signing. No transaction was sent.') };
       }
-      if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: 'Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.' };
+      if (explicitProduct === 'kamino-lending-usdc') return { success: false, error: execMsg('Novo Kamino Lending USDC ainda não habilitado; as posições antigas permanecem no fluxo original.', 'New Kamino Lending USDC is not enabled yet; legacy positions stay on the original flow.') };
       if (explicitProduct === JUPITER_EARN.key) {
         const action = jupiterLendingAction(data.operation);
-        if (!action || String(data.details?.token || 'USDC').toUpperCase() !== 'USDC') return { success: false, error: 'Jupiter Lend aceita apenas emprestar ou resgatar USDC em Empréstimos.' };
+        if (!action || String(data.details?.token || 'USDC').toUpperCase() !== 'USDC') return { success: false, error: execMsg('Jupiter Lend aceita apenas emprestar ou resgatar USDC em Empréstimos.', 'Jupiter Lend only accepts lending or withdrawing USDC in Lending.') };
         // Already-reviewed confirmation flows keep their direct execution and receipt owner.
         if (action === 'deposit') return await executeRendaReal(data, wrappedCb);
         return await executeRendaRealResgate(data, wrappedCb);
@@ -1465,14 +1474,14 @@ export function useAlfredOperationExecutor() {
         case 'enviar':
           return await executeTransfer(data, wrappedCb);
         default:
-          return { success: false, error: `Operação desconhecida: ${data.operation}` };
+          return { success: false, error: execMsg('Operação desconhecida: {0}', 'Unknown operation: {0}', [data.operation]) };
       }
     } catch (err: any) {
       console.error('[AlfredExecutor] Unexpected error:', err);
       if (err.message?.includes('cancelada') || err.message?.includes('rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário' };
+        return { success: false, error: execMsg('Transação cancelada pelo usuário', 'Transaction cancelled by the user') };
       }
-      return { success: false, error: err.message || 'Erro inesperado' };
+      return { success: false, error: err.message || execMsg('Erro inesperado', 'Unexpected error') };
     } finally {
       setIsExecuting(false);
     }

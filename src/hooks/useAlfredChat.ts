@@ -22,6 +22,7 @@ import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession, writeChatSession, mergeChatHistory } from '@/services/alfred/chatHistory';
 import { formatBankerMessage, type BankerEvent } from '@/lib/banker/agentRules';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { alfredCopy, alfredFmt, alfredT, alfredTF } from '@/lib/i18n/alfredLocale';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -95,15 +96,15 @@ const formatBrlCurrency = (value: number): string =>
 
 const shouldForceBalanceRefreshForAlfred = (text: string): boolean => {
   const lower = String(text || '').toLowerCase();
-  return /\b(swap|troca|trocar|vender|comprar|ativo|ativos|carteira|saldo|portf[oó]lio|tenho|olha|verifica|confere|direito|tudo|todo|todos|100%|max|confirmar|confirmo|sim)\b/.test(lower)
+  return /\b(swap|troca|trocar|vender|comprar|buy|sell|asset|assets|wallet|balance|ativo|ativos|carteira|saldo|portf[oó]lio|portfolio|tenho|have|olha|verifica|confere|check|direito|tudo|todo|todos|all|100%|max|confirmar|confirmo|confirm|yes|sim)\b/.test(lower)
     || /\b(sol|solana|btc|bitcoin|eth|ethereum|usdc|usdt|paxg|usdy|bsol|jitosol)\b/.test(lower);
 };
 
 const extractLiquiditySource = (text: string): string => {
   const lower = String(text || '').toLowerCase();
-  if (/pagando\s+com[^.\n]*(?:solana|\bsol\b)|\breais?\s+de\s+(?:solana|sol)\b/.test(lower)) return 'SOL';
-  if (/pagando\s+com[^.\n]*(?:usdc|usd coin)|\breais?\s+de\s+(?:usdc|usd coin)\b/.test(lower)) return 'USDC';
-  if (/pagando\s+com[^.\n]*(?:usdt|tether)|\breais?\s+de\s+(?:usdt|tether)\b/.test(lower)) return 'USDT';
+  if (/pagando\s+com[^.\n]*(?:solana|\bsol\b)|\breais?\s+de\s+(?:solana|sol)\b|paying\s+with[^.\n]*(?:solana|\bsol\b)|\b(?:reais?|brl|dollars?|usd)\s+(?:de|of|in)\s+(?:solana|sol)\b/.test(lower)) return 'SOL';
+  if (/pagando\s+com[^.\n]*(?:usdc|usd coin)|\breais?\s+de\s+(?:usdc|usd coin)\b|paying\s+with[^.\n]*(?:usdc|usd coin)|\b(?:reais?|brl|dollars?|usd)\s+(?:de|of|in)\s+(?:usdc|usd coin)\b/.test(lower)) return 'USDC';
+  if (/pagando\s+com[^.\n]*(?:usdt|tether)|\breais?\s+de\s+(?:usdt|tether)\b|paying\s+with[^.\n]*(?:usdt|tether)|\b(?:reais?|brl|dollars?|usd)\s+(?:de|of|in)\s+(?:usdt|tether)\b/.test(lower)) return 'USDT';
   return '';
 };
 
@@ -171,7 +172,10 @@ async function enrichSwapConfirmation(
     : parseNum(d.fromAmount || d.amount || d.de || d.from || d.valor);
 
   if (brlAmount > 0 && !(brlRate > 0)) {
-    throw new SwapSanityError('Não consegui a cotação do dólar agora.');
+    throw new SwapSanityError(alfredCopy(
+      'Não consegui a cotação do dólar agora.',
+      "Couldn't get the dollar quote right now.",
+    ));
   }
   let derivedFromBrl = false;
 
@@ -192,7 +196,12 @@ async function enrichSwapConfirmation(
     } catch (e) {
       console.warn('[Whaile] enrich price probe failed', e);
     }
-    if (!derivedFromBrl) throw new SwapSanityError('Não consegui a cotação ao vivo dessa moeda agora.');
+    if (!derivedFromBrl) {
+      throw new SwapSanityError(alfredCopy(
+        'Não consegui a cotação ao vivo dessa moeda agora.',
+        "Couldn't get a live quote for that token right now.",
+      ));
+    }
   }
 
   if (!fromAmount || fromAmount <= 0) return conf;
@@ -206,7 +215,12 @@ async function enrichSwapConfirmation(
     return conf;
   }
   if (!quote || !quote.outputAmount) {
-    if (brlAmount > 0) throw new SwapSanityError('A Jupiter não devolveu cotação para essa troca agora.');
+    if (brlAmount > 0) {
+      throw new SwapSanityError(alfredCopy(
+        'A Jupiter não devolveu cotação para essa troca agora.',
+        'Jupiter did not return a quote for this swap right now.',
+      ));
+    }
     return conf;
   }
 
@@ -222,8 +236,14 @@ async function enrichSwapConfirmation(
   if (impactCheck.level === 'blocked') {
     throw new SwapSanityError(
       quote.priceImpact == null
-        ? 'Swap bloqueado pela trava de segurança da Whaile: impacto de preço indisponível para esta rota. Tente um valor menor ou mais tarde.'
-        : `Swap bloqueado pela trava de segurança da Whaile: impacto de preço de ${formatImpactPct(impactCheck.impactPct)}${impactCheck.valueLossPct !== null ? ` e perda estimada de ${formatImpactPct(impactCheck.valueLossPct)}` : ''}. Esse par está sem liquidez suficiente no momento. Tente um valor menor ou mais tarde.`,
+        ? alfredCopy(
+          'Swap bloqueado pela trava de segurança da Whaile: impacto de preço indisponível para esta rota. Tente um valor menor ou mais tarde.',
+          'Swap blocked by Whaile safety lock: price impact unavailable for this route. Try a smaller amount or later.',
+        )
+        : alfredFmt(
+          `Swap bloqueado pela trava de segurança da Whaile: impacto de preço de ${formatImpactPct(impactCheck.impactPct)}${impactCheck.valueLossPct !== null ? ` e perda estimada de ${formatImpactPct(impactCheck.valueLossPct)}` : ''}. Esse par está sem liquidez suficiente no momento. Tente um valor menor ou mais tarde.`,
+          `Swap blocked by Whaile safety lock: price impact of ${formatImpactPct(impactCheck.impactPct)}${impactCheck.valueLossPct !== null ? ` and estimated loss of ${formatImpactPct(impactCheck.valueLossPct)}` : ''}. This pair lacks enough liquidity right now. Try a smaller amount or later.`,
+        ),
     );
   }
 
@@ -244,7 +264,10 @@ async function enrichSwapConfirmation(
     if (brlAmount > 0) {
       const gotBrl = usdValue * brlRate;
       if (!(gotBrl > 0) || Math.abs(gotBrl - brlAmount) / brlAmount > 0.15) {
-        throw new SwapSanityError('A estimativa da troca não bateu com o valor pedido.');
+        throw new SwapSanityError(alfredCopy(
+          'A estimativa da troca não bateu com o valor pedido.',
+          'The swap estimate did not match the requested amount.',
+        ));
       }
     }
     if (usdValue > 0) {
@@ -264,13 +287,19 @@ async function enrichSwapConfirmation(
   };
   if (cotacao) newDetails.cotacao = cotacao;
   newDetails.impacto = impactCheck.level === 'warning'
-    ? `Atenção: ${formatImpactPct(impactCheck.worstPct)} (você vai receber menos que o preço de mercado)`
+    ? alfredFmt(
+      `Atenção: ${formatImpactPct(impactCheck.worstPct)} (você vai receber menos que o preço de mercado)`,
+      `Warning: ${formatImpactPct(impactCheck.worstPct)} (you will receive less than the market price)`,
+    )
     : formatImpactPct(impactCheck.impactPct);
   if (totalBRL) newDetails.totalBRL = totalBRL;
 
   return {
     ...conf,
-    summary: `Trocar ${fmt(fromAmount)} ${fromTok} por ~${fmt(outAmount)} ${toTok}`,
+    summary: alfredFmt(
+      `Trocar ${fmt(fromAmount)} ${fromTok} por ~${fmt(outAmount)} ${toTok}`,
+      `Swap ${fmt(fromAmount)} ${fromTok} for ~${fmt(outAmount)} ${toTok}`,
+    ),
     details: newDetails,
     fromToken: fromTok,
     toToken: toTok,
@@ -567,7 +596,7 @@ export function useAlfredChat() {
       setHasOlderMessages((data?.length ?? 0) > CHAT_PAGE_SIZE);
       setOlderMessages(page.map(m => ({ id: m.id, role: m.role as 'user' | 'assistant', content: m.role === 'assistant' ? stripJsonFromText(m.content || '') : m.content || '', timestamp: new Date(m.created_at) })).filter(m => m.content.trim()));
     } catch {
-      if (generation === historyGeneration.current) toast.error('Não consegui carregar as mensagens anteriores. Tente novamente.');
+      if (generation === historyGeneration.current) toast.error(alfredT('chat.loadOlderError'));
     } finally {
       if (generation === historyGeneration.current) { historyBusy.current = false; setLoadingOlderMessages(false); }
     }
@@ -787,7 +816,7 @@ export function useAlfredChat() {
           status: "active",
         } as any);
         if (error) throw error;
-        toast.success(isPortfolioAlert ? "Alerta de portfólio criado!" : "Ordem condicional registrada!");
+        toast.success(isPortfolioAlert ? alfredT("chat.toastPortfolioAlert") : alfredT("chat.toastConditionalOrder"));
       } else if (data.type === "cancel_order") {
         const { error } = await supabase
           .from("conditional_orders")
@@ -796,11 +825,11 @@ export function useAlfredChat() {
           .eq("trigger_token", data.triggerToken!)
           .eq("status", "active");
         if (error) throw error;
-        toast.success("Ordem cancelada!");
+        toast.success(alfredT("chat.toastOrderCancelled"));
       }
     } catch (e) {
       console.error("Conditional order error:", e);
-      toast.error("Erro ao processar ordem");
+      toast.error(alfredT("chat.toastOrderError"));
     }
   }, [user, address]);
 
@@ -1010,7 +1039,7 @@ export function useAlfredChat() {
                   .catch((err) => {
                     if (err instanceof SwapSanityError) {
                       // Nunca abre o modal com números suspeitos.
-                      const warn = `${err.message} Por segurança não abri a confirmação. Tente de novo em instantes.`;
+                      const warn = `${err.message}${alfredT('chat.swapSanityGuard')}`;
                       setMessages((prev) =>
                         prev.map((m) => (m.id === assistantId ? { ...m, content: warn } : m))
                       );
@@ -1032,7 +1061,7 @@ export function useAlfredChat() {
                 m.id === assistantId
                   ? {
                       ...m,
-                      content: `Desculpe, ocorreu um erro: ${error}. Tente novamente.`,
+                      content: alfredTF('chat.errWithDetail', [String(error)]),
                       isStreaming: false,
                     }
                   : m
@@ -1048,7 +1077,7 @@ export function useAlfredChat() {
             m.id === assistantId
               ? {
                   ...m,
-                  content: "Desculpe, ocorreu um erro inesperado. Tente novamente.",
+                  content: alfredT("chat.errUnexpected"),
                   isStreaming: false,
                 }
               : m
@@ -1096,20 +1125,20 @@ export function useAlfredChat() {
 
     if (executionResult) {
       const solscanLink = executionResult.txSignature
-        ? `\n\n[Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
+        ? `\n\n[${alfredT('chat.viewSolscan')}](https://solscan.io/tx/${executionResult.txSignature})`
         : '';
 
       if (executionResult.pending) {
-        pushAssistant(`Transação enviada, mas a rede ainda não confirmou. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`);
+        pushAssistant(`${alfredT('chat.txPendingConfirm')}${solscanLink}`);
       } else if (executionResult.success) {
         pushAssistant(generateAlfredOperationReceipt(opData) + solscanLink);
       } else {
-        pushAssistant(`Operação falhou: ${executionResult.error || 'Erro desconhecido'}\n\nVocê pode tentar novamente.`);
+        pushAssistant(alfredTF('chat.opFailed', [executionResult.error || alfredT('chat.unknownError')]));
       }
     } else {
       // Safety guard: a financial operation is only successful after the
       // executor returns a real result. Never fabricate a receipt from chat.
-      pushAssistant("Não executei essa operação porque não recebi confirmação real da rede. Vou abrir a confirmação de novo se você quiser tentar.");
+      pushAssistant(alfredT('chat.noNetworkConfirm'));
     }
 
     // Only clear the modal if it still shows the operation we just executed.
@@ -1130,7 +1159,7 @@ export function useAlfredChat() {
       {
         id: genId(),
         role: "assistant" as const,
-        content: "Operação cancelada. Pode me pedir outra coisa!",
+        content: alfredT("chat.opCancelled"),
         timestamp: new Date(),
       },
     ]);

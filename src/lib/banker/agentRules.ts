@@ -116,13 +116,18 @@ export function isClearNewsHeadline(title: string): boolean {
   return true;
 }
 
-export function buildHoldingMoveEvent(h: BankerHolding): BankerEvent | null {
+export function buildHoldingMoveEvent(
+  h: BankerHolding,
+  lang: "pt" | "en" = "pt",
+): BankerEvent | null {
   const ch = h.change24hPct;
   if (ch == null || !shouldAlertHoldingMove(h.valueBrl, ch)) return null;
   const impact = holdingImpactBrl(h.valueBrl, ch);
   const up = ch > 0;
   const sym = h.symbol.toUpperCase();
-  const title = `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h`;
+  const title = lang === "en"
+    ? `${sym} ${up ? "up" : "down"} ~${Math.abs(ch).toFixed(1)}% in 24h`
+    : `${sym} ${up ? "subiu" : "caiu"} ~${Math.abs(ch).toFixed(1)}% em 24h`;
   return {
     type: "holding_move",
     dedupeKey: `holding_move:${sym}`,
@@ -133,7 +138,10 @@ export function buildHoldingMoveEvent(h: BankerHolding): BankerEvent | null {
   };
 }
 
-export function buildConcentrationEvent(snap: BankerPortfolioSnapshot): BankerEvent | null {
+export function buildConcentrationEvent(
+  snap: BankerPortfolioSnapshot,
+  lang: "pt" | "en" = "pt",
+): BankerEvent | null {
   if (!(snap.totalBrl > 0) || !snap.holdings.length) return null;
   const ranked = [...snap.holdings].sort((a, b) => b.valueBrl - a.valueBrl);
   const top = ranked[0];
@@ -141,32 +149,44 @@ export function buildConcentrationEvent(snap: BankerPortfolioSnapshot): BankerEv
   if (pct < CONCENTRATION_PCT) return null;
   const sym = top.symbol.toUpperCase();
   const drop20 = top.valueBrl * 0.2;
+  const title = lang === "en" ? `High concentration in ${sym}` : `Concentração alta em ${sym}`;
   return {
     type: "concentration_risk",
     dedupeKey: `concentration:${sym}`,
     severity: "caution",
-    title: `Concentração alta em ${sym}`,
-    body: `Concentração alta em ${sym}`,
+    title,
+    body: title,
     payload: { symbol: sym, weightPct: pct, valueBrl: top.valueBrl, drop20Brl: drop20 },
   };
 }
 
-export function buildIdleCashEvent(snap: BankerPortfolioSnapshot): BankerEvent | null {
+export function buildIdleCashEvent(
+  snap: BankerPortfolioSnapshot,
+  lang: "pt" | "en" = "pt",
+): BankerEvent | null {
   if (!(snap.usdcBrl >= IDLE_CASH_BRL)) return null;
   const apy = snap.lendingApyPct;
   const lendLine =
     apy != null && apy > 0 && snap.lendingToken
-      ? `Em lending de ${snap.lendingToken} o APY estimado está perto de **${apy.toFixed(1)}% a.a.** (protocolo; não é garantia).`
-      : `Uma opção comum é colocar parte em lending de stable — com riscos de protocolo.`;
+      ? (lang === "en"
+        ? `${snap.lendingToken} lending shows an estimated APY near **${apy.toFixed(1)}%**. (protocol; not a guarantee).`
+        : `Em lending de ${snap.lendingToken} o APY estimado está perto de **${apy.toFixed(1)}% a.a.** (protocolo; não é garantia).`)
+      : (lang === "en"
+        ? `One common option is putting part into stablecoin lending — with protocol risks.`
+        : `Uma opção comum é colocar parte em lending de stable — com riscos de protocolo.`);
   return {
     type: "idle_cash",
     dedupeKey: "idle_cash",
     severity: "opportunity",
-    title: "Caixa parado na carteira",
+    title: lang === "en" ? "Idle cash in the wallet" : "Caixa parado na carteira",
     body:
-      `Há cerca de **R$ ${brlFmt(snap.usdcBrl)}** em stablecoin ociosa.\n` +
-      `${lendLine}\n` +
-      `Quer que eu prepare um depósito pra você revisar?`,
+      lang === "en"
+        ? `About **R$ ${brlFmt(snap.usdcBrl)}** sits in idle stablecoins.\n` +
+          `${lendLine}\n` +
+          `Want me to prepare a deposit for you to review?`
+        : `Há cerca de **R$ ${brlFmt(snap.usdcBrl)}** em stablecoin ociosa.\n` +
+          `${lendLine}\n` +
+          `Quer que eu prepare um depósito pra você revisar?`,
     payload: { usdcBrl: snap.usdcBrl, lendingApyPct: apy, lendingToken: snap.lendingToken },
   };
 }
@@ -175,7 +195,10 @@ export function buildIdleCashEvent(snap: BankerPortfolioSnapshot): BankerEvent |
  * Rebalance simples: se o maior ativo > alvo, sugere reduzir até REBALANCE_TARGET_MAX_PCT
  * e aumentar stable/caixa com o delta.
  */
-export function buildRebalanceProposal(snap: BankerPortfolioSnapshot): BankerEvent | null {
+export function buildRebalanceProposal(
+  snap: BankerPortfolioSnapshot,
+  lang: "pt" | "en" = "pt",
+): BankerEvent | null {
   if (!(snap.totalBrl > 0) || snap.holdings.length < 1) return null;
   const ranked = [...snap.holdings].sort((a, b) => b.valueBrl - a.valueBrl);
   const top = ranked[0];
@@ -208,12 +231,17 @@ export function buildRebalanceProposal(snap: BankerPortfolioSnapshot): BankerEve
     type: "rebalance_proposal",
     dedupeKey: `rebalance:${sym}`,
     severity: "caution",
-    title: `Proposta de rebalance · ${sym}`,
+    title: lang === "en" ? `Rebalance idea · ${sym}` : `Proposta de rebalance · ${sym}`,
     body:
-      `Olhei sua carteira: **${sym}** está com ~${fromPct.toFixed(0)}% do total.\n` +
-      `Sugestão: reduzir para ~${toPct}% (mover cerca de **R$ ${brlFmt(deltaBrl)}** para USDC/reserva).\n` +
-      `Isso diminui o risco de um único ativo; não garante ganho.\n` +
-      `Se topar, abro a confirmação de swap pra você revisar e assinar — nada executa sozinho.`,
+      lang === "en"
+        ? `I looked at your wallet: **${sym}** is ~${fromPct.toFixed(0)}% of the total.\n` +
+          `Idea: trim toward ~${toPct}% (move about **R$ ${brlFmt(deltaBrl)}** into USDC/reserve).\n` +
+          `That lowers single-asset risk; it does not guarantee gains.\n` +
+          `If you want, I open the swap confirmation for you to review and sign — nothing runs on its own.`
+        : `Olhei sua carteira: **${sym}** está com ~${fromPct.toFixed(0)}% do total.\n` +
+          `Sugestão: reduzir para ~${toPct}% (mover cerca de **R$ ${brlFmt(deltaBrl)}** para USDC/reserva).\n` +
+          `Isso diminui o risco de um único ativo; não garante ganho.\n` +
+          `Se topar, abro a confirmação de swap pra você revisar e assinar — nada executa sozinho.`,
     payload: {
       legs,
       symbol: sym,
@@ -321,7 +349,10 @@ export function buildRelatedNewsEvent(
   };
 }
 
-export function buildLendingOpportunityEvent(snap: BankerPortfolioSnapshot): BankerEvent | null {
+export function buildLendingOpportunityEvent(
+  snap: BankerPortfolioSnapshot,
+  lang: "pt" | "en" = "pt",
+): BankerEvent | null {
   if (!(snap.usdcBrl >= IDLE_CASH_BRL)) return null;
   const apy = snap.lendingApyPct;
   if (apy == null || !(apy > 0) || !snap.lendingToken) return null;
@@ -329,30 +360,38 @@ export function buildLendingOpportunityEvent(snap: BankerPortfolioSnapshot): Ban
     type: "lending_opportunity",
     dedupeKey: "lending_opportunity",
     severity: "opportunity",
-    title: `Caixa pode render · ${snap.lendingToken}`,
+    title: lang === "en"
+      ? `Idle cash could earn · ${snap.lendingToken}`
+      : `Caixa pode render · ${snap.lendingToken}`,
     body:
-      `Há ~**R$ ${brlFmt(snap.usdcBrl)}** parado e o lending de **${snap.lendingToken}** mostra APY estimado ~**${apy.toFixed(1)}% a.a.**\n` +
-      `APY muda com o protocolo e não é garantia. Posso montar o depósito pra você só assinar.`,
+      lang === "en"
+        ? `~**R$ ${brlFmt(snap.usdcBrl)}** is idle and **${snap.lendingToken}** lending shows ~**${apy.toFixed(1)}%** APY.\n` +
+          `APY changes with the protocol and is not a guarantee. I can prepare the deposit for you to sign only.`
+        : `Há ~**R$ ${brlFmt(snap.usdcBrl)}** parado e o lending de **${snap.lendingToken}** mostra APY estimado ~**${apy.toFixed(1)}% a.a.**\n` +
+          `APY muda com o protocolo e não é garantia. Posso montar o depósito pra você só assinar.`,
     payload: { usdcBrl: snap.usdcBrl, lendingApyPct: apy, lendingToken: snap.lendingToken },
   };
 }
 
 /** Gera o pacote de eventos a partir do snapshot (ordem: move → concentração → caixa → rebalance). */
-export function evaluateBankerPortfolio(snap: BankerPortfolioSnapshot): BankerEvent[] {
+export function evaluateBankerPortfolio(
+  snap: BankerPortfolioSnapshot,
+  lang: "pt" | "en" = "pt",
+): BankerEvent[] {
   const events: BankerEvent[] = [];
   for (const h of snap.holdings) {
-    const move = buildHoldingMoveEvent(h);
+    const move = buildHoldingMoveEvent(h, lang);
     if (move) events.push(move);
   }
-  const conc = buildConcentrationEvent(snap);
+  const conc = buildConcentrationEvent(snap, lang);
   if (conc) events.push(conc);
-  const lendOpp = buildLendingOpportunityEvent(snap);
+  const lendOpp = buildLendingOpportunityEvent(snap, lang);
   if (lendOpp) events.push(lendOpp);
   else {
-    const idle = buildIdleCashEvent(snap);
+    const idle = buildIdleCashEvent(snap, lang);
     if (idle) events.push(idle);
   }
-  const reb = buildRebalanceProposal(snap);
+  const reb = buildRebalanceProposal(snap, lang);
   if (reb) events.push(reb);
   return events;
 }

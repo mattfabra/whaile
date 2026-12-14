@@ -553,7 +553,7 @@ export async function handleInbound(params: {
     .trim()
     .toLowerCase();
   if (
-    /^(parar|pare|stop|cancelar avisos|cancela avisos|desligar avisos|nao quero mais avisos)$/.test(
+    /^(parar|pare|stop|cancelar avisos|cancela avisos|desligar avisos|nao quero mais avisos|stop alerts|unsubscribe|opt out|opt-out)$/.test(
       normalizedStop,
     )
   ) {
@@ -561,9 +561,12 @@ export async function handleInbound(params: {
       .from("profiles")
       .update({ whatsapp_messages_opted_out_at: new Date().toISOString() })
       .eq("user_id", profile.user_id);
+    const stopLang = profile.preferred_language === "en" ? "en" : "pt";
     await provider.sendText(
       inbound.phone,
-      "Pronto — parei os avisos proativos da whaile neste WhatsApp. Operações e respostas quando você escrever continuam normais. Se quiser de novo, autorize nas Configurações ou no aceite dos Termos.",
+      stopLang === "en"
+        ? "Done — I stopped proactive whaile alerts on this WhatsApp. Replies when you message still work. To turn alerts back on, authorize in Settings or by accepting the Terms."
+        : "Pronto — parei os avisos proativos da whaile neste WhatsApp. Operações e respostas quando você escrever continuam normais. Se quiser de novo, autorize nas Configurações ou no aceite dos Termos.",
     );
     return;
   }

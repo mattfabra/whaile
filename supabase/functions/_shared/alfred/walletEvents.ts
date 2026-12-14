@@ -160,9 +160,9 @@ export function isNotableOutflow(e: WalletEvent): boolean {
 }
 
 const READ_INTENT =
-  /(extrato|hist[oó]rico|movimenta[cç]|[uú]ltim[oa]s?\s+(transa|movim|opera|entrad|sa[ií]d|dep[oó]sito)|o que (entrou|saiu|aconteceu|rolou)|recebi|entrou|saiu|chegou|transa[cç][aã]o|transa[cç][oõ]es|assinatura da|que token|token desconhecid|esse token|essa moeda|o que [eé] (esse|essa|este|esta) |[eé] golpe|scam|airdrop|por que.{0,48}(subi|caiu|cai\b|moviment|oscil|vari)|why.{0,48}(move|rose|rise|fell|fall|up|down)|not[ií]cias?|manchete|news (about|on|for)|impacto.{0,40}(carteira|holding|posi|ativo)|o que (afeta|explica).{0,40}(carteira|posi|holding|ativo))/i;
+  /(extrato|hist[oó]rico|statement|history|activity|movimenta[cç]|[uú]ltim[oa]s?\s+(transa|movim|opera|entrad|sa[ií]d|dep[oó]sito)|last\s+(tx|transaction|move|deposit|withdrawal)|o que (entrou|saiu|aconteceu|rolou)|what (came in|went out|happened)|recebi|entrou|saiu|chegou|transa[cç][aã]o|transa[cç][oõ]es|assinatura da|que token|token desconhecid|esse token|essa moeda|what (is|was) (this|that) (token|coin)|o que [eé] (esse|essa|este|esta) |[eé] golpe|scam|airdrop|por que.{0,48}(subi|caiu|cai\b|moviment|oscil|vari)|why.{0,48}(move|rose|rise|fell|fall|up|down)|not[ií]cias?|manchete|news (about|on|for)|impacto.{0,40}(carteira|holding|posi|ativo|wallet)|o que (afeta|explica).{0,40}(carteira|posi|holding|ativo)|what (affects|explains).{0,40}(wallet|holding|position|asset))/i;
 const OPERATION_START =
-  /^\s*(aplic|invest|resgat|sac[ae]|retir|troc|compr|vend|envi|mand|transfer|deposit|stak|empresta|quero (aplicar|investir|resgatar|sacar|trocar|comprar|vender|enviar))/i;
+  /^\s*(aplic|invest|resgat|sac[ae]|retir|troc|compr|vend|envi|mand|transfer|deposit|stak|empresta|buy|sell|swap|withdraw|send|stake|lend|quero (aplicar|investir|resgatar|sacar|trocar|comprar|vender|enviar)|i\s+want\s+to\s+(invest|buy|sell|swap|withdraw|send|stake|lend))/i;
 
 /** A pergunta é sobre ler a atividade/ativos da carteira (e não uma ordem de operação)? */
 export function walletReadIntent(message: unknown): boolean {
