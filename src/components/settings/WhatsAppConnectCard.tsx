@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+// React namespace used for useEffect below when profile hydrates agent pref.
 import { MessageCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,12 @@ import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp"
 import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { registerActiveWallet } from "@/lib/wallet/registerActiveWallet";
 import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
+import {
+  hydrateFinancialAgentFromProfile,
+  setFinancialAgentEnabled,
+  setWhatsAppAlertsConsent,
+} from "@/services/banker/financialAgentPref";
 
 interface WhatsAppConnectCardProps {
   /** When false, renders the content without the Card chrome (for dialogs). */
@@ -137,11 +144,54 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
     }
   };
 
+  const consentAt = (profile as { whatsapp_messages_consent_at?: string | null } | null)
+    ?.whatsapp_messages_consent_at;
+  const optedOutAt = (profile as { whatsapp_messages_opted_out_at?: string | null } | null)
+    ?.whatsapp_messages_opted_out_at;
+  const alertsOn = !!consentAt && !optedOutAt;
+  const agentOn = (profile as { financial_agent_enabled?: boolean } | null)?.financial_agent_enabled !== false;
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const enabled = (profile as { financial_agent_enabled?: boolean } | null)?.financial_agent_enabled;
+    hydrateFinancialAgentFromProfile(user.id, enabled ?? null);
+  }, [user?.id, profile]);
+
   const body = whatsappSaved ? (
     <div className="space-y-3">
       <div className="flex items-center gap-2 text-sm">
         <Phone className="h-4 w-4 text-muted-foreground" />
         <span className="font-medium">+{whatsappSaved}</span>
+      </div>
+      <div className="rounded-lg border border-border/60 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor="wa-alerts" className="text-sm font-medium leading-snug">
+            {t("agent.waAlertsToggle")}
+          </Label>
+          <Switch
+            id="wa-alerts"
+            checked={alertsOn && agentOn}
+            onCheckedChange={async (on) => {
+              if (!user?.id) return;
+              try {
+                if (on) {
+                  await setWhatsAppAlertsConsent(user.id, true);
+                  await setFinancialAgentEnabled(user.id, true);
+                } else {
+                  await setWhatsAppAlertsConsent(user.id, false);
+                }
+                await refreshProfile(user.id);
+                toast.success(on ? t("agent.enabledBoth") : t("agent.waPaused"));
+              } catch {
+                toast.error(t("wa.connectError"));
+              }
+            }}
+          />
+        </div>
+        <p className="text-[11px] text-muted-foreground leading-snug">{t("agent.consentBody")}</p>
+        {!!optedOutAt && !alertsOn && (
+          <p className="text-[11px] text-amber-600 dark:text-amber-400">{t("agent.waPaused")}</p>
+        )}
       </div>
       <Button
         variant="outline"

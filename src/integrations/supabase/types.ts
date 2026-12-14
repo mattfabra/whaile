@@ -1414,6 +1414,8 @@ export type Database = {
           display_name: string | null
           email: string | null
           email_verified: boolean | null
+          financial_agent_enabled: boolean
+          financial_agent_enabled_at: string | null
           id: string
           is_active: boolean | null
           last_wallet_connection: string | null
@@ -1444,6 +1446,8 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           email_verified?: boolean | null
+          financial_agent_enabled?: boolean
+          financial_agent_enabled_at?: string | null
           id?: string
           is_active?: boolean | null
           last_wallet_connection?: string | null
@@ -1473,6 +1477,8 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           email_verified?: boolean | null
+          financial_agent_enabled?: boolean
+          financial_agent_enabled_at?: string | null
           id?: string
           is_active?: boolean | null
           last_wallet_connection?: string | null

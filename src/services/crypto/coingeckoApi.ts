@@ -82,7 +82,7 @@ export const fetchCryptoData = (): Promise<CryptoPrice[]> => {
 const fetchCryptoDataInternal = async (): Promise<CryptoPrice[]> => {
   try {
     // Fetch prices with additional data
-    const url = `${COINGECKO_API_URL}/coins/markets?vs_currency=usd&ids=${CRYPTO_IDS.join(',')}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h`;
+    const url = `${COINGECKO_API_URL}/coins/markets?vs_currency=usd&ids=${CRYPTO_IDS.join(',')}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h,7d,30d`;
     const response = await fetchWithTimeout(url);
     
     if (!response.ok) {
@@ -97,6 +97,12 @@ const fetchCryptoDataInternal = async (): Promise<CryptoPrice[]> => {
       name: coin.name,
       price: coin.current_price,
       change24h: coin.price_change_percentage_24h,
+      change7d: Number.isFinite(Number(coin.price_change_percentage_7d_in_currency))
+        ? Number(coin.price_change_percentage_7d_in_currency)
+        : null,
+      change30d: Number.isFinite(Number(coin.price_change_percentage_30d_in_currency))
+        ? Number(coin.price_change_percentage_30d_in_currency)
+        : null,
       volume24h: coin.total_volume,
       marketCap: coin.market_cap,
       lastUpdated: coin.last_updated || new Date().toISOString(),

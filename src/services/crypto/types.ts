@@ -4,6 +4,9 @@ export interface CryptoPrice {
   name: string;
   price: number;
   change24h: number;
+  /** Optional; from CoinGecko markets when requested. */
+  change7d?: number | null;
+  change30d?: number | null;
   volume24h: number;
   marketCap: number;
   lastUpdated: string;

@@ -19,7 +19,8 @@ import {
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { intlLocale } from "@/lib/i18n/messages";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { alfredTF } from "@/lib/i18n/alfredLocale";
 
 const shell =
@@ -49,6 +50,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
   const { t, locale } = useLanguage();
   const { tokens, solBalance, isConnected, isLoadingBalance } = useUnifiedWallet();
   const { rate: usdBrl } = useUsdBrlRate();
+  const { getPriceBySymbol } = useCryptoPrices();
   const ready = isConnected && !isLoadingBalance;
 
   const spendOptions = useMemo(
@@ -266,6 +268,53 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                   <span className="min-w-0 flex-1 truncate text-foreground">
                     {asset.symbol}
                     <span className="text-muted-foreground"> · {asset.name}</span>
+                    {(() => {
+                      const px = getPriceBySymbol(asset.symbol);
+                      if (!px) return null;
+                      const pct = (n: number | null | undefined) =>
+                        n != null && Number.isFinite(n)
+                          ? `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`
+                          : null;
+                      const compact = (n: number) =>
+                        Number.isFinite(n) && n > 0
+                          ? n >= 1e9
+                            ? `${(n / 1e9).toFixed(1)}B`
+                            : n >= 1e6
+                              ? `${(n / 1e6).toFixed(1)}M`
+                              : n >= 1e3
+                                ? `${(n / 1e3).toFixed(0)}K`
+                                : String(Math.round(n))
+                          : null;
+                      const c7 = pct(px.change7d ?? null);
+                      const c24 = !c7 ? pct(px.change24h) : null;
+                      const c30 = pct(px.change30d ?? null);
+                      const vol = compact(px.volume24h);
+                      const mcap = compact(px.marketCap);
+                      if (!c7 && !c24 && !c30 && !vol && !mcap) return null;
+                      const asOf = px.lastUpdated
+                        ? new Date(px.lastUpdated).toLocaleTimeString(intlLocale(locale), {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—";
+                      return (
+                        <span className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground">
+                          {[
+                            c7 && fillMessage(t("basket.chg7d"), c7),
+                            c24 && fillMessage(t("basket.chg24h"), c24),
+                            c30 && fillMessage(t("basket.chg30d"), c30),
+                            vol && fillMessage(t("basket.vol"), vol),
+                            mcap && fillMessage(t("basket.mcap"), mcap),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          <span className="opacity-70">
+                            {" "}
+                            · {fillMessage(t("basket.marketSource"), asOf)}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </span>
                   {on && mode === "custom" ? (
                     <label className="flex items-center gap-0.5 text-muted-foreground">

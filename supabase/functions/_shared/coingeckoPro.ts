@@ -103,3 +103,77 @@ export async function pingCoinGeckoPro(): Promise<{ ok: boolean; pro: boolean; s
   const res = await coinGeckoFetch("/ping");
   return { ok: res.ok, pro: Boolean(key), status: res.status };
 }
+
+export type MarketSnapshot = {
+  id: string;
+  priceUsd: number | null;
+  change24hPct: number | null;
+  change7dPct: number | null;
+  change30dPct: number | null;
+  marketCapUsd: number | null;
+  volume24hUsd: number | null;
+  athUsd: number | null;
+  athChangePct: number | null;
+  asOf: string;
+};
+
+const marketCache = new Map<string, { at: number; snap: MarketSnapshot }>();
+
+/** One Pro call: coins/{id} markets fields. Cached ~10 min. */
+export async function fetchMarketSnapshot(coinId: string): Promise<MarketSnapshot | null> {
+  const id = coinId.trim().toLowerCase();
+  if (!id) return null;
+  const hit = marketCache.get(id);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.snap;
+  try {
+    const qs =
+      "localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false";
+    const res = await coinGeckoFetch(`/coins/${encodeURIComponent(id)}?${qs}`);
+    if (!res.ok) {
+      console.warn("[coingeckoPro] coins/", id, res.status);
+      return null;
+    }
+    const j = await res.json();
+    const md = j?.market_data || {};
+    const snap: MarketSnapshot = {
+      id,
+      priceUsd: Number(md?.current_price?.usd) || null,
+      change24hPct: Number.isFinite(Number(md?.price_change_percentage_24h))
+        ? Number(md.price_change_percentage_24h)
+        : null,
+      change7dPct: Number.isFinite(Number(md?.price_change_percentage_7d))
+        ? Number(md.price_change_percentage_7d)
+        : null,
+      change30dPct: Number.isFinite(Number(md?.price_change_percentage_30d))
+        ? Number(md.price_change_percentage_30d)
+        : null,
+      marketCapUsd: Number(md?.market_cap?.usd) || null,
+      volume24hUsd: Number(md?.total_volume?.usd) || null,
+      athUsd: Number(md?.ath?.usd) || null,
+      athChangePct: Number.isFinite(Number(md?.ath_change_percentage?.usd))
+        ? Number(md.ath_change_percentage.usd)
+        : null,
+      asOf: new Date().toISOString(),
+    };
+    if (marketCache.size > 80) marketCache.delete(marketCache.keys().next().value!);
+    marketCache.set(id, { at: Date.now(), snap });
+    return snap;
+  } catch (e) {
+    console.warn("[coingeckoPro] market snapshot", id, e);
+    return null;
+  }
+}
+
+export function formatMarketSnapshotBlock(symbol: string, snap: MarketSnapshot): string {
+  const fmt = (n: number | null, d = 2) =>
+    n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
+  const pct = (n: number | null) =>
+    n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+  return (
+    `[COINGECKO — mercado] ${symbol.toUpperCase()} (id=${snap.id})\n` +
+    `preço_usd=${fmt(snap.priceUsd, 6)} | 24h=${pct(snap.change24hPct)} | 7d=${pct(snap.change7dPct)} | 30d=${pct(snap.change30dPct)}\n` +
+    `mcap_usd=${fmt(snap.marketCapUsd, 0)} | vol_24h_usd=${fmt(snap.volume24hUsd, 0)} | ` +
+    `ath_usd=${fmt(snap.athUsd, 4)} | dist_ath=${pct(snap.athChangePct)}\n` +
+    `as_of=${snap.asOf} | fonte=CoinGecko Pro. Não invente números fora deste bloco.`
+  );
+}

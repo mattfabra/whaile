@@ -649,11 +649,12 @@ serve(async (req: Request) => {
     const { data: profileRows, error } = await admin
       .from("profiles")
       .select(
-        "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at, preferred_language",
+        "user_id, display_name, username, wallet_address, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at, preferred_language, financial_agent_enabled",
       )
       .not("whatsapp_number", "is", null)
       .not("whatsapp_messages_consent_at", "is", null)
       .is("whatsapp_messages_opted_out_at", null)
+      .neq("financial_agent_enabled", false)
       .limit(400);
 
     if (error) throw error;
