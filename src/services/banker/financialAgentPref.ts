@@ -1,6 +1,7 @@
 /**
  * Preferência da whaile (avisos proativos no app + WhatsApp).
- * localStorage cache + sync opcional com profiles.financial_agent_enabled.
+ * localStorage é a escolha explícita do usuário; o perfil só hidrata
+ * quando ainda não há valor local (evita reativar ao fechar/abrir o chat).
  */
 import { supabase } from "@/integrations/supabase/client";
 
@@ -9,17 +10,30 @@ const cache = new Map<string, boolean>();
 
 const keyFor = (owner: string) => `whaile.financialAgent.enabled.v1.${owner}`;
 
+function readLocalRaw(owner: string): string | null {
+  try {
+    return localStorage.getItem(keyFor(owner));
+  } catch {
+    return null;
+  }
+}
+
+function hasExplicitLocal(owner: string): boolean {
+  const raw = readLocalRaw(owner);
+  return raw === "0" || raw === "1" || raw === "false" || raw === "true";
+}
+
 export function readFinancialAgentEnabled(owner: string | null | undefined): boolean {
   if (!owner) return true;
   if (cache.has(owner)) return cache.get(owner)!;
-  try {
-    const raw = localStorage.getItem(keyFor(owner));
-    if (raw === "0" || raw === "false") {
-      cache.set(owner, false);
-      return false;
-    }
-  } catch {
-    /* private mode */
+  const raw = readLocalRaw(owner);
+  if (raw === "0" || raw === "false") {
+    cache.set(owner, false);
+    return false;
+  }
+  if (raw === "1" || raw === "true") {
+    cache.set(owner, true);
+    return true;
   }
   cache.set(owner, true);
   return true;
@@ -38,12 +52,16 @@ function writeLocal(owner: string, enabled: boolean) {
   );
 }
 
-/** Hydrate from server profile without wiping local preference if column missing. */
+/**
+ * Hidrata do servidor só se o usuário ainda não escolheu no dispositivo.
+ * Não sobrescreve pause/liga explícitos (ex.: ao fechar e reabrir o chat).
+ */
 export function hydrateFinancialAgentFromProfile(
   owner: string,
   enabled: boolean | null | undefined,
 ): void {
   if (!owner || enabled == null) return;
+  if (hasExplicitLocal(owner)) return;
   writeLocal(owner, !!enabled);
 }
 
@@ -54,13 +72,14 @@ export async function setFinancialAgentEnabled(
   if (!owner) return;
   writeLocal(owner, enabled);
   try {
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({
         financial_agent_enabled: enabled,
         financial_agent_enabled_at: new Date().toISOString(),
       } as any)
       .eq("user_id", owner);
+    if (error) console.warn("[financialAgentPref] sync error", error.message);
   } catch (e) {
     console.warn("[financialAgentPref] sync failed", e);
   }

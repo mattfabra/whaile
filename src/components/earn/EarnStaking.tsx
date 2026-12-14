@@ -65,16 +65,18 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
 
   useEffect(() => {
     let cancelled = false;
-    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co';
-    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
+    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
     const fetchSolPrice = async () => {
       try {
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
         const data = await res.json();
         if (!cancelled && data?.solana?.usd) setSolUsdPrice(data.solana.usd);
       } catch {
-        // Fallback: derive SOL price from Jupiter proxy quote
+        // Fallback: derive SOL price from Jupiter proxy quote (env keys only — no hardcoded JWT).
         try {
+          if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error('missing supabase env');
           const res = await fetch(`${SUPABASE_URL}/functions/v1/jupiter-proxy`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
