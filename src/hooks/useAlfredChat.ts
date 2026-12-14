@@ -21,6 +21,14 @@ import { buildAlfredUserAssets } from "@/services/alfred/buildUserAssets";
 import { publishAlfredSnapshot } from "@/services/alfred/publishSnapshot";
 import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession, writeChatSession, mergeChatHistory } from '@/services/alfred/chatHistory';
 import { formatBankerMessage, type BankerEvent } from '@/lib/banker/agentRules';
+import {
+  bankerContextFromEvent,
+  recentNewsBankerAlerts,
+  refersToBankerAlert,
+  resolveBankerAlertByMention,
+  type BankerContext,
+} from '@/lib/banker/bankerContext';
+import { readBankerAlerts } from '@/services/banker/bankerAlertStore';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { alfredCopy, alfredFmt, alfredT, alfredTF } from '@/lib/i18n/alfredLocale';
 import { intlLocale, uiT, uiTf } from '@/lib/i18n/messages';
@@ -317,6 +325,8 @@ export interface AlfredMessage {
   isStreaming?: boolean;
   /** True while an operation payload is still arriving and is hidden from view */
   isPreparingOperation?: boolean;
+  /** Structured banker alert metadata (not shown; sent to alfred-chat). */
+  bankerContext?: import("@/lib/banker/bankerContext").BankerContext;
 }
 
 export interface ConfirmationData {
@@ -921,6 +931,25 @@ export function useAlfredChat() {
         .slice(-10)
         .map((m) => ({ role: m.role, content: m.content }));
 
+      // Structured banker alerts (from store + chat bubbles) for explain-alert mode.
+      const fromStore = readBankerAlerts(cacheOwner).map((a) =>
+        bankerContextFromEvent(a),
+      );
+      const fromMessages = messages
+        .filter((m) => m.bankerContext)
+        .map((m) => m.bankerContext!) as BankerContext[];
+      const mergedById = new Map<string, BankerContext>();
+      for (const a of [...fromStore, ...fromMessages]) {
+        if (a?.alertId) mergedById.set(a.alertId, a);
+      }
+      const recentAlerts = recentNewsBankerAlerts([...mergedById.values()]);
+      let activeBankerAlert: BankerContext | null =
+        resolveBankerAlertByMention(text, recentAlerts) ||
+        (refersToBankerAlert(text) && recentAlerts.length === 1 ? recentAlerts[0] : null) ||
+        (refersToBankerAlert(text) && recentAlerts.length > 1 ? null : null);
+      // Always pass the short list so the server can disambiguate.
+      const recentBankerAlerts = recentAlerts.slice(0, 3);
+
       const userProfile = {
         userName: profileDisplayName,
         userLevel: "iniciante" as string,
@@ -967,6 +996,8 @@ export function useAlfredChat() {
             voiceMode: opts?.voiceMode || undefined,
             pageContext: pageContextRef.current,
             preferredLanguage: locale,
+            activeBankerAlert: activeBankerAlert || undefined,
+            recentBankerAlerts,
           },
           // onToken
           (_token, fullText) => {
@@ -1181,10 +1212,13 @@ export function useAlfredChat() {
   }, []);
 
   // Banker proativo: mensagens geradas fora do turno do usuário entram no fio.
-  // Não altera execução de operações — só leitura + texto.
+  // Não altera execução de operações — só leitura + texto + bankerContext.
   useEffect(() => {
     const onBanker = (e: Event) => {
-      const detail = (e as CustomEvent<{ owner?: string; alerts?: Array<BankerEvent & { id: string }> }>).detail;
+      const detail = (e as CustomEvent<{
+        owner?: string;
+        alerts?: Array<BankerEvent & { id: string; createdAt?: string }>;
+      }>).detail;
       if (!detail?.alerts?.length) return;
       if (cacheOwner && detail.owner && detail.owner !== cacheOwner) return;
       setMessages((prev) => {
@@ -1193,11 +1227,13 @@ export function useAlfredChat() {
           const content = formatBankerMessage(a, locale);
           if (!content.trim()) continue;
           if (next.some((m) => m.id === a.id)) continue;
+          const bankerContext = bankerContextFromEvent(a);
           next.push({
             id: a.id || genId(),
             role: "assistant",
             content,
             timestamp: new Date(),
+            bankerContext,
           });
         }
         return next;

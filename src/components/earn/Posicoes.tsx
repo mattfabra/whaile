@@ -161,7 +161,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       <Card className="p-8 text-center space-y-4">
         <Wallet className="h-12 w-12 mx-auto text-muted-foreground" />
         <h2 className="text-xl font-bold">{t("positions.connectTitle")}</h2>
-        <Button onClick={login} size="lg">Conectar carteira</Button>
+        <Button onClick={login} size="lg">{t("common.connectWallet")}</Button>
       </Card>
     );
   }
@@ -342,7 +342,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <div>
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-primary" />
-              <h3 className="font-semibold">Resumo Geral</h3>
+              <h3 className="font-semibold">{t("positions.generalSummary")}</h3>
             </div>
             <p className="text-xs text-muted-foreground">{t("positions.sumActive")}</p>
           </div>
@@ -491,7 +491,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                 <Card key={`liq-${item.poolKey}`} className="p-4 space-y-3">
                   <div className="flex justify-between items-start gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium">Par {item.poolKey}</p>
+                      <p className="font-medium">{fillMessage(t("positions.poolPair"), item.poolKey)}</p>
                       <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                         <span>
                           {t("positions.currentBalanceLabel")} {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
@@ -532,7 +532,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
 
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
-                      Adicionar mais
+                      {t("positions.addMore")}
                     </Button>
                     <Button
                       size="sm" variant="destructive" className="flex-1"
@@ -567,10 +567,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="flex justify-between items-start gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-medium">Par {item.poolKey}</p>
+                        <p className="font-medium">{fillMessage(t("positions.poolPair"), item.poolKey)}</p>
                         <Badge variant="secondary" className="text-[10px]">
                           <Sprout className="h-2.5 w-2.5 mr-0.5" />
-                          Auto-reinveste
+                          {t("positions.autoReinvest")}
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground truncate">
@@ -638,7 +638,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       disabled={!isWalletReady || busy || !poolInfo}
                       onClick={() => poolInfo && setAddMoreFarmingPool(poolInfo)}
                     >
-                      Adicionar mais
+                      {t("positions.addMore")}
                     </Button>
                     <Button
                       size="sm" variant="outline"
@@ -681,14 +681,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Landmark className="h-4 w-4 text-primary" />
-          <h3 className="font-semibold">Minha Renda Real</h3>
+          <h3 className="font-semibold">{t("earn.myRealYield")}</h3>
         </div>
         {(() => {
           const rwaList = ([
             { key: 'ondo-dr', name: t('rwa.dollarYieldTitle'), hook: ondoDR },
             { key: 'maple',  name: t('rwa.maplePosName'), hook: maple },
-            { key: 'gold', name: 'Ouro Digital', hook: gold },
-            { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
+            { key: 'gold', name: t('rwa.goldTitle'), hook: gold },
+            { key: 'protected', name: t('confirm.protectedTitle'), hook: protectedInv },
             // Legacy: só aparece se ainda houver saldo residual em Kamino USDC (produto descontinuado)
             ...(kamino.balance > 0 ? [{ key: 'kamino', name: t('rwa.kaminoLegacyName'), hook: kamino }] as const : []),
           ] as const).filter(p => p.hook.balance > 0);
@@ -758,7 +758,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     size="sm" variant="outline" className="flex-1"
                     onClick={() => onNavigateTab('realyield')}
                   >
-                    Adicionar mais
+                    {t("positions.addMore")}
                   </Button>
                   <Button
                     size="sm" variant="destructive" className="flex-1"

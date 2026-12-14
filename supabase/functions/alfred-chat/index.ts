@@ -8,6 +8,15 @@ import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 import { formatWealthContext } from './wealthContext.ts';
 import { WALLET_TOOL_DEFS, WALLET_TOOL_NAMES, runWalletTool, type WalletToolContext } from "../_shared/alfred/walletTools.ts";
 import { formatEventsForPrompt, walletReadIntent, type StoredEvent } from "../_shared/alfred/walletEvents.ts";
+import {
+  asksGeneralAssetPanorama,
+  disambiguationPrompt,
+  formatBankerExplainPromptBlock,
+  recentNewsBankerAlerts,
+  refersToBankerAlert,
+  resolveBankerAlertByMention,
+  type BankerContext,
+} from "../_shared/alfred/bankerContext.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
 const DAILY_AI_MESSAGE_CAP = 250;
@@ -2687,6 +2696,12 @@ serve(async (req: Request) => {
 
     const body = await req.json();
     const { message, walletAddress, conversationHistory, userProfile, channel, userAssets, voiceMode, pageContext } = body;
+    const activeBankerAlert = body?.activeBankerAlert && typeof body.activeBankerAlert === "object"
+      ? body.activeBankerAlert
+      : null;
+    const recentBankerAlerts = Array.isArray(body?.recentBankerAlerts)
+      ? body.recentBankerAlerts.filter((a: unknown) => a && typeof a === "object").slice(0, 5)
+      : [];
     // Language: profile default, request body overrides when explicit.
     let preferredLanguage: "pt" | "en" = "pt";
     const allowedPreferences: Record<string, string[]> = { profile: ['Conservador', 'Moderado', 'Arrojado'], horizon: ['Até 1 ano', '1 a 5 anos', 'Mais de 5 anos'], interests: ['Tecnologia', 'Ativos reais (RWA)', 'Criptomoedas', 'Rendimentos'] };
@@ -2926,6 +2941,51 @@ serve(async (req: Request) => {
         `- NÃO mande o usuário ir para a página em que ele já está; oriente pelos elementos dela.\n` +
         `- Se a ação pedida for de outra página, diga o caminho curto até lá.\n` +
         `- Nunca cite esse contexto explicitamente como "seu contexto diz"; use com naturalidade.`;
+    }
+
+    // Banker explain-alert: ground on the structured alert the user is referring to.
+    {
+      const fromBody = [
+        ...(activeBankerAlert ? [activeBankerAlert as BankerContext] : []),
+        ...(recentBankerAlerts as BankerContext[]),
+      ];
+      const fromHistoryMeta: BankerContext[] = [];
+      if (Array.isArray(conversationHistory)) {
+        for (const msg of conversationHistory.slice(-8)) {
+          const meta = (msg as { bankerContext?: BankerContext; metadata?: { banker?: BankerContext } })
+            ?.bankerContext ||
+            (msg as { metadata?: { banker?: BankerContext } })?.metadata?.banker;
+          if (meta && typeof meta === "object" && meta.alertId) fromHistoryMeta.push(meta);
+        }
+      }
+      const recent = recentNewsBankerAlerts(
+        [...fromBody, ...fromHistoryMeta].filter((a) => a?.alertId),
+      );
+      const userMsg = typeof message === "string" ? message : "";
+      let resolved: BankerContext | null =
+        resolveBankerAlertByMention(userMsg, recent) ||
+        (activeBankerAlert && (activeBankerAlert as BankerContext).alertId
+          ? (activeBankerAlert as BankerContext)
+          : null);
+
+      if (!resolved && refersToBankerAlert(userMsg) && recent.length === 1) {
+        resolved = recent[0];
+      }
+
+      if (
+        !resolved &&
+        refersToBankerAlert(userMsg) &&
+        recent.length > 1 &&
+        !asksGeneralAssetPanorama(userMsg)
+      ) {
+        const ask = disambiguationPrompt(recent, preferredLanguage);
+        finalSystemPrompt +=
+          `\n\nBANKER DISAMBIGUATION\n` +
+          `The user referred to a banker alert but there are ${recent.length} recent ones. ` +
+          `Reply ONLY with this exact text (same language), nothing else:\n${ask}`;
+      } else if (resolved && !asksGeneralAssetPanorama(userMsg)) {
+        finalSystemPrompt += formatBankerExplainPromptBlock(resolved, preferredLanguage);
+      }
     }
     if (isWhatsApp) {
       if (preferredLanguage === "en") {

@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fillMessage } from "@/lib/i18n/messages";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
 
 interface LendingAmountInputProps {
   amount: string;
@@ -27,9 +27,9 @@ export function LendingAmountInput({
   amountUSD,
   formattedAmountUSD
 }: LendingAmountInputProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const formatNumber = (value: number): string => {
-    return value.toLocaleString('pt-BR', {
+    return value.toLocaleString(intlLocale(locale), {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });
@@ -52,7 +52,7 @@ export function LendingAmountInput({
           className={invalidAmount ? "border-destructive" : ""}
         />
         <Button variant="outline" onClick={handleMaxClick} type="button">
-          Max
+          {t("common.useMax")}
         </Button>
       </div>
       {!invalidAmount && amount && (

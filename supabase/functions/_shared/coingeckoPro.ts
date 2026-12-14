@@ -47,6 +47,57 @@ export async function fetchSimplePrices(
   return (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
 }
 
+/** simple/token_price/solana — preço + variação 24h por mint SPL. */
+export async function fetchSolanaTokenPrices(
+  mints: string[],
+): Promise<Record<string, { usd?: number; usd_24h_change?: number }>> {
+  const unique = [...new Set(mints.map((m) => m.trim()).filter(Boolean))];
+  if (!unique.length) return {};
+  const qs =
+    `contract_addresses=${encodeURIComponent(unique.join(","))}` +
+    `&vs_currencies=usd&include_24hr_change=true`;
+  const res = await coinGeckoFetch(`/simple/token_price/solana?${qs}`);
+  if (!res.ok) {
+    console.warn("[coingeckoPro] token_price/solana", res.status);
+    return {};
+  }
+  const raw = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
+  // Normalize keys to the mint strings we asked for (CG may lower-case).
+  const out: Record<string, { usd?: number; usd_24h_change?: number }> = {};
+  for (const mint of unique) {
+    const hit = raw[mint] || raw[mint.toLowerCase()];
+    if (hit) out[mint] = hit;
+  }
+  return out;
+}
+
+/** Jupiter price v2 fallback (usd only — no reliable 24h change). */
+export async function fetchJupiterUsdPrices(
+  mints: string[],
+): Promise<Record<string, number>> {
+  const unique = [...new Set(mints.map((m) => m.trim()).filter(Boolean))];
+  if (!unique.length) return {};
+  try {
+    const url =
+      `https://api.jup.ag/price/v2?ids=${encodeURIComponent(unique.join(","))}`;
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!res.ok) {
+      console.warn("[jupiterPrice] v2", res.status);
+      return {};
+    }
+    const json = (await res.json()) as { data?: Record<string, { price?: string | number }> };
+    const out: Record<string, number> = {};
+    for (const mint of unique) {
+      const p = Number(json?.data?.[mint]?.price);
+      if (Number.isFinite(p) && p > 0) out[mint] = p;
+    }
+    return out;
+  } catch (e) {
+    console.warn("[jupiterPrice]", e);
+    return {};
+  }
+}
+
 export async function pingCoinGeckoPro(): Promise<{ ok: boolean; pro: boolean; status: number }> {
   const key = getCoinGeckoProKey();
   const res = await coinGeckoFetch("/ping");

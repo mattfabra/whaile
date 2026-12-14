@@ -156,6 +156,10 @@ export async function streamAlfred(
     pageContext?: { path: string; name: string; description: string };
     /** pt | en — chat + WhatsApp reply language. */
     preferredLanguage?: "pt" | "en";
+    /** Latest resolved banker alert for explain-alert mode. */
+    activeBankerAlert?: import("@/lib/banker/bankerContext").BankerContext;
+    /** Short list of recent news-like alerts (for disambiguation). */
+    recentBankerAlerts?: import("@/lib/banker/bankerContext").BankerContext[];
   },
   onToken: (token: string, fullText: string) => void,
   onComplete: (fullText: string) => void,
