@@ -29,6 +29,22 @@ We want to democratize access to crypto through a personal financial agent that 
 4. When the user asks for an operation, the agent prepares it, asks for **confirmation on WhatsApp**, and the **user signs** the transaction. The agent never signs on its own.
 5. Optional proactive alerts (in the app, and on WhatsApp with consent) flag big 24h moves on the user's holdings and the news behind them, using CoinGecko data.
 
+## Try it live (for judges)
+
+No install, no seed phrase and no browser extension needed. whaile creates your account and your Solana wallet when you sign in with your email.
+
+1. Open **[https://whaile.com.br](https://whaile.com.br)**.
+2. Click to sign in and **enter your email**.
+3. Confirm with the **verification code** sent to your inbox.
+4. Done: your **whaile account is created** and a **Solana wallet is generated for you automatically** (embedded wallet via Privy). You land on your portfolio.
+5. (Optional) Add a small amount of SOL or USDC to your wallet address to try swaps and investments. Every transaction asks for your confirmation and signature.
+6. (Optional) Connect your WhatsApp in the app to chat with **whaile IA** and receive alerts. Operations requested on WhatsApp are always confirmed by you before anything is signed.
+
+Things to try:
+- Open the portfolio to see on-chain balances valued with CoinGecko prices.
+- Ask the chat (web or WhatsApp) in Portuguese: *"como tá o SOL hoje?"* or *"tem alguma notícia que afeta minha carteira?"*
+- Ask for an operation: *"compra R$50 de SOL"*. whaile prepares the swap, asks you to confirm and you sign.
+
 ## Where we use CoinGecko
 
 CoinGecko is the **source of truth for market stats and asset news** for catalogued tokens.
