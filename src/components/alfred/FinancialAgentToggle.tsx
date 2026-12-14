@@ -61,6 +61,7 @@ export const FinancialAgentToggle = React.memo(function FinancialAgentToggle({
       return;
     }
     await setFinancialAgentEnabled(owner, true);
+    await refreshProfile?.(owner);
     if (hasWa && waConsentOk) toast.success(t("agent.enabledBoth"));
     else if (!hasWa) toast.message(t("agent.connectWaOffer"));
     else toast.success(t("agent.enabledAppOnly"));
@@ -68,6 +69,7 @@ export const FinancialAgentToggle = React.memo(function FinancialAgentToggle({
 
   const turnOff = async () => {
     await setFinancialAgentEnabled(owner, false);
+    await refreshProfile?.(owner);
   };
 
   return (
