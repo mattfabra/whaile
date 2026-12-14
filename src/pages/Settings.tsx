@@ -431,7 +431,7 @@ const Settings: React.FC = () => {
               <div className="flex items-center gap-3">
                 {SHOW_WHAILE_MASCOT ? <WhaileAvatar size={32} interactive={false} /> : null}
                 <div>
-                  <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
+                  <p className="text-sm font-medium text-foreground">{t("settings.walletWhaile")}</p>
                   <p className="text-xs text-muted-foreground">
                     {isPrivyConnected && privyAddress ? truncateAddress(privyAddress) : t("settings.mainWallet")}
                   </p>
@@ -470,7 +470,7 @@ const Settings: React.FC = () => {
             )}
 
             {!isExternalConnected && (
-              <p className="text-xs text-muted-foreground text-center py-2">Nenhuma carteira externa conectada</p>
+              <p className="text-xs text-muted-foreground text-center py-2">{t("settings.noExternalWallet")}</p>
             )}
           </CardContent>
         </Card>
@@ -511,14 +511,14 @@ const Settings: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">{t("settings.aboutLegal")}</CardTitle>
-            <CardDescription>Conheça a whaile e nossas políticas</CardDescription>
+            <CardDescription>{t("settings.aboutLegalHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             <button
               onClick={() => navigate('/about')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Sobre a whaile
+              {t("about.title")}
             </button>
             <button
               onClick={() => navigate('/terms')}

@@ -4,6 +4,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, uiT, uiTf } from '@/lib/i18n/messages';
 
 const TIMEOUT_MS = 90_000;
 
@@ -20,6 +22,7 @@ export const RwaRedeemModal = ({
   balance: number;
   product: UseRwaProduct;
 }) => {
+  const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
 
   const onConfirm = async () => {
@@ -28,16 +31,16 @@ export const RwaRedeemModal = ({
       const res = await Promise.race([
         product.withdraw(),
         new Promise<{ success: false; error: string }>((_, rej) =>
-          setTimeout(() => rej(new Error('Tempo esgotado. Tente novamente.')), TIMEOUT_MS),
+          setTimeout(() => rej(new Error(uiT('rwa.timeout'))), TIMEOUT_MS),
         ),
       ]);
       if (res.success) {
-        emitOperationReceipt({ kind: 'renda_real_resgate', title: `Resgate de ${title} confirmado`, txSignature: (res as any).txSignature });
+        emitOperationReceipt({ kind: 'renda_real_resgate', title: uiTf('rwa.redeemConfirmed', title), txSignature: (res as any).txSignature });
       } else {
-        toast.error(res.error || 'Falha no resgate');
+        toast.error(res.error || uiT('rwa.redeemFail'));
       }
     } catch (e: any) {
-      toast.error(e?.message || 'Falha no resgate');
+      toast.error(e?.message || uiT('rwa.redeemFail'));
     } finally {
       setBusy(false);
       onOpenChange(false);
@@ -48,13 +51,16 @@ export const RwaRedeemModal = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Resgatar {title}</DialogTitle>
+          <DialogTitle>{fillMessage(t('rwa.redeemTitle'), title)}</DialogTitle>
           <DialogDescription>
-            Você vai resgatar 100% da sua posição (~{balance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC).
+            {fillMessage(
+              t('rwa.redeemAllDesc'),
+              balance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }),
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <SlideToConfirm label="Deslize para resgatar" onConfirm={onConfirm} disabled={busy} loading={busy} variant="destructive" />
+          <SlideToConfirm label={t('rwa.slideRedeem')} onConfirm={onConfirm} disabled={busy} loading={busy} variant="destructive" />
         </div>
       </DialogContent>
     </Dialog>

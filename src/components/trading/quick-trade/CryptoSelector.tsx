@@ -18,6 +18,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { formatCurrency } from "../utils/formatters";
 import { CryptoLogo } from '@/components/common/CryptoLogo';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CryptoSelectorProps {
   selectedCrypto: string;
@@ -31,6 +32,7 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
   excludeSymbols = []
 }) => {
   const [open, setOpen] = useState(false);
+  const { t } = useLanguage();
   const { prices } = useCryptoPrices();
   
   //
@@ -74,8 +76,8 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
       </PopoverTrigger>
       <PopoverContent className="w-full p-0">
         <Command>
-          <CommandInput placeholder="Buscar criptomoeda..." />
-          <CommandEmpty>Nenhuma criptomoeda encontrada.</CommandEmpty>
+          <CommandInput placeholder={t("cryptoSelector.search")} />
+          <CommandEmpty>{t("cryptoSelector.empty")}</CommandEmpty>
           <CommandGroup className="max-h-64 overflow-auto">
             {filteredPrices.map((crypto) => {
               const balance = getCryptoBalance(crypto.symbol);

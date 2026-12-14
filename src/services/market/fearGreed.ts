@@ -2,7 +2,11 @@ import { uiT } from '@/lib/i18n/messages';
 
 export interface FearGreedSample { value: number; at: number }
 export function fearGreedLabel(v: number) {
-  return v <= 24 ? uiT('fearGreed.extremeFear') : v <= 44 ? uiT('fearGreed.fear') : v <= 55 ? uiT('fearGreed.neutral') : v <= 75 ? uiT('fearGreed.greed') : uiT('fearGreed.extremeGreed');
+  return v <= 24 ? uiT('fearGreed.extremeFear')
+    : v <= 44 ? uiT('fearGreed.fear')
+      : v <= 55 ? uiT('fearGreed.neutral')
+        : v <= 75 ? uiT('fearGreed.greed')
+          : uiT('fearGreed.extremeGreed');
 }
 export function parseFearGreed(payload: unknown): FearGreedSample[] {
   if (!payload || typeof payload !== 'object' || !('data' in payload) || !Array.isArray(payload.data)) return [];

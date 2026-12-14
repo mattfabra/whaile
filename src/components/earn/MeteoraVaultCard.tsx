@@ -29,19 +29,19 @@ export const MeteoraVaultCard = () => {
           </Badge>
         </div>
         <p className="text-sm text-muted-foreground">
-          Seu dinheiro é alocado automaticamente nas melhores oportunidades do mercado para maximizar seu rendimento em dólar.
+          {t("earn.vaultCardDesc")}
         </p>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div><span className="text-muted-foreground">{t("common.profile")}:</span> <span className="font-medium">Moderado</span></div>
-          <div><span className="text-muted-foreground">{t("common.yield")}:</span> <span className="font-medium text-primary">~15-25% a.a.</span></div>
-          <div><span className="text-muted-foreground">{t("common.frequency")}:</span> <span className="font-medium">Contínua</span></div>
+          <div><span className="text-muted-foreground">{t("common.profile")}:</span> <span className="font-medium">{t("memory.choiceModerate")}</span></div>
+          <div><span className="text-muted-foreground">{t("common.yield")}:</span> <span className="font-medium text-primary">{t("earn.yieldRangeAa")}</span></div>
+          <div><span className="text-muted-foreground">{t("common.frequency")}:</span> <span className="font-medium">{t("earn.freqContinuous")}</span></div>
           <div><span className="text-muted-foreground">{t("common.currency")}:</span> <span className="font-medium">{t("lending.dollarUsdc")}</span></div>
         </div>
 
         {balance > 0 && (
           <div className="rounded-lg border bg-muted/50 p-3 space-y-2 text-sm">
             <div>
-              <span className="text-muted-foreground">Seu investimento:</span>{" "}
+              <span className="text-muted-foreground">{t("rwa.yourInvestment")}:</span>{" "}
               <span className="font-semibold">{balance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
               {rate && (
                 <span className="text-muted-foreground"> (~R$ {(balance * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>
@@ -49,11 +49,11 @@ export const MeteoraVaultCard = () => {
             </div>
             <div className="border-t pt-2 space-y-1">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Rendimento em 6 meses:</span>
+                <span className="text-muted-foreground">{t("earn.yieldIn6Months")}</span>
                 <span className="font-medium text-success">+{yield6m.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Rendimento em 1 ano:</span>
+                <span className="text-muted-foreground">{t("earn.yieldIn1Year")}</span>
                 <span className="font-medium text-success">+{yield1y.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC</span>
               </div>
             </div>
@@ -70,11 +70,11 @@ export const MeteoraVaultCard = () => {
 
       <GenericInvestModal
         open={investOpen} onOpenChange={setInvestOpen} onSuccess={refetch}
-        title="Investir em Rendimento Otimizado"
-        description="Seu dinheiro é alocado nas melhores oportunidades automaticamente. Rendimento estimado de 20% ao ano."
+        title={t("earn.investOptimizedModalTitle")}
+        description={t("earn.investOptimizedModalDesc")}
         apyPercent={20}
-        infoText="Seu investimento é otimizado automaticamente entre as melhores oportunidades do mercado para maximizar o rendimento."
-        successText="Investimento realizado com sucesso! Seu dinheiro já está sendo otimizado automaticamente."
+        infoText={t("earn.investOptimizedInfo")}
+        successText={t("earn.investOptimizedSuccess")}
         deposit={deposit}
       />
       <GenericRedeemModal open={redeemOpen} onOpenChange={setRedeemOpen} balance={balance} onSuccess={refetch} withdraw={withdraw} />

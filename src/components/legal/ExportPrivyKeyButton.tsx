@@ -6,10 +6,11 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { EXPORT_KEY_WARNING } from "@/config/legal";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const ExportPrivyKeyButton: React.FC<{ address: string }> = ({ address }) => {
   const { exportWallet } = useExportWallet();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
 
   const handleExport = async () => {
@@ -17,24 +18,24 @@ export const ExportPrivyKeyButton: React.FC<{ address: string }> = ({ address })
     try {
       await exportWallet({ address });
     } catch {
-      toast.error("Não foi possível abrir a exportação agora. Tente novamente.");
+      toast.error(t("exportKey.openError"));
     }
   };
 
   return (
     <>
       <Button variant="outline" size="sm" className="w-full" onClick={() => setOpen(true)}>
-        Exportar chave privada
+        {t("exportKey.button")}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Exportar chave privada</AlertDialogTitle>
-            <AlertDialogDescription>{EXPORT_KEY_WARNING}</AlertDialogDescription>
+            <AlertDialogTitle>{t("exportKey.title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("exportKey.warning")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleExport}>Continuar</AlertDialogAction>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleExport}>{t("common.continue")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

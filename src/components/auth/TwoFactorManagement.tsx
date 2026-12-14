@@ -8,9 +8,11 @@ import { Shield, ShieldCheck, ShieldOff, RefreshCw, AlertCircle } from 'lucide-r
 import { supabase } from '@/integrations/supabase/client';
 import { TwoFactorSetup } from './TwoFactorSetup';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export const TwoFactorManagement: React.FC = () => {
   const { profile, refreshProfile } = useAuth();
+  const { t } = useLanguage();
   const [setupDialogOpen, setSetupDialogOpen] = useState(false);
   const [isDisabling, setIsDisabling] = useState(false);
   const [showBackupCodes, setShowBackupCodes] = useState(false);
@@ -20,7 +22,7 @@ export const TwoFactorManagement: React.FC = () => {
   const is2FAEnabled = profile?.two_factor_enabled || false;
 
   const handleDisable2FA = async () => {
-    if (!confirm('Tem certeza que deseja desativar a autenticação de dois fatores? Isso tornará sua conta menos segura.')) {
+    if (!confirm(t('tfa.disableConfirm'))) {
       return;
     }
 
@@ -35,18 +37,18 @@ export const TwoFactorManagement: React.FC = () => {
 
       if (error) throw error;
 
-      toast.success('2FA desativado com sucesso');
+      toast.success(t('tfa.disabledSuccess'));
       await refreshProfile();
     } catch (error: any) {
       console.error('Error disabling 2FA:', error);
-      toast.error('Erro ao desativar 2FA');
+      toast.error(t('tfa.disableError'));
     } finally {
       setIsDisabling(false);
     }
   };
 
   const handleRegenerateBackupCodes = async () => {
-    if (!confirm('Isso irá invalidar todos os códigos de backup antigos. Continuar?')) {
+    if (!confirm(t('tfa.regenConfirm'))) {
       return;
     }
 
@@ -63,10 +65,10 @@ export const TwoFactorManagement: React.FC = () => {
 
       setBackupCodes(data.backupCodes);
       setShowBackupCodes(true);
-      toast.success('Novos códigos de backup gerados!');
+      toast.success(t('tfa.regenSuccess'));
     } catch (error: any) {
       console.error('Error regenerating backup codes:', error);
-      toast.error('Erro ao gerar novos códigos');
+      toast.error(t('tfa.regenError'));
     } finally {
       setIsRegenerating(false);
     }
@@ -75,7 +77,7 @@ export const TwoFactorManagement: React.FC = () => {
   const copyBackupCodes = () => {
     if (backupCodes.length > 0) {
       navigator.clipboard.writeText(backupCodes.join('\n'));
-      toast.success('Códigos copiados!');
+      toast.success(t('tfa.codesCopiedShort'));
     }
   };
 
@@ -91,14 +93,14 @@ export const TwoFactorManagement: React.FC = () => {
                 ) : (
                   <Shield className="h-5 w-5 text-muted-foreground" />
                 )}
-                Autenticação de Dois Fatores
+                {t('tfa.mgmtTitle')}
               </CardTitle>
               <CardDescription>
-                Adicione uma camada extra de segurança à sua conta
+                {t('tfa.setupDesc')}
               </CardDescription>
             </div>
             <Badge variant={is2FAEnabled ? 'default' : 'secondary'}>
-              {is2FAEnabled ? 'Ativado' : 'Desativado'}
+              {is2FAEnabled ? t('tfa.mgmtEnabled') : t('tfa.mgmtDisabled')}
             </Badge>
           </div>
         </CardHeader>
@@ -107,15 +109,15 @@ export const TwoFactorManagement: React.FC = () => {
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
               {is2FAEnabled
-                ? 'Sua conta está protegida com 2FA. Use seu aplicativo autenticador para fazer login.'
-                : 'Recomendamos fortemente ativar o 2FA para maior segurança da sua conta e fundos.'}
+                ? t('tfa.mgmtProtected')
+                : t('tfa.mgmtRecommend')}
             </AlertDescription>
           </Alert>
 
           {!is2FAEnabled ? (
             <Button onClick={() => setSetupDialogOpen(true)} className="w-full">
               <Shield className="mr-2 h-4 w-4" />
-              Ativar 2FA
+              {t('tfa.enableCta')}
             </Button>
           ) : (
             <div className="space-y-2">
@@ -126,7 +128,7 @@ export const TwoFactorManagement: React.FC = () => {
                 disabled={isRegenerating}
               >
                 <RefreshCw className={`mr-2 h-4 w-4 ${isRegenerating ? 'animate-spin' : ''}`} />
-                Gerar Novos Códigos de Backup
+                {t('tfa.regenBackup')}
               </Button>
 
               <Button
@@ -136,7 +138,7 @@ export const TwoFactorManagement: React.FC = () => {
                 disabled={isDisabling}
               >
                 <ShieldOff className="mr-2 h-4 w-4" />
-                {isDisabling ? 'Desativando...' : 'Desativar 2FA'}
+                {isDisabling ? t('tfa.disabling') : t('tfa.disableCta')}
               </Button>
             </div>
           )}
@@ -145,9 +147,9 @@ export const TwoFactorManagement: React.FC = () => {
             <Card className="bg-muted">
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-sm">Novos Códigos de Backup</h4>
+                  <h4 className="font-semibold text-sm">{t('tfa.newBackupCodes')}</h4>
                   <Button size="sm" variant="ghost" onClick={copyBackupCodes}>
-                    Copiar Todos
+                    {t('tfa.copyAll')}
                   </Button>
                 </div>
                 
@@ -162,7 +164,7 @@ export const TwoFactorManagement: React.FC = () => {
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    Guarde estes códigos em um local seguro! Eles substituíram os antigos.
+                    {t('tfa.newBackupWarn')}
                   </AlertDescription>
                 </Alert>
               </CardContent>

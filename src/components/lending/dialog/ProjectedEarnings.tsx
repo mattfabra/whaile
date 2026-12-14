@@ -1,5 +1,6 @@
 
 import React from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ProjectedEarningsProps {
   projectedEarnings: {
@@ -19,6 +20,7 @@ export function ProjectedEarnings({
   formatNumber,
   totalAfterYear
 }: ProjectedEarningsProps) {
+  const { t } = useLanguage();
   return (
     <div className="p-4 bg-muted rounded-md space-y-3">
       <div className="flex justify-between">
@@ -27,18 +29,18 @@ export function ProjectedEarnings({
       </div>
       
       <div className="space-y-2">
-        <p className="text-sm font-medium">Rendimento projetado:</p>
+        <p className="text-sm font-medium">{t("lending.projectedEarnings")}</p>
         
         <div className="grid grid-cols-2 gap-2">
           <div className="text-xs space-y-1">
             <div className="flex justify-between">
-              <span>Diário:</span>
+              <span>{t("lending.dailyColon")}</span>
               <span className="font-medium">
                 +{formatNumber(projectedEarnings.daily)} {token}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>7 dias:</span>
+              <span>{t("lending.days7")}</span>
               <span className="font-medium">
                 +{formatNumber(projectedEarnings.weekly)} {token}
               </span>
@@ -47,13 +49,13 @@ export function ProjectedEarnings({
           
           <div className="text-xs space-y-1">
             <div className="flex justify-between">
-              <span>30 dias:</span>
+              <span>{t("lending.days30")}</span>
               <span className="font-medium">
                 +{formatNumber(projectedEarnings.monthly)} {token}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>1 ano:</span>
+              <span>{t("lending.year1Colon")}</span>
               <span className="font-medium">
                 +{formatNumber(projectedEarnings.yearly)} {token}
               </span>
@@ -64,7 +66,7 @@ export function ProjectedEarnings({
       
       <div className="pt-2 border-t border-border">
         <div className="flex justify-between">
-          <span className="text-sm">Total após 1 ano</span>
+          <span className="text-sm">{t("lending.totalAfter1Year")}</span>
           <span className="text-sm font-medium">
             {formatNumber(totalAfterYear)} {token}
           </span>

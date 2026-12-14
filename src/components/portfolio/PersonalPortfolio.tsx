@@ -16,6 +16,7 @@ import { MyLoansBlock } from "./MyLoansBlock";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 // Show ANY non-zero on-chain balance. Local-mode dust cleanup uses LOCAL_DUST.
 const DUST_THRESHOLD = 0;
@@ -94,7 +95,12 @@ export const PersonalPortfolio: React.FC = () => {
           
           // Show a toast notification for successful swap
           if (event.detail?.fromCrypto && event.detail?.toCrypto) {
-            toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} ${event.detail?.toCrypto}`, {
+            toast.success(fillMessage(
+              t("portfolio.swapComplete"),
+              event.detail?.fromAmount,
+              event.detail?.fromCrypto,
+              event.detail?.toCrypto,
+            ), {
               duration: 5000,
             });
           }
