@@ -90,13 +90,12 @@ Deno.serve(async (req) => {
           console.warn('[market-news] ranked fail', e);
         }
 
-        // Fallback: Google News RSS (locale-aware) when ranked pool is empty.
+        // Fallback: Google News for that symbol only (no generic crypto dump).
         if (!articles.length) {
           const query = queryForSymbol(sym, lang);
-          const relevant = await readGoogleFeed(query, lang);
-          const fallback = lang === 'en' ? 'cryptocurrency market' : 'criptomoedas mercado';
-          articles = relevant.length ? relevant : await readGoogleFeed(fallback, lang);
+          articles = await readGoogleFeed(query, lang);
         }
+        // Never substitute another asset's headlines.
 
         if (articles.length) {
           if (cache.size >= 100) cache.delete(cache.keys().next().value ?? '');

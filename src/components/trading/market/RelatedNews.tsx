@@ -29,7 +29,7 @@ const NewsItem = ({ article }: { article: ProcessedNewsArticle }) => {
 };
 
 export const RelatedNews = ({ symbol }: { symbol: string }) => {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [news, setNews] = useState<ProcessedNewsArticle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -38,7 +38,7 @@ export const RelatedNews = ({ symbol }: { symbol: string }) => {
     let cancelled = false;
     setIsLoading(true);
     setNews([]);
-    fetchCryptoNews(symbol)
+    fetchCryptoNews(symbol, locale === "en" ? "en" : "pt")
       .then((items) => {
         if (!cancelled) setNews(items.slice(0, 8));
       })
@@ -48,7 +48,7 @@ export const RelatedNews = ({ symbol }: { symbol: string }) => {
     return () => {
       cancelled = true;
     };
-  }, [symbol]);
+  }, [symbol, locale]);
 
   const scrollBy = (delta: number) => {
     scrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });

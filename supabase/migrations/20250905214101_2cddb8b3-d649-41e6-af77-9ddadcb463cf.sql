@@ -27,17 +27,25 @@ BEGIN
   
   RETURN true;
 END;
-$function$
+$function$;
 
 -- Fix RLS policies to prevent data leaks
 
--- Update analytics RLS to not expose user data
-DROP POLICY IF EXISTS "Analytics data is publicly viewable" ON public.analytics;
-CREATE POLICY "Users can view their own analytics" ON public.analytics
-FOR SELECT USING (
-  user_id = auth.uid() OR 
-  (user_id IS NULL AND auth.uid() IS NOT NULL) -- Allow viewing anonymous data if authenticated
-);
+-- Update analytics RLS to not expose user data (skip if table missing on fresh Preview).
+DO $analytics_rls$
+BEGIN
+  IF to_regclass('public.analytics') IS NULL THEN
+    RETURN;
+  END IF;
+  DROP POLICY IF EXISTS "Analytics data is publicly viewable" ON public.analytics;
+  DROP POLICY IF EXISTS "Users can view their own analytics" ON public.analytics;
+  CREATE POLICY "Users can view their own analytics" ON public.analytics
+  FOR SELECT USING (
+    user_id = auth.uid() OR
+    (user_id IS NULL AND auth.uid() IS NOT NULL) -- Allow viewing anonymous data if authenticated
+  );
+END;
+$analytics_rls$;
 
 -- Create rate limiting table for security
 CREATE TABLE IF NOT EXISTS public.rate_limits (
@@ -89,7 +97,7 @@ BEGIN
   
   RETURN total_value;
 END;
-$function$
+$function$;
 
 -- Update the get_recent_transactions to be more secure
 CREATE OR REPLACE FUNCTION public.get_recent_transactions_secure(p_user_id uuid, p_limit integer DEFAULT 10)
@@ -124,4 +132,4 @@ BEGIN
   ORDER BY t.created_at DESC
   LIMIT p_limit;
 END;
-$function$
+$function$;

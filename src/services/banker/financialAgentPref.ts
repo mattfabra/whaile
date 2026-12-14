@@ -1,7 +1,9 @@
 /**
- * Preferência local do Agente financeiro (banker proativo no app).
- * Default: ligado. WhatsApp continua na regra de consentimento separada.
+ * Preferência da whaile (avisos proativos no app + WhatsApp).
+ * localStorage cache + sync opcional com profiles.financial_agent_enabled.
  */
+import { supabase } from "@/integrations/supabase/client";
+
 const listeners = new Set<() => void>();
 const cache = new Map<string, boolean>();
 
@@ -23,8 +25,7 @@ export function readFinancialAgentEnabled(owner: string | null | undefined): boo
   return true;
 }
 
-export function setFinancialAgentEnabled(owner: string, enabled: boolean): void {
-  if (!owner) return;
+function writeLocal(owner: string, enabled: boolean) {
   try {
     localStorage.setItem(keyFor(owner), enabled ? "1" : "0");
   } catch {
@@ -32,7 +33,57 @@ export function setFinancialAgentEnabled(owner: string, enabled: boolean): void 
   }
   cache.set(owner, enabled);
   listeners.forEach((l) => l());
-  window.dispatchEvent(new CustomEvent("whaile-financial-agent-changed", { detail: { owner, enabled } }));
+  window.dispatchEvent(
+    new CustomEvent("whaile-financial-agent-changed", { detail: { owner, enabled } }),
+  );
+}
+
+/** Hydrate from server profile without wiping local preference if column missing. */
+export function hydrateFinancialAgentFromProfile(
+  owner: string,
+  enabled: boolean | null | undefined,
+): void {
+  if (!owner || enabled == null) return;
+  writeLocal(owner, !!enabled);
+}
+
+export async function setFinancialAgentEnabled(
+  owner: string,
+  enabled: boolean,
+): Promise<void> {
+  if (!owner) return;
+  writeLocal(owner, enabled);
+  try {
+    await supabase
+      .from("profiles")
+      .update({
+        financial_agent_enabled: enabled,
+        financial_agent_enabled_at: new Date().toISOString(),
+      } as any)
+      .eq("user_id", owner);
+  } catch (e) {
+    console.warn("[financialAgentPref] sync failed", e);
+  }
+}
+
+export async function setWhatsAppAlertsConsent(
+  owner: string,
+  consent: boolean,
+): Promise<void> {
+  if (!owner) return;
+  const patch = consent
+    ? {
+        whatsapp_messages_consent_at: new Date().toISOString(),
+        whatsapp_messages_opted_out_at: null,
+        financial_agent_enabled: true,
+        financial_agent_enabled_at: new Date().toISOString(),
+      }
+    : {
+        whatsapp_messages_opted_out_at: new Date().toISOString(),
+      };
+  const { error } = await supabase.from("profiles").update(patch as any).eq("user_id", owner);
+  if (error) throw error;
+  if (consent) writeLocal(owner, true);
 }
 
 export function subscribeFinancialAgent(listener: () => void): () => void {

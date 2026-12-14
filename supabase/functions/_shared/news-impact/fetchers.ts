@@ -10,6 +10,7 @@ export type RawNewsArticle = {
   publishedAt: string;
   snippet?: string;
   provider: string;
+  relatedCoinIds?: string[];
 };
 
 const FEEDS: Array<{ id: string; url: string; source: string }> = [
@@ -118,44 +119,75 @@ export async function fetchRssPool(maxPerFeed = 20): Promise<RawNewsArticle[]> {
   return merged;
 }
 
-/** CoinGecko News API when available on the Pro/Analyst plan; empty on 404. */
-export async function fetchCoinGeckoNews(symbols: string[]): Promise<RawNewsArticle[]> {
+type CgNewsRow = {
+  title?: string;
+  url?: string;
+  author?: string;
+  posted_at?: string;
+  type?: string;
+  source_name?: string;
+  related_coin_ids?: string[];
+};
+
+/** CoinGecko `/news` — uses coin_id (singular), posted_at, source_name, related_coin_ids. */
+export async function fetchCoinGeckoNews(
+  symbols: string[],
+  opts?: { lang?: "pt" | "en"; type?: "news" | "guides" | "all" },
+): Promise<RawNewsArticle[]> {
   const ids = [...new Set(symbols.map(coingeckoIdForSymbol).filter(Boolean))] as string[];
   if (!ids.length) return [];
-  try {
-    const qs = new URLSearchParams({
-      coin_ids: ids.slice(0, 8).join(","),
-      page: "1",
-    });
-    const res = await coinGeckoFetch(`/news?${qs.toString()}`);
-    if (res.status === 404 || res.status === 401) return [];
-    if (!res.ok) {
-      console.warn("[news-fetch] coingecko news", res.status);
-      return [];
-    }
-    const json = await res.json();
-    const data = Array.isArray(json) ? json : json?.data || json?.news || [];
-    const out: RawNewsArticle[] = [];
-    for (const row of data) {
-      const title = String(row.title || row.headline || "").trim();
-      const url = String(row.url || row.link || "").trim();
-      if (!title || !url.startsWith("https://")) continue;
-      const publishedAt = new Date(row.updated_at || row.published_at || row.created_at || Date.now());
-      out.push({
-        id: url,
-        title,
-        url,
-        source: String(row.news_site || row.source || "CoinGecko News"),
-        publishedAt: publishedAt.toISOString(),
-        snippet: String(row.description || row.subtitle || "").slice(0, 280) || undefined,
-        provider: "coingecko",
+  const lang = opts?.lang === "en" ? "en" : "pt";
+  const type = opts?.type || "news";
+  const out: RawNewsArticle[] = [];
+  const seen = new Set<string>();
+
+  // Doc: coin_id (singular). Fetch per coin to keep related_coin_ids reliable.
+  for (const coinId of ids.slice(0, 6)) {
+    try {
+      const qs = new URLSearchParams({
+        coin_id: coinId,
+        page: "1",
+        per_page: "10",
+        language: lang,
+        type,
       });
+      const res = await coinGeckoFetch(`/news?${qs.toString()}`);
+      if (res.status === 404 || res.status === 401) continue;
+      if (!res.ok) {
+        console.warn("[news-fetch] coingecko news", coinId, res.status);
+        continue;
+      }
+      const json = await res.json();
+      const data: CgNewsRow[] = Array.isArray(json) ? json : json?.data || json?.news || [];
+      for (const row of data) {
+        const title = String(row.title || "").trim();
+        const url = String(row.url || "").trim();
+        if (!title || !url.startsWith("https://")) continue;
+        if (seen.has(url.toLowerCase())) continue;
+        const related = Array.isArray(row.related_coin_ids)
+          ? row.related_coin_ids.map((x) => String(x).toLowerCase())
+          : [];
+        // Keep only articles that cite this coin when related_coin_ids is present.
+        if (related.length && !related.includes(coinId.toLowerCase())) continue;
+        const posted = row.posted_at ? new Date(row.posted_at) : null;
+        if (!posted || !Number.isFinite(posted.getTime())) continue;
+        seen.add(url.toLowerCase());
+        out.push({
+          id: url,
+          title,
+          url,
+          source: String(row.source_name || "CoinGecko").trim() || "CoinGecko",
+          publishedAt: posted.toISOString(),
+          provider: "coingecko",
+          relatedCoinIds: related,
+        });
+      }
+    } catch (e) {
+      console.warn("[news-fetch] coingecko news fail", coinId, e);
     }
-    return out;
-  } catch (e) {
-    console.warn("[news-fetch] coingecko news fail", e);
-    return [];
   }
+
+  return out.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 }
 
 export async function fetchTavilyNews(query: string, lang: "pt" | "en"): Promise<RawNewsArticle[]> {

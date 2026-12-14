@@ -81,7 +81,7 @@ max_client_conn = 100
 
 [realtime]
 enabled = true
-ip_version = "ipv4"
+ip_version = "IPv4"
 tenant_id = "realtime-dev"
 max_connections = 100
 max_channels_per_client = 100
@@ -120,7 +120,8 @@ enable_confirmations = false
 [auth.sms]
 enable_signup = false
 enable_confirmations = false
-test_otp = "123456"
+# Preview branching expects a phone→OTP map (not a bare string).
+test_otp = { "5511999999999" = "123456" }
 
 [edge_runtime]
 enabled = true

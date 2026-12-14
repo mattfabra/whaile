@@ -30,7 +30,10 @@ export async function getRankedNews(opts: {
   const cached = await readNewsCache(supabase, key);
   if (cached?.length) return cached.slice(0, limit);
 
-  const [rss, cg] = await Promise.all([fetchRssPool(18), fetchCoinGeckoNews(symbols)]);
+  const [rss, cg] = await Promise.all([
+    fetchRssPool(18),
+    fetchCoinGeckoNews(symbols, { lang, type: "news" }),
+  ]);
   let pool: RawNewsArticle[] = [...rss, ...cg];
 
   if ((opts.allowTavily ?? true) && pool.length < 6) {

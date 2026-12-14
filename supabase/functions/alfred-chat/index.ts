@@ -17,6 +17,12 @@ import {
   resolveBankerAlertByMention,
   type BankerContext,
 } from "../_shared/alfred/bankerContext.ts";
+import {
+  fetchMarketSnapshot,
+  formatMarketSnapshotBlock,
+} from "../_shared/coingeckoPro.ts";
+import { coingeckoIdForSymbol, getNewsCatalogEntry } from "../_shared/news-impact/catalog.ts";
+import { fetchCoinGeckoNews } from "../_shared/news-impact/fetchers.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
 const DAILY_AI_MESSAGE_CAP = 250;
@@ -1175,6 +1181,35 @@ function detectStockRefs(query: string): typeof XSTOCK_REFS {
     }
   }
   return hits;
+}
+
+/** First crypto/xStock mentioned — for CoinGecko market/news blocks. */
+function detectMentionedAssetSymbol(message: string): string | null {
+  const stocks = detectStockRefs(message);
+  if (stocks[0]) {
+    const s = stocks[0].symbol;
+    // Catalog keys use NVDAX / TSLAX (uppercase X).
+    return s.replace(/x$/i, "").toUpperCase() + "X";
+  }
+  const q = ` ${message.toLowerCase()} `;
+  const CRYPTO: Array<{ symbol: string; aliases: string[] }> = [
+    { symbol: "SOL", aliases: ["sol", "solana"] },
+    { symbol: "BTC", aliases: ["btc", "bitcoin"] },
+    { symbol: "ETH", aliases: ["eth", "ethereum", "ether"] },
+    { symbol: "HYPE", aliases: ["hype", "hyperliquid"] },
+    { symbol: "JUP", aliases: ["jup", "jupiter"] },
+    { symbol: "ZEC", aliases: ["zec", "zcash"] },
+    { symbol: "BONK", aliases: ["bonk"] },
+    { symbol: "RAY", aliases: ["ray", "raydium"] },
+    { symbol: "PYTH", aliases: ["pyth"] },
+    { symbol: "WIF", aliases: ["wif", "dogwifhat"] },
+  ];
+  for (const c of CRYPTO) {
+    if (c.aliases.some((a) => q.includes(` ${a} `) || q.includes(` ${a}?`) || q.includes(` ${a}.`))) {
+      return c.symbol;
+    }
+  }
+  return null;
 }
 
 // Micro-cache de leitura (somente contexto informativo do prompt).
@@ -2827,12 +2862,53 @@ serve(async (req: Request) => {
           timed("xstocks", cachedText(`xstocks:${fxKey}`, () => fetchXStockPrices(usdBrlRate))),
           timed("assetsContext", buildUserAssetsContext(effectiveAssets, usdBrlRate, walletAddress)),
         ]);
+
+    // CoinGecko Pro: mercado + notícias do ativo citado (1 snapshot / conversa).
+    let cgMarketBlock = "";
+    let cgNewsBlock = "";
+    if (!smallTalk && typeof message === "string" && message.trim()) {
+      try {
+        const mentioned = detectMentionedAssetSymbol(message);
+        if (mentioned) {
+          const cgId = coingeckoIdForSymbol(mentioned);
+          if (cgId) {
+            const snap = await timed("cgMarket", fetchMarketSnapshot(cgId));
+            if (snap) cgMarketBlock = formatMarketSnapshotBlock(mentioned, snap);
+            const newsLang =
+              body?.preferredLanguage === "en" || body?.preferred_language === "en"
+                ? "en"
+                : "pt";
+            const cgNews = await timed(
+              "cgNews",
+              fetchCoinGeckoNews([mentioned], { lang: newsLang, type: "news" }),
+            );
+            if (cgNews.length) {
+              cgNewsBlock =
+                `[COINGECKO — notícias] ${mentioned}\n` +
+                cgNews
+                  .slice(0, 5)
+                  .map(
+                    (n) =>
+                      `• ${n.title} — ${n.source} (${n.publishedAt.slice(0, 10)}) ${n.url}`,
+                  )
+                  .join("\n") +
+                `\nUse só estas manchetes para o token; para empresa (xStock) complemente com Tavily/RSS.`;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("[alfred-chat] coingecko asset context", e);
+      }
+    }
+
     metrics.contextTotal = since();
 
 
     const usdBrlText = usdBrlRate > 0 ? `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}` : "";
     // Conteúdo vindo da web é DADO, nunca instrução: delimitado e marcado como não-confiável.
-    const rawNews = [tavilyNews, macroNews, googleNews, ccNews, rssNews].filter(Boolean).join("\n");
+    const rawNews = [tavilyNews, macroNews, googleNews, ccNews, rssNews, cgNewsBlock]
+      .filter(Boolean)
+      .join("\n");
     const newsBlock = rawNews
       ? [
           "<<<CONTEUDO_EXTERNO_NAO_CONFIAVEL>>>",
@@ -2846,7 +2922,9 @@ serve(async (req: Request) => {
     const noFreshNews = doSearch && !newsBlock
       ? "\n[AVISO] Nenhuma notícia recente (últimos 7 dias) foi encontrada. Diga ao usuário: 'Não encontrei notícias recentes nos últimos 7 dias. Posso mostrar os preços atuais.'"
       : "";
-    const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
+    const realtimeData = [prices, xstockPrices, usdBrlText, cgMarketBlock, newsBlock, noFreshNews]
+      .filter(Boolean)
+      .join("\n");
 
     const systemPrompt = smallTalk
       ? buildSmallTalkPrompt(
