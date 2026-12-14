@@ -52,7 +52,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
     console.log("🟢 [ONBOARDING] Botão Conectar WhatsApp clicado");
 
     if (!isValidPhone()) {
-      toast.error("Número de telefone inválido");
+      toast.error(t("onboarding.invalidPhone"));
       return;
     }
 
@@ -88,7 +88,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
       }
 
       if (!formattedPhone) {
-        toast.error("Não foi possível conectar o WhatsApp. Tente de novo.");
+        toast.error(t("onboarding.waConnectFailed"));
         return;
       }
 
@@ -111,11 +111,11 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
       }
 
       setIsConnected(true);
-      toast.success("WhatsApp conectado!");
+      toast.success(t("onboarding.waConnectedShort"));
       setTimeout(onComplete, 1500);
     } catch (error) {
       console.error("WhatsApp connection error:", error);
-      toast.error("Erro ao conectar WhatsApp. Tente novamente.");
+      toast.error(t("onboarding.waConnectRetry"));
     } finally {
       setIsLoading(false);
     }
@@ -128,9 +128,9 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-success/10 mx-auto">
             <CheckCircle className="h-10 w-10 text-success" />
           </div>
-          <h2 className="text-2xl font-bold">WhatsApp Conectado!</h2>
+          <h2 className="text-2xl font-bold">{t("onboarding.waConnectedTitle")}</h2>
           <p className="text-muted-foreground">
-            A Whaile já te mandou a primeira mensagem no WhatsApp.
+            {t("onboarding.waFirstMessage")}
           </p>
         </div>
       </div>
@@ -169,7 +169,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               autoFocus
             />
             <p className="text-xs text-muted-foreground">
-              Formato: +55 DDD + número (ex: +55 11 99999-9999)
+              {t("onboarding.phoneFormatHint")}
             </p>
           </div>
 
@@ -183,7 +183,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               {isLoading ? (
                 <>
                   <Loader2 className="animate-spin h-5 w-5 mr-2" />
-                  Conectando...
+                  {t("wa.connecting")}
                 </>
               ) : (
                 <>
@@ -205,7 +205,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
         </div>
 
         <p className="text-center text-sm text-muted-foreground">
-          Você poderá conectar depois nas Configurações
+          {t("onboarding.connectLater")}
         </p>
       </div>
     </div>

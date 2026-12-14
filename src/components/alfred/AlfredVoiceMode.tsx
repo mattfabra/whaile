@@ -11,13 +11,15 @@ import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog
 import { unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const STATE_LABEL: Record<string, string> = {
-  idle: "Pausado",
-  listening: "Ouvindo você...",
-  transcribing: "Entendendo...",
-  thinking: "A Whaile está pensando...",
-  speaking: "A Whaile está falando",
+const STATE_LABEL_KEYS: Record<string, MessageKey> = {
+  idle: "voice.paused",
+  listening: "voice.listening",
+  transcribing: "voice.transcribing",
+  thinking: "voice.thinking",
+  speaking: "voice.speaking",
 };
 
 /**
@@ -42,6 +44,7 @@ function lastSentenceBoundary(text: string): number {
 
 
 const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { t } = useLanguage();
   const {
     messages,
     sendMessage,
@@ -169,18 +172,20 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">Conversa com a Whaile</p>
+            <p className="truncate text-sm font-medium text-foreground">{t("voice.title")}</p>
             <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               {busy && <Loader2 className="h-3 w-3 animate-spin" />}
               {conversation.state === "speaking" && <Volume2 className="h-3 w-3 text-primary" />}
-              {conversation.isMuted ? "Microfone desligado" : STATE_LABEL[conversation.state]}
+              {conversation.isMuted
+                ? t("voice.micOff")
+                : t(STATE_LABEL_KEYS[conversation.state] || "voice.paused")}
             </p>
           </div>
 
           <button
             type="button"
             onClick={conversation.toggleMute}
-            aria-label={conversation.isMuted ? "Ligar microfone" : "Desligar microfone"}
+            aria-label={conversation.isMuted ? t("voice.micOnAria") : t("voice.micOffAria")}
             className={cn(
               "flex h-9 w-9 items-center justify-center rounded-full border transition-colors",
               conversation.isMuted
@@ -194,7 +199,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Encerrar conversa"
+            aria-label={t("voice.endAria")}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
           >
             <PhoneOff className="h-4 w-4" />

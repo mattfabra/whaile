@@ -7,8 +7,12 @@
  * 3. Fail explicitly on mismatch instead of using wrong provider
  */
 import { Transaction, VersionedTransaction } from '@solana/web3.js';
+import { DEFAULT_LOCALE, readStoredLocale } from '@/lib/i18n/locale';
+import { translate, type MessageKey } from '@/lib/i18n/messages';
 
 const SOLANA_MAINNET_CHAIN = 'solana:mainnet';
+
+const t = (key: MessageKey) => translate(readStoredLocale() || DEFAULT_LOCALE, key);
 
 const isSolanaAddress = (address?: string | null): address is string => {
   return Boolean(address && !address.startsWith('0x') && address.length >= 32);
@@ -108,13 +112,13 @@ const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | 
 const normalizeSigningError = (error: any): Error => {
   const message = error?.message || String(error);
   if (message.includes('not been authorized by the user') || message.includes('not authorized')) {
-    return new Error('A carteira selecionada não autorizou esse endereço para assinatura. Verifique se a carteira correta está ativa.');
+    return new Error(t('sign.walletNotAuthorized'));
   }
   if (message.includes('User rejected') || message.includes('rejected')) {
-    return new Error('Transação cancelada pelo usuário');
+    return new Error(t('tx.cancelledByUser'));
   }
   if (message.includes('Extension context invalidated')) {
-    return new Error('Extensão da carteira perdeu conexão. Recarregue a página e tente novamente.');
+    return new Error(t('sign.extensionLost'));
   }
   return error instanceof Error ? error : new Error(message);
 };
@@ -136,7 +140,7 @@ const signWithStandardWallet = async (
   wallet: any
 ): Promise<Uint8Array> => {
   const address = getWalletAddress(wallet);
-  if (!address) throw new Error('Carteira Solana sem endereço autorizado');
+  if (!address) throw new Error(t('sign.noAuthorizedAddress'));
 
   const response = await wallet.provider.signTransaction({
     transaction: serializedTransaction,
@@ -145,7 +149,7 @@ const signWithStandardWallet = async (
   });
 
   if (!response?.signedTransaction) {
-    throw new Error('A carteira não retornou a transação assinada');
+    throw new Error(t('sign.noSignedTx'));
   }
 
   return toUint8Array(response.signedTransaction);
@@ -162,7 +166,7 @@ const signWithLegacyPrivyWallet = async (tx: Transaction | VersionedTransaction,
   if (provider?.signTransaction) return await provider.signTransaction(tx);
   if (typeof wallet?.signTransaction === 'function') return await wallet.signTransaction(tx);
 
-  throw new Error('Carteira Privy sem método de assinatura disponível');
+  throw new Error(t('sign.privyNoMethod'));
 };
 
 // External Wallet (window.solana) — STRICT
@@ -180,7 +184,7 @@ const signWithExternalProvider = async <T extends Transaction | VersionedTransac
 ): Promise<T> => {
   const externalProvider = (window as any).solana;
   if (!externalProvider?.signTransaction) {
-    throw new Error('Nenhuma carteira disponível para assinatura. Verifique se a carteira está conectada.');
+    throw new Error(t('sign.noWallet'));
   }
 
   const externalAddress =
@@ -191,15 +195,15 @@ const signWithExternalProvider = async <T extends Transaction | VersionedTransac
   // STRICT: if we have a preferred address and it doesn't match external, REFUSE
   if (preferredAddress && externalAddress && externalAddress !== preferredAddress) {
     throw new Error(
-      `Conflito de carteiras: a transação é para ${preferredAddress.slice(0, 8)}... ` +
-      `mas a carteira externa é ${externalAddress.slice(0, 8)}... ` +
-      `Desconecte a extensão ou troque de carteira.`
+      t('sign.walletConflict')
+        .replace('{preferred}', preferredAddress.slice(0, 8))
+        .replace('{external}', externalAddress.slice(0, 8)),
     );
   }
 
   // If no preferred address, also refuse — we should always have one
   if (!preferredAddress) {
-    throw new Error('Endereço da carteira não identificado. Reconecte e tente novamente.');
+    throw new Error(t('sign.addressUnknown'));
   }
 
   console.log('[Sign] Signing via external wallet (window.solana):', externalAddress);
@@ -218,9 +222,7 @@ const throwPrivyNotReady = (wallets?: any[]): never => {
       isPrivy: isPrivySolanaWallet(w),
     })),
   });
-  throw new Error(
-    'Função de assinatura indisponível no momento. Tente novamente.'
-  );
+  throw new Error(t('sign.unavailable'));
 };
 
 // Public API

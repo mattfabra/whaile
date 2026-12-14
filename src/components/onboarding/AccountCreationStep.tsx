@@ -156,7 +156,7 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
                       : "border-border bg-background text-muted-foreground hover:bg-muted/40",
                   )}
                 >
-                  {code === "pt" ? "Português" : "English"}
+                  {code === "pt" ? t("lang.pt") : t("lang.en")}
                 </button>
               ))}
             </div>

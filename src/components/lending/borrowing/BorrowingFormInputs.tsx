@@ -11,6 +11,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
 
 interface BorrowingFormInputsProps {
   token: string;
@@ -45,13 +47,15 @@ export function BorrowingFormInputs({
   onMinCollateralClick,
   onMaxCollateralClick
 }: BorrowingFormInputsProps) {
+  const { locale, t } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const fixedLtvPercentage = 45; // FIXED_LTV_RATIO * 100
 
   return (
     <div className="space-y-4 py-2">
       {/* Loan amount */}
       <div className="space-y-2">
-        <Label htmlFor="amount">Valor a tomar emprestado</Label>
+        <Label htmlFor="amount">{t("borrow.form.amountLabel")}</Label>
         <Input
           id="amount"
           value={amount}
@@ -61,27 +65,27 @@ export function BorrowingFormInputs({
         />
         {invalidAmount && (
           <p className="text-xs text-destructive">
-            Insira um valor maior que zero.
+            {t("borrow.form.amountGtZero")}
           </p>
         )}
       </div>
       
       {/* Collateral selection */}
       <div className="space-y-2">
-        <Label htmlFor="collateral-asset">Selecionar colateral</Label>
+        <Label htmlFor="collateral-asset">{t("borrow.form.selectCollateral")}</Label>
         <Select 
           value={collateralAsset} 
           onValueChange={onCollateralAssetChange}
           disabled={collateralOptions.length === 0}
         >
           <SelectTrigger id="collateral-asset">
-            <SelectValue placeholder="Selecione um ativo" />
+            <SelectValue placeholder={t("borrow.form.selectAsset")} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               {collateralOptions.map((asset) => (
                 <SelectItem key={asset.symbol} value={asset.symbol}>
-                  {asset.symbol} ({asset.amount.toLocaleString()})
+                  {asset.symbol} ({asset.amount.toLocaleString(numberLocale)})
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -90,7 +94,7 @@ export function BorrowingFormInputs({
         
         {collateralOptions.length === 0 && (
           <p className="text-xs text-destructive">
-            Você não tem ativos disponíveis para usar como colateral.
+            {t("borrow.form.noCollateralAssets")}
           </p>
         )}
         
@@ -99,11 +103,11 @@ export function BorrowingFormInputs({
           <div className="bg-muted/50 p-3 rounded-lg border">
             <div className="space-y-2">
               <div className="text-sm">
-                <span className="text-muted-foreground">Para tomar </span>
+                <span className="text-muted-foreground">{t("borrow.form.needBorrowBefore")}</span>
                 <span className="font-medium text-primary">{amount} {token}</span>
-                <span className="text-muted-foreground"> emprestado, você precisa de pelo menos </span>
+                <span className="text-muted-foreground">{t("borrow.form.needBorrowMid")}</span>
                 <span className="font-medium text-primary">{minRequiredCollateral.toFixed(4)} {collateralAsset}</span>
-                <span className="text-muted-foreground"> em colateral (LTV 66%)</span>
+                <span className="text-muted-foreground">{t("borrow.form.needBorrowAfter")}</span>
               </div>
               {parseFloat(collateralAmount) > 0 && (
                 <div className={`text-sm font-medium ${
@@ -112,8 +116,8 @@ export function BorrowingFormInputs({
                     : 'text-destructive'
                 }`}>
                   {parseFloat(collateralAmount) >= minRequiredCollateral 
-                    ? 'Colateral suficiente para garantir o empréstimo'
-                    : 'Colateral insuficiente. Aumente o valor para garantir o empréstimo'
+                    ? t("borrow.form.collateralOk")
+                    : t("borrow.form.collateralLow")
                   }
                 </div>
               )}
@@ -126,9 +130,13 @@ export function BorrowingFormInputs({
       {collateralAsset && (
         <div className="space-y-2">
           <div className="flex justify-between items-center">
-            <Label htmlFor="collateral-amount">Quantidade de colateral</Label>
+            <Label htmlFor="collateral-amount">{t("borrow.form.collateralAmount")}</Label>
             <span className="text-xs text-muted-foreground">
-              Disponível: {maxCollateral.toLocaleString()} {collateralAsset}
+              {fillMessage(
+                t("borrow.form.available"),
+                maxCollateral.toLocaleString(numberLocale),
+                collateralAsset,
+              )}
             </span>
           </div>
           <div className="flex space-x-2">
@@ -151,13 +159,22 @@ export function BorrowingFormInputs({
           {invalidCollateral && (
             <p className="text-xs text-destructive">
               {parseFloat(collateralAmount) < minRequiredCollateral
-                ? `Colateral mínimo: ${minRequiredCollateral.toFixed(6)} ${collateralAsset} (LTV de ${fixedLtvPercentage}%)`
-                : "Saldo insuficiente."}
+                ? fillMessage(
+                    t("borrow.form.minCollateralLtv"),
+                    minRequiredCollateral.toFixed(6),
+                    collateralAsset,
+                    fixedLtvPercentage,
+                  )
+                : t("borrow.form.insufficientBalance")}
             </p>
           )}
           {!invalidCollateral && parseFloat(collateralAmount) > 0 && (
             <p className="text-xs text-muted-foreground">
-              Colateral mínimo: {minRequiredCollateral.toFixed(6)} {collateralAsset}
+              {fillMessage(
+                t("borrow.form.minCollateral"),
+                minRequiredCollateral.toFixed(6),
+                collateralAsset,
+              )}
             </p>
           )}
         </div>

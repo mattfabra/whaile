@@ -2,6 +2,7 @@
 import { useToast } from '@/components/ui/use-toast';
 import { LendingPosition } from "@/types/wallet";
 import { useWallet } from '@/contexts/WalletContext';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
 export function useLendingOperations(
   setLendingPositions: React.Dispatch<React.SetStateAction<LendingPosition[]>>,
@@ -20,13 +21,13 @@ export function useLendingOperations(
       
       if (success) {
         toast({
-          title: "Empréstimo realizado",
-          description: `Você emprestou ${amount} ${asset} com sucesso.`,
+          title: uiT('lend.toast.lentTitle'),
+          description: uiTf('lend.toast.lentDesc', amount, asset),
         });
       } else {
         toast({
-          title: "Erro ao emprestar",
-          description: "Não foi possível processar seu empréstimo.",
+          title: uiT('lend.toast.lendError'),
+          description: uiT('lend.toast.lendErrorDesc'),
           variant: "destructive",
         });
       }
@@ -35,8 +36,8 @@ export function useLendingOperations(
     } catch (error) {
       console.error("❌ [HOOKS] Error creating lending position:", error);
       toast({
-        title: "Erro ao emprestar",
-        description: "Não foi possível processar seu empréstimo.",
+        title: uiT('lend.toast.lendError'),
+        description: uiT('lend.toast.lendErrorDesc'),
         variant: "destructive",
       });
       return false;
@@ -54,13 +55,13 @@ export function useLendingOperations(
       
       if (success) {
         toast({
-          title: "Retirada realizada",
-          description: `Você retirou ${amount} com sucesso.`,
+          title: uiT('lend.toast.withdrawTitle'),
+          description: uiTf('lend.toast.withdrawDesc', amount),
         });
       } else {
         toast({
-          title: "Erro ao retirar",
-          description: "Não foi possível processar sua retirada.",
+          title: uiT('lend.toast.withdrawError'),
+          description: uiT('lend.toast.withdrawErrorDesc'),
           variant: "destructive"
         });
       }
@@ -69,8 +70,8 @@ export function useLendingOperations(
     } catch (error) {
       console.error("❌ [HOOKS] Error withdrawing lending position:", error);
       toast({
-        title: "Erro ao retirar",
-        description: "Não foi possível processar sua retirada.",
+        title: uiT('lend.toast.withdrawError'),
+        description: uiT('lend.toast.withdrawErrorDesc'),
         variant: "destructive",
       });
       return false;

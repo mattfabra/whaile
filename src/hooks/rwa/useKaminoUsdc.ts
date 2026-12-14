@@ -21,6 +21,7 @@ import {
 } from '@/services/solana/kaminoKtx';
 import { jupiterService } from '@/services/solana/jupiterService';
 import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
+import { uiT } from '@/lib/i18n/messages';
 import {
   getCachedRwaBalance,
   setCachedRwaBalance,
@@ -179,7 +180,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
-      if (!address) return { success: false, error: 'Carteira não conectada' };
+      if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
       setStatus('depositing');
       setError(null);
       try {
@@ -190,7 +191,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         const tx = await buildKaminoDeposit(new PublicKey(address), amountUsdc, 'USDC');
         const signed = await signVersionedTx(tx, address);
         const result = await sendSignedTx(signed, onSignatureSent);
-        if (!result.success) throw new Error(result.error || 'Erro ao investir');
+        if (!result.success) throw new Error(result.error || uiT('rwa.err.investFailed'));
 
         console.log('[KaminoLending] transação confirmada:', result.txSignature);
         console.log('[KaminoLending] inserindo em rwa_investments...', { wallet: address, amountUsdc });
@@ -226,9 +227,9 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         void refresh();
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
-        const raw = e?.message || 'Erro ao depositar';
+        const raw = e?.message || uiT('toast.depositError');
         const msg = /KAMINO_CAPPED|deposit limit|DepositLimitExceeded|0x17ca|nenhuma reserva/i.test(raw)
-          ? 'O Dólar Rendendo (Kamino) está com a reserva USDC temporariamente cheia. Tente novamente em alguns minutos.'
+          ? uiT('rwa.err.kaminoCapped')
           : raw;
         setError(msg);
         setStatus('error');
@@ -240,7 +241,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   );
 
   const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     setStatus('withdrawing');
     setError(null);
 
@@ -273,7 +274,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         // costuma sobrar após o primeiro resgate quando juros acumulam).
         for (let i = 0; i < 2; i++) {
           const r = await withdrawKaminoOnce();
-          if (!r.success) throw new Error(r.error || 'Erro ao resgatar');
+          if (!r.success) throw new Error(r.error || uiT('toast.redeemError'));
           if (!firstSig && r.txSignature) firstSig = r.txSignature;
           totalAmount += r.amount || 0;
           if (!r.amount || r.amount <= 0) break;
@@ -307,10 +308,10 @@ export const useKaminoUsdc = (): UseRwaProduct => {
           restrictIntermediateTokens: true,
           maxAccounts: 32,
         });
-        if (!quote?.rawQuote) throw new Error('Não foi possível preparar o resgate em dólar. Tente novamente.');
+        if (!quote?.rawQuote) throw new Error(uiT('rwa.err.prepareDollarRedeem'));
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-        if (!swapRes.success) throw new Error(swapRes.error || 'Erro ao resgatar');
+        if (!swapRes.success) throw new Error(swapRes.error || uiT('toast.redeemError'));
         if (!firstSig) firstSig = swapRes.txSignature;
         totalAmount += quote.outputAmount;
       }
@@ -342,7 +343,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       void refresh();
       return { success: true, txSignature: firstSig };
     } catch (e: any) {
-      const msg = e?.message || 'Erro ao resgatar';
+      const msg = e?.message || uiT('toast.redeemError');
       setError(msg);
       setStatus('error');
       setTimeout(() => setStatus('idle'), 3000);

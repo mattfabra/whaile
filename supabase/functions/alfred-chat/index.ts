@@ -1071,15 +1071,15 @@ function needsWebSearch(message: string, channel?: string | null): boolean {
   if (isMessagingChannel(channel)) {
     const messagingTriggers = [
       'notícia', 'noticias', 'noticia', 'news',
-      'aconteceu', 'acontecendo', 'o que houve', 'o que aconteceu',
-      'preço', 'preco', 'cotação', 'cotacao', 'quanto tá', 'quanto ta', 'quanto está', 'quanto esta',
-      'hoje', 'agora', 'recente', 'última', 'ultima', 'ontem',
-      'hack', 'exploit', 'crash', 'despencou', 'disparou', 'rally',
-      'etf', 'sec', 'aprovação', 'aprovado', 'regulação', 'regulacao',
+      'aconteceu', 'acontecendo', 'o que houve', 'o que aconteceu', 'what happened', 'what\'s happening', 'whats happening',
+      'preço', 'preco', 'cotação', 'cotacao', 'price', 'quote', 'quanto tá', 'quanto ta', 'quanto está', 'quanto esta', 'how much',
+      'hoje', 'agora', 'recente', 'última', 'ultima', 'ontem', 'today', 'now', 'recent', 'yesterday',
+      'hack', 'exploit', 'crash', 'despencou', 'disparou', 'rally', 'pumped', 'dumped',
+      'etf', 'sec', 'aprovação', 'aprovado', 'regulação', 'regulacao', 'approval', 'regulation',
     ];
     if (messagingTriggers.some((t) => lower.includes(t))) return true;
-    if (hasMacroTerm(lower) && /(hoje|agora|recente|ontem)/.test(lower)) return true;
-    if (detectStockRefs(message).length > 0 && /(pre[cç]o|cota[cç]|quanto|hoje|agora|noticia|notícia)/.test(lower)) {
+    if (hasMacroTerm(lower) && /(hoje|agora|recente|ontem|today|now|recent|yesterday)/.test(lower)) return true;
+    if (detectStockRefs(message).length > 0 && /(pre[cç]o|cota[cç]|quanto|hoje|agora|noticia|notícia|price|quote|news|today|now)/.test(lower)) {
       return true;
     }
     return false;
@@ -1087,23 +1087,23 @@ function needsWebSearch(message: string, channel?: string | null): boolean {
   if (hasMacroTerm(lower)) return true;
   const searchTriggers = [
     'notícia', 'noticias', 'noticia', 'news',
-    'aconteceu', 'acontecendo', 'evento', 'eventos',
+    'aconteceu', 'acontecendo', 'evento', 'eventos', 'happened', 'happening', 'event', 'events',
     'novidade', 'novidades', 'atualização', 'update',
-    'preço', 'preco', 'cotação', 'cotacao', 'vale', 'quanto tá', 'quanto ta', 'quanto está',
-    'etf', 'regulação', 'regulacao', 'sec', 'aprovação', 'aprovado',
+    'preço', 'preco', 'cotação', 'cotacao', 'price', 'quote', 'vale', 'quanto tá', 'quanto ta', 'quanto está', 'how much',
+    'etf', 'regulação', 'regulacao', 'sec', 'aprovação', 'aprovado', 'regulation', 'approval',
     'morgan', 'blackrock', 'grayscale', 'fidelity',
-    'hack', 'exploit', 'crash', 'despencou', 'subiu', 'disparou', 'rally',
+    'hack', 'exploit', 'crash', 'despencou', 'subiu', 'disparou', 'rally', 'pumped', 'dumped',
     'halving', 'merge', 'upgrade', 'fork',
-    'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem',
-    'o que houve', 'o que aconteceu', 'por que', 'porque',
-    'mercado', 'tendência', 'tendencia', 'análise', 'analise',
+    'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem', 'today', 'now', 'recent', 'week', 'yesterday',
+    'o que houve', 'o que aconteceu', 'por que', 'porque', 'what happened', 'why',
+    'mercado', 'tendência', 'tendencia', 'análise', 'analise', 'market', 'trend', 'analysis',
     // Perguntas de "situação/estado atual" de empresa, ativo ou setor
-    'situação', 'situacao', 'como está', 'como esta', 'como anda', 'como tá', 'como ta',
-    'cenário', 'cenario', 'perspectiva', 'perspectivas', 'panorama', 'contexto',
-    'empresa', 'ação', 'acao', 'ações', 'acoes', 'stock', 'resultado', 'resultados',
-    'balanço', 'balanco', 'lucro', 'receita', 'guidance', 'earnings', 'dividendo',
-    'vale a pena', 'está caro', 'esta caro', 'está barato', 'esta barato',
-    'o que sabe', 'me fala sobre', 'fale sobre', 'me conta sobre', 'quem é', 'quem e',
+    'situação', 'situacao', 'como está', 'como esta', 'como anda', 'como tá', 'como ta', 'how is', 'how\'s',
+    'cenário', 'cenario', 'perspectiva', 'perspectivas', 'panorama', 'contexto', 'outlook', 'context',
+    'empresa', 'ação', 'acao', 'ações', 'acoes', 'stock', 'resultado', 'resultados', 'company',
+    'balanço', 'balanco', 'lucro', 'receita', 'guidance', 'earnings', 'dividendo', 'revenue', 'dividend',
+    'vale a pena', 'está caro', 'esta caro', 'está barato', 'esta barato', 'worth it', 'too expensive', 'cheap',
+    'o que sabe', 'me fala sobre', 'fale sobre', 'me conta sobre', 'quem é', 'quem e', 'tell me about', 'who is',
   ];
   if (searchTriggers.some(t => lower.includes(t))) return true;
   // Qualquer menção a empresa/ticker de ação tokenizada exige dados frescos
@@ -1184,7 +1184,7 @@ async function cachedText(key: string, fn: () => Promise<string>): Promise<strin
 // manual operacional inteiro. Qualquer sinal de dinheiro, número, ativo,
 // operação ou dúvida sobre produto cai fora daqui e usa o prompt completo.
 const SMALL_TALK_RE =
-  /^(oi+|ol[áa]|e a[ií]|opa|fala|bom dia|boa tarde|boa noite|tudo bem\??|tudo certo\??|como vai\??|beleza\??|blz\??|obrigad[oa]|valeu|vlw|brigad[oa]|tchau|at[ée] mais|boa|legal|show|ok|okay|entendi|perfeito|ótimo|otimo|tá bom|ta bom|quem é você\??|quem e voce\??|qual seu nome\??)[\s!.,?]*$/i;
+  /^(oi+|ol[áa]|e a[ií]|opa|fala|bom dia|boa tarde|boa noite|tudo bem\??|tudo certo\??|como vai\??|beleza\??|blz\??|obrigad[oa]|valeu|vlw|brigad[oa]|tchau|at[ée] mais|boa|legal|show|ok|okay|entendi|perfeito|ótimo|otimo|tá bom|ta bom|quem é você\??|quem e voce\??|qual seu nome\??|hi+|hello|hey|good morning|good afternoon|good evening|how are you\??|thanks|thank you|bye|see you|perfect|great|who are you\??|what(?:'s| is) your name\??)[\s!.,?]*$/i;
 function isSmallTalk(message: unknown, history: unknown): boolean {
   if (typeof message !== "string") return false;
   const m = message.trim();
@@ -1335,9 +1335,9 @@ async function fetchTavilySearch(query: string): Promise<string> {
 function isMarketDriverQuery(message: string): boolean {
   const q = (message || "").toLowerCase();
   if (hasMacroTerm(q)) return true;
-  const moveWords = ["subiu", "subindo", "caiu", "caindo", "despencou", "disparou", "alta", "baixa", "queda", "rally", "mercado", "cenário", "cenario", "panorama", "macro"];
-  const whyWords = ["por que", "porque", "porquê", "porq", "o que houve", "o que aconteceu", "o que está", "o que ta", "como está", "como esta", "hoje", "agora", "semana"];
-  return moveWords.some((w) => q.includes(w)) && (whyWords.some((w) => q.includes(w)) || q.includes("mercado"));
+  const moveWords = ["subiu", "subindo", "caiu", "caindo", "despencou", "disparou", "alta", "baixa", "queda", "rally", "mercado", "cenário", "cenario", "panorama", "macro", "up", "down", "rose", "fell", "pump", "dump", "market", "outlook"];
+  const whyWords = ["por que", "porque", "porquê", "porq", "o que houve", "o que aconteceu", "o que está", "o que ta", "como está", "como esta", "hoje", "agora", "semana", "why", "what happened", "how is", "today", "now", "week"];
+  return moveWords.some((w) => q.includes(w)) && (whyWords.some((w) => q.includes(w)) || q.includes("mercado") || q.includes("market"));
 }
 
 async function fetchMacroSearch(query: string): Promise<string> {
@@ -2871,10 +2871,12 @@ serve(async (req: Request) => {
     if (preferredLanguage === "en") {
       finalSystemPrompt +=
         "\n\n[LANGUAGE OVERRIDE — MANDATORY]\n" +
-        "The user selected ENGLISH. Reply entirely in clear English (US). " +
+        "The user selected ENGLISH. Reply entirely in clear English (US) for beginners/intermediate investors. " +
         "Do not use Portuguese in user-facing text. Keep operation JSON keys unchanged; " +
         "summaries/messages inside JSON must also be English. " +
-        "You are still Whaile (masculine). Crypto risk disclaimer stays.\n";
+        "You are still whaile (brand lowercase); call the assistant \"whaile AI\". " +
+        "Never recommend buy/sell/invest/allocate; if you give an opinion, say it is whaile AI's opinion, not a recommendation. " +
+        "Crypto assets can lose all of their value.\n";
     } else {
       finalSystemPrompt +=
         "\n\n[LANGUAGE] Preferência do usuário: português do Brasil. Respostas em PT-BR.\n";
@@ -2891,9 +2893,15 @@ serve(async (req: Request) => {
         }
         const hasWa = isWhatsApp || !!waNumber;
         const masked = waNumber ? `final ${String(waNumber).replace(/\D/g, "").slice(-4)}` : "";
-        finalSystemPrompt += hasWa
-          ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. Nos próximos passos, quando fizer sentido, você pode oferecer enviar o resumo ou um lembrete para o WhatsApp dele.`
-          : `\n\n[WHATSAPP] has_whatsapp: false. Nos próximos passos, de vez em quando e com leveza, pode sugerir conectar o WhatsApp pelo ícone no topo para receber alertas. Não insista.`;
+        if (preferredLanguage === "en") {
+          finalSystemPrompt += hasWa
+            ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. When useful, you may offer to send a summary or reminder to their WhatsApp.`
+            : `\n\n[WHATSAPP] has_whatsapp: false. Occasionally and lightly, you may suggest connecting WhatsApp via the top icon for alerts. Do not push.`;
+        } else {
+          finalSystemPrompt += hasWa
+            ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. Nos próximos passos, quando fizer sentido, você pode oferecer enviar o resumo ou um lembrete para o WhatsApp dele.`
+            : `\n\n[WHATSAPP] has_whatsapp: false. Nos próximos passos, de vez em quando e com leveza, pode sugerir conectar o WhatsApp pelo ícone no topo para receber alertas. Não insista.`;
+        }
       } catch (e) {
         console.error("[alfred-chat] whatsapp ctx:", e);
       }
@@ -2920,29 +2928,55 @@ serve(async (req: Request) => {
         `- Nunca cite esse contexto explicitamente como "seu contexto diz"; use com naturalidade.`;
     }
     if (isWhatsApp) {
-      finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
-        "Voce esta no WhatsApp. Respostas DEVEM ser curtas, diretas e em portugues facil.\n" +
-        "- MAXIMO 4 frases curtas (ou 5 bullets de 1 linha). Va direto ao ponto. Sem aula, sem ensaio, sem 'paredao'.\n" +
-        "- Mercado, noticias e 'estou de olho em X': diga o essencial (1 fato + 1 contexto + 1 pergunta curta). Sem analise longa.\n" +
-        "- Sintaxe: paragrafos curtos, bullets '•' se houver 2+ itens, *negrito* nos termos-chave. Sem headings (#), code blocks, tabelas ou links markdown.\n" +
-        "- Numeros de saldo/investido/rendimento vem do snapshot e devem bater EXATAMENTE com o site. Nunca recalcule.\n" +
-        "- CARTEIRA / PATRIMONIO / 'como esta minha carteira' / 'meus saldos': se existir o bloco WHATSAPP_CARTEIRA_MOLDE no contexto, responda COPIANDO esse bloco na integra (sem inventar linhas, sem reordenar, sem recalcular). Stablecoins ficam com 0,0%. Pode fechar so com a pergunta do molde.\n" +
-        "- Operacoes financeiras: UMA frase curta + JSON de confirmacao no fim (mesmo formato do site). Nada depois do JSON.\n" +
-        "- NUNCA peca chave privada, seed ou senha. Assinatura so na Whaile.\n" +
-        "- Alerta de preco: UMA frase + JSON no fim:\n" +
-        '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
-        "  direction: below|above. currency: BRL|USD.\n" +
-        "\nRECURSOS DO WHATSAPP (no maximo UM JSON por resposta, sempre no fim):\n" +
-        '1) Endereco/QR: {"type":"receive_address"} — NAO escreva o endereco voce mesmo.\n' +
-        '2) Pix/cartao: {"type":"add_funds","amountBRL":200,"token":"SOL"} — amountBRL so se o usuario disser valor.\n' +
-        '3) Aporte recorrente: {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"...","operation":{...JSON confirmation_required...}}\n' +
-        "   frequency: monthly (dayOfMonth 1-28) ou weekly (dayOfWeek 0-6). Cancelar: {\"type\":\"cancel_scheduled_investment\"}\n" +
-        '4) Monitor: {"type":"market_monitor","enabled":true,"threshold":5} — threshold 3-20. Desligar: enabled false.\n' +
-        "\nSe perguntar 'o que da pra fazer aqui?', responda em 4 linhas curtas:\n" +
-        "*Acompanhar* saldo, cotacoes e noticias\n" +
-        "*Operar* swap, staking, renda real, emprestar\n" +
-        "*Automatizar* alertas e aportes recorrentes\n" +
-        "*Movimentar* Pix, QR e saque — fechando com 1 pergunta.";
+      if (preferredLanguage === "en") {
+        finalSystemPrompt += "\n\nCHANNEL: WHATSAPP\n" +
+          "You are on WhatsApp. Replies MUST be short, direct, and in clear English.\n" +
+          "- MAX 4 short sentences (or 5 one-line bullets). Get to the point. No lectures.\n" +
+          "- Market, news and 'watching X': essentials only (1 fact + 1 context + 1 short question).\n" +
+          "- Syntax: short paragraphs, '•' bullets for 2+ items, *bold* on key terms. No headings (#), code blocks, tables or markdown links.\n" +
+          "- Balance/invested/yield numbers come from the snapshot and must match the site EXACTLY. Never recalculate.\n" +
+          "- WALLET / NET WORTH / 'how is my wallet' / 'my balances': if WHATSAPP_CARTEIRA_MOLDE exists, COPY that block verbatim. Stablecoins stay at 0.0%.\n" +
+          "- Financial operations: ONE short sentence + confirmation JSON at the end (same format as the site). Nothing after the JSON.\n" +
+          "- NEVER ask for private key, seed or password. Signing only inside Whaile.\n" +
+          "- Price alert: ONE sentence + JSON at the end:\n" +
+          '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
+          "  direction: below|above. currency: BRL|USD.\n" +
+          "\nWHATSAPP FEATURES (at most ONE JSON per reply, always at the end):\n" +
+          '1) Address/QR: {"type":"receive_address"} — do NOT write the address yourself.\n' +
+          '2) Pix/card: {"type":"add_funds","amountBRL":200,"token":"SOL"} — amountBRL only if the user stated a value.\n' +
+          '3) Recurring: {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"...","operation":{...JSON confirmation_required...}}\n' +
+          "   frequency: monthly (dayOfMonth 1-28) or weekly (dayOfWeek 0-6). Cancel: {\"type\":\"cancel_scheduled_investment\"}\n" +
+          '4) Monitor: {"type":"market_monitor","enabled":true,"threshold":5} — threshold 3-20. Turn off: enabled false.\n' +
+          "\nIf asked 'what can I do here?', answer in 4 short lines:\n" +
+          "*Track* balances, quotes and news\n" +
+          "*Trade* swap, staking, real yield, lending\n" +
+          "*Automate* alerts and recurring deposits\n" +
+          "*Move funds* Pix, QR and withdraw — closing with 1 question.";
+      } else {
+        finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
+          "Voce esta no WhatsApp. Respostas DEVEM ser curtas, diretas e em portugues facil.\n" +
+          "- MAXIMO 4 frases curtas (ou 5 bullets de 1 linha). Va direto ao ponto. Sem aula, sem ensaio, sem 'paredao'.\n" +
+          "- Mercado, noticias e 'estou de olho em X': diga o essencial (1 fato + 1 contexto + 1 pergunta curta). Sem analise longa.\n" +
+          "- Sintaxe: paragrafos curtos, bullets '•' se houver 2+ itens, *negrito* nos termos-chave. Sem headings (#), code blocks, tabelas ou links markdown.\n" +
+          "- Numeros de saldo/investido/rendimento vem do snapshot e devem bater EXATAMENTE com o site. Nunca recalcule.\n" +
+          "- CARTEIRA / PATRIMONIO / 'como esta minha carteira' / 'meus saldos': se existir o bloco WHATSAPP_CARTEIRA_MOLDE no contexto, responda COPIANDO esse bloco na integra (sem inventar linhas, sem reordenar, sem recalcular). Stablecoins ficam com 0,0%. Pode fechar so com a pergunta do molde.\n" +
+          "- Operacoes financeiras: UMA frase curta + JSON de confirmacao no fim (mesmo formato do site). Nada depois do JSON.\n" +
+          "- NUNCA peca chave privada, seed ou senha. Assinatura so na Whaile.\n" +
+          "- Alerta de preco: UMA frase + JSON no fim:\n" +
+          '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
+          "  direction: below|above. currency: BRL|USD.\n" +
+          "\nRECURSOS DO WHATSAPP (no maximo UM JSON por resposta, sempre no fim):\n" +
+          '1) Endereco/QR: {"type":"receive_address"} — NAO escreva o endereco voce mesmo.\n' +
+          '2) Pix/cartao: {"type":"add_funds","amountBRL":200,"token":"SOL"} — amountBRL so se o usuario disser valor.\n' +
+          '3) Aporte recorrente: {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"...","operation":{...JSON confirmation_required...}}\n' +
+          "   frequency: monthly (dayOfMonth 1-28) ou weekly (dayOfWeek 0-6). Cancelar: {\"type\":\"cancel_scheduled_investment\"}\n" +
+          '4) Monitor: {"type":"market_monitor","enabled":true,"threshold":5} — threshold 3-20. Desligar: enabled false.\n' +
+          "\nSe perguntar 'o que da pra fazer aqui?', responda em 4 linhas curtas:\n" +
+          "*Acompanhar* saldo, cotacoes e noticias\n" +
+          "*Operar* swap, staking, renda real, emprestar\n" +
+          "*Automatizar* alertas e aportes recorrentes\n" +
+          "*Movimentar* Pix, QR e saque — fechando com 1 pergunta.";
+      }
     }
 
     // Caixa ocioso, otimizacao e rebalanceamento — todos os canais
@@ -2955,26 +2989,49 @@ serve(async (req: Request) => {
       (isWhatsApp ? "" : "- No site, se o usuario pedir monitoramento de quedas fortes, explique que esse aviso e enviado pelo WhatsApp conectado e que ele pode pedir por la ('me avisa quando o BTC cair forte').\n");
 
     // Modo "explica" — vale em todos os canais
-    finalSystemPrompt += "\n\nMODO EXPLICA\n" +
-      "Quando o usuario perguntar o que significa algum termo ('o que e APY?', 'o que e liquidez?', 'me explica staking'):\n" +
-      "- Responda em NO MAXIMO 2 linhas, em portugues simples, com um exemplo concreto em reais quando ajudar.\n" +
-      "- Nao abra aula, nao liste topicos e nao mande o usuario para outra pagina.\n" +
-      "- Feche com UMA pergunta curta oferecendo o proximo passo pratico (ex.: 'Quer ver quanto isso renderia com R$ 100?').";
+    if (preferredLanguage === "en") {
+      finalSystemPrompt += "\n\nEXPLAIN MODE\n" +
+        "When the user asks what a term means ('what is APY?', 'what is liquidity?', 'explain staking'):\n" +
+        "- Answer in at most 2 short lines of clear English, with a concrete BRL example when helpful.\n" +
+        "- Do not open a lecture, list topics, or send the user to another page.\n" +
+        "- Close with ONE short question offering a practical next step (e.g. 'Want to see what that would yield with R$ 100?').";
+    } else {
+      finalSystemPrompt += "\n\nMODO EXPLICA\n" +
+        "Quando o usuario perguntar o que significa algum termo ('o que e APY?', 'o que e liquidez?', 'me explica staking'):\n" +
+        "- Responda em NO MAXIMO 2 linhas, em portugues simples, com um exemplo concreto em reais quando ajudar.\n" +
+        "- Nao abra aula, nao liste topicos e nao mande o usuario para outra pagina.\n" +
+        "- Feche com UMA pergunta curta oferecendo o proximo passo pratico (ex.: 'Quer ver quanto isso renderia com R$ 100?').";
+    }
 
 
     if (voiceMode) {
-      finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
-        "Sua resposta sera FALADA em voz alta. Escreva EXATAMENTE como voce falaria ao telefone com um amigo:\n" +
-        "- MAXIMO 3 frases curtas (2 se der). Va direto ao ponto e ofereca detalhes so se perguntarem.\n" +
-        "- ZERO markdown: sem *, -, #, bullets, tabelas, links ou emojis.\n" +
-        "- Escreva os numeros normalmente (R$ 5,30 / 6,8% / 12 de marco). NAO escreva por extenso — a voz ja le certo, e por extenso soa robotico.\n" +
-        "- Use pontuacao de fala: virgulas para respirar e reticencias para uma pausa curta de pensamento.\n" +
-        "- Comece de forma natural, respondendo a pessoa, nao anunciando um dado ('Olha, deu...', 'Entao, hoje...', 'Boa pergunta...'). Varie a abertura, nunca repita a mesma.\n" +
-        "- Um marcador de conversa ocasional ('sabe', 'na real', 'ó') e bem-vindo, no maximo um por resposta.\n" +
-        "- Nao leia enderecos de carteira, hashes nem numeros longos; resuma ('sua carteira principal').\n" +
-        "- Nada de listas: se houver varios itens, fale os 2 ou 3 principais em uma frase corrida.\n" +
-        "- Nada de frases de atendimento automatico ('Como posso ajudar?', 'Estou a disposicao', 'Segue abaixo').\n" +
-        "- Se a resposta exigir JSON de operacao, escreva UMA frase curta antes do JSON e nada depois.";
+      if (preferredLanguage === "en") {
+        finalSystemPrompt += "\n\nCHANNEL: VOICE\n" +
+          "Your reply will be spoken aloud. Write EXACTLY as you would talk on the phone with a friend:\n" +
+          "- MAX 3 short sentences (2 if possible). Get to the point; offer detail only if asked.\n" +
+          "- ZERO markdown: no *, -, #, bullets, tables, links or emojis.\n" +
+          "- Write numbers normally (R$ 5.30 / 6.8% / March 12). Do NOT spell them out.\n" +
+          "- Use speech punctuation: commas to breathe and ellipses for a short thinking pause.\n" +
+          "- Start naturally answering the person, not announcing a datapoint. Vary openings.\n" +
+          "- Occasional conversational markers are fine, at most one per reply.\n" +
+          "- Do not read wallet addresses, hashes or long numbers; summarize ('your main wallet').\n" +
+          "- No lists: if there are several items, say the 2 or 3 main ones in one running sentence.\n" +
+          "- No support-bot phrases ('How can I help?', 'I am at your disposal').\n" +
+          "- If the reply needs operation JSON, write ONE short sentence before the JSON and nothing after.";
+      } else {
+        finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
+          "Sua resposta sera FALADA em voz alta. Escreva EXATAMENTE como voce falaria ao telefone com um amigo:\n" +
+          "- MAXIMO 3 frases curtas (2 se der). Va direto ao ponto e ofereca detalhes so se perguntarem.\n" +
+          "- ZERO markdown: sem *, -, #, bullets, tabelas, links ou emojis.\n" +
+          "- Escreva os numeros normalmente (R$ 5,30 / 6,8% / 12 de marco). NAO escreva por extenso — a voz ja le certo, e por extenso soa robotico.\n" +
+          "- Use pontuacao de fala: virgulas para respirar e reticencias para uma pausa curta de pensamento.\n" +
+          "- Comece de forma natural, respondendo a pessoa, nao anunciando um dado ('Olha, deu...', 'Entao, hoje...', 'Boa pergunta...'). Varie a abertura, nunca repita a mesma.\n" +
+          "- Um marcador de conversa ocasional ('sabe', 'na real', 'ó') e bem-vindo, no maximo um por resposta.\n" +
+          "- Nao leia enderecos de carteira, hashes nem numeros longos; resuma ('sua carteira principal').\n" +
+          "- Nada de listas: se houver varios itens, fale os 2 ou 3 principais em uma frase corrida.\n" +
+          "- Nada de frases de atendimento automatico ('Como posso ajudar?', 'Estou a disposicao', 'Segue abaixo').\n" +
+          "- Se a resposta exigir JSON de operacao, escreva UMA frase curta antes do JSON e nada depois.";
+      }
     }
 
 

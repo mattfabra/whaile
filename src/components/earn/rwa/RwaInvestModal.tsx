@@ -9,6 +9,8 @@ import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { Button } from '@/components/ui/button';
 import { availableUsdc, canInvestUsdc } from './investBalance';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, uiT, uiTf } from '@/lib/i18n/messages';
 
 const TIMEOUT_MS = 90_000;
 
@@ -25,6 +27,7 @@ export const RwaInvestModal = ({
   product: UseRwaProduct;
   defaultAmount?: number;
 }) => {
+  const { t } = useLanguage();
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const { rate } = useUsdBrlRate();
@@ -48,18 +51,18 @@ export const RwaInvestModal = ({
       const res = await Promise.race([
         product.deposit(n),
         new Promise<{ success: false; error: string }>((_, rej) =>
-          setTimeout(() => rej(new Error('Tempo esgotado. Tente novamente.')), TIMEOUT_MS),
+          setTimeout(() => rej(new Error(uiT('rwa.timeout'))), TIMEOUT_MS),
         ),
       ]);
       if (res.success) {
-        emitOperationReceipt({ kind: 'renda_real', title: `Investimento em ${title} confirmado`, sent: `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, txSignature: (res as any).txSignature });
+        emitOperationReceipt({ kind: 'renda_real', title: uiTf('rwa.investConfirmed', title), sent: `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, txSignature: (res as any).txSignature });
         onOpenChange(false);
       } else {
-        toast.error(res.error || 'Falha no investimento');
+        toast.error(res.error || uiT('rwa.investFail'));
         onOpenChange(false);
       }
     } catch (e: any) {
-      toast.error(e?.message || 'Falha no investimento');
+      toast.error(e?.message || uiT('rwa.investFail'));
       onOpenChange(false);
     } finally {
       setBusy(false);
@@ -70,12 +73,12 @@ export const RwaInvestModal = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Investir em {title}</DialogTitle>
-          <DialogDescription>Informe quanto deseja aplicar em USDC.</DialogDescription>
+          <DialogTitle>{fillMessage(t('rwa.investIn'), title)}</DialogTitle>
+          <DialogDescription>{t('rwa.applyUsdcDesc')}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Valor em USDC</label>
+            <label className="text-sm font-medium">{t('rwa.amountUsdc')}</label>
             <Input
               type="number"
               min="0"
@@ -86,17 +89,17 @@ export const RwaInvestModal = ({
               disabled={busy}
             />
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>{balanceReady ? `Disponível na carteira: ${balance.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} USDC` : 'Conferindo saldo de USDC...'}</span>
-              <Button type="button" variant="ghost" size="sm" className="h-auto shrink-0 p-0 text-xs text-primary" disabled={busy || !balanceReady || balance <= 0} onClick={() => setAmount(String(balance))}>Usar máximo</Button>
+              <span>{balanceReady ? fillMessage(t('rwa.availableWalletUsdc'), balance.toLocaleString('pt-BR', { maximumFractionDigits: 6 })) : t('rwa.checkingUsdc')}</span>
+              <Button type="button" variant="ghost" size="sm" className="h-auto shrink-0 p-0 text-xs text-primary" disabled={busy || !balanceReady || balance <= 0} onClick={() => setAmount(String(balance))}>{t('common.useMax')}</Button>
             </div>
-            {insufficient && <p role="alert" className="text-xs text-destructive">Saldo insuficiente de USDC para investir.</p>}
+            {insufficient && <p role="alert" className="text-xs text-destructive">{t('rwa.insufficientUsdcInvest')}</p>}
             {n > 0 && rate && (
               <p className="text-xs text-muted-foreground">
                 ≈ R$ {(n * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             )}
           </div>
-          <SlideToConfirm label="Deslize para investir" onConfirm={onConfirm} disabled={busy || !sufficient} loading={busy} />
+          <SlideToConfirm label={t('rwa.slideInvest')} onConfirm={onConfirm} disabled={busy || !sufficient} loading={busy} />
         </div>
       </DialogContent>
     </Dialog>

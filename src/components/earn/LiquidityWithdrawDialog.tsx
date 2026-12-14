@@ -5,6 +5,7 @@ import { Loader2, Droplets } from 'lucide-react';
 import { toast } from 'sonner';
 import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, uiT } from '@/lib/i18n/messages';
 
 interface Position {
   poolKey: string;
@@ -59,7 +60,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({
     try {
       const ok = await Promise.race([onConfirm(position.poolKey as LiquidityPoolKey), hardTimeout]);
       if (timedOut) {
-        toast.info('A transação pode ter sido concluída, verifique sua carteira em alguns segundos.', { duration: 8000 });
+        toast.info(uiT('toast.txMaybeComplete'), { duration: 8000 });
         onClose();
         return;
       }
@@ -78,14 +79,14 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({
             {t("earn.redeemLiquidity")}
           </DialogTitle>
           <DialogDescription>
-            Os tokens (incluindo os rendimentos acumulados) serão devolvidos à sua carteira.
+            {t("earn.withdrawTokensReturned")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">
           <div className="rounded-lg border p-3 space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Par</span>
+              <span className="text-muted-foreground">{t("earn.pair")}</span>
               <span className="font-semibold">{position.tokenASymbol}/{position.tokenBSymbol}</span>
             </div>
             {(position.depositedA ?? 0) + (position.depositedB ?? 0) > 0 && (
@@ -118,13 +119,14 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({
           </div>
           {oneSided && (
             <p className="text-xs text-muted-foreground">
-              Sua posição está concentrada em {position.currentA > 0 ? position.tokenASymbol : position.tokenBSymbol}: o preço saiu da faixa
-              em que sua liquidez estava, então ela foi automaticamente convertida para uma das moedas. O valor total continua o mesmo —
-              apenas enquanto o preço estiver fora da faixa a posição não gera novas taxas.
+              {fillMessage(
+                t("earn.oneSidedBody"),
+                position.currentA > 0 ? position.tokenASymbol : position.tokenBSymbol,
+              )}
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Você precisa de ~0,01 SOL livre para a taxa de rede. A confirmação pode levar alguns segundos.
+            {t("earn.needSolFeeConfirm")}
           </p>
 
         </div>

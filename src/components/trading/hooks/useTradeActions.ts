@@ -5,6 +5,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { TradeDetails, TradeResult } from "../types";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
+import { uiT, uiTf } from "@/lib/i18n/messages";
 
 export const useTradeActions = () => {
   const { 
@@ -36,7 +37,7 @@ export const useTradeActions = () => {
       if (!fromAsset) {
         return {
           success: false,
-          message: `Ativo ${fromCrypto} não encontrado na carteira`,
+          message: uiTf('trade.err.assetNotFound', fromCrypto),
         };
       }
       
@@ -47,8 +48,8 @@ export const useTradeActions = () => {
         return {
           success: false,
           message: lockedAmount > 0 
-            ? `Saldo insuficiente de ${fromCrypto}. Disponível: ${availableBalance.toFixed(6)}, Bloqueado como colateral: ${lockedAmount.toFixed(6)}`
-            : `Saldo insuficiente de ${fromCrypto}. Disponível: ${availableBalance.toFixed(6)}`,
+            ? uiTf('trade.err.insufficientLocked', fromCrypto, availableBalance.toFixed(6), lockedAmount.toFixed(6))
+            : uiTf('trade.err.insufficient', fromCrypto, availableBalance.toFixed(6)),
         };
       }
       
@@ -70,7 +71,7 @@ export const useTradeActions = () => {
         if (fromCrypto.toUpperCase() !== "USDT") {
           return {
             success: false,
-            message: "Compras só podem ser realizadas com USDT",
+            message: uiT('trade.err.buyUsdtOnly'),
           };
         }
         
@@ -93,7 +94,7 @@ export const useTradeActions = () => {
         if (!success) {
           return {
             success: false,
-            message: `Falha ao comprar ${toCrypto}`,
+            message: uiTf('trade.err.buyFail', toCrypto),
           };
         }
       } 
@@ -102,7 +103,7 @@ export const useTradeActions = () => {
         if (toCrypto.toUpperCase() !== "USDT") {
           return {
             success: false,
-            message: "Vendas só podem ser convertidas para USDT",
+            message: uiT('trade.err.sellUsdtOnly'),
           };
         }
         
@@ -125,7 +126,7 @@ export const useTradeActions = () => {
         if (!success) {
           return {
             success: false,
-            message: `Falha ao vender ${fromCrypto}`,
+            message: uiTf('trade.err.sellFail', fromCrypto),
           };
         }
       } 
@@ -139,7 +140,7 @@ export const useTradeActions = () => {
         if (fromCryptoPrice <= 0 || toCryptoPrice <= 0) {
           return {
             success: false,
-            message: `Não foi possível obter os preços atualizados para ${fromCrypto} ou ${toCrypto}`,
+            message: uiTf('trade.err.pricesUnavailable', fromCrypto, toCrypto),
           };
         }
         
@@ -168,7 +169,7 @@ export const useTradeActions = () => {
           console.error(`Source asset ${fromCrypto} not found`);
           return {
             success: false,
-            message: `Erro ao encontrar ${fromCrypto} na carteira`,
+            message: uiTf('trade.err.findAsset', fromCrypto),
           };
         }
         
@@ -291,20 +292,20 @@ export const useTradeActions = () => {
       if (success) {
         return {
           success: true,
-          message: "Operação realizada com sucesso",
+          message: uiT('trade.ok'),
         };
       } else {
         return {
           success: false,
-          message: "Falha ao processar a operação. Tente novamente.",
+          message: uiT('trade.err.process'),
         };
       }
     } catch (error) {
       console.error("Trade execution error:", error);
       return {
         success: false,
-        message: "Erro ao executar a transação",
-        errorDetails: error instanceof Error ? error.message : "Erro desconhecido",
+        message: uiT('trade.err.execute'),
+        errorDetails: error instanceof Error ? error.message : uiT('trade.err.unknown'),
       };
     }
   };

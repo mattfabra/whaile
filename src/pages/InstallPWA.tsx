@@ -12,6 +12,8 @@ import {
   Chrome
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -19,22 +21,20 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export default function InstallPWA() {
+  const { t } = useLanguage();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallable, setIsInstallable] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
-    // Check if already installed
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsInstalled(true);
     }
 
-    // Check if iOS
     const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     setIsIOS(iOS);
 
-    // Listen for beforeinstallprompt event
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -43,25 +43,24 @@ export default function InstallPWA() {
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
-    // Listen for app installed event
     window.addEventListener('appinstalled', () => {
       setIsInstalled(true);
       toast({
-        title: "App Installed!",
-        description: "Whaile has been added to your home screen.",
+        title: t("pwa.toastInstalledTitle"),
+        description: t("pwa.toastInstalledBody"),
       });
     });
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
     };
-  }, []);
+  }, [t]);
 
   const handleInstallClick = async () => {
     if (!deferredPrompt) {
       toast({
-        title: "Installation Not Available",
-        description: "Please use your browser's menu to install the app.",
+        title: t("pwa.toastUnavailableTitle"),
+        description: t("pwa.toastUnavailableBody"),
         variant: "destructive",
       });
       return;
@@ -72,8 +71,8 @@ export default function InstallPWA() {
 
     if (outcome === 'accepted') {
       toast({
-        title: "Installing...",
-        description: "Whaile is being installed to your device.",
+        title: t("pwa.toastInstallingTitle"),
+        description: t("pwa.toastInstallingBody"),
       });
     }
 
@@ -81,35 +80,19 @@ export default function InstallPWA() {
     setIsInstallable(false);
   };
 
-  const features = [
-    {
-      icon: <Zap className="h-6 w-6" />,
-      title: "Lightning Fast",
-      description: "Instant loading with offline support"
-    },
-    {
-      icon: <Smartphone className="h-6 w-6" />,
-      title: "Native Feel",
-      description: "Works like a real mobile app"
-    },
-    {
-      icon: <Shield className="h-6 w-6" />,
-      title: "Secure",
-      description: "Bank-level encryption and security"
-    },
-    {
-      icon: <Wifi className="h-6 w-6" />,
-      title: "Works Offline",
-      description: "Access your data without internet"
-    }
+  const features: Array<{ icon: React.ReactNode; titleKey: MessageKey; descKey: MessageKey }> = [
+    { icon: <Zap className="h-6 w-6" />, titleKey: "pwa.featFastTitle", descKey: "pwa.featFastDesc" },
+    { icon: <Smartphone className="h-6 w-6" />, titleKey: "pwa.featNativeTitle", descKey: "pwa.featNativeDesc" },
+    { icon: <Shield className="h-6 w-6" />, titleKey: "pwa.featSecureTitle", descKey: "pwa.featSecureDesc" },
+    { icon: <Wifi className="h-6 w-6" />, titleKey: "pwa.featOfflineTitle", descKey: "pwa.featOfflineDesc" },
   ];
 
   return (
     <div className="container mx-auto py-8 px-4 max-w-4xl lg:max-w-6xl lg:px-6">
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold mb-4">Install Whaile App</h1>
+        <h1 className="text-4xl font-bold mb-4">{t("pwa.installTitle")}</h1>
         <p className="text-muted-foreground text-lg">
-          Get the best DeFi experience on your device
+          {t("pwa.installSubtitle")}
         </p>
       </div>
 
@@ -118,12 +101,12 @@ export default function InstallPWA() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/20 rounded-full mb-4">
             <Check className="h-8 w-8 text-primary" />
           </div>
-          <h2 className="text-2xl font-bold mb-2">App Already Installed!</h2>
+          <h2 className="text-2xl font-bold mb-2">{t("pwa.alreadyInstalledTitle")}</h2>
           <p className="text-muted-foreground mb-6">
-            Whaile is installed on your device. Open it from your home screen!
+            {t("pwa.alreadyInstalledBody")}
           </p>
           <Button size="lg" onClick={() => window.location.href = '/'}>
-            Open App
+            {t("pwa.openApp")}
           </Button>
         </Card>
       ) : (
@@ -133,48 +116,46 @@ export default function InstallPWA() {
               <div className="inline-flex items-center justify-center w-20 h-20 bg-primary/10 rounded-full mb-6">
                 <Download className="h-10 w-10 text-primary" />
               </div>
-              <h2 className="text-2xl font-bold mb-2">Ready to Install</h2>
+              <h2 className="text-2xl font-bold mb-2">{t("pwa.readyTitle")}</h2>
               <p className="text-muted-foreground mb-6">
-                Add Whaile to your home screen for quick access
+                {t("pwa.readyBody")}
               </p>
               <Button size="lg" onClick={handleInstallClick} className="gap-2">
                 <Download className="h-5 w-5" />
-                Install App
+                {t("pwa.installCta")}
               </Button>
             </Card>
           )}
 
           <div className="grid md:grid-cols-2 gap-6 mb-8">
-            {/* iOS Installation */}
             <Card className="p-6 bg-muted/30">
               <div className="flex items-center gap-3 text-primary mb-4">
                 <Apple className="h-7 w-7" />
-                <h3 className="text-xl font-semibold">Como Instalar no iOS</h3>
+                <h3 className="text-xl font-semibold">{t("pwa.iosTitle")}</h3>
               </div>
               <div className="space-y-3 bg-background/50 p-5 rounded-lg">
-                <p className="font-semibold text-sm">Siga estes passos no iPhone ou iPad:</p>
+                <p className="font-semibold text-sm">{t("pwa.iosIntro")}</p>
                 <ol className="list-decimal list-inside space-y-2.5 text-sm text-muted-foreground">
-                  <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta) no Safari</li>
-                  <li>Role para baixo e toque em <strong>"Adicionar à Tela de Início"</strong></li>
-                  <li>Toque em <strong>"Adicionar"</strong> para confirmar</li>
-                  <li>Pronto! Encontre o ícone do Whaile na sua tela inicial</li>
+                  <li>{t("pwa.iosStep1")}</li>
+                  <li>{t("pwa.iosStep2")}</li>
+                  <li>{t("pwa.iosStep3")}</li>
+                  <li>{t("pwa.iosStep4")}</li>
                 </ol>
               </div>
             </Card>
 
-            {/* Android Installation */}
             <Card className="p-6 bg-muted/30">
               <div className="flex items-center gap-3 text-primary mb-4">
                 <Chrome className="h-7 w-7" />
-                <h3 className="text-xl font-semibold">Como Instalar no Android</h3>
+                <h3 className="text-xl font-semibold">{t("pwa.androidTitle")}</h3>
               </div>
               <div className="space-y-3 bg-background/50 p-5 rounded-lg">
-                <p className="font-semibold text-sm">Siga estes passos no Chrome ou outro navegador:</p>
+                <p className="font-semibold text-sm">{t("pwa.androidIntro")}</p>
                 <ol className="list-decimal list-inside space-y-2.5 text-sm text-muted-foreground">
-                  <li>Abra o menu do navegador (três pontos no canto superior)</li>
-                  <li>Toque em <strong>"Adicionar à tela inicial"</strong> ou <strong>"Instalar app"</strong></li>
-                  <li>Toque em <strong>"Instalar"</strong> para confirmar</li>
-                  <li>Pronto! Encontre o ícone do Whaile na sua tela inicial</li>
+                  <li>{t("pwa.androidStep1")}</li>
+                  <li>{t("pwa.androidStep2")}</li>
+                  <li>{t("pwa.androidStep3")}</li>
+                  <li>{t("pwa.androidStep4")}</li>
                 </ol>
               </div>
             </Card>
@@ -188,9 +169,9 @@ export default function InstallPWA() {
                     {feature.icon}
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-1">{feature.title}</h3>
+                    <h3 className="font-semibold mb-1">{t(feature.titleKey)}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {feature.description}
+                      {t(feature.descKey)}
                     </p>
                   </div>
                 </div>
@@ -199,27 +180,27 @@ export default function InstallPWA() {
           </div>
 
           <Card className="p-6 bg-muted/50">
-            <h3 className="font-semibold mb-3">Why Install Whaile?</h3>
+            <h3 className="font-semibold mb-3">{t("pwa.whyTitle")}</h3>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <Check className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
-                <span><strong>Instant Access:</strong> Open directly from your home screen</span>
+                <span><strong>{t("pwa.whyInstant")}</strong> {t("pwa.whyInstantBody")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
-                <span><strong>Offline Mode:</strong> View your portfolio even without internet</span>
+                <span><strong>{t("pwa.whyOffline")}</strong> {t("pwa.whyOfflineBody")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
-                <span><strong>No App Store:</strong> No need to download from App Store or Play Store</span>
+                <span><strong>{t("pwa.whyNoStore")}</strong> {t("pwa.whyNoStoreBody")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
-                <span><strong>Auto Updates:</strong> Always get the latest features automatically</span>
+                <span><strong>{t("pwa.whyUpdates")}</strong> {t("pwa.whyUpdatesBody")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
-                <span><strong>Less Storage:</strong> Takes up minimal space on your device</span>
+                <span><strong>{t("pwa.whyStorage")}</strong> {t("pwa.whyStorageBody")}</span>
               </li>
             </ul>
           </Card>

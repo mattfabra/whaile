@@ -7,6 +7,7 @@ import {
   buildMeteoraVaultDepositTx, buildMeteoraVaultWithdrawTx,
   getMeteoraVaultBalance, sendMeteoraVaultTransaction,
 } from '@/services/solana/meteoraVaults';
+import { uiT } from '@/lib/i18n/messages';
 
 export const useMeteoraVault = () => {
   const [balance, setBalance] = useState(0);
@@ -30,7 +31,7 @@ export const useMeteoraVault = () => {
   }, [fetchBalance]);
 
   const deposit = async (amountUsdc: number): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     try {
       const tx = await buildMeteoraVaultDepositTx(new PublicKey(address), amountUsdc);
       const signedTx = await signVersionedTx(tx, address);
@@ -47,12 +48,12 @@ export const useMeteoraVault = () => {
       }
       return result;
     } catch (error: any) {
-      return { success: false, error: error.message || 'Erro ao depositar' };
+      return { success: false, error: error.message || uiT('toast.depositError') };
     }
   };
 
   const withdraw = async (amountUsdc: number): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     try {
       const tx = await buildMeteoraVaultWithdrawTx(new PublicKey(address), amountUsdc);
       const signedTx = await signVersionedTx(tx, address);
@@ -62,7 +63,7 @@ export const useMeteoraVault = () => {
       }
       return result;
     } catch (error: any) {
-      return { success: false, error: error.message || 'Erro ao resgatar' };
+      return { success: false, error: error.message || uiT('toast.redeemError') };
     }
   };
 

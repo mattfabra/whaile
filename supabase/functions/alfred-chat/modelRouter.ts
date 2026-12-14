@@ -7,14 +7,14 @@ export const DEEP_MODEL = "claude-sonnet-4-5";
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-// Verbos de operação: sempre Haiku, mesmo se aparecerem palavras de análise.
-const OPERATION = /\b(swap|troca[r]?|trocar|converter|comprar\s+\d|vender\s+\d|stak|staking|emprest|lending|liquidez|sacar|saque|resgat|deposit|aportar\s+\d|transfer|enviar|mandar\s+\d)/;
+// Verbos de operação (PT+EN): sempre Haiku, mesmo se aparecerem palavras de análise.
+const OPERATION = /\b(swap|troca[r]?|trocar|converter|comprar\s+\d|vender\s+\d|buy\s+\d|sell\s+\d|stak|staking|unstake|emprest|lending|lend|borrow|liquidez|liquidity|sacar|saque|withdraw|resgat|redeem|deposit|aportar\s+\d|transfer|enviar|send|mandar\s+\d)/;
 
 const DEEP = [
-  /longo prazo/, /vale a pena/, /comprar agora ou esperar/, /agora ou esperar/,
-  /futuro d[oa]s?\b/, /visao dos analistas/, /o que esperar d/, /perspectiva/,
-  /\bvs\.?\b/, /\bversus\b/, /qual (e )?melhor para o ciclo/, /\bciclo\b/,
-  /\btese\b/, /cenario macro/, /macroeconom/, /analise (d[oa]|aprofundada|fundamentalista)/,
+  /longo prazo/, /long term/, /vale a pena/, /worth (it|buying)/, /comprar agora ou esperar/, /buy now or wait/, /agora ou esperar/,
+  /futuro d[oa]s?\b/, /visao dos analistas/, /o que esperar d/, /what to expect/, /perspectiva/, /outlook/,
+  /\bvs\.?\b/, /\bversus\b/, /qual (e )?melhor para o ciclo/, /best for (the )?cycle/, /\bciclo\b/,
+  /\btese\b/, /\bthesis\b/, /cenario macro/, /macroeconom/, /analise (d[oa]|aprofundada|fundamentalista)/, /deep analysis/, /fundamental analysis/,
 ];
 
 export function isMessagingChannel(channel?: string | null): boolean {
@@ -38,7 +38,7 @@ export function pickClaudeModel(
   return isDeepAnalysis(message) ? DEEP_MODEL : FAST_MODEL;
 }
 
-const BALANCE = /\b(saldo|meu portfolio|minha carteira|meus ativos|quanto (eu )?tenho|minhas posic)/;
+const BALANCE = /\b(saldo|meu portfolio|minha carteira|meus ativos|quanto (eu )?tenho|minhas posic|my (portfolio|wallet|balance|holdings)|how much (do )?i have|what do i (hold|own))/;
 
 // Comandos operacionais e consultas de saldo respondem direto, sem busca web.
 export function isDirectCommand(message: string): boolean {

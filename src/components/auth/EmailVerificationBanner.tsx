@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Mail, AlertCircle, CheckCircle } from 'lucide-react';
+import { Mail, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export const EmailVerificationBanner: React.FC = () => {
   const { profile } = useAuth();
+  const { t } = useLanguage();
   const [isResending, setIsResending] = useState(false);
   const [justResent, setJustResent] = useState(false);
 
-  // Don't show banner if email is verified or if profile not loaded
   if (!profile || profile.email_verified) {
     return null;
   }
@@ -28,14 +29,12 @@ export const EmailVerificationBanner: React.FC = () => {
 
       if (error) throw error;
 
-      toast.success('Email de verificação enviado! Verifique sua caixa de entrada.');
+      toast.success(t('email.resentToast'));
       setJustResent(true);
-      
-      // Reset the "just resent" state after 60 seconds
       setTimeout(() => setJustResent(false), 60000);
     } catch (error: any) {
       console.error('Error resending verification email:', error);
-      toast.error('Erro ao enviar email. Tente novamente mais tarde.');
+      toast.error(t('email.resendError'));
     } finally {
       setIsResending(false);
     }
@@ -48,7 +47,7 @@ export const EmailVerificationBanner: React.FC = () => {
         <div className="flex items-center gap-2 flex-1">
           <Mail className="h-4 w-4" />
           <span className="text-sm">
-            Verifique seu email para ativar todos os recursos da plataforma
+            {t('email.verifyBanner')}
           </span>
         </div>
         <Button
@@ -57,7 +56,7 @@ export const EmailVerificationBanner: React.FC = () => {
           variant="outline"
           size="sm"
         >
-          {isResending ? 'Enviando...' : justResent ? 'Email enviado!' : 'Reenviar Email'}
+          {isResending ? t('email.sending') : justResent ? t('email.sent') : t('email.resend')}
         </Button>
       </AlertDescription>
     </Alert>

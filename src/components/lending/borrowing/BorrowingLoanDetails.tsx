@@ -1,6 +1,8 @@
 
 import React from "react";
 import { FIXED_LTV_RATIO } from "@/services/crypto/ltvService";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface BorrowingLoanDetailsProps {
   token: string;
@@ -20,6 +22,7 @@ export function BorrowingLoanDetails({
   projectedCost,
   collateralRatio,
 }: BorrowingLoanDetailsProps) {
+  const { t } = useLanguage();
   const fixedLtvPercentage = FIXED_LTV_RATIO * 100;
   const minCollateralRatio = (1 / FIXED_LTV_RATIO) * 100;
 
@@ -27,11 +30,11 @@ export function BorrowingLoanDetails({
     <div className="p-4 bg-muted rounded-md space-y-3">
       <div className="flex justify-between">
         <span className="text-sm">LTV (Loan-to-Value)</span>
-        <span className="text-sm font-medium">{fixedLtvPercentage}% (fixo)</span>
+        <span className="text-sm font-medium">{fillMessage(t("borrow.ltvFixedValue"), fixedLtvPercentage)}</span>
       </div>
       {collateralRatio > 0 && (
         <div className="flex justify-between">
-          <span className="text-sm">Razão de colateral</span>
+          <span className="text-sm">{t("borrow.collateralRatio")}</span>
           <span className="text-sm font-medium">
             {collateralRatio.toFixed(2)}% 
             {collateralRatio < minCollateralRatio ? "" : ""}
@@ -43,13 +46,13 @@ export function BorrowingLoanDetails({
         <span className="text-sm font-medium">{apr}%</span>
       </div>
       <div className="flex justify-between">
-        <span className="text-sm">Custo projetado (1 ano)</span>
+        <span className="text-sm">{t("borrow.projectedCost1y")}</span>
         <span className="text-sm font-medium">
           +{projectedCost.toLocaleString()} {token}
         </span>
       </div>
       <div className="flex justify-between">
-        <span className="text-sm">Total a pagar após 1 ano</span>
+        <span className="text-sm">{t("borrow.totalPayAfter1y")}</span>
         <span className="text-sm font-medium">
           {(parseFloat(amount) || 0 + projectedCost).toLocaleString()} {token}
         </span>

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AITextLoadingProps {
   texts?: string[];
@@ -9,24 +10,30 @@ interface AITextLoadingProps {
 }
 
 export default function AITextLoading({
-  texts = [
-    "Whaile está pensando...",
-    "Whaile está analisando dados...",
-    "Consultando cotações...",
-    "Lendo mercado...",
-    "Preparando resposta...",
-  ],
+  texts,
   className,
   interval = 1500,
 }: AITextLoadingProps) {
+  const { t } = useLanguage();
+  const resolvedTexts = useMemo(
+    () =>
+      texts ?? [
+        t("chat.loadingTexts.0"),
+        t("chat.loadingTexts.1"),
+        t("chat.loadingTexts.2"),
+        t("chat.loadingTexts.3"),
+        t("chat.loadingTexts.4"),
+      ],
+    [texts, t],
+  );
   const [currentTextIndex, setCurrentTextIndex] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTextIndex((prev) => (prev + 1) % texts.length);
+      setCurrentTextIndex((prev) => (prev + 1) % resolvedTexts.length);
     }, interval);
     return () => clearInterval(timer);
-  }, [interval, texts.length]);
+  }, [interval, resolvedTexts.length]);
 
   return (
     <div className="flex items-center py-1">
@@ -47,7 +54,7 @@ export default function AITextLoading({
               className,
             )}
           >
-            {texts[currentTextIndex]}
+            {resolvedTexts[currentTextIndex]}
           </motion.div>
         </AnimatePresence>
       </motion.div>

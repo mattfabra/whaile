@@ -18,19 +18,22 @@ import {
 } from "@/lib/theme/themeBasketSpend";
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
+import { alfredTF } from "@/lib/i18n/alfredLocale";
 
 const shell =
   "agentic-user-pill mt-1 w-full min-w-0 max-w-full rounded-[22px] p-3";
 
-function fmtAmt(n: number, digits = 4) {
-  return n.toLocaleString("pt-BR", {
+function fmtAmt(n: number, digits = 4, localeTag = "pt-BR") {
+  return n.toLocaleString(localeTag, {
     minimumFractionDigits: 0,
     maximumFractionDigits: digits,
   });
 }
 
-function moneyBrl(n: number) {
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function moneyBrl(n: number, localeTag = "pt-BR") {
+  return n.toLocaleString(localeTag, { style: "currency", currency: "BRL" });
 }
 
 function parseDecimal(raw: string): number {
@@ -43,6 +46,7 @@ interface Props {
 }
 
 export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Props) {
+  const { t, locale } = useLanguage();
   const { tokens, solBalance, isConnected, isLoadingBalance } = useUnifiedWallet();
   const { rate: usdBrl } = useUsdBrlRate();
   const ready = isConnected && !isLoadingBalance;
@@ -100,12 +104,12 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       ? enabled.filter((s) => s !== symbol)
       : [...enabled, symbol];
     if (!next.length) {
-      setError("Selecione ao menos um ativo do catálogo.");
+      setError(t("basket.pickOne"));
       return;
     }
     if (next.length > THEME_BASKET_MAX_LEGS) {
       setError(
-        `No máximo ${THEME_BASKET_MAX_LEGS} ativos por assinatura única (limite Jito).`,
+        alfredTF("basket.maxLegs", [THEME_BASKET_MAX_LEGS], locale),
       );
       return;
     }
@@ -134,41 +138,41 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
   const goPreview = () => {
     setError(null);
     if (!ready) {
-      setError("Conecte a carteira e aguarde os saldos.");
+      setError(t("basket.connect"));
       return;
     }
     if (!payWith) {
-      setError("Sem saldo spendável na carteira para montar a cesta.");
+      setError(t("basket.noSpend"));
       return;
     }
     if (!totalOk || totalNum <= 0) {
-      setError(`Informe um total válido em ${paySymbol}.`);
+      setError(alfredTF("basket.invalidTotal", [paySymbol], locale));
       return;
     }
     if (!canSpendForBasket(totalNum, maxSpend, ready)) {
       setError(
         maxSpend > 0
-          ? `${paySymbol} insuficiente (disponível p/ cesta ${fmtAmt(maxSpend)}).`
-          : `Saldo de ${paySymbol} indisponível — cesta bloqueada.`,
+          ? alfredTF("basket.insufficient", [paySymbol, fmtAmt(maxSpend, 4, intlLocale(locale))], locale)
+          : alfredTF("basket.blocked", [paySymbol], locale),
       );
       return;
     }
     if (rows.length < 1) {
-      setError("Selecione ao menos um ativo.");
+      setError(t("basket.pickAsset"));
       return;
     }
     if (rows.length > THEME_BASKET_MAX_LEGS) {
       setError(
-        `No máximo ${THEME_BASKET_MAX_LEGS} ativos por assinatura única (limite Jito).`,
+        alfredTF("basket.maxLegs", [THEME_BASKET_MAX_LEGS], locale),
       );
       return;
     }
     if (!sumOk) {
-      setError(`Os pesos precisam somar 100% (agora ${sumPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%).`);
+      setError(alfredTF("basket.sumWeights", [sumPct.toLocaleString(intlLocale(locale), { maximumFractionDigits: 1 })], locale));
       return;
     }
     if (rows.some((r) => r.asset.symbol.toUpperCase() === paySymbol.toUpperCase())) {
-      setError(`Remova ${paySymbol} da cesta ou escolha outra moeda de pagamento.`);
+      setError(alfredTF("basket.removePay", [paySymbol], locale));
       return;
     }
     setStep("preview");
@@ -177,7 +181,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
   const propose = () => {
     setError(null);
     if (!payWith || !canSpendForBasket(totalNum, maxSpend, ready)) {
-      setError(`Saldo de ${paySymbol} insuficiente na leitura atual.`);
+      setError(alfredTF("basket.insufficientNow", [paySymbol], locale));
       return;
     }
     const legs = rows.map((r) => ({
@@ -188,37 +192,40 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
       // compat legado
       usdcAmount: paySymbol === "USDC" ? Number(r.fromAmount.toFixed(6)) : undefined,
     }));
-    const summary = `Cesta ${theme.label}: ${fmtAmt(totalNum)} ${paySymbol} → ${legs
-      .map((l) => `${l.symbol} ${l.weightPct}%`)
-      .join(" · ")}`;
+    const legsLabel = legs.map((l) => `${l.symbol} ${l.weightPct}%`).join(" · ");
+    const summary = alfredTF(
+      "basket.summary",
+      [theme.label, fmtAmt(totalNum, 4, intlLocale(locale)), paySymbol, legsLabel],
+      locale,
+    );
     const proposal: ConfirmationData = {
       type: "confirmation_required",
       operation: "theme_basket",
       summary,
-      message: "Nada roda sem a sua aprovação na carteira.",
+      message: t("basket.approveMsg"),
       fromToken: paySymbol,
       amount: totalNum,
       details: {
         tema: theme.label,
         pagarCom: paySymbol,
         fromMint: payMint || "",
-        total: `${fmtAmt(totalNum)} ${paySymbol}`,
+        total: `${fmtAmt(totalNum, 4, intlLocale(locale))} ${paySymbol}`,
         // pernas/legsJson: execução + drawer estruturado (legsJson não aparece na UI)
         pernas: legs
-          .map((l) => `${l.symbol} ${l.weightPct}% (~${fmtAmt(l.fromAmount)} ${paySymbol})`)
+          .map((l) => `${l.symbol} ${l.weightPct}% (~${fmtAmt(l.fromAmount, 4, intlLocale(locale))} ${paySymbol})`)
           .join("; "),
         legsJson: JSON.stringify(legs),
-        assinatura: "única (signAll + Jito)",
-        aviso: "Criptoativos podem perder todo o valor.",
+        assinatura: t("basket.signOnce"),
+        aviso: t("basket.cryptoRisk"),
       },
     };
     window.dispatchEvent(new CustomEvent("whaile-banker-propose", { detail: proposal }));
   };
 
   return (
-    <section aria-label={`Cesta temática ${theme.label}`} className={shell}>
+    <section aria-label={alfredTF("basket.themeAria", [theme.label], locale)} className={shell}>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Separei o que a Whaile já negocia nesse tema. Opinião da whaile IA — não é recomendação.
+        {t("basket.opinion")}
       </p>
       <h3 className="mt-2 text-sm font-semibold text-foreground">{theme.label}</h3>
 
@@ -249,7 +256,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                     checked={on}
                     onChange={() => toggle(asset.symbol)}
                     className="h-4 w-4 accent-primary"
-                    aria-label={`Incluir ${asset.symbol}`}
+                    aria-label={alfredTF("basket.includeAria", [asset.symbol], locale)}
                   />
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-full border border-border/60"
@@ -267,7 +274,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                         value={String(pct)}
                         onChange={(e) => setCustomPct(asset.symbol, e.target.value)}
                         className="h-7 w-14 rounded-md border border-border bg-background px-1.5 text-right text-xs tabular-nums text-foreground"
-                        aria-label={`Porcentagem de ${asset.symbol}`}
+                        aria-label={alfredTF("basket.pctAria", [asset.symbol], locale)}
                       />
                       %
                     </label>
@@ -284,13 +291,13 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
           <p
             className={`mt-1 text-[10px] tabular-nums ${sumOk ? "text-muted-foreground" : "text-destructive"}`}
           >
-            Soma: {sumPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
-            {!sumOk ? " — precisa 100%" : ""}
+            {alfredTF("basket.sum", [sumPct.toLocaleString(intlLocale(locale), { maximumFractionDigits: 1 })], locale)}
+            {!sumOk ? t("basket.need100") : ""}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              Pagar com
+              {t("basket.payWith")}
               <select
                 value={payWith?.mint || ""}
                 onChange={(e) => {
@@ -301,7 +308,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                 disabled={!spendOptions.length}
                 className="h-8 max-w-[7.5rem] rounded-md border border-border bg-background px-2 text-xs text-foreground"
               >
-                {!spendOptions.length && <option value="">Sem saldo</option>}
+                {!spendOptions.length && <option value="">{t("basket.noBalance")}</option>}
                 {spendOptions.map((o) => (
                   <option key={o.mint} value={o.mint}>
                     {o.symbol}
@@ -310,7 +317,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
               </select>
             </label>
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              Total
+              {t("basket.total")}
               <input
                 inputMode="decimal"
                 value={totalRaw}
@@ -327,7 +334,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                 className="h-8 px-2 text-xs"
                 onClick={() => setModeAndWeights("equal")}
               >
-                Igual
+                {t("basket.equal")}
               </Button>
               <Button
                 type="button"
@@ -336,29 +343,29 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                 className="h-8 px-2 text-xs"
                 onClick={() => setModeAndWeights("custom")}
               >
-                Personalizado
+                {t("basket.custom")}
               </Button>
             </div>
           </div>
 
           <p className="mt-2 text-[10px] text-muted-foreground">
-            Disponível p/ cesta:{" "}
-            {ready && payWith ? `${fmtAmt(maxSpend)} ${paySymbol}` : "aguardando saldos"}
+            {t("basket.available")}{" "}
+            {ready && payWith ? `${fmtAmt(maxSpend, 4, intlLocale(locale))} ${paySymbol}` : t("basket.awaitingBalances")}
             {usdBrl && paySymbol === "USDC" && totalOk
-              ? ` · ~${moneyBrl(totalNum * usdBrl)}`
+              ? ` · ~${moneyBrl(totalNum * usdBrl, intlLocale(locale))}`
               : ""}
           </p>
 
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
 
           <Button type="button" className="mt-3 w-full" onClick={goPreview}>
-            Continuar
+            {t("basket.continue")}
           </Button>
         </>
       ) : (
         <>
           <p className="mt-2 text-xs text-muted-foreground">
-            Pagar com <span className="font-medium text-foreground">{paySymbol}</span>
+            {t("basket.payPreview")} <span className="font-medium text-foreground">{paySymbol}</span>
             {" · "}
             total {fmtAmt(totalNum)} {paySymbol}
           </p>
@@ -381,8 +388,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
             ))}
           </ul>
           <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-            Cotação na assinatura. Uma aprovação assina todas as pernas (+ tip Jito). Taxas de rede
-            e tip aplicam; precisa de SOL livre para fees. Criptoativos podem perder todo o valor.
+            {t("basket.quoteNote")}
           </p>
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
           <div className="mt-3 flex gap-2">
@@ -395,10 +401,10 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                 setStep("allocate");
               }}
             >
-              Voltar
+              {t("basket.back")}
             </Button>
             <Button type="button" className="flex-1" onClick={propose}>
-              Revisar e assinar
+              {t("basket.reviewSign")}
             </Button>
           </div>
         </>

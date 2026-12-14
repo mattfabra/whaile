@@ -11,6 +11,8 @@ import { useWallet } from '@/contexts/WalletContext';
 import { LendingPosition, BorrowingPosition } from '@/types/wallet';
 import { TrendingUp, TrendingDown, AlertTriangle, Wallet, DollarSign } from 'lucide-react';
 import { ClosePositionDialog } from '../ClosePositionDialog';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { intlLocale } from '@/lib/i18n/messages';
 
 interface MyPositionsDialogProps {
   open: boolean;
@@ -20,6 +22,7 @@ interface MyPositionsDialogProps {
 
 export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProps) {
   const { lendingPositions, borrowingPositions } = useWallet();
+  const { t, locale } = useLanguage();
   const [forceUpdate, setForceUpdate] = useState(0);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [selectedPosition, setSelectedPosition] = useState<{ id: string; symbol: string } | null>(null);
@@ -77,7 +80,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('pt-BR');
+    return new Date(dateString).toLocaleDateString(intlLocale(locale));
   };
 
   const getLTVColor = (ltv: number) => {
@@ -103,13 +106,13 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           </div>
           <Badge variant="outline" className="bg-green-50 text-success">
             <TrendingUp className="w-3 h-3 mr-1" />
-            Ativo
+            {t("common.active")}
           </Badge>
         </div>
 
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Valor emprestado:</span>
+            <span className="text-muted-foreground">{t("positions.lentValue")}</span>
             <CryptoBalanceDisplay 
               value={position.amount} 
               symbol={position.asset}
@@ -119,7 +122,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           </div>
           
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Rendimento acumulado:</span>
+            <span className="text-muted-foreground">{t("positions.accruedYield")}</span>
             <span className="font-medium text-success">
               +<CryptoBalanceDisplay 
                 value={position.interest} 
@@ -131,7 +134,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           </div>
           
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Total disponível:</span>
+            <span className="text-muted-foreground">{t("positions.totalAvailable")}</span>
             <span className="font-medium text-primary">
               <CryptoBalanceDisplay 
                 value={position.amount + position.interest} 
@@ -143,7 +146,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           </div>
           
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Início:</span>
+            <span className="text-muted-foreground">{t("positions.startDate")}</span>
             <span className="font-medium">{formatDate(position.startDate)}</span>
           </div>
         </div>
@@ -156,7 +159,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             onClick={() => handleOpenCloseDialog(position.id, position.asset)}
           >
             <Wallet className="w-4 h-4 mr-1" />
-            Sacar
+            {t("common.withdraw")}
           </Button>
         </div>
       </CardContent>
@@ -198,12 +201,12 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             <div className="flex flex-col items-end gap-1">
               <Badge variant="outline" className="bg-orange-50 text-warning">
                 <TrendingDown className="w-3 h-3 mr-1" />
-                Ativo
+                {t("common.active")}
               </Badge>
               {healthFactor < 120 && (
                 <Badge variant="destructive" className="text-xs">
                   <AlertTriangle className="w-3 h-3 mr-1" />
-                  Alto risco
+                  {t("positions.highRisk")}
                 </Badge>
               )}
             </div>
@@ -211,7 +214,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
 
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Valor tomado:</span>
+              <span className="text-muted-foreground">{t("positions.borrowedValue")}</span>
               <CryptoBalanceDisplay 
                 value={position.amount} 
                 symbol={position.asset}
@@ -221,7 +224,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             </div>
             
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Dívida atual:</span>
+              <span className="text-muted-foreground">{t("positions.currentDebt")}</span>
               <span className="font-medium text-warning">
                 <CryptoBalanceDisplay 
                   value={currentDebt} 
@@ -235,7 +238,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             {position.collateral && (
               <>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Colateral:</span>
+                  <span className="text-muted-foreground">{t("positions.collateral")}</span>
                   <span className="font-medium text-primary flex items-center gap-1">
                     <CryptoLogo 
                       symbol={position.collateral.asset} 
@@ -268,13 +271,13 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             
             {position.duration && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Prazo:</span>
-                <span className="font-medium">{position.duration} dias</span>
+                <span className="text-muted-foreground">{t("positions.duration")}</span>
+                <span className="font-medium">{position.duration} {t("earn.days")}</span>
               </div>
             )}
             
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Início:</span>
+              <span className="text-muted-foreground">{t("positions.startDate")}</span>
               <span className="font-medium">{formatDate(position.startDate)}</span>
             </div>
           </div>
@@ -287,7 +290,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
               onClick={() => handleOpenCloseDialog(position.id, position.asset)}
             >
               <DollarSign className="w-4 h-4 mr-1" />
-              Quitar
+              {t("positions.settle")}
             </Button>
           </div>
         </CardContent>
@@ -305,7 +308,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             ) : (
               <TrendingDown className="w-5 h-5 text-warning" />
             )}
-            Minhas Posições - {isLending ? 'Emprestar' : 'Tomar Emprestado'}
+            {isLending ? t("positions.dialogTitleLend") : t("positions.dialogTitleBorrow")}
           </DialogTitle>
         </DialogHeader>
 
@@ -314,7 +317,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
             {/* Summary */}
             <div className="space-y-4 mb-6">
               <h3 className="text-sm font-medium text-muted-foreground">
-                Resumo das posições
+                {t("positions.summaryTitle")}
               </h3>
               
               {Array.from(getAssetSummary().entries()).map(([asset, summary]) => (
@@ -322,7 +325,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
                   <Card className="bg-muted/50">
                     <CardContent className="p-4">
                       <div className="text-sm text-muted-foreground">
-                        {isLending ? `Total emprestado (${asset})` : `Total tomado (${asset})`}
+                        {isLending ? `${t("positions.totalLent")} (${asset})` : `${t("positions.totalBorrowed")} (${asset})`}
                       </div>
                       <div className="text-lg font-semibold flex items-center gap-2">
                         <CryptoLogo symbol={asset} size="sm" />
@@ -339,7 +342,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
                   <Card className="bg-muted/50">
                     <CardContent className="p-4">
                       <div className="text-sm text-muted-foreground">
-                        {isLending ? `Rendimento (${asset})` : `Juros acumulados (${asset})`}
+                        {isLending ? `${t("positions.yieldLabel")} (${asset})` : `${t("positions.interestAccruedLabel")} (${asset})`}
                       </div>
                       <div className={`text-lg font-semibold flex items-center gap-2 ${isLending ? 'text-success' : 'text-warning'}`}>
                         <CryptoLogo symbol={asset} size="sm" />
@@ -377,12 +380,12 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
                 <TrendingDown className="w-8 h-8 text-muted-foreground" />
               )}
             </div>
-            <h3 className="text-lg font-medium mb-2">Nenhuma posição encontrada</h3>
+            <h3 className="text-lg font-medium mb-2">{t("positions.emptyTitle")}</h3>
             <p className="text-muted-foreground mb-4">
-              Você ainda não possui posições nesta seção.
+              {t("positions.emptyBody")}
             </p>
             <Button variant="default" onClick={onClose}>
-              Iniciar {isLending ? 'empréstimo' : 'operação'}
+              {isLending ? t("positions.startLend") : t("positions.startOp")}
             </Button>
           </div>
         )}

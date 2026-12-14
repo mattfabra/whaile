@@ -19,7 +19,10 @@ import {
   readScaledUiMultipliers,
   scaledUiAmountToBaseUnits,
 } from './scaledUiAmount';
+import { DEFAULT_LOCALE, readStoredLocale } from '@/lib/i18n/locale';
+import { translate, type MessageKey } from '@/lib/i18n/messages';
 
+const t = (key: MessageKey) => translate(readStoredLocale() || DEFAULT_LOCALE, key);
 
 export interface TransferResult {
   success: boolean;
@@ -57,11 +60,11 @@ export async function sendSolTransfer(
     try {
       toPubkey = new PublicKey(toAddress);
     } catch {
-      return { success: false, error: 'Endereço de destino inválido' };
+      return { success: false, error: t('transfer.invalidDest') };
     }
 
     if (amountSol <= 0) {
-      return { success: false, error: 'Valor deve ser maior que zero' };
+      return { success: false, error: t('transfer.amountPositive') };
     }
 
     const fromPubkey = new PublicKey(fromAddress);
@@ -73,7 +76,10 @@ export async function sendSolTransfer(
     const FEE_RESERVE = 5000;
     if (lamportsToSend + FEE_RESERVE > balance) {
       const available = (balance - FEE_RESERVE) / LAMPORTS_PER_SOL;
-      return { success: false, error: `Saldo insuficiente. Disponível: ${Math.max(0, available).toFixed(6)} SOL` };
+      return {
+        success: false,
+        error: t('transfer.insufficientSol').replace('{amount}', Math.max(0, available).toFixed(6)),
+      };
     }
 
     const transaction = new Transaction().add(
@@ -101,7 +107,7 @@ export async function sendSolTransfer(
       });
     } catch (sendErr: any) {
       console.error('❌ [SOL Transfer] send failed:', sendErr);
-      return { success: false, error: sendErr?.message || 'Falha ao enviar transação' };
+      return { success: false, error: sendErr?.message || t('transfer.sendFailed') };
     }
 
     console.log('📤 [SOL Transfer] Confirming...', signature);
@@ -112,7 +118,7 @@ export async function sendSolTransfer(
       );
 
       if (confirmation.value.err) {
-        return { success: false, signature, error: 'Transação falhou na confirmação' };
+        return { success: false, signature, error: t('transfer.confirmFailed') };
       }
 
       console.log('✅ [SOL Transfer] Success:', signature);
@@ -124,15 +130,15 @@ export async function sendSolTransfer(
         success: false,
         pending: true,
         signature,
-        error: 'Transação enviada, mas a rede ainda não confirmou. Não envie de novo — confira no Solscan.',
+        error: t('transfer.pendingNetwork'),
       };
     }
   } catch (err: any) {
     console.error('❌ [SOL Transfer] Error:', err);
     if (err.message?.includes('User rejected') || err.code === 4001) {
-      return { success: false, error: 'Transação cancelada pelo usuário' };
+      return { success: false, error: t('tx.cancelledByUser') };
     }
-    return { success: false, error: err.message || 'Erro ao enviar transação' };
+    return { success: false, error: err.message || t('transfer.sendError') };
   }
 }
 
@@ -154,11 +160,11 @@ export async function sendSplTransfer(
       toPubkey = new PublicKey(toAddress);
       mintPubkey = new PublicKey(mintAddress);
     } catch {
-      return { success: false, error: 'Endereço de destino ou mint inválido' };
+      return { success: false, error: t('transfer.invalidDestOrMint') };
     }
 
     if (amount <= 0) {
-      return { success: false, error: 'Valor deve ser maior que zero' };
+      return { success: false, error: t('transfer.amountPositive') };
     }
 
     const fromPubkey = new PublicKey(fromAddress);
@@ -174,7 +180,7 @@ export async function sendSplTransfer(
         mintInfo = await getMint(connection, mintPubkey, 'confirmed', TOKEN_2022_PROGRAM_ID);
         tokenProgramId = TOKEN_2022_PROGRAM_ID;
       } catch {
-        return { success: false, error: 'Mint do token não encontrado on-chain' };
+        return { success: false, error: t('transfer.mintNotFound') };
       }
     }
 
@@ -183,7 +189,7 @@ export async function sendSplTransfer(
     try {
       multiplier = (await readScaledUiMultipliers(connection, [mintAddress])).get(mintAddress) ?? 1;
     } catch {
-      return { success: false, error: 'Não foi possível confirmar a escala do token. Tente novamente.' };
+      return { success: false, error: t('transfer.scaleFailed') };
     }
     const rawAmount = BigInt(scaledUiAmountToBaseUnits(amount, decimals, multiplier));
 
@@ -195,10 +201,16 @@ export async function sendSplTransfer(
       const fromAcct = await getAccount(connection, fromAta, 'confirmed', tokenProgramId);
       if (fromAcct.amount < rawAmount) {
         const available = baseUnitsToScaledUiAmount(fromAcct.amount, decimals, multiplier);
-        return { success: false, error: `Saldo insuficiente. Disponível: ${available.toFixed(decimals).replace(/\.?0+$/, '')}` };
+        return {
+          success: false,
+          error: t('transfer.insufficientToken').replace(
+            '{amount}',
+            available.toFixed(decimals).replace(/\.?0+$/, ''),
+          ),
+        };
       }
     } catch {
-      return { success: false, error: 'Você não possui esse token na carteira' };
+      return { success: false, error: t('transfer.noToken') };
     }
 
     const transaction = new Transaction();
@@ -247,7 +259,7 @@ export async function sendSplTransfer(
       });
     } catch (sendErr: any) {
       console.error('❌ [SPL Transfer] send failed:', sendErr);
-      return { success: false, error: sendErr?.message || 'Falha ao enviar token' };
+      return { success: false, error: sendErr?.message || t('transfer.tokenSendFailed') };
     }
 
     console.log('📤 [SPL Transfer] Confirming...', signature);
@@ -258,7 +270,7 @@ export async function sendSplTransfer(
       );
 
       if (confirmation.value.err) {
-        return { success: false, signature, error: 'Transação falhou na confirmação' };
+        return { success: false, signature, error: t('transfer.confirmFailed') };
       }
 
       console.log('✅ [SPL Transfer] Success:', signature);
@@ -269,14 +281,14 @@ export async function sendSplTransfer(
         success: false,
         pending: true,
         signature,
-        error: 'Transação enviada, mas a rede ainda não confirmou. Não envie de novo — confira no Solscan.',
+        error: t('transfer.pendingNetwork'),
       };
     }
   } catch (err: any) {
     console.error('❌ [SPL Transfer] Error:', err);
     if (err.message?.includes('User rejected') || err.code === 4001) {
-      return { success: false, error: 'Transação cancelada pelo usuário' };
+      return { success: false, error: t('tx.cancelledByUser') };
     }
-    return { success: false, error: err.message || 'Erro ao enviar token' };
+    return { success: false, error: err.message || t('transfer.tokenSendError') };
   }
 }

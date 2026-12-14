@@ -34,10 +34,15 @@ import {
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
-const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs = 12000): Promise<T> => {
+const withTimeout = async <T,>(
+  promise: PromiseLike<T>,
+  label: string,
+  timeoutMs = 12000,
+  timeoutTemplate = "{label} demorou demais. Tente novamente.",
+): Promise<T> => {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error(`${label} demorou demais. Tente novamente.`)), timeoutMs);
+    timeoutId = setTimeout(() => reject(new Error(timeoutTemplate.replace("{label}", label))), timeoutMs);
   });
 
   try {
@@ -117,9 +122,9 @@ const Settings: React.FC = () => {
   }, [isPrivyConnected, isAuthLoading, profile, refreshProfile]);
 
   const validateName = (name: string) => {
-    if (name.length < 3) return "Mínimo de 3 caracteres";
-    if (name.length > 20) return "Máximo de 20 caracteres";
-    if (!/^[a-zA-Z0-9_]+$/.test(name)) return "Apenas letras, números e underline";
+    if (name.length < 3) return t("settings.nameMin");
+    if (name.length > 20) return t("settings.nameMax");
+    if (!/^[a-zA-Z0-9_]+$/.test(name)) return t("settings.nameChars");
     return "";
   };
 
@@ -149,12 +154,14 @@ const Settings: React.FC = () => {
           avatar: selectedEmoji,
           authMethod: "privy",
         }),
-        "Preparar sua sessão"
+        t("settings.prepareSessionLabel"),
+        12000,
+        t("settings.timeoutError")
       );
       const userId = ensuredProfile?.user_id ?? user?.id;
       console.log("💾 [SETTINGS] userId:", userId);
       if (!userId) {
-        toast.error("Não foi possível preparar sua sessão.");
+        toast.error(t("settings.sessionPrepareError"));
         return;
       }
 
@@ -179,7 +186,9 @@ const Settings: React.FC = () => {
           .eq("user_id", userId)
           .select()
           .maybeSingle(),
-        "Salvar seu perfil"
+        t("settings.saveProfileLabel"),
+        12000,
+        t("settings.timeoutError")
       );
 
       if (dbError) {
@@ -193,7 +202,7 @@ const Settings: React.FC = () => {
       }
 
       if (!data) {
-        throw new Error("Nenhum perfil foi atualizado. Faça login novamente.");
+        throw new Error(t("settings.profileNotUpdated"));
       }
 
       console.log("✅ [SETTINGS] Update OK:", data);
@@ -204,13 +213,23 @@ const Settings: React.FC = () => {
       }));
 
       setIsEditingName(false);
-      toast.success("Perfil atualizado!");
-      void withTimeout(refreshProfile(userId), "Atualizar a tela", 8000).catch((refreshError) => {
+      toast.success(t("settings.profileUpdated"));
+      void withTimeout(
+        refreshProfile(userId),
+        t("settings.refreshScreenLabel"),
+        8000,
+        t("settings.timeoutError"),
+      ).catch((refreshError) => {
         console.warn("⚠️ [SETTINGS] Refresh pós-save falhou, mantendo atualização local:", refreshError);
       });
     } catch (err: any) {
       console.error("❌ [SETTINGS] Erro ao salvar perfil:", err);
-      toast.error(`Erro ao salvar perfil: ${err?.message || "tente novamente"}`);
+      toast.error(
+        t("settings.profileSaveError").replace(
+          "{message}",
+          err?.message || t("settings.profileSaveErrorFallback"),
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -239,8 +258,8 @@ const Settings: React.FC = () => {
     if (!userId) {
       toast.error(
         (privyAddress || externalAccount)
-          ? "Não foi possível preparar sua sessão. Tente novamente em instantes."
-          : "Usuário não autenticado. Faça login novamente.",
+          ? t("wa.sessionError")
+          : t("wa.notAuthenticated"),
       );
       return;
     }
@@ -274,9 +293,9 @@ const Settings: React.FC = () => {
       setWhatsappSaved(claimed.phone);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp conectado com sucesso!");
+      toast.success(t("wa.connectedSuccess"));
     } catch {
-      toast.error("Erro ao conectar WhatsApp");
+      toast.error(t("wa.connectError"));
     } finally {
       setSavingWhatsApp(false);
     }
@@ -288,7 +307,7 @@ const Settings: React.FC = () => {
       const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
       const userId = ensuredProfile?.user_id ?? user?.id;
       if (!userId) {
-        toast.error("Não foi possível identificar seu usuário.");
+        toast.error(t("wa.identifyError"));
         return;
       }
 
@@ -297,9 +316,9 @@ const Settings: React.FC = () => {
       setWhatsappSaved(null);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp desconectado.");
+      toast.success(t("wa.disconnectedSuccess"));
     } catch {
-      toast.error("Erro ao desconectar");
+      toast.error(t("wa.disconnectError"));
     } finally {
       setSavingWhatsApp(false);
     }
@@ -412,7 +431,7 @@ const Settings: React.FC = () => {
               <div className="flex items-center gap-3">
                 {SHOW_WHAILE_MASCOT ? <WhaileAvatar size={32} interactive={false} /> : null}
                 <div>
-                  <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
+                  <p className="text-sm font-medium text-foreground">{t("settings.walletWhaile")}</p>
                   <p className="text-xs text-muted-foreground">
                     {isPrivyConnected && privyAddress ? truncateAddress(privyAddress) : t("settings.mainWallet")}
                   </p>
@@ -424,7 +443,7 @@ const Settings: React.FC = () => {
               <ExportPrivyKeyButton address={privyAddress} />
             )}
             {isExternalConnected && (
-              <p className="text-xs text-muted-foreground">A chave privada de carteiras externas é gerenciada no próprio aplicativo da carteira.</p>
+              <p className="text-xs text-muted-foreground">{t("settings.externalKeyHint")}</p>
             )}
 
             {isExternalConnected && externalAccount && (
@@ -442,7 +461,7 @@ const Settings: React.FC = () => {
                   className="text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={() => {
                     disconnectWallet();
-                    toast.success("Carteira desconectada");
+                    toast.success(t("settings.walletDisconnected"));
                   }}
                 >
                   {t("common.disconnect")}
@@ -451,7 +470,7 @@ const Settings: React.FC = () => {
             )}
 
             {!isExternalConnected && (
-              <p className="text-xs text-muted-foreground text-center py-2">Nenhuma carteira externa conectada</p>
+              <p className="text-xs text-muted-foreground text-center py-2">{t("settings.noExternalWallet")}</p>
             )}
           </CardContent>
         </Card>
@@ -492,14 +511,14 @@ const Settings: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">{t("settings.aboutLegal")}</CardTitle>
-            <CardDescription>Conheça a whaile e nossas políticas</CardDescription>
+            <CardDescription>{t("settings.aboutLegalHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             <button
               onClick={() => navigate('/about')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Sobre a whaile
+              {t("about.title")}
             </button>
             <button
               onClick={() => navigate('/terms')}

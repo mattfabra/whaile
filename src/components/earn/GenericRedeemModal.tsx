@@ -13,6 +13,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface GenericRedeemModalProps {
   open: boolean;
@@ -27,6 +28,7 @@ interface GenericRedeemModalProps {
 }
 
 export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, withdraw, feeFeature, originalInvestment, feeToken }: GenericRedeemModalProps) => {
+  const { t } = useLanguage();
   const [amount, setAmount] = useState('');
   const [success, setSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -71,7 +73,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
       emitOperationReceipt({ kind: 'renda_real_resgate', received: `${numAmount}`, txSignature: (result as any).txSignature });
       onSuccess?.();
     } else {
-      toast.error(result.error || 'Erro ao realizar resgate');
+      toast.error(result.error || t('redeem.error'));
     }
     setIsProcessing(false);
   };
@@ -80,11 +82,11 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Resgate realizado!</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t('redeem.successTitle')}</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-success" />
-            <p className="text-sm text-muted-foreground">Seu resgate foi processado com sucesso. O USDC já está na sua carteira.</p>
-            <Button onClick={() => onOpenChange(false)} className="w-full">Fechar</Button>
+            <p className="text-sm text-muted-foreground">{t('redeem.successBody')}</p>
+            <Button onClick={() => onOpenChange(false)} className="w-full">{t('common.close')}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -95,18 +97,18 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Resgatar investimento</DialogTitle>
+          <DialogTitle>{t('redeem.title')}</DialogTitle>
           <DialogDescription>
-            Saldo disponível: {balance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC
+            {t('redeem.availableBalance')} {balance.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Quantidade a resgatar</label>
+            <label className="text-sm font-medium">{t('redeem.amountLabel')}</label>
             <div className="flex gap-2">
               <Input type="number" min="0" max={balance} step="0.01" placeholder="0.00"
                 value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} />
-              <Button variant="outline" size="sm" onClick={handleMax} disabled={isProcessing}>Máximo</Button>
+              <Button variant="outline" size="sm" onClick={handleMax} disabled={isProcessing}>{t('common.max')}</Button>
             </div>
             {numAmount > 0 && rate && (
               <p className="text-xs text-muted-foreground">
@@ -119,12 +121,12 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
           {feeFeature && whaileFee > 0 && numAmount > 0 && (
             <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
               <span className="text-muted-foreground flex items-center gap-1">
-                Taxa Whaile (5% sobre rendimento)
+                {t('redeem.whaileFeeYield')}
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
                     <TooltipContent>
-                      <p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p>
+                      <p className="text-xs max-w-[200px]">{t('redeem.feeTip')}</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -137,7 +139,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
           )}
 
           <Button onClick={handleConfirm} disabled={isProcessing || numAmount <= 0 || numAmount > balance} className="w-full">
-            {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</> : 'Confirmar resgate'}
+            {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('common.processing')}</> : t('redeem.confirm')}
           </Button>
         </div>
       </DialogContent>

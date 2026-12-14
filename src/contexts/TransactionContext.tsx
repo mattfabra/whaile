@@ -4,6 +4,7 @@ import { useUnifiedWallet } from './UnifiedWalletContext';
 import { useNetwork } from './NetworkContext';
 import { useToast } from '@/hooks/use-toast';
 import { ethers } from 'ethers';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
 interface TransactionContextType {
   pendingTransactions: TransactionResponse[];
@@ -47,8 +48,8 @@ export const TransactionProvider: React.FC<TransactionProviderProps> = ({ childr
       setPendingTransactions(prev => [...prev, txResponse]);
 
       toast({
-        title: 'Transação enviada',
-        description: `Hash: ${TransactionService.formatAddress(txResponse.hash, 6)}`
+        title: uiT('txCtx.sentTitle'),
+        description: uiTf('txCtx.sentHash', TransactionService.formatAddress(txResponse.hash, 6))
       });
 
       // Wait for confirmation in background
@@ -61,13 +62,13 @@ export const TransactionProvider: React.FC<TransactionProviderProps> = ({ childr
 
           if (receipt.status === 1) {
             toast({
-              title: 'Transação confirmada',
-              description: `Block: ${receipt.blockNumber}`
+              title: uiT('txCtx.confirmedTitle'),
+              description: uiTf('txCtx.confirmedBlock', receipt.blockNumber)
             });
           } else {
             toast({
-              title: 'Transação falhou',
-              description: 'A transação foi revertida',
+              title: uiT('txCtx.failedTitle'),
+              description: uiT('txCtx.failedDesc'),
               variant: 'destructive'
             });
           }
@@ -83,8 +84,8 @@ export const TransactionProvider: React.FC<TransactionProviderProps> = ({ childr
     } catch (error: any) {
       console.error('Error sending transaction:', error);
       toast({
-        title: 'Erro na transação',
-        description: error.message || 'Falha ao enviar transação',
+        title: uiT('txCtx.errorTitle'),
+        description: error.message || uiT('txCtx.errorFallback'),
         variant: 'destructive'
       });
       throw error;

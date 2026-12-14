@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
-import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
-import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 import { RwaCard } from './RwaCard';
 import { Card } from '@/components/ui/card';
 import { Landmark } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
 type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
 
 export const RwaSection = () => {
+  const { t } = useLanguage();
   const kamino = useOndoUsdyDR();
   const maple = useMapleSyrup();
-  const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
   const liveApy = useLiveApyRates();
   const fmt = (n: number) => n.toFixed(1).replace('.', ',');
@@ -61,25 +60,23 @@ export const RwaSection = () => {
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold">Renda Real</h2>
+        <h2 className="text-2xl font-bold">{t('rwa.sectionTitle')}</h2>
       </div>
 
       <Card className="border-primary/20 bg-primary/5">
         <div className="p-5 flex items-start gap-3">
           <Landmark className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Encontre títulos do Tesouro americano, crédito privado em dólar e ouro digital.
-            Cada produto tem riscos próprios. Retiradas dependem das condições e da liquidez do protocolo.
+            {t('rwa.sectionIntro')}
           </p>
         </div>
       </Card>
 
-
       <RwaCard
-        title="Dólar Rendendo"
-        description="USDY emitido por ONDO Finance: Nota de Rendimento Lastreada em Ativos do Tesouro dos EUA"
+        title={t('rwa.dollarYieldTitle')}
+        description={t('rwa.dollarYieldDesc')}
         apyText={`~${fmt(liveApy.rwa.ondoUsdy)}% a.a.`}
-        profile="Estável"
+        profile={t('rwa.stable')}
         product={kamino}
         investOpen={openState.kamino.invest}
         onInvestOpenChange={(v) => setOpen('kamino', 'invest', v)}
@@ -89,10 +86,10 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        title="syrupUSDC emitido por MAPLE"
-        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance, crédito privado em dólar, emprestado a instituições com rendimento estável."
+        title={t('rwa.mapleTitle')}
+        description={t('rwa.mapleDesc')}
         apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
-        profile="Estável"
+        profile={t('rwa.stable')}
         product={maple}
         investOpen={openState.maple.invest}
         onInvestOpenChange={(v) => setOpen('maple', 'invest', v)}
@@ -102,10 +99,10 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        title="Ouro Digital"
-        description="Seu dinheiro em PAXG da Paxos, cada token é lastreado por 1 onça de ouro físico. Você ganha se o preço do ouro subir em dólar."
-        apyText="Variação do ouro"
-        profile="Reserva de valor"
+        title={t('rwa.goldTitle')}
+        description={t('rwa.goldDesc')}
+        apyText={t('rwa.goldApy')}
+        profile={t('rwa.storeOfValue')}
         product={gold}
         investOpen={openState.gold.invest}
         onInvestOpenChange={(v) => setOpen('gold', 'invest', v)}
@@ -113,7 +110,6 @@ export const RwaSection = () => {
         onRedeemOpenChange={(v) => setOpen('gold', 'redeem', v)}
         defaultInvestAmount={openState.gold.amount}
       />
-
     </div>
   );
 };

@@ -4,6 +4,7 @@ import { useWallet } from '@/contexts/WalletContext';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { ConsolidatedLendingOperations } from '@/services/crypto/lending/core/consolidatedOperations';
 import { useToast } from '@/components/ui/use-toast';
+import { uiT } from '@/lib/i18n/messages';
 
 export function useConsolidatedLending() {
   const { assets, balance, lendingPositions, borrowingPositions } = useWallet();
@@ -28,7 +29,7 @@ export function useConsolidatedLending() {
       
       if (result.success) {
         toast({
-          title: "Empréstimo criado com sucesso",
+          title: uiT('lend.toast.created'),
           description: result.message,
         });
         
@@ -39,7 +40,7 @@ export function useConsolidatedLending() {
         return true;
       } else {
         toast({
-          title: "Erro ao criar empréstimo",
+          title: uiT('lend.toast.createError'),
           description: result.message,
           variant: "destructive",
         });
@@ -54,8 +55,8 @@ export function useConsolidatedLending() {
     } catch (error) {
       console.error("❌ [CONSOLIDATED HOOK] Unexpected error:", error);
       toast({
-        title: "Erro inesperado",
-        description: "Não foi possível processar a operação",
+        title: uiT('lend.toast.unexpected'),
+        description: uiT('lend.toast.unexpectedOp'),
         variant: "destructive",
       });
       return false;
@@ -79,7 +80,7 @@ export function useConsolidatedLending() {
       
       if (result.success) {
         toast({
-          title: "Retirada realizada com sucesso",
+          title: uiT('lend.toast.withdrawOk'),
           description: result.message,
         });
         
@@ -90,7 +91,7 @@ export function useConsolidatedLending() {
         return true;
       } else {
         toast({
-          title: "Erro na retirada",
+          title: uiT('lend.toast.withdrawFailTitle'),
           description: result.message,
           variant: "destructive",
         });
@@ -99,8 +100,8 @@ export function useConsolidatedLending() {
     } catch (error) {
       console.error("❌ [CONSOLIDATED HOOK] Unexpected error:", error);
       toast({
-        title: "Erro inesperado",
-        description: "Não foi possível processar a retirada",
+        title: uiT('lend.toast.unexpected'),
+        description: uiT('lend.toast.unexpectedWithdraw'),
         variant: "destructive",
       });
       return false;
@@ -124,13 +125,13 @@ export function useConsolidatedLending() {
       
       if (result.success) {
         toast({
-          title: "Pagamento realizado com sucesso",
+          title: uiT('lend.toast.repayOk'),
           description: result.message,
         });
         return true;
       } else {
         toast({
-          title: "Erro no pagamento",
+          title: uiT('lend.toast.repayFailTitle'),
           description: result.message,
           variant: "destructive",
         });
@@ -139,8 +140,8 @@ export function useConsolidatedLending() {
     } catch (error) {
       console.error("❌ [CONSOLIDATED HOOK] Unexpected error:", error);
       toast({
-        title: "Erro inesperado",
-        description: "Não foi possível processar o pagamento",
+        title: uiT('lend.toast.unexpected'),
+        description: uiT('lend.toast.unexpectedRepay'),
         variant: "destructive",
       });
       return false;
@@ -159,7 +160,7 @@ export function useConsolidatedLending() {
     setLastIntegrityReport(result.integrityReport);
     
     toast({
-      title: result.success ? "Sistema íntegro" : "Problemas detectados",
+      title: result.success ? uiT('lend.toast.systemOk') : uiT('lend.toast.systemIssues'),
       description: result.message,
       variant: result.success ? "default" : "destructive",
     });
@@ -173,7 +174,7 @@ export function useConsolidatedLending() {
     const result = ConsolidatedLendingOperations.cleanupSystem(assets, balance);
     
     toast({
-      title: "Limpeza do sistema",
+      title: uiT('lend.toast.cleanup'),
       description: result.message,
     });
     

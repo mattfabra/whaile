@@ -7,6 +7,7 @@ import {
   getTokenLiquidity
 } from "@/services/crypto/lending";  // Updated import
 import { toast } from "sonner";
+import { uiT, uiTf } from "@/lib/i18n/messages";
 
 export function useLendingDialog(token: string, onClose: () => void) {
   const [amount, setAmount] = useState("");
@@ -92,14 +93,14 @@ export function useLendingDialog(token: string, onClose: () => void) {
       const success = await createLendingPosition(token, numAmount, apy);
       
       if (success) {
-        toast.success(`Empréstimo de ${numAmount} ${token} criado com sucesso!`);
+        toast.success(uiTf("lend.toast.createdAmount", numAmount, token));
         onClose();
       } else {
-        toast.error("Falha ao criar posição de empréstimo. Tente novamente.");
+        toast.error(uiT("lend.toast.createPositionFail"));
       }
     } catch (error) {
       console.error("Error confirming lending:", error);
-      toast.error("Erro ao processar empréstimo. Tente novamente.");
+      toast.error(uiT("lend.toast.processError"));
     } finally {
       setLoading(false);
     }
