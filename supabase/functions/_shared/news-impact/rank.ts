@@ -23,28 +23,50 @@ function freshnessScore(hours: number): number {
   return 0.2;
 }
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Short tickers need whole-word match; longer names may be substrings. */
+export function termMentionsAsset(haystack: string, term: string): boolean {
+  const t = term.trim().toLowerCase();
+  if (!t) return false;
+  const hay = haystack.toLowerCase();
+  if (t.length <= 4) {
+    const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(t)}(?:[^a-z0-9]|$)`, "i");
+    return re.test(hay);
+  }
+  return hay.includes(t);
+}
+
 export function scoreHeadlineForSymbol(
   article: { title: string; snippet?: string; publishedAt: string; source?: string },
   symbol: string,
-): { score: number; matchKind: string } {
-  const hay = `${article.title} ${article.snippet || ""}`.toLowerCase();
+): { score: number; matchKind: string; cited: boolean } {
+  const hay = `${article.title} ${article.snippet || ""}`;
   const terms = newsSearchTerms(symbol);
   let score = 0;
   let matchKind = "weak";
+  let cited = false;
 
   for (const term of terms) {
     if (!term) continue;
-    if (hay.includes(term.toLowerCase())) {
+    if (termMentionsAsset(hay, term)) {
+      cited = true;
       score += term.length <= 4 ? 2.5 : 4;
       matchKind = "symbol";
     }
   }
 
+  // Theme + recency only rank cited headlines — never clear the gate alone.
+  if (!cited) {
+    return { score: 0, matchKind: "weak", cited: false };
+  }
+
   for (const theme of THEME_BOOST) {
     if (theme.re.test(hay)) {
       score += theme.w;
-      if (matchKind === "weak") matchKind = theme.kind;
-      else matchKind = `${matchKind}+${theme.kind}`;
+      matchKind = `${matchKind}+${theme.kind}`;
     }
   }
 
@@ -53,7 +75,7 @@ export function scoreHeadlineForSymbol(
     score += 0.4;
   }
 
-  return { score, matchKind };
+  return { score, matchKind, cited: true };
 }
 
 export function rankHeadlinesForHoldings(
@@ -77,14 +99,18 @@ export function rankHeadlinesForHoldings(
     if (!a.title?.trim() || !a.url?.startsWith("https://")) continue;
     let best = 0;
     let kind = "weak";
+    let matchedSymbol: string | undefined;
     for (const sym of syms) {
       const r = scoreHeadlineForSymbol(a, sym);
+      if (!r.cited) continue;
       if (r.score > best) {
         best = r.score;
         kind = r.matchKind;
+        matchedSymbol = sym;
       }
     }
-    if (best < 2.5) continue;
+    // Must cite a holding; theme/recency alone never passes.
+    if (!matchedSymbol || best < 2.5) continue;
     scored.push({
       id: a.id || a.url,
       title: a.title.trim(),
@@ -94,6 +120,7 @@ export function rankHeadlinesForHoldings(
       snippet: a.snippet,
       score: best,
       matchKind: kind,
+      matchedSymbol,
       provider: a.provider,
     });
   }

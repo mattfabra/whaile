@@ -9,6 +9,8 @@ export type RankedHeadline = {
   snippet?: string;
   score: number;
   matchKind?: string;
+  /** Holding symbol that cited in title/snippet — required for alerts. */
+  matchedSymbol?: string;
   provider?: string;
 };
 

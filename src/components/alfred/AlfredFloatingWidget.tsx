@@ -57,7 +57,7 @@ export const AlfredFloatingWidget: React.FC = () => {
   if (hidden) return null;
 
   return (
-    <>
+    <div className="whaile-floating-chat">
       {!isOpen && (
         <Button
           onClick={() => setIsOpen(true)}
@@ -93,12 +93,12 @@ export const AlfredFloatingWidget: React.FC = () => {
           <button
             type="button"
             aria-label={t("chat.close")}
-            className="agentic-chat-backdrop agentic-chat-backdrop-full fixed inset-0 z-40"
+            className="agentic-chat-backdrop agentic-chat-backdrop-product fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
           <div
             className={cn(
-              "agentic-chat-sheet agentic-sheet-motion fixed z-50 flex flex-col overflow-hidden rounded-[28px] border border-white/10",
+              "agentic-chat-sheet agentic-chat-sheet-half agentic-sheet-motion fixed z-50 flex flex-col overflow-hidden rounded-[28px] border border-white/10",
               "right-3 left-3 sm:left-auto",
               "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
               "sm:right-4 sm:bottom-4 sm:w-[380px]",
@@ -139,6 +139,6 @@ export const AlfredFloatingWidget: React.FC = () => {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 };

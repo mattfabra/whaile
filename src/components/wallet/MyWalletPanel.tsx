@@ -734,9 +734,12 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   useEffect(() => {
     if (!open) {
       setResetSignal(signal => signal + 1);
+      document.documentElement.classList.remove("whaile-wallet-panel-open");
     } else {
       setJustOpenedAt(Date.now());
+      document.documentElement.classList.add("whaile-wallet-panel-open");
     }
+    return () => document.documentElement.classList.remove("whaile-wallet-panel-open");
   }, [open]);
 
   // Listener global: fica fora do Sheet porque o conteúdo é desmontado
