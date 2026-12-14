@@ -29,6 +29,39 @@ We want to democratize access to crypto through a personal financial agent that 
 4. When the user asks for an operation, the agent prepares it, asks for **confirmation on WhatsApp**, and the **user signs** the transaction. The agent never signs on its own.
 5. Optional proactive alerts (in the app, and on WhatsApp with consent) flag big 24h moves on the user's holdings and the news behind them, using CoinGecko data.
 
+## Built during the hackathon (since December 1, 2026)
+
+whaile existed before the hackathon as a Solana wallet with swaps, lending and staking. Everything below was built **from December 1, 2026 on**. See the [full commit history since December 1](https://github.com/mattfabra/whaile/commits/main/?since=2026-12-01).
+
+**Financial agent on WhatsApp**
+- WhatsApp alerts for the user's holdings, with explicit consent (one WhatsApp number per user).
+- Faster, shorter WhatsApp replies and a portfolio summary made for WhatsApp.
+- Agent can be turned on/off by the user (Financial agent toggle), and it links to WhatsApp from the chat.
+
+**whaile chat (web)**
+- New chat available on every page, in the style of an agentic wallet.
+- Operations in plain language (Portuguese or English) that always need user confirmation and signature.
+- New swap confirmation screen.
+
+**CoinGecko-powered market intelligence**
+- CoinGecko Pro market snapshots and news inside the chat, theme baskets and news pages.
+- Portfolio news-impact engine: ranks news by how much it affects the user's own holdings and explains it in simple words.
+- whaile Banker: always-on proactive alerts in the app and on WhatsApp, using CoinGecko 24h moves.
+
+**Solana**
+- Titan best-of swap routing next to Jupiter.
+- Theme baskets: buy several tokens with **one signature** (signAll + Jito bundle).
+- Helius wallet event history and read tools for the agent.
+- Token-2022 balance fixes and price alerts with Jupiter v3.
+
+**Security**
+- Proof of wallet ownership, protected backend functions and removal of the old EVM code.
+- On-chain confirmation checks for swaps, lending, RWA and staking.
+
+**Product**
+- New Home design (light/dark, charts under the portfolio).
+- Full English version of the app.
+
 ## Try it live (for judges)
 
 No install, no seed phrase and no browser extension needed. whaile creates your account and your Solana wallet when you sign in with your email.
