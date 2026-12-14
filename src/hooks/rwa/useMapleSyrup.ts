@@ -18,6 +18,7 @@ import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/se
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
+import { uiT } from '@/lib/i18n/messages';
 import { resolveRwaPosition, clearLocalRwaDeposits } from './rwaCostBasis';
 import { persistRwaDeposit, flushRwaInsertQueue } from './rwaDepositPersistence';
 import {
@@ -148,7 +149,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
-      if (!address) return { success: false, error: 'Carteira não conectada' };
+      if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
       setStatus('depositing');
       setError(null);
       try {
@@ -160,10 +161,10 @@ export const useMapleSyrup = (): UseRwaProduct => {
           restrictIntermediateTokens: true,
           maxAccounts: 32,
         });
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC syrupUSDC');
+        if (!quote?.rawQuote) throw new Error(uiT('rwa.err.quoteUsdcSyrup'));
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-        if (!result.success) throw new Error(result.error || 'Falha no swap');
+        if (!result.success) throw new Error(result.error || uiT('rwa.err.swapFailed'));
 
         console.log('[MapleSyrup] swap confirmado:', result.txSignature);
         // Comprovante do aporte: local primeiro, banco em seguida, fila de
@@ -198,7 +199,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
 
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
-        const msg = e?.message || 'Erro ao investir';
+        const msg = e?.message || uiT('rwa.err.investFailed');
         setError(msg);
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
@@ -209,7 +210,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
   );
 
   const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     setStatus('withdrawing');
     setError(null);
     try {
@@ -238,17 +239,17 @@ export const useMapleSyrup = (): UseRwaProduct => {
         return { success: true };
 
       }
-      if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
+      if (onchainBal === null) throw new Error(uiT('rwa.err.onchainBalance'));
 
       const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', onchainBal, 150, {
         excludeDexes: 'Phoenix,Openbook,Openbook V2',
         restrictIntermediateTokens: true,
         maxAccounts: 32,
       });
-      if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC USDC');
+      if (!quote?.rawQuote) throw new Error(uiT('rwa.err.quoteSyrupUsdc'));
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-      if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
+      if (!result.success) throw new Error(result.error || uiT('rwa.err.swapRedeemFailed'));
 
       console.log('[MapleSyrup] resgate confirmado:', result.txSignature);
       console.log('[MapleSyrup] deletando de rwa_investments...', { wallet: address });
@@ -280,7 +281,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
 
       return { success: true, txSignature: result.txSignature };
     } catch (e: any) {
-      const msg = e?.message || 'Erro ao resgatar';
+      const msg = e?.message || uiT('toast.redeemError');
       setError(msg);
       setStatus('error');
       setTimeout(() => setStatus('idle'), 3000);

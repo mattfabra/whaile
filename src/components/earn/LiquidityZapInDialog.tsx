@@ -81,13 +81,13 @@ function normalizeInitialBrl(raw?: string): string {
 }
 
 export const LiquidityZapInDialog: React.FC<Props> = ({
-  const { t } = useLanguage();
   open, onClose, pool, onSuccess,
   onExecute,
   initialSource, initialSourceAmount, initialBrlAmount,
   readOnly = false,
   initialRangeWidth,
 }) => {
+  const { t } = useLanguage();
   const {
     isPreviewing, isExecuting, progress,
     solBalance, usdcBalance, usdtBalance,

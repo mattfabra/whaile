@@ -36,6 +36,7 @@ import {
   emitRwaBalanceChanged,
   subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+import { uiT } from '@/lib/i18n/messages';
 
 
 const ASSET_KAMINO = 'PROTECTED-KAMINO';
@@ -159,7 +160,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
-      if (!address) return { success: false, error: 'Carteira não conectada' };
+      if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
       setStatus('depositing');
       setError(null);
       const kaminoPart = +(amountUsdc * 0.7).toFixed(6);
@@ -169,7 +170,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const kTx = await buildKaminoDeposit(new PublicKey(address), kaminoPart);
         const kSigned = await signVersionedTx(kTx, address);
         const kRes = await sendSignedTx(kSigned, onSignatureSent);
-        if (!kRes.success) throw new Error(kRes.error || 'Falha na parte Kamino (70%)');
+        if (!kRes.success) throw new Error(kRes.error || uiT('rwa.err.kaminoLeg'));
 
         console.log('[ProtectedRwa] Kamino confirmado:', kRes.txSignature);
         const { error: kInsErr, data: kInsData } = await supabase
@@ -191,10 +192,10 @@ export const useProtectedRwa = (): UseRwaProduct => {
 
         // Part 2: 30% syrupUSDC (Maple)
         const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', meteoraPart, 100);
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação para a parte Meteora');
+        if (!quote?.rawQuote) throw new Error(uiT('rwa.err.meteoraQuote'));
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const mRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-        if (!mRes.success) throw new Error(mRes.error || 'Falha na parte Meteora (30%)');
+        if (!mRes.success) throw new Error(mRes.error || uiT('rwa.err.meteoraLeg'));
 
         console.log('[ProtectedRwa] Meteora (syrup) confirmado:', mRes.txSignature);
         const { error: mInsErr, data: mInsData } = await supabase
@@ -230,7 +231,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
 
         return { success: true, txSignature: mRes.txSignature };
       } catch (e: any) {
-        const msg = e?.message || 'Erro ao realizar Investimento Protegido';
+        const msg = e?.message || uiT('rwa.err.protectedInvest');
         setError(msg);
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
@@ -241,7 +242,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
   );
 
   const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     setStatus('withdrawing');
     setError(null);
     try {
@@ -291,10 +292,10 @@ export const useProtectedRwa = (): UseRwaProduct => {
 
       if (!kaminoWithdrawn || !meteoraWithdrawn) {
         const msg = !kaminoWithdrawn && !meteoraWithdrawn
-          ? 'Resgate do Investimento Protegido falhou nas duas pernas. Os registros foram mantidos.'
+          ? uiT('rwa.err.protectedBothLegs')
           : !kaminoWithdrawn
-            ? 'A perna Kamino do resgate falhou. Os registros foram mantidos — tente de novo.'
-            : 'A perna Maple/syrupUSDC do resgate falhou. Os registros foram mantidos — tente de novo.';
+            ? uiT('rwa.err.protectedKaminoLeg')
+            : uiT('rwa.err.protectedMapleLeg');
         setError(msg);
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
@@ -312,11 +313,11 @@ export const useProtectedRwa = (): UseRwaProduct => {
         .select();
       if (delErr) {
         console.error('[ProtectedRwa] FALHA delete rwa_investments:', delErr);
-        setError('Resgate on-chain ok, mas falhou ao limpar o registro local. Atualize o saldo.');
+        setError(uiT('rwa.err.protectedClearLocal'));
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
-        return { success: false, error: 'Falha ao limpar registro após resgate.' };
+        return { success: false, error: uiT('rwa.err.protectedClearRecord') };
       }
       console.log('[ProtectedRwa] delete ok, rows removidas:', delData?.length ?? 0);
 
@@ -332,7 +333,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       void refresh();
       return { success: true };
     } catch (e: any) {
-      const msg = e?.message || 'Erro ao resgatar Investimento Protegido';
+      const msg = e?.message || uiT('rwa.err.protectedRedeem');
       setError(msg);
       setStatus('error');
       setTimeout(() => setStatus('idle'), 3000);

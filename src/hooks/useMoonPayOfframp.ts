@@ -13,6 +13,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { sendSolTransfer, sendSplTransfer } from '@/services/solana/solanaTransferService';
 import { toast } from 'sonner';
+import { uiT } from '@/lib/i18n/messages';
 
 export type OfframpToken = 'SOL' | 'USDC' | 'USDT';
 
@@ -41,7 +42,7 @@ export function useMoonPayOfframp() {
   const start = useCallback(
     async ({ token = 'SOL', amount }: StartOptions = {}) => {
       if (!walletAddress) {
-        toast.error('Conecte sua carteira primeiro');
+        toast.error(uiT('toast.connectWalletFirst'));
         return;
       }
 
@@ -51,13 +52,13 @@ export function useMoonPayOfframp() {
           body: { action: 'config' },
         });
         if (configError || !config?.configured) {
-          toast.error('Saque em reais ainda não está configurado. Fale com o suporte.');
+          toast.error(uiT('moonpay.toast.notConfigured'));
           return;
         }
 
         const moonPay = await loadMoonPay();
         if (!moonPay) {
-          toast.error('Não foi possível carregar o MoonPay');
+          toast.error(uiT('moonpay.toast.loadFail'));
           return;
         }
 
@@ -80,10 +81,10 @@ export function useMoonPayOfframp() {
               const cryptoAmount = Number(props?.cryptoCurrencyAmount);
 
               if (!depositAddress || !Number.isFinite(cryptoAmount) || cryptoAmount <= 0) {
-                throw new Error('Dados de depósito inválidos');
+                throw new Error(uiT('moonpay.err.invalidDeposit'));
               }
 
-              toast.info('Confirme o envio na sua carteira para concluir o saque.');
+              toast.info(uiT('moonpay.toast.confirmSend'));
 
               const signer = (tx: any) => signLegacyTx(tx, walletAddress);
               const result =
@@ -92,18 +93,18 @@ export function useMoonPayOfframp() {
                   : await sendSplTransfer(walletAddress, depositAddress, MINTS[token], cryptoAmount, signer);
 
               if (!result.success || !result.signature) {
-                toast.error(result.error || 'Não foi possível enviar o valor para a MoonPay');
-                throw new Error(result.error || 'Falha no envio');
+                toast.error(result.error || uiT('moonpay.toast.sendFail'));
+                throw new Error(result.error || uiT('moonpay.err.sendFail'));
               }
 
-              toast.success('Envio confirmado. A MoonPay vai depositar os reais na sua conta.');
+              toast.success(uiT('moonpay.toast.sendOk'));
               return { depositId: result.signature };
             },
           },
         } as any);
 
         if (!widget) {
-          toast.error('Não foi possível abrir o MoonPay');
+          toast.error(uiT('moonpay.toast.openFail'));
           return;
         }
 
@@ -113,7 +114,7 @@ export function useMoonPayOfframp() {
           body: { action: 'sign', url: urlForSignature },
         });
         if (signError || !signed?.signature) {
-          toast.error('Não foi possível autorizar o saque agora. Tente novamente.');
+          toast.error(uiT('moonpay.toast.authFail'));
           return;
         }
         widget.updateSignature(signed.signature);
@@ -121,7 +122,7 @@ export function useMoonPayOfframp() {
         widget.show();
       } catch (err: any) {
         console.error('[MoonPay offramp] error', err);
-        toast.error(err?.message || 'Erro ao abrir o saque em reais');
+        toast.error(err?.message || uiT('moonpay.toast.openError'));
       } finally {
         setIsOpening(false);
       }

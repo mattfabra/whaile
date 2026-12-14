@@ -16,6 +16,7 @@ import {
   PoolKey,
   POOL_KEYS,
 } from '@/services/solana/meteoraFarming';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
 export interface UserFarmingDeposit {
   id: string;
@@ -158,7 +159,7 @@ export const useMeteoraFarming = () => {
     if (pendingDeposits.length === 0) return;
 
     setIsCompounding(true);
-    toast.loading('Reinvestindo seu rendimento automaticamente...', { id: 'auto-compound' });
+    toast.loading(uiT('meteora.toast.autoCompounding'), { id: 'auto-compound' });
     const processedPools = new Set<string>();
 
     try {
@@ -189,7 +190,7 @@ export const useMeteoraFarming = () => {
 
           if (reDepositResult.success) {
             console.log(`[useMeteoraFarming] Auto-compound successful for ${poolKey}`);
-            toast.success(`Reinvestimento automático realizado em ${poolKey}`);
+            toast.success(uiTf('meteora.toast.autoCompoundPool', poolKey));
           }
         }
 
@@ -205,7 +206,7 @@ export const useMeteoraFarming = () => {
       toast.dismiss('auto-compound');
     } finally {
       setIsCompounding(false);
-      toast.success('Rendimento reinvestido com sucesso', { id: 'auto-compound' });
+      toast.success(uiT('meteora.toast.yieldReinvested'), { id: 'auto-compound' });
       await loadUserDeposits();
     }
   }, [address, signTransaction, userDeposits, loadUserDeposits]);
@@ -244,7 +245,7 @@ export const useMeteoraFarming = () => {
   // Deposit
   const deposit = useCallback(async (poolKey: PoolKey, amountA: number, amountB: number) => {
     if (!address || !signTransaction) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error(uiT('toast.connectWalletFirst'));
       return false;
     }
 
@@ -252,7 +253,7 @@ export const useMeteoraFarming = () => {
     try {
       const result = await addLiquidity(signTransaction, address, poolKey, amountA, amountB);
       if (!result.success) {
-        toast.error(result.error || 'Falha ao depositar');
+        toast.error(result.error || uiT('meteora.toast.depositFail'));
         return false;
       }
 
@@ -269,12 +270,12 @@ export const useMeteoraFarming = () => {
 
       if (error) throw error;
 
-      toast.success('Depósito realizado com sucesso!');
+      toast.success(uiT('meteora.toast.depositSuccess'));
       await loadUserDeposits();
       return true;
     } catch (err: any) {
       console.error('[useMeteoraFarming] Deposit error:', err);
-      toast.error('Falha ao depositar');
+      toast.error(uiT('meteora.toast.depositFail'));
       return false;
     } finally {
       setIsDepositing(false);
@@ -284,7 +285,7 @@ export const useMeteoraFarming = () => {
   // Withdraw
   const withdraw = useCallback(async (poolKey: PoolKey) => {
     if (!address || !signTransaction) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error(uiT('toast.connectWalletFirst'));
       return false;
     }
 
@@ -301,22 +302,22 @@ export const useMeteoraFarming = () => {
             .delete()
             .eq('wallet_address', address)
             .eq('pool', poolKey);
-          toast.success('Posição já resgatada anteriormente — card removido');
+          toast.success(uiT('meteora.toast.orphanRemoved'));
           await loadUserDeposits();
           return true;
         }
-        toast.error(result.error || 'Falha ao resgatar');
+        toast.error(result.error || uiT('meteora.toast.redeemFail'));
         return false;
       }
 
-      toast.success('Resgate realizado com sucesso!');
+      toast.success(uiT('meteora.toast.redeemSuccess'));
       setUserDeposits((prev) => prev.filter((d: any) => d.pool !== poolKey));
       window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'farming-withdraw' } }));
       await loadUserDeposits();
       return true;
     } catch (err) {
       console.error('[useMeteoraFarming] Withdraw error:', err);
-      toast.error('Falha ao resgatar');
+      toast.error(uiT('meteora.toast.redeemFail'));
       return false;
     } finally {
       setIsWithdrawing(false);
@@ -338,42 +339,42 @@ export const useMeteoraFarming = () => {
       if (error) throw error;
 
       setAutoCompoundSettings(prev => ({ ...prev, [poolKey]: enabled }));
-      toast.success(enabled ? 'Reinvestimento automático ativado' : 'Reinvestimento automático desativado');
+      toast.success(enabled ? uiT('meteora.toast.autoOn') : uiT('meteora.toast.autoOff'));
     } catch (err) {
       console.error('[useMeteoraFarming] Toggle auto-compound error:', err);
-      toast.error('Erro ao atualizar configuração');
+      toast.error(uiT('meteora.toast.configError'));
     }
   }, [address]);
 
   // Claim only the accrued fees (rendimento) without unwinding the position
   const claimOnly = useCallback(async (poolKey: PoolKey) => {
     if (!address || !signTransaction) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error(uiT('toast.connectWalletFirst'));
       return false;
     }
 
     setIsClaiming(true);
     const toastId = `claim-${poolKey}`;
-    toast.loading('Sacando rendimento acumulado...', { id: toastId });
+    toast.loading(uiT('meteora.toast.claiming'), { id: toastId });
     try {
       const result = await claimFees(signTransaction, address, poolKey);
       if (!result.success) {
-        toast.error(result.error || 'Falha ao sacar rendimento', { id: toastId });
+        toast.error(result.error || uiT('meteora.toast.claimFail'), { id: toastId });
         return false;
       }
       if (result.claimedA <= 0 && result.claimedB <= 0) {
-        toast.info('Ainda não há rendimento para sacar neste cofre.', { id: toastId });
+        toast.info(uiT('meteora.toast.noYield'), { id: toastId });
         return false;
       }
       toast.success(
-        `Rendimento creditado: +${result.claimedA.toFixed(4)} / +${result.claimedB.toFixed(2)}`,
+        uiTf('meteora.toast.yieldCredited', result.claimedA.toFixed(4), result.claimedB.toFixed(2)),
         { id: toastId, duration: 6000 },
       );
       await loadUserDeposits();
       return true;
     } catch (err) {
       console.error('[useMeteoraFarming] Claim only error:', err);
-      toast.error('Falha ao sacar rendimento', { id: toastId });
+      toast.error(uiT('meteora.toast.claimFail'), { id: toastId });
       return false;
     } finally {
       setIsClaiming(false);

@@ -2,6 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Activity, Target, Award, Zap } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, intlLocale } from '@/lib/i18n/messages';
 
 interface AdvancedMetricsCardProps {
   totalValue: number;
@@ -21,8 +23,10 @@ interface AdvancedMetricsCardProps {
 }
 
 export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
+  const { locale, t } = useLanguage();
   const formatCurrency = (value: number) => 
-    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    new Intl.NumberFormat(intlLocale(locale), { style: 'currency', currency: 'BRL' }).format(value);
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale));
 
   const formatPercent = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 
@@ -33,7 +37,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
             <Activity className="w-4 h-4 text-primary" />
-            Valor Total
+            {t("analytics.totalValue")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -56,9 +60,9 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardContent>
           <div className="text-2xl font-bold">{props.sharpeRatio.toFixed(2)}</div>
           <Badge variant={props.sharpeRatio > 1 ? "default" : "secondary"} className="mt-1">
-            {props.sharpeRatio > 2 ? 'Excelente' : props.sharpeRatio > 1 ? 'Bom' : 'Regular'}
+            {props.sharpeRatio > 2 ? t("analytics.sharpeExcellent") : props.sharpeRatio > 1 ? t("analytics.sharpeGood") : t("analytics.sharpeFair")}
           </Badge>
-          <p className="text-xs text-muted-foreground mt-1">Retorno ajustado ao risco</p>
+          <p className="text-xs text-muted-foreground mt-1">{t("analytics.riskAdjustedReturn")}</p>
         </CardContent>
       </Card>
 
@@ -67,14 +71,14 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
             <Award className="w-4 h-4 text-primary" />
-            Taxa de Acerto
+            {t("analytics.winRate")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{props.winRate.toFixed(1)}%</div>
           <Progress value={props.winRate} className="mt-2" />
           <p className="text-xs text-muted-foreground mt-1">
-            {props.successfulTrades} de {props.totalTrades} trades
+            {fillMessage(t("analytics.tradesOf"), props.successfulTrades, props.totalTrades)}
           </p>
         </CardContent>
       </Card>
@@ -84,15 +88,15 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
             <Zap className="w-4 h-4 text-primary" />
-            Volatilidade
+            {t("analytics.volatility")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{props.volatility.toFixed(2)}%</div>
           <Badge variant={props.volatility < 15 ? "default" : props.volatility < 30 ? "secondary" : "destructive"} className="mt-1">
-            {props.volatility < 15 ? 'Baixa' : props.volatility < 30 ? 'Média' : 'Alta'}
+            {props.volatility < 15 ? t("analytics.volLow") : props.volatility < 30 ? t("analytics.volMedium") : t("analytics.volHigh")}
           </Badge>
-          <p className="text-xs text-muted-foreground mt-1">Risco de variação</p>
+          <p className="text-xs text-muted-foreground mt-1">{t("analytics.variationRisk")}</p>
         </CardContent>
       </Card>
 
@@ -104,7 +108,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardContent>
           <div className="text-2xl font-bold text-destructive">-{props.maxDrawdown.toFixed(2)}%</div>
           <Progress value={100 - props.maxDrawdown} className="mt-2" />
-          <p className="text-xs text-muted-foreground mt-1">Maior queda do pico</p>
+          <p className="text-xs text-muted-foreground mt-1">{t("analytics.maxDrawdownFromPeak")}</p>
         </CardContent>
       </Card>
 
@@ -118,9 +122,9 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
             {props.profitFactor === Infinity ? '∞' : props.profitFactor.toFixed(2)}
           </div>
           <Badge variant={props.profitFactor > 2 ? "default" : props.profitFactor > 1 ? "secondary" : "destructive"} className="mt-1">
-            {props.profitFactor > 2 ? 'Ótimo' : props.profitFactor > 1 ? 'Bom' : 'Ruim'}
+            {props.profitFactor > 2 ? t("analytics.profitGreat") : props.profitFactor > 1 ? t("analytics.profitGood") : t("analytics.profitBad")}
           </Badge>
-          <p className="text-xs text-muted-foreground mt-1">Lucro / Prejuízo</p>
+          <p className="text-xs text-muted-foreground mt-1">{t("analytics.profitLossRatio")}</p>
         </CardContent>
       </Card>
 
@@ -129,7 +133,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-success" />
-            Melhor Dia
+            {t("analytics.bestDay")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -137,7 +141,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
             {formatPercent(props.bestDay.return)}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            {new Date(props.bestDay.date).toLocaleDateString('pt-BR')}
+            {formatDate(props.bestDay.date)}
           </p>
         </CardContent>
       </Card>
@@ -147,7 +151,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
             <TrendingDown className="w-4 h-4 text-destructive" />
-            Pior Dia
+            {t("analytics.worstDay")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -155,7 +159,7 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
             {formatPercent(props.worstDay.return)}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            {new Date(props.worstDay.date).toLocaleDateString('pt-BR')}
+            {formatDate(props.worstDay.date)}
           </p>
         </CardContent>
       </Card>
@@ -163,17 +167,17 @@ export const AdvancedMetricsCard = (props: AdvancedMetricsCardProps) => {
       {/* Average Win/Loss */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">Ganho/Perda Média</CardTitle>
+          <CardTitle className="text-sm font-medium">{t("analytics.avgWinLoss")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex justify-between items-center">
             <div>
               <div className="text-lg font-bold text-success">{formatCurrency(props.avgWin)}</div>
-              <p className="text-xs text-muted-foreground">Ganho médio</p>
+              <p className="text-xs text-muted-foreground">{t("analytics.avgWin")}</p>
             </div>
             <div className="text-right">
               <div className="text-lg font-bold text-destructive">{formatCurrency(props.avgLoss)}</div>
-              <p className="text-xs text-muted-foreground">Perda média</p>
+              <p className="text-xs text-muted-foreground">{t("analytics.avgLoss")}</p>
             </div>
           </div>
         </CardContent>

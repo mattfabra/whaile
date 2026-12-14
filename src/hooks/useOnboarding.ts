@@ -3,6 +3,7 @@ import { OnboardingQuestion, OnboardingState, UserProfileType } from '@/types/on
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
 const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
   {
@@ -99,7 +100,7 @@ export const useOnboarding = () => {
       const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
       window.history.replaceState({}, '', newUrl);
       
-      toast.info('Onboarding resetado. Você pode começar novamente.');
+      toast.info(uiT('onboarding.toast.reset'));
     }
   }, [user, profile, refreshProfile]);
 
@@ -196,10 +197,10 @@ export const useOnboarding = () => {
           userProfile: finalProfile,
         });
 
-        toast.success(`Perfil configurado como ${finalProfile}!`);
+        toast.success(uiTf('onboarding.toast.profileSet', finalProfile));
       } catch (error) {
         console.error('Erro ao salvar perfil:', error);
-        toast.error('Erro ao salvar perfil. Tente novamente.');
+        toast.error(uiT('onboarding.toast.profileSaveError'));
       } finally {
         setIsLoading(false);
       }

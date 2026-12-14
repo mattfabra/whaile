@@ -38,7 +38,7 @@ import {
 import { calculateBorrowFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { useLanguage } from '@/contexts/LanguageContext';
-import type { MessageKey } from '@/lib/i18n/messages';
+import { fillMessage, intlLocale, type MessageKey } from '@/lib/i18n/messages';
 
 const MAX_LTV_UX = 0.50; // Whaile UX cap, máximo 50% do colateral
 
@@ -49,15 +49,16 @@ const RISK_META: Record<LiquidationRisk, { labelKey: MessageKey; color: string; 
   danger: { labelKey: 'borrow.risk.danger', color: 'text-destructive',                     icon: AlertTriangle },
 };
 
-function formatBrl(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function formatBrl(v: number, locale: string) {
+  return v.toLocaleString(locale, { style: 'currency', currency: 'BRL' });
 }
-function formatUsd(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
+function formatUsd(v: number, locale: string) {
+  return v.toLocaleString(locale, { style: 'currency', currency: 'USD' });
 }
 
 export function KaminoBorrowTab() {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const { address, isConnected } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
@@ -169,7 +170,7 @@ export function KaminoBorrowTab() {
       );
       const signedCollat = await signVersionedTx(collatTx, address);
       const collatResult = await sendKaminoLendingTransaction(signedCollat);
-      if (!collatResult.success) throw new Error(collatResult.error || 'Falha ao depositar garantia');
+      if (!collatResult.success) throw new Error(collatResult.error || t('borrow.depositCollateralFail'));
 
       // Step 2: borrow
       const borrowTx = await buildKaminoBorrowTx(
@@ -177,7 +178,7 @@ export function KaminoBorrowTab() {
       );
       const signedBorrow = await signVersionedTx(borrowTx, address);
       const borrowResult = await sendKaminoLendingTransaction(signedBorrow);
-      if (!borrowResult.success) throw new Error(borrowResult.error || 'Falha ao pegar emprestado');
+      if (!borrowResult.success) throw new Error(borrowResult.error || t('borrow.borrowFail'));
 
       // Step 3: Whaile fee (best-effort)
       if (borrowFeeUsd > 0) {
@@ -190,7 +191,7 @@ export function KaminoBorrowTab() {
         }
       }
 
-      emitOperationReceipt({ kind: 'pegar_emprestado', received: `${targetBorrowAmount} ${borrowToken}`, detail: `Garantia: ${collateralAmount} ${collateralToken}`, txSignature: borrowResult.txSignature });
+      emitOperationReceipt({ kind: 'pegar_emprestado', received: `${targetBorrowAmount} ${borrowToken}`, detail: fillMessage(t('borrow.receiptCollateral'), collateralAmount, collateralToken), txSignature: borrowResult.txSignature });
       setOpenWizard(false);
       setCollateralAmount('');
       setBorrowPct(25);
@@ -221,7 +222,7 @@ export function KaminoBorrowTab() {
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
       if (!result.success) throw new Error(result.error || t('borrow.repayFail'));
-      emitOperationReceipt({ kind: 'pagar_emprestimo', sent: isAllIntent ? `tudo (${repayToken})` : `${numeric} ${repayToken}`, detail: 'Kamino', txSignature: result.txSignature });
+      emitOperationReceipt({ kind: 'pagar_emprestimo', sent: isAllIntent ? fillMessage(t('borrow.receiptPayAll'), repayToken) : `${numeric} ${repayToken}`, detail: 'Kamino', txSignature: result.txSignature });
       setRepayToken(null);
       setRepayAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
@@ -319,10 +320,10 @@ export function KaminoBorrowTab() {
                         <Badge variant="secondary" className="text-[10px]">Kamino</Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {b.amount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {b.token}
+                        {b.amount.toLocaleString(numberLocale, { maximumFractionDigits: 6 })} {b.token}
                       </p>
                     </div>
-                    <p className="font-semibold">{formatBrl(b.valueUsd * brl)}</p>
+                    <p className="font-semibold">{formatBrl(b.valueUsd * brl, numberLocale)}</p>
                   </div>
                   <div className="flex gap-2">
                     <Button
@@ -346,10 +347,10 @@ export function KaminoBorrowTab() {
                         <p className="font-medium">{t('borrow.collateralLabel')} {tinfo?.label || d.token}</p>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {d.amount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {d.token}
+                        {d.amount.toLocaleString(numberLocale, { maximumFractionDigits: 6 })} {d.token}
                       </p>
                     </div>
-                    <p className="font-semibold">{formatBrl(d.valueUsd * brl)}</p>
+                    <p className="font-semibold">{formatBrl(d.valueUsd * brl, numberLocale)}</p>
                   </div>
                   <Button
                     size="sm" variant="outline" className="w-full"
@@ -430,7 +431,7 @@ export function KaminoBorrowTab() {
               />
               {collateralUsd > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  ≈ {formatBrl(collateralUsd * brl)} {t('borrow.approxCollateral')}
+                  ≈ {formatBrl(collateralUsd * brl, numberLocale)} {t('borrow.approxCollateral')}
                 </p>
               )}
             </div>
@@ -469,16 +470,16 @@ export function KaminoBorrowTab() {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t('borrow.youReceive')}</span>
                     <span className="font-semibold">
-                      {targetBorrowAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {borrowToken}
+                      {targetBorrowAmount.toLocaleString(numberLocale, { maximumFractionDigits: 6 })} {borrowToken}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t('borrow.inBrl')}</span>
-                    <span className="font-semibold">{formatBrl(targetBorrowUsd * brl)}</span>
+                    <span className="font-semibold">{formatBrl(targetBorrowUsd * brl, numberLocale)}</span>
                   </div>
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground">{t('borrow.fee01')}</span>
-                    <span>{formatUsd(borrowFeeUsd)} • {formatBrl(borrowFeeUsd * brl)}</span>
+                    <span>{formatUsd(borrowFeeUsd, numberLocale)} • {formatBrl(borrowFeeUsd * brl, numberLocale)}</span>
                   </div>
                 </div>
               </div>
@@ -505,7 +506,7 @@ export function KaminoBorrowTab() {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{t('borrow.liqPriceSol')}</span>
                     <span className="font-semibold">
-                      {formatUsd(liquidationPriceUsd)} • {formatBrl(liquidationPriceUsd * brl)}
+                      {formatUsd(liquidationPriceUsd, numberLocale)} • {formatBrl(liquidationPriceUsd * brl, numberLocale)}
                     </span>
                   </div>
                 )}

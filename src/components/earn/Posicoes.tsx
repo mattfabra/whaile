@@ -43,26 +43,28 @@ import { useCallback } from "react";
 import { getOrSetFirstSeen, clearFirstSeen, getStickyDate } from "@/utils/positionFirstSeen";
 import { resolveInvestedBrl, clearInvestedBrl } from "@/utils/investedBasis";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fillMessage } from "@/lib/i18n/messages";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
+import { DEFAULT_LOCALE, readStoredLocale, type AppLocale } from "@/lib/i18n/locale";
 
+const activeNumberLocale = () => intlLocale((readStoredLocale() || DEFAULT_LOCALE) as AppLocale);
 
 // Fallback só usado se as taxas ao vivo ainda não chegaram.
-const fmtApy = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const fmtApy = (n: number) => n.toLocaleString(activeNumberLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 interface Props {
   onNavigateTab: (tab: string) => void;
 }
 
 const fmt = (n: number, d = 4) =>
-  n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
+  n.toLocaleString(activeNumberLocale(), { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
 const fmtMoney = (usd: number, brl: number | null) =>
-  brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  brl ? `R$ ${(usd * brl).toLocaleString(activeNumberLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : `$ ${usd.toLocaleString(activeNumberLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Valor já em reais (congelado no aporte) — não passa pelo câmbio de hoje. */
 const fmtBrl = (brlValue: number) =>
-  `R$ ${brlValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `R$ ${brlValue.toLocaleString(activeNumberLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * "Investido" congelado: usa o valor em reais gravado na data do aporte quando
@@ -78,12 +80,12 @@ const fmtYieldMoney = (usd: number, brl: number | null, allowSign = false) => {
   const decimals = abs > 0 && abs < 0.01 ? 4 : 2;
   const prefix = brl ? "R$" : "$";
   const sign = allowSign && value < 0 ? "-" : "";
-  return `${sign}${prefix} ${abs.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  return `${sign}${prefix} ${abs.toLocaleString(activeNumberLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 };
 
 const fmtDateTime = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleString("pt-BR", {
+    ? new Date(iso).toLocaleString(activeNumberLocale(), {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -103,16 +105,11 @@ const fmtRealYield = (usd: number, brl: number | null) => {
   return `${prefix}${fmtYieldMoney(usd, brl, true)}`;
 };
 
-// Nota honesta: no primeiro dia o valor de mercado costuma ficar levemente
-// abaixo do investido por causa do custo de entrada (spread/slippage do swap).
-const ENTRY_COST_NOTE =
-  'Inclui o custo de entrada (~1%). O rendimento aparece assim que cobrir esse custo.';
-
 const fmtPct = (current: number, invested: number) => {
   if (!invested) return null;
   const pct = ((current - invested) / invested) * 100;
   const sign = pct >= 0 ? '+' : '';
-  return `${sign}${pct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  return `${sign}${pct.toLocaleString(activeNumberLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 };
 
 const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
@@ -419,16 +416,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div>
                     <p className="font-medium">{item.title}</p>
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
-                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmtApy(apy)}% a.a.</p>
+                    <p className="text-xs text-muted-foreground">{t("positions.since")} {fmtDateTime(baseDate)} • {fmtApy(apy)}% {t("common.perYear")}</p>
                     {investedUsd > 0 && (
-                      <p className="text-xs text-muted-foreground">Investido: {fmtInvested(investedUsd, brlRate, investedFrozenBrl)}</p>
+                      <p className="text-xs text-muted-foreground">{t("positions.investedPrefix")} {fmtInvested(investedUsd, brlRate, investedFrozenBrl)}</p>
                     )}
                     <p className={`text-xs ${yieldColor}`}>
-                      Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
+                      {t("positions.worthToday")} {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
                       {pctLabel ? ` · ${pctLabel}` : ''})
                     </p>
                     {earnUsd <= 0 && (
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{ENTRY_COST_NOTE}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{t("positions.entryCostNote")}</p>
                     )}
                   </div>
                   <div className="text-right shrink-0">
@@ -446,7 +443,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
 
                   }}
                 >
-                  Resgatar tudo
+                  {t("common.redeemAll")}
                 </Button>
               </Card>
             );
@@ -497,7 +494,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <p className="font-medium">Par {item.poolKey}</p>
                       <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                         <span>
-                          Saldo atual: {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
+                          {t("positions.currentBalanceLabel")} {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
                         </span>
                         {balanceDiffers && (
                           <TooltipProvider>
@@ -514,12 +511,12 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       </p>
                       {investedBrl && investedBrl > 0 && (
                         <p className="text-xs text-muted-foreground">
-                          Investido: {fmtBrl(investedBrl)}
+                          {t("positions.investedPrefix")} {fmtBrl(investedBrl)}
                         </p>
                       )}
-                      <p className="text-xs text-muted-foreground">{t("positions.since")} {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : t("earn.variableYield")}</p>
+                      <p className="text-xs text-muted-foreground">{t("positions.since")} {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% ${t("common.perYear")}` : t("earn.variableYield")}</p>
                       <p className={`text-xs ${hasEarnings ? 'text-success' : 'text-muted-foreground'}`}>
-                        Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
+                        {t("positions.worthToday")} {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
                         {pctLabel ? ` · ${pctLabel}` : ''})
                       </p>
                     </div>
@@ -579,7 +576,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <p className="text-xs text-muted-foreground truncate">
                         {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
                       </p>
-                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
+                      <p className="text-xs text-muted-foreground">{t("positions.since")} {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% {t("common.perYear")}</p>
                       <p className={`text-xs ${hasEarnings ? 'text-success' : 'text-muted-foreground'}`}>
                         {t("positions.yieldSoFar")} {fmtRealYield(earnUsd, brlRate)}
                       </p>
@@ -737,18 +734,18 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {t("positions.investedPrefix")} {fmtInvested(investedUsd, brlRate, investedFrozenBrl)} • {isGold ? t('rwa.tracksGold') : `${fmtApy(hook.apy)}% a.a.`}
+                      {t("positions.investedPrefix")} {fmtInvested(investedUsd, brlRate, investedFrozenBrl)} • {isGold ? t('rwa.tracksGold') : `${fmtApy(hook.apy)}% ${t("common.perYear")}`}
                     </p>
 
                     <p className="text-xs text-muted-foreground">
-                      Desde {fmtDateTime(baseDate)}{hook.approximateDate ? ' (aproximado)' : ''}
+                      {t("positions.since")} {fmtDateTime(baseDate)}{hook.approximateDate ? ` ${t("positions.approxDate")}` : ''}
                     </p>
                     <p className={`text-xs ${yieldColor}`}>
-                      Vale hoje: {fmtMoney(totalUsd, brlRate)} ({fmtRealYield(yieldUsd, brlRate)}
+                      {t("positions.worthToday")} {fmtMoney(totalUsd, brlRate)} ({fmtRealYield(yieldUsd, brlRate)}
                       {pctLabel ? ` · ${pctLabel}` : ''})
                     </p>
                     {yieldUsd < 0 && !isGold && (
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{ENTRY_COST_NOTE}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{t("positions.entryCostNote")}</p>
                     )}
                   </div>
                   <div className="text-right shrink-0">

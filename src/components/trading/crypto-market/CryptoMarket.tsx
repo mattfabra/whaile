@@ -9,10 +9,12 @@ import { formatDecimal } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CryptoSearchBar } from "./CryptoSearchBar";
 import type { CryptoPrice } from "@/services/crypto/types";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const CryptoMarket = () => {
   const { prices, isLoading, error } = useCryptoPrices();
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   if (isLoading) {
     return (
@@ -46,7 +48,7 @@ export const CryptoMarket = () => {
       <Card className="p-4">
         <div className="text-center py-8">
           <p className="text-muted-foreground text-sm">
-            Erro ao carregar dados do mercado
+            {t("cryptoMarket.loadError")}
           </p>
         </div>
       </Card>
@@ -83,7 +85,7 @@ export const CryptoMarket = () => {
           <CryptoSearchBar
             prices={prices}
             onSelect={handleSearchSelect}
-            placeholder="Pesquise a criptomoeda que deseja operar..."
+            placeholder={t("cryptoMarket.searchPlaceholder")}
           />
 
           {/* Trending Section */}
@@ -91,7 +93,7 @@ export const CryptoMarket = () => {
             <div className="flex items-center gap-2 mb-3">
               <TrendingUp className="h-4 w-4 text-success" />
               <span className="text-sm font-medium text-muted-foreground">
-                Criptomoedas em Alta
+                {t("cryptoMarket.trending")}
               </span>
             </div>
             
@@ -99,7 +101,7 @@ export const CryptoMarket = () => {
               <div className="text-center py-8">
                 <TrendingUp className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
                 <p className="text-muted-foreground text-sm">
-                  Nenhuma moeda em alta no momento
+                  {t("cryptoMarket.noneTrending")}
                 </p>
               </div>
             ) : (
@@ -157,7 +159,7 @@ export const CryptoMarket = () => {
           
           <div className="mt-3 p-2 bg-success/10 rounded-md">
             <p className="text-xs text-success">
- Top 5 criptomoedas com maior crescimento nas últimas 24h
+              {t("cryptoMarket.top5Hint")}
             </p>
           </div>
         </div>

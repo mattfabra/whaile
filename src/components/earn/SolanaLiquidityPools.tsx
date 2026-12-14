@@ -13,9 +13,11 @@ import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { OutOfRangeNotice } from '@/components/liquidity/OutOfRangeNotice';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, intlLocale } from '@/lib/i18n/messages';
 
 export const SolanaLiquidityPools = () => {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const dateLocale = intlLocale(locale);
   const { isConnected, solBalance } = useUnifiedWallet();
   const {
     pools, isLoading, isWithdrawing,
@@ -68,7 +70,7 @@ export const SolanaLiquidityPools = () => {
     return (
       <Card className="p-8 text-center">
         <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-        <h2 className="text-2xl font-bold mb-4">Conecte sua carteira Whaile para começar</h2>
+        <h2 className="text-2xl font-bold mb-4">{t("earn.connectWalletTitle")}</h2>
         <p className="text-muted-foreground">
           {t("earn.liquidityWalletGate")}
         </p>
@@ -97,7 +99,7 @@ export const SolanaLiquidityPools = () => {
           <div className="flex items-start gap-3">
             <ArrowDownUp className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Forneça liquidez para que outros usuários possam fazer trocas. Informe quanto quer investir em reais, o sistema converte automaticamente para o par escolhido e você ganha uma parte de cada troca.
+              {t("earn.liquidityIntro")}
             </p>
           </div>
         </CardContent>
@@ -132,7 +134,7 @@ export const SolanaLiquidityPools = () => {
                 <div className="flex items-center gap-1">
                   <Badge variant="secondary" className="text-xs">
                     {pool.estimatedApy > 0 && pool.estimatedApy <= 300
-                      ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
+                      ? fillMessage(t("farm.perYearApy"), pool.estimatedApy.toFixed(1))
                       : t("earn.variableYield")}
                   </Badge>
                 </div>
@@ -144,9 +146,13 @@ export const SolanaLiquidityPools = () => {
                 <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
                   <p className="text-xs text-foreground">
-                    <span className="font-semibold">SOL insuficiente para criar posição.</span>{' '}
+                    <span className="font-semibold">{t("earn.solInsufficientTitle")}</span>{' '}
                     <span className="text-muted-foreground">
-                      Você precisa ter pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre além do valor investido. Saldo atual: {solBalance.toFixed(4)} SOL.
+                      {fillMessage(
+                        t("earn.solInsufficientBody"),
+                        LIQUIDITY_SOL_BUFFER.toFixed(2),
+                        solBalance.toFixed(4),
+                      )}
                     </span>
                   </p>
                 </div>
@@ -164,7 +170,7 @@ export const SolanaLiquidityPools = () => {
                 <div className="rounded-lg bg-muted/50 p-3 space-y-2">
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className="text-xs text-muted-foreground">Depositado</p>
+                      <p className="text-xs text-muted-foreground">{t("earn.deposited")}</p>
                       <p className="text-sm font-semibold">
                         {(userDeposit?.totalA ?? onChainPosition?.totalTokenA ?? 0).toFixed(4)} {pool.tokenA.displayName} + {(userDeposit?.totalB ?? onChainPosition?.totalTokenB ?? 0).toFixed(2)} {pool.tokenB.displayName}
                       </p>
@@ -174,7 +180,7 @@ export const SolanaLiquidityPools = () => {
                       <p className="text-sm font-semibold text-success">
                         {onChainPosition
                           ? `+${earningsA.toFixed(4)} ${pool.tokenA.displayName} / +${earningsB.toFixed(2)} ${pool.tokenB.displayName}`
-                          : 'Carregando...'}
+                          : t("common.loading")}
                       </p>
                     </div>
                   </div>
@@ -188,7 +194,7 @@ export const SolanaLiquidityPools = () => {
                   )}
                   {userDeposit && (
                     <p className="text-xs text-muted-foreground">
-                      Investido em: {new Date(userDeposit.createdAt).toLocaleDateString('pt-BR')}
+                      {t("earn.investedOn")}: {new Date(userDeposit.createdAt).toLocaleDateString(dateLocale)}
                     </p>
                   )}
                 </div>
@@ -215,7 +221,7 @@ export const SolanaLiquidityPools = () => {
                     disabled={isWithdrawing}
                   >
                     {isWithdrawing ? (
-                      <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Resgatando...</>
+                      <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />{t("earn.redeeming")}</>
                     ) : (
                       t("common.redeem")
                     )}

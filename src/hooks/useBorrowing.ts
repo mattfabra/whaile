@@ -3,8 +3,8 @@ import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { BorrowingPosition } from "@/types/wallet";
 import { useWallet } from '@/contexts/WalletContext';
-import {
 import { uiT, uiTf } from '@/lib/i18n/messages';
+import {
   loadBorrowingPositions,
   createBorrowingPosition as createBorrowingPositionService,
   repayBorrowingPosition,

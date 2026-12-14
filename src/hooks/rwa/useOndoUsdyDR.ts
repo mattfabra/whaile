@@ -35,6 +35,7 @@ import {
   isRwaRedeemGuardActive,
 } from './rwaBalanceCache';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
+import { uiT } from '@/lib/i18n/messages';
 
 
 const USDY_MINT = 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6';
@@ -149,7 +150,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
-      if (!address) return { success: false, error: 'Carteira não conectada' };
+      if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
       setStatus('depositing');
       setError(null);
       try {
@@ -158,10 +159,10 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
           restrictIntermediateTokens: true,
           maxAccounts: 32,
         });
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC USDY');
+        if (!quote?.rawQuote) throw new Error(uiT('rwa.err.quoteUsdcUsdy'));
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-        if (!result.success) throw new Error(result.error || 'Falha no swap');
+        if (!result.success) throw new Error(result.error || uiT('rwa.err.swapFailed'));
 
         console.log('[OndoUsdyDR] swap confirmado:', result.txSignature);
         await persistRwaDeposit({
@@ -190,7 +191,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         void refresh();
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
-        const msg = e?.message || 'Erro ao investir';
+        const msg = e?.message || uiT('rwa.err.investFailed');
         setError(msg);
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
@@ -201,7 +202,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   );
 
   const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     setError(null);
     try {
       // Quanto USDY este produto (DR) representa? Soma amount_usdy das linhas DR
@@ -222,7 +223,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
 
       invalidateTokenAccountCache(address, USDY_MINT);
       const onchainBal = await fetchUsdyBalance(address);
-      if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
+      if (onchainBal === null) throw new Error(uiT('rwa.err.onchainBalance'));
 
       // Fallback: se DB não tem amount_usdy registrado (linhas antigas), usa
       // tudo que está on-chain como base do resgate.
@@ -267,13 +268,13 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       }
 
       if (!quote?.rawQuote) {
-        throw new Error('Não foi possível obter rota USDY USDC no momento. Tente novamente em instantes.');
+        throw new Error(uiT('rwa.err.routeUsdyUsdc'));
       }
 
       console.log('[OndoUsdyDR][withdraw] quote OK, executando swap…', { outAmount: quote.outputAmount });
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-      if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
+      if (!result.success) throw new Error(result.error || uiT('rwa.err.swapRedeemFailed'));
 
       const { error: delErr } = await supabase
         .from('rwa_investments' as any)
@@ -297,7 +298,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       void refresh();
       return { success: true, txSignature: result.txSignature };
     } catch (e: any) {
-      const msg = e?.message || 'Erro ao resgatar';
+      const msg = e?.message || uiT('toast.redeemError');
       console.error('[OndoUsdyDR][withdraw] erro:', msg);
       setError(msg);
       setStatus('error');
