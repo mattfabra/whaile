@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/button";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import type { ConfirmationData } from "@/hooks/useAlfredChat";
 import { watchSignature } from "@/utils/solanaConfirm";
 import { Check, X, Clock, AlertTriangle, Loader2, Wallet, ArrowRight } from "lucide-react";
 import { KaminoJlpCard } from '@/components/lending/KaminoJlpCard';
 import { KAMINO_JLP } from '@/services/solana/kaminoJlpRules';
 import { WhaileLoading } from '@/components/whaile/WhaileLoading';
+import type { MessageKey } from "@/lib/i18n/messages";
 
 interface PendingOperation {
   id: string;
@@ -23,13 +25,21 @@ interface PendingOperation {
 
 type PageStatus = "loading" | "valid" | "executing" | "expired" | "confirmed" | "cancelled" | "not_found" | "error" | "receipt_pending";
 
-const operationLabels: Record<string, string> = {
-  swap: "Troca", comprar: "Compra", vender: "Venda", enviar: "Envio",
-  staking: "Staking", staking_resgate: "Resgate de Staking",
-  liquidez: "Liquidez", liquidez_resgate: "Resgate de Liquidez",
-  renda_real: "Renda Real", renda_real_resgate: "Resgate de Renda Real",
-  emprestar: "Emprestar", emprestar_resgate: "Resgate",
-  pegar_emprestado: "Pegar Emprestado", pagar_emprestimo: "Pagar Empréstimo",
+const OPERATION_LABEL_KEYS: Record<string, MessageKey> = {
+  swap: "pending.op.swap",
+  comprar: "pending.op.comprar",
+  vender: "pending.op.vender",
+  enviar: "pending.op.enviar",
+  staking: "pending.op.staking",
+  staking_resgate: "pending.op.staking_resgate",
+  liquidez: "pending.op.liquidez",
+  liquidez_resgate: "pending.op.liquidez_resgate",
+  renda_real: "pending.op.renda_real",
+  renda_real_resgate: "pending.op.renda_real_resgate",
+  emprestar: "pending.op.emprestar",
+  emprestar_resgate: "pending.op.emprestar_resgate",
+  pegar_emprestado: "pending.op.pegar_emprestado",
+  pagar_emprestimo: "pending.op.pagar_emprestimo",
 };
 
 export default function ConfirmOperation() {
@@ -44,6 +54,12 @@ export default function ConfirmOperation() {
   const [showLiquidity, setShowLiquidity] = useState(false);
   const { address, isConnected, login, connectExternalWallet } = useUnifiedWallet();
   const { execute, isExecuting } = useAlfredOperationExecutor();
+  const { t } = useLanguage();
+
+  const operationLabel = useCallback((type: string) => {
+    const key = OPERATION_LABEL_KEYS[type];
+    return key ? t(key) : type;
+  }, [t]);
 
   const callPendingOperation = useCallback(async (
     action: "get" | "complete" | "cancel",
@@ -57,9 +73,9 @@ export default function ConfirmOperation() {
       body: JSON.stringify({ id: operationId, token, action, ...extras }),
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.error || "Falha ao validar operação"), { status: response.status, body });
+    if (!response.ok) throw Object.assign(new Error(body.error || t("pending.validateFailed")), { status: response.status, body });
     return body;
-  }, [operationId, token]);
+  }, [operationId, token, t]);
 
   useEffect(() => {
     let active = true;
@@ -83,19 +99,19 @@ export default function ConfirmOperation() {
       id: operation.id,
       type: "confirmation_required",
       operation: operation.operation_type as ConfirmationData["operation"],
-      summary: String(raw.summary || `${operationLabels[operation.operation_type] || operation.operation_type}`),
+      summary: String(raw.summary || `${operationLabel(operation.operation_type) || operation.operation_type}`),
       details: raw,
-      message: String(raw.message || raw.summary || "Confirme a operação"),
+      message: String(raw.message || raw.summary || t("pending.confirmOp")),
     } as ConfirmationData;
-  }, [operation]);
+  }, [operation, operationLabel, t]);
 
   const ensureWallet = () => {
     if (!isConnected || !address) {
-      setErrorMessage("Conecte a mesma carteira usada na solicitação para assinar.");
+      setErrorMessage(t("pending.connectSameWallet"));
       return false;
     }
     if (address !== operation?.wallet_address) {
-      setErrorMessage("A carteira conectada é diferente da carteira que iniciou esta operação.");
+      setErrorMessage(t("pending.walletMismatch"));
       return false;
     }
     setErrorMessage("");
@@ -112,30 +128,22 @@ export default function ConfirmOperation() {
     if (!confirmationData || !ensureWallet()) return;
     if (confirmationData.operation === "liquidez") { setShowLiquidity(true); return; }
     setStatus("executing");
-
-    // Assim que a assinatura entra na rede, acompanhamos o status direto no RPC
-    // e liberamos a tela no instante da confirmação — sem esperar o pós-processamento
-    // (taxas, registros no banco, atualização de posições) do executor.
     let settled = false;
     let stopWatch: (() => void) | null = null;
-
     const finish = async (sig?: string) => {
       if (settled) return;
       settled = true;
       stopWatch?.();
       try {
-        if (!sig) throw new Error("Assinatura da transação não encontrada.");
+        if (!sig) throw new Error(t("chat.sigMissing"));
         await complete(sig);
       } catch (error: any) {
-        // Nunca mostrar "Operação realizada" se o servidor recusou o complete.
-        // Com signature já na rede, não reabrir assinatura (risco de duplicar).
         setPendingReceiptSig(sig || null);
-        setErrorMessage(error?.message || "Não foi possível registrar a confirmação no servidor.");
+        setErrorMessage(error?.message || t("pending.completeFailed"));
         setStatus(sig ? "receipt_pending" : "valid");
         if (!sig) settled = false;
       }
     };
-
     const result = await execute(confirmationData, {
       onSignatureSent: (sig) => {
         if ((confirmationData.details?.product || confirmationData.details?.productKey) === 'jupiter-earn-usdc-main') return;
@@ -144,17 +152,13 @@ export default function ConfirmOperation() {
         }, { intervalMs: 500, timeoutMs: 60_000 });
       },
     });
-
-    // Sucesso é sucesso mesmo quando o executor não devolve a assinatura
-    // (alguns resgates confirmam internamente). Sem isso a tela mostrava
-    // "a rede não confirmou" e o recibo do WhatsApp nunca era disparado.
     if (result.success) {
       await finish(result.txSignature);
       return;
     }
     if (settled) return;
     stopWatch?.();
-    setErrorMessage(result.error || "A rede não confirmou a operação.");
+    setErrorMessage(result.error || t("pending.networkNotConfirmed"));
     setStatus("valid");
   };
 
@@ -164,7 +168,7 @@ export default function ConfirmOperation() {
       await callPendingOperation("cancel", { walletAddress: address });
       setStatus("cancelled");
     } catch (error: any) {
-      setErrorMessage(error?.message || "Não foi possível cancelar.");
+      setErrorMessage(error?.message || t("pending.cancelFailed"));
     }
   };
 
@@ -174,30 +178,30 @@ export default function ConfirmOperation() {
     </div>
   );
 
-  if (status === "loading") return <WhaileLoading variant="screen" text="Validando operação..." />;
-  if (status === "not_found") return stateView(<AlertTriangle className="h-12 w-12 text-destructive mx-auto" />, "Operação não encontrada", "Este link não é válido ou já foi utilizado.");
-  if (status === "expired") return stateView(<Clock className="h-12 w-12 text-muted-foreground mx-auto" />, "Link expirado", "Faça a solicitação novamente no WhatsApp.");
+  if (status === "loading") return <WhaileLoading variant="screen" text={t("pending.validating")} />;
+  if (status === "not_found") return stateView(<AlertTriangle className="h-12 w-12 text-destructive mx-auto" />, t("pending.notFoundTitle"), t("pending.notFoundDesc"));
+  if (status === "expired") return stateView(<Clock className="h-12 w-12 text-muted-foreground mx-auto" />, t("pending.expiredTitle"), t("pending.expiredDesc"));
   if (status === "confirmed") return (
     <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <section className="max-w-sm w-full text-center space-y-4">
         <Check className="h-12 w-12 text-success mx-auto" />
-        <h1 className="text-xl font-bold text-foreground">Operação realizada</h1>
-        <p className="text-muted-foreground">A transação foi assinada, enviada e confirmada. O recibo foi enviado pelo Whaile no WhatsApp.</p>
+        <h1 className="text-xl font-bold text-foreground">{t("pending.doneTitle")}</h1>
+        <p className="text-muted-foreground">{t("pending.doneDesc")}</p>
         <Button className="w-full" onClick={() => window.location.assign("/")}>
-          Ir para a Whaile <ArrowRight className="h-4 w-4 ml-2" />
+          {t("pending.goHome")} <ArrowRight className="h-4 w-4 ml-2" />
         </Button>
       </section>
     </main>
   );
-  if (status === "cancelled") return stateView(<X className="h-12 w-12 text-destructive mx-auto" />, "Operação cancelada", "Nenhuma transação foi enviada.");
+  if (status === "cancelled") return stateView(<X className="h-12 w-12 text-destructive mx-auto" />, t("pending.cancelledTitle"), t("pending.cancelledDesc"));
   if (status === "receipt_pending") {
     return (
       <main className="min-h-screen flex items-center justify-center bg-background p-4">
         <section className="max-w-sm w-full text-center space-y-4">
           <AlertTriangle className="h-12 w-12 text-warning mx-auto" />
-          <h1 className="text-xl font-bold text-foreground">Transação enviada</h1>
+          <h1 className="text-xl font-bold text-foreground">{t("pending.receiptPendingTitle")}</h1>
           <p className="text-muted-foreground">
-            A assinatura já foi aceita pela rede, mas o recibo ainda não foi registrado. Não assine de novo.
+            {t("pending.receiptPendingDesc")}
           </p>
           {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
           {pendingReceiptSig && (
@@ -207,16 +211,16 @@ export default function ConfirmOperation() {
                 try {
                   await complete(pendingReceiptSig);
                 } catch (error: any) {
-                  setErrorMessage(error?.message || "Ainda não foi possível registrar o recibo.");
+                  setErrorMessage(error?.message || t("pending.receiptRetryFailed"));
                 }
               }}
             >
-              Tentar registrar recibo
+              {t("pending.retryReceipt")}
             </Button>
           )}
           {pendingReceiptSig && (
             <Button variant="outline" className="w-full" onClick={() => window.open(`https://solscan.io/tx/${pendingReceiptSig}`, "_blank")}>
-              Ver no Solscan
+              {t("tx.viewSolscan")}
             </Button>
           )}
         </section>
@@ -224,7 +228,7 @@ export default function ConfirmOperation() {
     );
   }
 
-  const label = operationLabels[operation?.operation_type || ""] || operation?.operation_type || "operação";
+  const label = operationLabel(operation?.operation_type || "") || operation?.operation_type || t("pending.opGeneric");
   const details = confirmationData?.details || {};
   const isJlp = (details.product || details.productKey) === KAMINO_JLP.key;
   const jlpWithdraw = ['emprestar_resgate', 'lending_resgate', 'lending_withdraw', 'resgate_emprestar'].includes(confirmationData?.operation || '');
@@ -235,8 +239,8 @@ export default function ConfirmOperation() {
     <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <section className="max-w-md w-full space-y-6" aria-labelledby="confirm-title">
         <header className="text-center space-y-2">
-          <h1 id="confirm-title" className="text-xl font-bold text-foreground">Confirmar {label}</h1>
-          <p className="text-sm text-muted-foreground">Link válido por {minutesLeft} minutos</p>
+          <h1 id="confirm-title" className="text-xl font-bold text-foreground">{t("pending.confirmLabel").replace("{label}", label)}</h1>
+          <p className="text-sm text-muted-foreground">{t("pending.validMinutes").replace("{minutes}", String(minutesLeft))}</p>
         </header>
         {confirmationData?.summary && <p className="text-sm text-foreground text-center">{confirmationData.summary}</p>}
         <div className="border border-border rounded-lg p-4 space-y-2 text-sm overflow-x-hidden min-w-0">
@@ -252,13 +256,13 @@ export default function ConfirmOperation() {
             ))}
         </div>
         {!isConnected && (
-          <div className="space-y-2"><Button onClick={login} className="w-full"><Wallet className="h-4 w-4 mr-2" />Conectar Whaile Wallet</Button><Button variant="outline" onClick={connectExternalWallet} className="w-full">Conectar carteira externa</Button></div>
+          <div className="space-y-2"><Button onClick={login} className="w-full"><Wallet className="h-4 w-4 mr-2" />{t("pending.connectWhaileWallet")}</Button><Button variant="outline" onClick={connectExternalWallet} className="w-full">{t("pending.connectExternal")}</Button></div>
         )}
         {errorMessage && <p role="alert" className="text-sm text-destructive text-center">{errorMessage}</p>}
         {isJlp && jlpValid && <KaminoJlpCard disabled={!isConnected || address !== operation?.wallet_address || minutesLeft === 0} request={{ action: jlpWithdraw ? String(details.fullWithdraw) === 'true' ? 'redeem' : 'withdraw' : 'deposit', amount: String(details.amount ?? '') }} onConfirmed={signature => complete(signature)} />}
         <div className="flex gap-3">
-          <Button variant="outline" onClick={handleCancel} disabled={status === "executing" || isExecuting} className="flex-1"><X className="h-4 w-4 mr-1" />Cancelar</Button>
-          {!isJlp && <Button onClick={handleConfirm} disabled={!isConnected || status === "executing" || isExecuting} className="flex-1">{status === "executing" || isExecuting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}Assinar e confirmar</Button>}
+          <Button variant="outline" onClick={handleCancel} disabled={status === "executing" || isExecuting} className="flex-1"><X className="h-4 w-4 mr-1" />{t("common.cancel")}</Button>
+          {!isJlp && <Button onClick={handleConfirm} disabled={!isConnected || status === "executing" || isExecuting} className="flex-1">{status === "executing" || isExecuting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Check className="h-4 w-4 mr-1" />}{t("pending.signAndConfirm")}</Button>}
         </div>
       </section>
       {showLiquidity && confirmationData && (
@@ -266,7 +270,7 @@ export default function ConfirmOperation() {
           data={confirmationData}
           onExecute={async (_data, txSignature) => {
             if (!txSignature) {
-              setErrorMessage("A assinatura da transação não foi encontrada.");
+              setErrorMessage(t("pending.sigMissing"));
               setShowLiquidity(false);
               return;
             }

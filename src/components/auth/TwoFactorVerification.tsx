@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { Shield, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface TwoFactorVerificationProps {
   open: boolean;
@@ -19,13 +20,14 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
   onOpenChange,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [useBackupCode, setUseBackupCode] = useState(false);
 
   const verifyCode = async () => {
     if (!code || (useBackupCode ? code.length < 8 : code.length !== 6)) {
-      toast.error(useBackupCode ? 'Digite um código de backup válido' : 'Código deve ter 6 dígitos');
+      toast.error(useBackupCode ? t('tfa.enterValidBackup') : t('tfa.codeSixDigits'));
       return;
     }
 
@@ -44,16 +46,16 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
       if (error) throw error;
 
       if (data.valid) {
-        toast.success('Código verificado com sucesso!');
+        toast.success(t('tfa.codeVerified'));
         onSuccess();
         onOpenChange(false);
         setCode('');
       } else {
-        toast.error('Código inválido. Tente novamente.');
+        toast.error(t('tfa.invalidCode'));
       }
     } catch (error: any) {
       console.error('Error verifying 2FA code:', error);
-      toast.error('Erro ao verificar código');
+      toast.error(t('tfa.verifyError'));
     } finally {
       setIsLoading(false);
     }
@@ -71,10 +73,10 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-primary" />
-            Verificação em Dois Fatores
+            {t('tfa.verifyTitle')}
           </DialogTitle>
           <DialogDescription>
-            Digite o código do seu aplicativo autenticador
+            {t('tfa.verifyDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -83,14 +85,14 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
               {useBackupCode
-                ? 'Digite um dos seus códigos de backup'
-                : 'Digite o código de 6 dígitos do Google Authenticator ou similar'}
+                ? t('tfa.enterBackup')
+                : t('tfa.enterGoogleAuth')}
             </AlertDescription>
           </Alert>
 
           <div className="space-y-2">
             <Label htmlFor="2fa-code">
-              {useBackupCode ? 'Código de Backup' : 'Código de Verificação'}
+              {useBackupCode ? t('tfa.backupCodeLabel') : t('tfa.verificationCode')}
             </Label>
             <Input
               id="2fa-code"
@@ -119,7 +121,7 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
             disabled={isLoading || (useBackupCode ? code.length < 8 : code.length !== 6)}
             className="w-full"
           >
-            {isLoading ? 'Verificando...' : 'Verificar'}
+            {isLoading ? t('tfa.verifying') : t('tfa.verify')}
           </Button>
 
           <Button
@@ -131,11 +133,11 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
             }}
             className="w-full"
           >
-            {useBackupCode ? 'Usar código do autenticador' : 'Usar código de backup'}
+            {useBackupCode ? t('tfa.useAuthenticatorCode') : t('tfa.useBackupCode')}
           </Button>
 
           <p className="text-xs text-center text-muted-foreground">
-            Perdeu acesso ao seu autenticador? Entre em contato com o suporte.
+            {t('tfa.lostAccess')}
           </p>
         </div>
       </DialogContent>

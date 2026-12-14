@@ -13,6 +13,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   Select,
   SelectContent,
@@ -49,6 +50,7 @@ import { useWallet } from "@/contexts/WalletContext";
 const DepositPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { assets } = useWallet();
   
   const [cryptoSelected, setCryptoSelected] = useState("BTC");
@@ -91,9 +93,9 @@ const DepositPage = () => {
   };
 
   const fiatOptions = [
-    { value: "BRL", label: "Real (BRL)" },
-    { value: "USD", label: "Dólar (USD)" },
-    { value: "EUR", label: "Euro (EUR)" },
+    { value: "BRL", label: t("deposit.fiatBrl") },
+    { value: "USD", label: t("deposit.fiatUsd") },
+    { value: "EUR", label: t("deposit.fiatEur") },
   ];
 
   const getNetworks = (crypto: keyof typeof cryptoAddresses) => {
@@ -110,8 +112,8 @@ const DepositPage = () => {
     setCopyState({ ...copyState, [address]: true });
     
     toast({
-      title: "Endereço copiado",
-      description: "O endereço foi copiado para a área de transferência",
+      title: t("deposit.addressCopiedTitle"),
+      description: t("deposit.addressCopiedDesc"),
     });
     
     setTimeout(() => {
@@ -122,16 +124,18 @@ const DepositPage = () => {
   const handleSendCrypto = () => {
     if (!recipientAddress || !sendAmount || parseFloat(sendAmount) <= 0) {
       toast({
-        title: "Dados incompletos",
-        description: "Por favor, preencha todos os campos corretamente.",
+        title: t("deposit.incompleteTitle"),
+        description: t("deposit.incompleteDesc"),
         variant: "destructive",
       });
       return;
     }
 
     toast({
-      title: "Transferência realizada",
-      description: `${sendAmount} ${sendCryptoSelected} enviado com sucesso.`,
+      title: t("deposit.transferDoneTitle"),
+      description: t("deposit.transferDoneDesc")
+        .replace("{amount}", sendAmount)
+        .replace("{symbol}", sendCryptoSelected),
     });
     
     setRecipientAddress("");
@@ -140,8 +144,11 @@ const DepositPage = () => {
 
   const handleBuyCrypto = () => {
     toast({
-      title: "Redirecionando para o gateway de pagamento",
-      description: `Você será redirecionado para completar a compra de ${buyAmount} ${buyCryptoSelected} com ${buyFiatSelected}.`,
+      title: t("deposit.redirectTitle"),
+      description: t("deposit.redirectDesc")
+        .replace("{amount}", buyAmount)
+        .replace("{symbol}", buyCryptoSelected)
+        .replace("{fiat}", buyFiatSelected),
     });
     
     setBuyAmount("");
@@ -152,38 +159,38 @@ const DepositPage = () => {
 
   return (
     <div className="container mx-auto p-4 pb-20 lg:max-w-6xl lg:px-6 lg:py-8">
-      <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label="Voltar" />
+      <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label={t("common.back")} />
 
       <main className="max-w-md mx-auto lg:max-w-3xl">
         <Card className="p-6">
-          <h1 className="text-2xl font-bold mb-6">Movimentar Ativos</h1>
+          <h1 className="text-2xl font-bold mb-6">{t("deposit.title")}</h1>
           
           <Tabs defaultValue="send" className="w-full">
             <TabsList className="grid grid-cols-3 mb-6 w-full">
               <TabsTrigger value="receive" className="flex items-center gap-1.5">
                 <QrCode className="h-4 w-4" />
-                <span>Receber</span>
+                <span>{t("common.receive")}</span>
               </TabsTrigger>
               <TabsTrigger value="send" className="flex items-center gap-1.5">
                 <Send className="h-4 w-4" />
-                <span>Enviar</span>
+                <span>{t("common.send")}</span>
               </TabsTrigger>
               <TabsTrigger value="buy" className="flex items-center gap-1.5">
                 <CreditCard className="h-4 w-4" />
-                <span>Comprar</span>
+                <span>{t("common.buy")}</span>
               </TabsTrigger>
             </TabsList>
             
             <TabsContent value="receive" className="space-y-6">
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="crypto-select">Selecione a criptomoeda</Label>
+                  <Label htmlFor="crypto-select">{t("deposit.selectCrypto")}</Label>
                   <Select 
                     value={cryptoSelected} 
                     onValueChange={handleCryptoSelect}
                   >
                     <SelectTrigger id="crypto-select" className="w-full">
-                      <SelectValue placeholder="Selecione a criptomoeda" />
+                      <SelectValue placeholder={t("deposit.selectCrypto")} />
                     </SelectTrigger>
                     <SelectContent>
                       {Object.keys(cryptoAddresses).map((crypto) => (
@@ -196,13 +203,13 @@ const DepositPage = () => {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="network-select">Selecione a rede</Label>
+                  <Label htmlFor="network-select">{t("deposit.selectNetwork")}</Label>
                   <Select 
                     value={networkSelected} 
                     onValueChange={setNetworkSelected}
                   >
                     <SelectTrigger id="network-select" className="w-full">
-                      <SelectValue placeholder="Selecione a rede" />
+                      <SelectValue placeholder={t("deposit.selectNetwork")} />
                     </SelectTrigger>
                     <SelectContent>
                       {getNetworks(cryptoSelected as keyof typeof cryptoAddresses).map((network) => (
@@ -220,11 +227,11 @@ const DepositPage = () => {
                       <QrCode className="h-32 w-32 text-primary" strokeWidth={1} />
                     </div>
                     <p className="text-sm text-center text-muted-foreground mb-1">
-                      Escaneie o QR Code ou use o endereço abaixo
+                      {t("deposit.scanOrAddress")}
                     </p>
                   </div>
                   
-                  <Label className="mb-2 block">Endereço de depósito</Label>
+                  <Label className="mb-2 block">{t("deposit.depositAddress")}</Label>
                   <div className="bg-muted p-3 rounded-md relative mb-4">
                     <div className="pr-8 break-all font-mono text-sm">{currentAddress}</div>
                     <Button
@@ -256,12 +263,12 @@ const DepositPage = () => {
                     {copyState[currentAddress] ? (
                       <>
                         <CheckCircle className="h-4 w-4 mr-2" />
-                        Copiado
+                        {t("deposit.copied")}
                       </>
                     ) : (
                       <>
                         <Copy className="h-4 w-4 mr-2" />
-                        Copiar Endereço
+                        {t("deposit.copyAddress")}
                       </>
                     )}
                   </Button>
@@ -269,9 +276,11 @@ const DepositPage = () => {
                   <div className="mt-4 bg-warning/10 border border-warning/20 rounded-md p-3 flex items-start gap-3">
                     <AlertCircle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
                     <div className="text-sm">
-                      <p className="font-medium text-warning mb-1">Importante</p>
+                      <p className="font-medium text-warning mb-1">{t("deposit.important")}</p>
                       <p className="text-muted-foreground">
-                        Envie apenas {cryptoSelected} pela rede {networkSelected}. Enviar outros tokens ou usar uma rede diferente pode resultar na perda dos fundos.
+                        {t("deposit.networkWarning")
+                          .replace("{crypto}", cryptoSelected)
+                          .replace("{network}", networkSelected)}
                       </p>
                     </div>
                   </div>
@@ -282,11 +291,11 @@ const DepositPage = () => {
             <TabsContent value="send" className="space-y-5">
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="recipient-address">Endereço de destino</Label>
+                  <Label htmlFor="recipient-address">{t("deposit.destinationAddress")}</Label>
                   <div className="relative">
                     <Input 
                       id="recipient-address" 
-                      placeholder="Cole o endereço aqui" 
+                      placeholder={t("deposit.pasteAddress")} 
                       value={recipientAddress}
                       onChange={(e) => setRecipientAddress(e.target.value)}
                       className="font-mono pr-10"
@@ -303,7 +312,7 @@ const DepositPage = () => {
                       </PopoverTrigger>
                       <PopoverContent className="w-full p-0">
                         <div className="p-2">
-                          <p className="text-sm font-medium mb-2">Endereços recentes</p>
+                          <p className="text-sm font-medium mb-2">{t("deposit.recentAddresses")}</p>
                           <div className="space-y-1">
                             <Button 
                               variant="ghost" 
@@ -327,13 +336,13 @@ const DepositPage = () => {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="send-crypto-select">Criptomoeda</Label>
+                  <Label htmlFor="send-crypto-select">{t("deposit.crypto")}</Label>
                   <Select 
                     value={sendCryptoSelected} 
                     onValueChange={setSendCryptoSelected}
                   >
                     <SelectTrigger id="send-crypto-select" className="w-full">
-                      <SelectValue placeholder="Selecione a criptomoeda" />
+                      <SelectValue placeholder={t("deposit.selectCrypto")} />
                     </SelectTrigger>
                     <SelectContent>
                       {Object.keys(cryptoAddresses).map((crypto) => (
@@ -347,9 +356,9 @@ const DepositPage = () => {
                 
                 <div className="space-y-2">
                   <div className="flex justify-between">
-                    <Label htmlFor="send-amount">Valor</Label>
+                    <Label htmlFor="send-amount">{t("common.value")}</Label>
                     <Label className="text-sm text-muted-foreground">
-                      Disponível: {assets.find(a => a.symbol === sendCryptoSelected)?.amount || 0} {sendCryptoSelected}
+                      {t("deposit.available")} {assets.find(a => a.symbol === sendCryptoSelected)?.amount || 0} {sendCryptoSelected}
                     </Label>
                   </div>
                   <Input 
@@ -362,7 +371,7 @@ const DepositPage = () => {
                 </div>
                 
                 <div className="flex justify-between text-sm py-2 border-t">
-                  <span className="text-muted-foreground">Taxa de rede estimada:</span>
+                  <span className="text-muted-foreground">{t("deposit.networkFee")}</span>
                   <span className="font-medium">{gasFee} {sendCryptoSelected}</span>
                 </div>
                 
@@ -370,26 +379,28 @@ const DepositPage = () => {
                   <AlertDialogTrigger asChild>
                     <Button className="w-full">
                       <Send className="h-4 w-4 mr-2" />
-                      Confirmar Envio
+                      {t("deposit.confirmSend")}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Confirmar transferência?</AlertDialogTitle>
+                      <AlertDialogTitle>{t("deposit.confirmTransferTitle")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Você está prestes a enviar {sendAmount} {sendCryptoSelected} para:
+                        {t("deposit.confirmTransferBody")
+                          .replace("{amount}", sendAmount)
+                          .replace("{symbol}", sendCryptoSelected)}
                         <div className="font-mono bg-muted p-2 mt-2 rounded-md text-xs break-all">
-                          {recipientAddress || "Nenhum endereço especificado"}
+                          {recipientAddress || t("deposit.noAddress")}
                         </div>
                         <div className="mt-2">
-                          Taxa de rede: {gasFee} {sendCryptoSelected}
+                          {t("deposit.networkFeeLabel")} {gasFee} {sendCryptoSelected}
                         </div>
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                      <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                       <AlertDialogAction onClick={handleSendCrypto}>
-                        Confirmar
+                        {t("common.confirm")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -400,13 +411,13 @@ const DepositPage = () => {
             <TabsContent value="buy" className="space-y-5">
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="fiat-select">Moeda para pagamento</Label>
+                  <Label htmlFor="fiat-select">{t("deposit.fiatPay")}</Label>
                   <Select 
                     value={buyFiatSelected} 
                     onValueChange={setBuyFiatSelected}
                   >
                     <SelectTrigger id="fiat-select" className="w-full">
-                      <SelectValue placeholder="Selecione a moeda" />
+                      <SelectValue placeholder={t("deposit.selectFiat")} />
                     </SelectTrigger>
                     <SelectContent>
                       {fiatOptions.map((option) => (
@@ -419,13 +430,13 @@ const DepositPage = () => {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="buy-crypto-select">Criptomoeda</Label>
+                  <Label htmlFor="buy-crypto-select">{t("deposit.crypto")}</Label>
                   <Select 
                     value={buyCryptoSelected} 
                     onValueChange={setBuyCryptoSelected}
                   >
                     <SelectTrigger id="buy-crypto-select" className="w-full">
-                      <SelectValue placeholder="Selecione a criptomoeda" />
+                      <SelectValue placeholder={t("deposit.selectCrypto")} />
                     </SelectTrigger>
                     <SelectContent>
                       {Object.keys(cryptoAddresses).map((crypto) => (
@@ -438,7 +449,7 @@ const DepositPage = () => {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="buy-amount">Valor em {buyFiatSelected}</Label>
+                  <Label htmlFor="buy-amount">{t("deposit.amountIn").replace("{fiat}", buyFiatSelected)}</Label>
                   <Input 
                     id="buy-amount" 
                     type="number" 
@@ -449,7 +460,7 @@ const DepositPage = () => {
                 </div>
                 
                 <div className="text-sm text-muted-foreground">
-                  <p className="mb-2">Você receberá aproximadamente:</p>
+                  <p className="mb-2">{t("deposit.youReceiveApprox")}</p>
                   <div className="bg-muted p-3 rounded-md">
                     <span className="font-medium">
                       {buyAmount ? (parseFloat(buyAmount) * 0.00017).toFixed(8) : "0.00000000"} {buyCryptoSelected}
@@ -462,7 +473,7 @@ const DepositPage = () => {
                   onClick={handleBuyCrypto}
                 >
                   <CreditCard className="h-4 w-4 mr-2" />
-                  Comprar
+                  {t("common.buy")}
                 </Button>
               </div>
             </TabsContent>

@@ -64,7 +64,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     const linked = await completeWhatsAppInvite(waToken, userId);
     if (!linked) return false;
     await refreshProfile(userId);
-    toast.success('Conta criada! A Whaile já te chamou no WhatsApp.');
+    toast.success(translate(readStoredLocale() || 'pt', 'onboarding.waAccountCreated'));
     onComplete();
     return true;
   };
@@ -136,7 +136,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       const user = await ensureSupabaseUser();
       
       if (!user) {
-        throw new Error('Não foi possível preparar sua sessão no Supabase');
+        throw new Error(translate(readStoredLocale() || 'pt', 'onboarding.sessionError'));
       }
 
       const acceptance = consumePendingTermsAcceptance();
@@ -168,7 +168,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           details: (profileError as any).details,
           hint: (profileError as any).hint,
         });
-        toast.error(`Erro ao salvar perfil: ${profileError.message}`);
+        toast.error(
+          translate(readStoredLocale() || 'pt', 'onboarding.profileSaveError').replace(
+            '{message}',
+            profileError.message,
+          ),
+        );
         return; // Do NOT mark onboarding complete if save failed
       }
 
@@ -188,7 +193,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
     } catch (error) {
       console.error('❌ [ONBOARDING] Erro:', error);
-      toast.error('Erro ao criar perfil. Tente novamente.');
+      toast.error(translate(readStoredLocale() || 'pt', 'onboarding.profileCreateError'));
     } finally {
       setIsCreatingProfile(false);
     }

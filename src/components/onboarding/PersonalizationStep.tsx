@@ -35,11 +35,15 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
 
   const validateUsername = useCallback((value: string): string | null => {
     if (value.length === 0) return null;
-    if (value.length < MIN_LENGTH) return `Mínimo de ${MIN_LENGTH} caracteres`;
-    if (value.length > MAX_LENGTH) return `Máximo de ${MAX_LENGTH} caracteres`;
-    if (!USERNAME_REGEX.test(value)) return "Apenas letras, números e underline (_)";
+    if (value.length < MIN_LENGTH) {
+      return t("onboarding.usernameMinLen").replace("{n}", String(MIN_LENGTH));
+    }
+    if (value.length > MAX_LENGTH) {
+      return t("onboarding.usernameMaxLen").replace("{n}", String(MAX_LENGTH));
+    }
+    if (!USERNAME_REGEX.test(value)) return t("onboarding.usernameCharsOnly");
     return null;
-  }, []);
+  }, [t]);
 
   // Debounced uniqueness check
   useEffect(() => {
@@ -134,10 +138,10 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
                 <p className="text-xs text-destructive">{validationError}</p>
               )}
               {usernameStatus === 'taken' && (
-                <p className="text-xs text-destructive">Este nome de usuário já está em uso</p>
+                <p className="text-xs text-destructive">{t("onboarding.usernameTaken")}</p>
               )}
               {usernameStatus === 'available' && (
-                <p className="text-xs text-success">Nome de usuário disponível!</p>
+                <p className="text-xs text-success">{t("onboarding.usernameAvailable")}</p>
               )}
               {usernameStatus === 'idle' && username.length === 0 && (
                 <p className="text-xs text-muted-foreground">{t("onboarding.usernameHint")}</p>
