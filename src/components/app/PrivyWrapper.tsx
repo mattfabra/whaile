@@ -164,8 +164,19 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
   const rpcHeaders = getSolanaRpcHttpHeaders();
 
   if (!appId) {
-    console.warn('[PrivyWrapper] VITE_PRIVY_APP_ID not set, rendering without Privy');
-    return <>{children}</>;
+    // Never render Privy-hook consumers without a provider — that crashes with
+    // "Cannot read properties of undefined (reading 'current')".
+    console.error('[PrivyWrapper] VITE_PRIVY_APP_ID missing; refusing to mount wallet tree');
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-2 p-6 text-center">
+        <p className="text-sm font-medium text-foreground">Wallet config missing</p>
+        <p className="max-w-sm text-xs text-muted-foreground">
+          Set <code className="rounded bg-muted px-1">VITE_PRIVY_APP_ID</code> in the
+          environment (Lovable secrets / local <code className="rounded bg-muted px-1">.env</code>)
+          and rebuild.
+        </p>
+      </div>
+    );
   }
 
   return (
