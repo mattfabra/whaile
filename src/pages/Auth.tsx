@@ -81,16 +81,7 @@ export default function Auth() {
     }
     setIsLoading(true);
     try {
-      const { data: existingUser } = await supabase
-        .from('profiles')
-        .select('username')
-        .eq('username', signUpUsername)
-        .maybeSingle();
-      if (existingUser) {
-        toast.error(t('auth.usernameTaken'));
-        setIsLoading(false);
-        return;
-      }
+      // Usernames may repeat — identity is user_id / wallet.
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: signUpEmail,
         password: signUpPassword,
