@@ -7,23 +7,23 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Bot, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { toast } from "sonner";
 
 const AVAILABLE_TOKENS = [
   "BTC", "ETH", "SOL", "USDT", "USDC", "BONK", "JUP", "PAXG",
   "AAPLx", "TSLAx", "NVDAx", "MSFTx", "GOOGLx", "AMZNx", "METAx", "COINx", "MSTRx", "SPYx",
 ];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const DAY_KEYS: Array<{ value: string; key: MessageKey }> = [
-  { value: "0", key: "day.sun" },
-  { value: "1", key: "day.mon" },
-  { value: "2", key: "day.tue" },
-  { value: "3", key: "day.wed" },
-  { value: "4", key: "day.thu" },
-  { value: "5", key: "day.fri" },
-  { value: "6", key: "day.sat" },
+const DAY_KEYS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: "0", labelKey: "day.sun" },
+  { value: "1", labelKey: "day.mon" },
+  { value: "2", labelKey: "day.tue" },
+  { value: "3", labelKey: "day.wed" },
+  { value: "4", labelKey: "day.thu" },
+  { value: "5", labelKey: "day.fri" },
+  { value: "6", labelKey: "day.sat" },
 ];
 
 interface Preferences {
@@ -87,7 +87,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
   const handleSave = async () => {
     if (!user?.id) {
-      toast.error(t("alfred.userNotAuth"));
+      toast.error(t("toast.notAuthenticated"));
       return;
     }
 
@@ -104,10 +104,10 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         );
 
       if (error) throw error;
-      toast.success(t("alfred.prefsSaved"));
+      toast.success(t("alfredWa.saved"));
     } catch (e) {
       console.error("Error saving alfred preferences:", e);
-      toast.error(t("alfred.prefsSaveError"));
+      toast.error(t("alfredWa.saveError"));
     } finally {
       setSaving(false);
     }
@@ -117,8 +117,8 @@ export const AlfredWhatsAppSettings: React.FC = () => {
     setPrefs((prev) => {
       const current = prev.tokens_of_interest;
       if (current.includes(token)) {
-        if (current.length <= 1) return prev; // At least 1 token
-        return { ...prev, tokens_of_interest: current.filter((t) => t !== token) };
+        if (current.length <= 1) return prev;
+        return { ...prev, tokens_of_interest: current.filter((tok) => tok !== token) };
       }
       return { ...prev, tokens_of_interest: [...current, token] };
     });
@@ -130,11 +130,9 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Bot className="h-4 w-4" />
-            Whaile no WhatsApp
+            {t("alfredWa.title")}
           </CardTitle>
-          <CardDescription>
-            Conecte seu WhatsApp acima para configurar o Morning Call e Resumo Semanal.
-          </CardDescription>
+          <CardDescription>{t("alfredWa.connectFirst")}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -145,18 +143,15 @@ export const AlfredWhatsAppSettings: React.FC = () => {
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Bot className="h-4 w-4" />
-          Whaile no WhatsApp
+          {t("alfredWa.title")}
         </CardTitle>
-        <CardDescription>
-          Configure notificações automáticas da Whaile no seu WhatsApp.
-        </CardDescription>
+        <CardDescription>{t("alfredWa.desc")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Morning Call */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label htmlFor="morning-call" className="font-medium">
- Morning Call
+              {t("alfredWa.morningCall")}
             </Label>
             <Switch
               id="morning-call"
@@ -165,13 +160,13 @@ export const AlfredWhatsAppSettings: React.FC = () => {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Receba um resumo diário com preços e variações dos seus tokens.
+            {t("alfredWa.morningCallDesc")}
           </p>
 
           {prefs.morning_call_enabled && (
             <div className="flex gap-3 items-center pl-1">
               <Label htmlFor="morning-hour" className="text-sm text-muted-foreground">
-                Horário:
+                {t("alfredWa.timeLabel")}
               </Label>
               <select
                 id="morning-hour"
@@ -189,11 +184,10 @@ export const AlfredWhatsAppSettings: React.FC = () => {
           )}
         </div>
 
-        {/* Weekly Report */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label htmlFor="weekly-report" className="font-medium">
- Resumo Semanal
+              {t("alfredWa.weeklyReport")}
             </Label>
             <Switch
               id="weekly-report"
@@ -202,13 +196,13 @@ export const AlfredWhatsAppSettings: React.FC = () => {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Receba um resumo semanal do mercado e do seu portfólio.
+            {t("alfredWa.weeklyReportDesc")}
           </p>
 
           {prefs.weekly_report_enabled && (
             <div className="flex gap-3 items-center pl-1">
               <Label htmlFor="weekly-day" className="text-sm text-muted-foreground">
-                Dia:
+                {t("alfredWa.dayLabel")}
               </Label>
               <select
                 id="weekly-day"
@@ -218,7 +212,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
               >
                 {DAY_KEYS.map((d) => (
                   <option key={d.value} value={Number(d.value)}>
-                    {t(d.key)}
+                    {t(d.labelKey)}
                   </option>
                 ))}
               </select>
@@ -226,11 +220,10 @@ export const AlfredWhatsAppSettings: React.FC = () => {
           )}
         </div>
 
-        {/* Tokens of interest */}
         <div className="space-y-3">
-          <Label className="font-medium">Tokens de interesse</Label>
+          <Label className="font-medium">{t("alfredWa.tokensLabel")}</Label>
           <p className="text-xs text-muted-foreground">
-            Selecione quais tokens você quer acompanhar no Morning Call e Resumo Semanal.
+            {t("alfredWa.tokensDesc")}
           </p>
           <div className="grid grid-cols-2 gap-2">
             {AVAILABLE_TOKENS.map((token) => (
@@ -248,10 +241,9 @@ export const AlfredWhatsAppSettings: React.FC = () => {
           </div>
         </div>
 
-        {/* Save */}
         <Button onClick={handleSave} disabled={saving} className="w-full gap-2">
           <Save className="h-4 w-4" />
-          {saving ? "Salvando..." : "Salvar preferências"}
+          {saving ? t("common.saving") : t("alfredWa.save")}
         </Button>
       </CardContent>
     </Card>
