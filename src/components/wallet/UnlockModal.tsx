@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Lock } from 'lucide-react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface UnlockModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ interface UnlockModalProps {
 
 export const UnlockModal: React.FC<UnlockModalProps> = ({ open, onOpenChange }) => {
   const { unlock } = useUnifiedWallet();
+  const { t } = useLanguage();
 
   const handleUnlock = () => {
     unlock();
@@ -33,17 +35,17 @@ export const UnlockModal: React.FC<UnlockModalProps> = ({ open, onOpenChange }) 
               <Lock className="h-6 w-6 text-primary" />
             </div>
           </div>
-          <DialogTitle className="text-center">Sua carteira está bloqueada</DialogTitle>
+          <DialogTitle className="text-center">{t("unlock.title")}</DialogTitle>
           <DialogDescription className="text-center">
-            Deseja desbloquear sua carteira Whaile?
+            {t("unlock.desc")}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex gap-2 sm:gap-2">
           <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button className="flex-1" onClick={handleUnlock}>
-            Desbloquear
+            {t("unlock.cta")}
           </Button>
         </DialogFooter>
       </DialogContent>

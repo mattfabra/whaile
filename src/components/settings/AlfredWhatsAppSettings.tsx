@@ -7,6 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Bot, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { toast } from "sonner";
 
 const AVAILABLE_TOKENS = [
@@ -14,14 +16,14 @@ const AVAILABLE_TOKENS = [
   "AAPLx", "TSLAx", "NVDAx", "MSFTx", "GOOGLx", "AMZNx", "METAx", "COINx", "MSTRx", "SPYx",
 ];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const DAYS = [
-  { value: "0", label: "Domingo" },
-  { value: "1", label: "Segunda" },
-  { value: "2", label: "Terça" },
-  { value: "3", label: "Quarta" },
-  { value: "4", label: "Quinta" },
-  { value: "5", label: "Sexta" },
-  { value: "6", label: "Sábado" },
+const DAY_KEYS: Array<{ value: string; key: MessageKey }> = [
+  { value: "0", key: "day.sun" },
+  { value: "1", key: "day.mon" },
+  { value: "2", key: "day.tue" },
+  { value: "3", key: "day.wed" },
+  { value: "4", key: "day.thu" },
+  { value: "5", key: "day.fri" },
+  { value: "6", key: "day.sat" },
 ];
 
 interface Preferences {
@@ -44,6 +46,7 @@ const defaultPrefs: Preferences = {
 
 export const AlfredWhatsAppSettings: React.FC = () => {
   const { user, profile } = useAuth();
+  const { t } = useLanguage();
   const [prefs, setPrefs] = useState<Preferences>(defaultPrefs);
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -84,7 +87,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
   const handleSave = async () => {
     if (!user?.id) {
-      toast.error("Usuário não autenticado");
+      toast.error(t("alfred.userNotAuth"));
       return;
     }
 
@@ -101,10 +104,10 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         );
 
       if (error) throw error;
-      toast.success("Preferências da Whaile salvas!");
+      toast.success(t("alfred.prefsSaved"));
     } catch (e) {
       console.error("Error saving alfred preferences:", e);
-      toast.error("Erro ao salvar preferências");
+      toast.error(t("alfred.prefsSaveError"));
     } finally {
       setSaving(false);
     }
@@ -213,9 +216,9 @@ export const AlfredWhatsAppSettings: React.FC = () => {
                 onChange={(e) => setPrefs((p) => ({ ...p, weekly_report_day: Number(e.target.value) }))}
                 className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
               >
-                {DAYS.map((d) => (
+                {DAY_KEYS.map((d) => (
                   <option key={d.value} value={Number(d.value)}>
-                    {d.label}
+                    {t(d.key)}
                   </option>
                 ))}
               </select>

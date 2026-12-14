@@ -2,6 +2,8 @@
  * Mapa de rotas da Whaile -> contexto legível para o Whaile.
  * Usado para o Whaile saber em que página o usuário está e responder melhor.
  */
+import { uiT, type MessageKey } from "@/lib/i18n/messages";
+
 export interface AlfredPageContext {
   path: string;
   name: string;
@@ -10,77 +12,23 @@ export interface AlfredPageContext {
 
 interface PageDef {
   match: RegExp;
-  name: string;
-  description: string;
+  nameKey: MessageKey;
+  descKey: MessageKey;
 }
 
 const PAGES: PageDef[] = [
-  {
-    match: /^\/$/,
-    name: "Home",
-    description:
-      "Tela inicial: saudação, chat do Whaile, Portfólio Pessoal, distribuição de ativos e atalhos para os produtos.",
-  },
-  {
-    match: /^\/wallet$/,
-    name: "Minha Carteira",
-    description:
-      "Carteira do usuário: saldo em SOL, lista de tokens com o papel de cada um na Whaile, endereço e adicionar fundos.",
-  },
-  {
-    match: /^\/earn$/,
-    name: "Earn (Investir)",
-    description:
-      "Hub de investimentos com abas: Staking, Liquidez, Renda Real (RWA) e Minhas Posições (rendimentos acumulados).",
-  },
-  {
-    match: /^\/lending/,
-    name: "Emprestar",
-    description:
-      "Emprestar via Kamino Lend (USDT e SOL) ou Jupiter Lend (USDC), com posições separadas e revisão antes da assinatura. Kamino JLP não é oferecido nesta aba.",
-  },
-  {
-    match: /^\/comprar-tokens/,
-    name: "Comprar ações e criptos",
-    description:
-      "Compra e troca de criptos e ações tokenizadas (xStocks) via Jupiter, com cotação em reais.",
-  },
-  {
-    match: /^\/buy\//,
-    name: "Comprar Cripto",
-    description: "Fluxo de compra de uma cripto específica.",
-  },
-  {
-    match: /^\/crypto\//,
-    name: "Detalhes do Ativo",
-    description: "Detalhes, gráfico e histórico de preço de um ativo específico.",
-  },
-  {
-    match: /^\/deposit$/,
-    name: "Depositar",
-    description: "Adicionar fundos na carteira (onramp / depósito).",
-  },
-  {
-    match: /^\/settings$/,
-    name: "Configurações",
-    description:
-      "Perfil, avatar, tema, notificações, WhatsApp e preferências de segurança.",
-  },
-  {
-    match: /^\/education$/,
-    name: "Aprender",
-    description: "Conteúdos educativos sobre cripto, DeFi e investimentos.",
-  },
-  {
-    match: /^\/auth$/,
-    name: "Entrar / Criar conta",
-    description: "Tela de autenticação.",
-  },
-  {
-    match: /^\/confirm$/,
-    name: "Confirmar Operação",
-    description: "Confirmação de uma operação iniciada pelo WhatsApp.",
-  },
+  { match: /^\/$/, nameKey: "alfredPage.home.name", descKey: "alfredPage.home.desc" },
+  { match: /^\/wallet$/, nameKey: "alfredPage.wallet.name", descKey: "alfredPage.wallet.desc" },
+  { match: /^\/earn$/, nameKey: "alfredPage.earn.name", descKey: "alfredPage.earn.desc" },
+  { match: /^\/lending/, nameKey: "alfredPage.lending.name", descKey: "alfredPage.lending.desc" },
+  { match: /^\/comprar-tokens/, nameKey: "alfredPage.buyTokens.name", descKey: "alfredPage.buyTokens.desc" },
+  { match: /^\/buy\//, nameKey: "alfredPage.buyCrypto.name", descKey: "alfredPage.buyCrypto.desc" },
+  { match: /^\/crypto\//, nameKey: "alfredPage.cryptoDetail.name", descKey: "alfredPage.cryptoDetail.desc" },
+  { match: /^\/deposit$/, nameKey: "alfredPage.deposit.name", descKey: "alfredPage.deposit.desc" },
+  { match: /^\/settings$/, nameKey: "alfredPage.settings.name", descKey: "alfredPage.settings.desc" },
+  { match: /^\/education$/, nameKey: "alfredPage.education.name", descKey: "alfredPage.education.desc" },
+  { match: /^\/auth$/, nameKey: "alfredPage.auth.name", descKey: "alfredPage.auth.desc" },
+  { match: /^\/confirm$/, nameKey: "alfredPage.confirm.name", descKey: "alfredPage.confirm.desc" },
 ];
 
 export function getAlfredPageContext(pathname: string): AlfredPageContext {
@@ -88,8 +36,7 @@ export function getAlfredPageContext(pathname: string): AlfredPageContext {
   const found = PAGES.find((p) => p.match.test(clean));
   return {
     path: clean,
-    name: found?.name || "Whaile",
-    description:
-      found?.description || "Página da plataforma Whaile.",
+    name: found ? uiT(found.nameKey) : uiT("alfredPage.fallback.name"),
+    description: found ? uiT(found.descKey) : uiT("alfredPage.fallback.desc"),
   };
 }

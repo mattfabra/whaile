@@ -4,6 +4,7 @@ import type { ExecutionCallbacks } from "@/hooks/useAlfredOperationExecutor";
 import { emitOperationReceipt } from "@/utils/operationReceipt";
 import { watchSignature } from "@/utils/solanaConfirm";
 import { toast } from "sonner";
+import { uiT } from "@/lib/i18n/messages";
 
 /** Only used when the signature never confirms on-chain. */
 const CONFIRMATION_TIMEOUT_MS = 45_000;
@@ -94,8 +95,8 @@ export function useAlfredModalExecution({
         pending: !!capturedSignature,
         txSignature: capturedSignature,
         error: capturedSignature
-          ? "Transação enviada, mas a confirmação demorou demais."
-          : "A operação não respondeu a tempo.",
+          ? uiT("modalExec.confirmSlow")
+          : uiT("modalExec.noResponse"),
       });
     }, HARD_TIMEOUT_MS);
 
@@ -122,7 +123,7 @@ export function useAlfredModalExecution({
               success: false,
               pending: true,
               txSignature: sig,
-              error: "Transação enviada, mas a confirmação passou de 45s.",
+              error: uiT("modalExec.confirm45s"),
             });
           }, CONFIRMATION_TIMEOUT_MS);
         },
@@ -138,7 +139,7 @@ export function useAlfredModalExecution({
           })
           .catch((err: any) => {
             settled = true;
-            resolve({ success: false, error: err?.message || "Erro inesperado" });
+            resolve({ success: false, error: err?.message || uiT("modalExec.unexpected") });
           });
       });
 
@@ -166,11 +167,11 @@ export function useAlfredModalExecution({
           }));
         }, 5000);
       } else {
-        toast.error(finalResult.error || "Operação falhou", { duration: 6000 });
+        toast.error(finalResult.error || uiT("modalExec.failed"), { duration: 6000 });
       }
     } catch (err: any) {
       console.error(`[${logPrefix}] execution error:`, err);
-      await confirmOperation({ success: false, error: err?.message || "Erro inesperado" }, snapshot);
+      await confirmOperation({ success: false, error: err?.message || uiT("modalExec.unexpected") }, snapshot);
     } finally {
       clearTimers();
       // NOTE: no dismissConfirmation() here — a newer proposal may already be

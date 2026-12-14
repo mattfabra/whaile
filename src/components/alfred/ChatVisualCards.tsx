@@ -8,24 +8,31 @@ import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import type { ChatVisual } from '@/services/alfred/marketFocus';
 import { YieldSimulationCard } from './YieldSimulationCard';
 import { ThemeBasketCard } from './ThemeBasketCard';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, intlLocale } from '@/lib/i18n/messages';
 
 const shell = 'mt-2 w-full min-w-0 max-w-full rounded-lg border border-border bg-card p-3';
-const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}% a.a.`;
 
-const CompareCard = ({ symbols }: { symbols: [string, string] }) => (
-  <div className={shell}>
-    <p className="mb-2 text-xs font-medium text-muted-foreground">Comparativo</p>
-    <div className="grid grid-cols-2 gap-2">
-      {symbols.map(s => (
-        <div key={s} className="min-w-0 overflow-hidden rounded-md bg-muted/40 p-2">
-          <TokenStatsWidget symbol={s} compact />
-        </div>
-      ))}
+const CompareCard = ({ symbols }: { symbols: [string, string] }) => {
+  const { t } = useLanguage();
+  return (
+    <div className={shell}>
+      <p className="mb-2 text-xs font-medium text-muted-foreground">{t('chatVisual.compare')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {symbols.map(s => (
+          <div key={s} className="min-w-0 overflow-hidden rounded-md bg-muted/40 p-2">
+            <TokenStatsWidget symbol={s} compact />
+          </div>
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const ApyCard = () => {
+  const { t, locale } = useLanguage();
+  const fmtPct = (v: number) =>
+    fillMessage(t('chatVisual.apyPct'), v.toLocaleString(intlLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 2 }));
   const rates = useLiveApyRates();
   const live = new Date(rates.fetchedAt).getTime() > 0;
   const rows = [
@@ -36,30 +43,31 @@ const ApyCard = () => {
   ];
   return (
     <div className={shell}>
-      <p className="mb-2 text-xs font-medium text-muted-foreground">Rendimento estimado atual</p>
+      <p className="mb-2 text-xs font-medium text-muted-foreground">{t('chatVisual.apyTitle')}</p>
       {live ? (
         <div className="grid grid-cols-2 gap-2">
           {rows.map(r => (
             <div key={r.name} className="rounded-md bg-muted/40 p-2">
               <p className="truncate text-[11px] text-muted-foreground">{r.name}</p>
-              <p className="text-sm font-semibold text-foreground">{Number.isFinite(r.v) && r.v > 0 ? fmtPct(r.v) : 'Indisponível'}</p>
+              <p className="text-sm font-semibold text-foreground">{Number.isFinite(r.v) && r.v > 0 ? fmtPct(r.v) : t('common.unavailable')}</p>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">Taxas atuais indisponíveis no momento.</p>
+        <p className="text-xs text-muted-foreground">{t('chatVisual.ratesUnavailable')}</p>
       )}
-      <p className="mt-2 text-[10px] text-muted-foreground">Taxas variáveis, sem garantia de rendimento.</p>
+      <p className="mt-2 text-[10px] text-muted-foreground">{t('chatVisual.ratesVariable')}</p>
     </div>
   );
 };
 
 const MacroCard = () => {
+  const { t, locale } = useLanguage();
   const { rate } = useUsdBrlRate();
   return <div className={shell}>
     <div className="mb-3 flex items-baseline justify-between gap-2 border-b border-border pb-2">
-      <p className="text-xs text-muted-foreground">Dólar (USD/BRL)</p>
-      <p className="text-sm font-semibold tabular-nums text-foreground">{rate ? `R$ ${rate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}` : 'Indisponível'}</p>
+      <p className="text-xs text-muted-foreground">{t('chatVisual.usdBrl')}</p>
+      <p className="text-sm font-semibold tabular-nums text-foreground">{rate ? `R$ ${rate.toLocaleString(intlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 3 })}` : t('common.unavailable')}</p>
     </div>
     <FearGreedGauge />
   </div>;
