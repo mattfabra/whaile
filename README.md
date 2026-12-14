@@ -21,6 +21,18 @@ We want to democratize access to crypto through a personal financial agent that 
 
 **Crypto, as simple as it should be.**
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="whaile Home: portfolio balance, quick actions and the Ask Whaile chat" width="300" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/invest-staking.png" alt="whaile Invest: Solana staking with BlazeStake and yield info" width="300" />
+</p>
+
+<p align="center"><em>Left: Home with real wallet balance, portfolio and the whaile chat. Right: Invest, Solana staking in simple words.</em></p>
+
+Demo video: [youtube.com/watch?v=jOuXj_CFTYQ](https://www.youtube.com/watch?v=jOuXj_CFTYQ)
+
 ## How it works
 
 1. The user connects a Solana wallet (Privy) or uses the in-app wallet.
