@@ -201,7 +201,7 @@ export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean }
       ) : (
         <div className="flex items-center justify-center h-[160px] text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-muted-foreground/30">
           <div className="text-center">
-            <div>Nenhum ativo na carteira</div>
+            <div>{t("portfolio.noAssets")}</div>
           </div>
         </div>
       )}

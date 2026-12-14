@@ -6,6 +6,7 @@ import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/c
 import { WalletAssetDetailSheet, type WalletAssetDetail } from "@/components/wallet/WalletAssetDetailSheet";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AssetListProps {
   assets: Asset[];
@@ -15,6 +16,7 @@ interface AssetListProps {
 type PortfolioAsset = Asset & { address?: string; logoURI?: string; isNative?: boolean };
 
 export const AssetList = ({ assets, prices }: AssetListProps) => {
+  const { t } = useLanguage();
   const [refreshKey, setRefreshKey] = useState(0);
   const [detail, setDetail] = useState<WalletAssetDetail | null>(null);
   const { walletAddress } = useUnifiedWallet();
@@ -34,7 +36,7 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
   if (assets.length === 0) {
     return (
       <div className="py-12 text-center text-sm text-muted-foreground">
-        Nenhum ativo na carteira
+        {t("portfolio.noAssets")}
       </div>
     );
   }
