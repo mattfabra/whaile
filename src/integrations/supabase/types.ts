@@ -239,6 +239,37 @@ export type Database = {
         }
         Relationships: []
       }
+      banker_proactive_sends: {
+        Row: {
+          id: string
+          kind: string
+          message_preview: string | null
+          phone: string | null
+          sent_at: string
+          topic: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kind: string
+          message_preview?: string | null
+          phone?: string | null
+          sent_at?: string
+          topic: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          message_preview?: string | null
+          phone?: string | null
+          sent_at?: string
+          topic?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       borrow_positions: {
         Row: {
           borrowed_amount: number
@@ -959,6 +990,31 @@ export type Database = {
         }
         Relationships: []
       }
+      news_cache: {
+        Row: {
+          articles: NonNullable<Json>
+          cache_key: string
+          expires_at: string
+          fetched_at: string
+          source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          articles?: NonNullable<Json>
+          cache_key: string
+          expires_at: string
+          fetched_at?: string
+          source?: string | null
+        }
+        Update: {
+          articles?: NonNullable<Json>
+          cache_key?: string
+          expires_at?: string
+          fetched_at?: string
+          source?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           action_url: string | null
@@ -1362,10 +1418,12 @@ export type Database = {
           is_active: boolean | null
           last_wallet_connection: string | null
           preferences: Json | null
+          preferred_language: string
           privacy_accepted_at: string | null
           telegram_chat_id: number | null
           telegram_username: string | null
           terms_accepted_at: string | null
+          terms_version: string | null
           trusted_devices: Json | null
           two_factor_enabled: boolean | null
           updated_at: string | null
@@ -1373,6 +1431,8 @@ export type Database = {
           username: string | null
           wallet_address: string | null
           wallet_verified: boolean | null
+          whatsapp_messages_consent_at: string | null
+          whatsapp_messages_opted_out_at: string | null
           whatsapp_number: string | null
         }
         ComputedFields: never
@@ -1388,10 +1448,12 @@ export type Database = {
           is_active?: boolean | null
           last_wallet_connection?: string | null
           preferences?: Json | null
+          preferred_language?: string
           privacy_accepted_at?: string | null
           telegram_chat_id?: number | null
           telegram_username?: string | null
           terms_accepted_at?: string | null
+          terms_version?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
@@ -1399,6 +1461,8 @@ export type Database = {
           username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+          whatsapp_messages_consent_at?: string | null
+          whatsapp_messages_opted_out_at?: string | null
           whatsapp_number?: string | null
         }
         Update: {
@@ -1413,10 +1477,12 @@ export type Database = {
           is_active?: boolean | null
           last_wallet_connection?: string | null
           preferences?: Json | null
+          preferred_language?: string
           privacy_accepted_at?: string | null
           telegram_chat_id?: number | null
           telegram_username?: string | null
           terms_accepted_at?: string | null
+          terms_version?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
           updated_at?: string | null
@@ -1424,6 +1490,8 @@ export type Database = {
           username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+          whatsapp_messages_consent_at?: string | null
+          whatsapp_messages_opted_out_at?: string | null
           whatsapp_number?: string | null
         }
         Relationships: []
@@ -2143,6 +2211,7 @@ export type Database = {
         Args: { p_reward_ids: string[] }
         Returns: number
       }
+      claim_whatsapp_number: { Args: { _phone: string }; Returns: string }
       cleanup_old_login_attempts: {
         Args: Record<PropertyKey, never>
         Returns: undefined

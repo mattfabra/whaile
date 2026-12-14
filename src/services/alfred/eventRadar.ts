@@ -8,7 +8,11 @@ export function relevantEarnings(articles: ProcessedNewsArticle[], now = Date.no
   return articles.filter(a => isRealNewsArticle(a) && /earnings|quarterly results|financial results|resultados trimestrais|balan[çc]o|lucro trimestral/i.test(`${a.title} ${a.summary}`) && Date.parse(a.date) <= now && now - Date.parse(a.date) <= 7 * 86400000);
 }
 /** Read-only and session-scoped, runs only after explicit topic consent. No scheduled notifications. */
-export async function loadEventRadar(memory: UserMemory, tokens: Array<{ mint: string; amount: number }>): Promise<EventRadar> {
+export async function loadEventRadar(
+  memory: UserMemory,
+  tokens: Array<{ mint: string; amount: number }>,
+  lang: 'pt' | 'en' = 'pt',
+): Promise<EventRadar> {
   const result: EventRadar = { sentiment: null, earnings: [], unavailable: [] };
   await Promise.all([
     memory.radar.sentiment ? (async () => {
@@ -21,7 +25,7 @@ export async function loadEventRadar(memory: UserMemory, tokens: Array<{ mint: s
     memory.radar.earnings ? (async () => {
       const held = XSTOCKS.filter(x => tokens.some(t => t.mint === x.mint && Number.isFinite(t.amount) && t.amount > 0)).slice(0, 3);
       if (!held.length) { result.unavailable.push('Nenhuma xStock identificada na carteira.'); return; }
-      const groups = await Promise.all(held.map(async x => relevantEarnings(await fetchCryptoNews(x.symbol)).map(a => ({ ...a, symbol: x.symbol }))));
+      const groups = await Promise.all(held.map(async x => relevantEarnings(await fetchCryptoNews(x.symbol, lang)).map(a => ({ ...a, symbol: x.symbol }))));
       result.earnings = groups.flat().slice(0, 6);
       if (!result.earnings.length) result.unavailable.push('Sem notícias recentes de resultados verificadas para as ações acompanhadas.');
     })() : Promise.resolve(),

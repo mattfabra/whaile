@@ -7,6 +7,7 @@ import { collateralManagementService, LockedCollateral } from "@/contexts/wallet
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { fmtBRL, fmtUSD } from "@/utils/moneyDisplay";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Helper function to format crypto amounts with dynamic precision
 const formatCryptoAmount = (amount: number): string => {
@@ -22,7 +23,8 @@ const formatCryptoAmount = (amount: number): string => {
   }
 };
 
-export const LockedCollateralSection: React.FC = () => {
+export const LockedCollateralSection: React.FC = () => {  const { t } = useLanguage();
+
   const { prices } = useCryptoPrices();
   const { rate } = useUsdBrlRate();
   const lockedCollateral = collateralManagementService.getAllLockedCollateral();
@@ -42,7 +44,7 @@ export const LockedCollateralSection: React.FC = () => {
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg flex items-center">
             <Lock className="h-4 w-4 mr-2 text-warning" />
-            Colateral Bloqueado
+            {t("portfolio.lockedCollateral")}
           </CardTitle>
           <Badge className="bg-warning/20 text-warning hover:bg-warning/30">
             {badgeLabel}
@@ -70,6 +72,7 @@ interface LockedCollateralItemProps {
 }
 
 const LockedCollateralItem: React.FC<LockedCollateralItemProps> = ({ collateral }) => {
+  const { t } = useLanguage();
   return (
     <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md">
       <div className="flex items-center space-x-3">
@@ -79,7 +82,7 @@ const LockedCollateralItem: React.FC<LockedCollateralItemProps> = ({ collateral 
             {formatCryptoAmount(collateral.amount)} {collateral.asset}
           </div>
           <div className="text-xs text-muted-foreground">
-            Empréstimo: {formatCryptoAmount(collateral.borrowedAmount)} {collateral.borrowedAsset}
+            {t("portfolio.loanLabel")}: {formatCryptoAmount(collateral.borrowedAmount)} {collateral.borrowedAsset}
           </div>
         </div>
       </div>

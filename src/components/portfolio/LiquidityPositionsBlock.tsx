@@ -6,11 +6,13 @@ import { Droplets, ChevronRight } from "lucide-react";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { OutOfRangeNotice } from "@/components/liquidity/OutOfRangeNotice";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const fmt = (n: number, d = 4) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
-export const LiquidityPositionsBlock: React.FC = () => {
+export const LiquidityPositionsBlock: React.FC = () => {  const { t } = useLanguage();
+
   const { liquidityPositions, solPrice, isReady, isDiscoveringLiquidity } = usePositionsSnapshot();
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
@@ -37,7 +39,7 @@ export const LiquidityPositionsBlock: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
               <Droplets className="h-4 w-4 text-primary" />
-              Minhas Posições de Liquidez
+              {t("portfolio.myLiquidityPositions")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -54,13 +56,13 @@ export const LiquidityPositionsBlock: React.FC = () => {
       className="bg-card shadow-md border-green-800/20 cursor-pointer hover:border-primary/40 transition-colors"
       onClick={goToPositions}
       role="button"
-      aria-label="Ver detalhes em Posições"
+      aria-label={t("portfolio.viewPositionsAria")}
     >
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-primary" />
-            Minhas Posições de Liquidez
+            {t("portfolio.myLiquidityPositions")}
           </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </CardTitle>
@@ -81,21 +83,21 @@ export const LiquidityPositionsBlock: React.FC = () => {
               <div className="flex items-center justify-between">
               <div className="min-w-0">
                 <p className="font-medium text-sm">
-                  Liquidez {p.tokenASymbol}/{p.tokenBSymbol}
+                  {t("portfolio.liquidityLabel")} {p.tokenASymbol}/{p.tokenBSymbol}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
                   {fmt(p.currentA)} {p.tokenASymbol} + {fmt(p.currentB)} {p.tokenBSymbol}
                 </p>
                 {hasEarnings && (
                   <p className="text-[11px] text-success mt-0.5">
-                    Rendimento: +{fmt(p.earningsA, 6)} {p.tokenASymbol} • +{fmt(p.earningsB, 6)} {p.tokenBSymbol}
+                    {t("portfolio.yieldLabel")}: +{fmt(p.earningsA, 6)} {p.tokenASymbol} • +{fmt(p.earningsB, 6)} {p.tokenBSymbol}
                   </p>
                 )}
               </div>
               <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(currentUsd)}</p>
                 <p className={`text-xs ${hasEarnings ? "text-success" : "text-muted-foreground"}`}>
-                  {hasEarnings ? `+${fmtMoney(earningsUsd)}` : "Rendimento: R$ 0,00"}
+                  {hasEarnings ? `+${fmtMoney(earningsUsd)}` : t("portfolio.yieldZero")}
                 </p>
               </div>
               </div>

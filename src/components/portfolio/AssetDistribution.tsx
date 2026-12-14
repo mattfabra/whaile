@@ -8,13 +8,15 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useMemo, useRef, useState } from "react";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { BRAND_COLORS } from "@/config/tokenLogos";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Cor default para tokens sem marca conhecida
 const DEFAULT_COLOR = "#38BDF8";
 const CRYPTO_COLORS = BRAND_COLORS;
 
 
-export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean } = {}) => {
+export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean } = {}) => {  const { t } = useLanguage();
+
   const pointerTypeRef = useRef<string>("mouse");
   const { assets: localAssets } = useWallet();
   const { isConnected } = useUnifiedWallet();
@@ -105,7 +107,7 @@ export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean }
 
   return (
     <div>
-      {!hideTitle && <h2 className="mb-3 text-lg font-semibold text-foreground">Distribuição de Ativos</h2>}
+      {!hideTitle && <h2 className="mb-3 text-lg font-semibold text-foreground">{t("portfolio.assetDistribution")}</h2>}
       
       {distributionData.length > 0 ? (
         <div className="flex flex-col gap-2">

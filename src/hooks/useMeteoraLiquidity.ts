@@ -8,6 +8,7 @@ import { withTimeoutFallback } from '@/utils/asyncTimeout';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { clearInvestedBrl } from '@/utils/investedBasis';
 import { clearFirstSeen } from '@/utils/positionFirstSeen';
+import { uiT } from '@/lib/i18n/messages';
 import {
   getLiquidityPoolsSkeleton,
   fetchLiquidityPoolsIncremental,
@@ -558,7 +559,7 @@ export const useMeteoraLiquidity = () => {
   // Deposit liquidity
   const deposit = useCallback(async (poolKey: LiquidityPoolKey, amountA: number, amountB: number) => {
     if (!address) {
-      toast.error('Carteira não conectada. Tente novamente.');
+      toast.error(uiT("meteora.toast.walletRetry"));
       return false;
     }
 
@@ -566,7 +567,7 @@ export const useMeteoraLiquidity = () => {
     try {
       const result = await addLiquidityToPool(signForMeteora, address, poolKey, amountA, amountB);
       if (!result.success) {
-        toast.error(result.error || 'Falha ao depositar');
+        toast.error(result.error || uiT("meteora.toast.depositFail"));
         return false;
       }
 
@@ -583,12 +584,12 @@ export const useMeteoraLiquidity = () => {
 
       if (error) throw error;
 
-      toast.success('Depósito realizado com sucesso!');
+      toast.success(uiT("meteora.toast.depositSuccess"));
       await loadUserDeposits();
       return true;
     } catch (err: any) {
       console.error('[useMeteoraLiquidity] Deposit error:', err);
-      toast.error(err?.message || 'Falha ao depositar', { duration: 8000 });
+      toast.error(err?.message || uiT("meteora.toast.depositFail"), { duration: 8000 });
       return false;
     } finally {
       setIsDepositing(false);
@@ -598,7 +599,7 @@ export const useMeteoraLiquidity = () => {
   // Withdraw liquidity
   const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
     if (!address) {
-      toast.error('Carteira não conectada. Tente novamente.');
+      toast.error(uiT("meteora.toast.walletRetry"));
       return false;
     }
 
@@ -612,7 +613,7 @@ export const useMeteoraLiquidity = () => {
       if (!result.success) {
         // Roll back the suppression so the user can retry without waiting 60s.
         recentlyWithdrawnRef.current.delete(poolKey);
-        toast.error(result.error || 'Falha ao resgatar');
+        toast.error(result.error || uiT("meteora.toast.redeemFail"));
         return false;
       }
       lastWithdrawSignatureRef.current = result.txHash || null;
@@ -665,7 +666,7 @@ export const useMeteoraLiquidity = () => {
         console.error('[useMeteoraLiquidity] Supabase delete threw:', delErr);
       }
 
-      toast.success('Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
+      toast.success(uiT("meteora.toast.liquidityRedeemed"), { duration: 7000 });
 
       // 4. Background re-discovery to confirm on-chain state. Delayed so the close has time to propagate.
       void (async () => {
@@ -680,7 +681,7 @@ export const useMeteoraLiquidity = () => {
       return true;
     } catch (err: any) {
       console.error('[useMeteoraLiquidity] Withdraw error:', err);
-      toast.error(err?.message || 'Falha ao resgatar', { duration: 8000 });
+      toast.error(err?.message || uiT("meteora.toast.redeemFail"), { duration: 8000 });
       return false;
     } finally {
       setIsWithdrawing(false);

@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 import { useCryptoPriceChart, ChartDataPoint } from '@/hooks/useCryptoPriceChart';
 import { formatDecimal } from '@/lib/utils';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { intlLocale } from '@/lib/i18n/messages';
 
 type TimeRange = '1h' | '24h' | '7d' | '30d' | '90d';
 
@@ -50,6 +52,8 @@ export const CryptoPriceChart: React.FC<CryptoPriceChartProps> = ({
   timeRange,
   onTimeRangeChange,
 }) => {
+  const { locale, t } = useLanguage();
+  const dateLocale = intlLocale(locale);
   const { chartData, isLoading, error, lastUpdate, refreshData, hasData } = useCryptoPriceChart(symbol, timeRange);
 
   // Calculate if trend is positive or negative
@@ -71,12 +75,12 @@ export const CryptoPriceChart: React.FC<CryptoPriceChartProps> = ({
     switch (timeRange) {
       case '1h':
       case '24h':
-        return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        return date.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
       case '7d':
-        return date.toLocaleDateString('pt-BR', { month: 'short', day: 'numeric' });
+        return date.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' });
       case '30d':
       case '90d':
-        return date.toLocaleDateString('pt-BR', { month: 'short', day: 'numeric' });
+        return date.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' });
       default:
         return '';
     }
@@ -118,10 +122,10 @@ export const CryptoPriceChart: React.FC<CryptoPriceChartProps> = ({
           {/* Header with controls */}
           <div className="flex items-center justify-between">
             <div className="space-y-1">
-              <h3 className="text-lg font-semibold">Gráfico de Preços</h3>
+              <h3 className="text-lg font-semibold">{t("cryptoChart.title")}</h3>
               {lastUpdate && (
                 <p className="text-xs text-muted-foreground">
-                  Última atualização: {lastUpdate.toLocaleTimeString('pt-BR')}
+                  {t("cryptoChart.lastUpdate")} {lastUpdate.toLocaleTimeString(dateLocale)}
                 </p>
               )}
               {trendData && (
@@ -167,7 +171,7 @@ export const CryptoPriceChart: React.FC<CryptoPriceChartProps> = ({
                 <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
                 <p className="text-sm text-muted-foreground">{error}</p>
                 <Button variant="outline" size="sm" onClick={refreshData}>
-                  Tentar novamente
+                  {t("news.retry")}
                 </Button>
               </div>
             </div>
@@ -220,7 +224,7 @@ export const CryptoPriceChart: React.FC<CryptoPriceChartProps> = ({
           {/* Empty state */}
           {!hasData && !isLoading && !error && (
             <div className="flex items-center justify-center h-64 bg-muted/50 rounded-lg">
-              <p className="text-muted-foreground">Nenhum dado disponível para este período</p>
+              <p className="text-muted-foreground">{t("cryptoChart.emptyPeriod")}</p>
             </div>
           )}
         </div>

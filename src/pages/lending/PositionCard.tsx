@@ -2,6 +2,8 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
 import { LendingPosition, BorrowingPosition } from "@/types/wallet";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface PositionCardProps {
   position: LendingPosition | BorrowingPosition;
@@ -12,6 +14,7 @@ export function PositionCard({ position, type }: PositionCardProps) {
   const isLending = type === "lending";
   const lendingPosition = position as LendingPosition;
   const borrowingPosition = position as BorrowingPosition;
+  const { t } = useLanguage();
   
   return (
     <Card className="border-primary/40">
@@ -29,7 +32,7 @@ export function PositionCard({ position, type }: PositionCardProps) {
         </div>
         <div className="space-y-1 mt-4">
           <div className="flex justify-between">
-            <span className="text-sm">{isLending ? "Valor emprestado" : "Valor tomado"}</span>
+            <span className="text-sm">{isLending ? t("lendingPage.lentValue") : t("lendingPage.borrowedValue")}</span>
             <span className="font-medium">
               <CryptoBalanceDisplay 
                 value={position.amount} 
@@ -41,14 +44,14 @@ export function PositionCard({ position, type }: PositionCardProps) {
           </div>
           
           <div className="flex justify-between">
-            <span className="text-sm">Taxa</span>
+            <span className="text-sm">{t("lendingPage.rate")}</span>
             <span className="font-medium text-primary">
-              {isLending ? `${lendingPosition.apy}% ao ano` : `${borrowingPosition.apr}% ao ano`}
+              {isLending ? `${lendingPosition.apy}${t("lendingPage.perYear")}` : `${borrowingPosition.apr}${t("lendingPage.perYear")}`}
             </span>
           </div>
           
           <div className="flex justify-between">
-            <span className="text-sm">{isLending ? "Rendimento acumulado" : "Dívida atual"}</span>
+            <span className="text-sm">{isLending ? t("lendingPage.accruedYield") : t("lendingPage.currentDebt")}</span>
             <span className={`font-medium ${isLending ? "text-success" : "text-warning"}`}>
               {isLending && "+"}
               <CryptoBalanceDisplay 
@@ -62,7 +65,7 @@ export function PositionCard({ position, type }: PositionCardProps) {
           
           {isLending && (
             <div className="flex justify-between">
-              <span className="text-sm">Total disponível</span>
+              <span className="text-sm">{t("lendingPage.totalAvailable")}</span>
               <span className="font-medium text-success">
                 <CryptoBalanceDisplay 
                   value={position.amount + position.interest} 
@@ -76,7 +79,7 @@ export function PositionCard({ position, type }: PositionCardProps) {
           
           {!isLending && borrowingPosition.collateral && (
             <div className="flex justify-between">
-              <span className="text-sm">Colateral depositado</span>
+              <span className="text-sm">{t("lendingPage.collateralDeposited")}</span>
               <span className="font-medium text-primary">
                 <CryptoBalanceDisplay 
                   value={borrowingPosition.collateral.amount} 
@@ -90,15 +93,15 @@ export function PositionCard({ position, type }: PositionCardProps) {
           
           {!isLending && (
             <div className="flex justify-between">
-              <span className="text-sm">Prazo</span>
+              <span className="text-sm">{t("lendingPage.term")}</span>
               <span className="font-medium">
-                {borrowingPosition.duration ? `${borrowingPosition.duration} dias` : "Indefinido"}
+                {borrowingPosition.duration ? fillMessage(t("lendingPage.days"), borrowingPosition.duration) : t("lendingPage.indefinite")}
               </span>
             </div>
           )}
           
           <div className="flex justify-between">
-            <span className="text-sm">Data de início</span>
+            <span className="text-sm">{t("lendingPage.startDate")}</span>
             <span className="font-medium">{new Date(position.startDate).toLocaleDateString()}</span>
           </div>
         </div>

@@ -1,31 +1,46 @@
 import type { PortfolioAnalytics } from './portfolioAnalytics';
+import type { AppLocale } from '@/lib/i18n/locale';
+import { alfredCopy, alfredLocale } from '@/lib/i18n/alfredLocale';
 
-/** Teto ilustrativo por ativo usado no card de rebalanceamento. */
-export const REBALANCE_TARGET_PCT = 30;
+/** Queda ilustrativa usada para mostrar o impacto da concentração. */
+export const CONCENTRATION_DROP_PCT = 30;
 
-export interface RebalancePlan {
+export interface ConcentrationView {
   asset: string;
-  beforePct: number; afterPct: number;
-  cashBeforePct: number; cashAfterPct: number;
-  moveUsd: number; moveBrl: number | null;
+  pct: number;
+  assetBrl: number | null;
+  dropPct: number;
+  /** Perda estimada em BRL na carteira se o ativo cair dropPct. */
+  dropLossBrl: number | null;
 }
 
-/** Determinístico e somente de apresentação: nunca executa nem prepara transação. */
-export function buildRebalancePlan(a: PortfolioAnalytics | null, targetPct = REBALANCE_TARGET_PCT): RebalancePlan | null {
+/** Determinístico e somente de apresentação: mostra concentração, sem sugerir valor a mover. */
+export function buildConcentrationView(a: PortfolioAnalytics | null, dropPct = CONCENTRATION_DROP_PCT): ConcentrationView | null {
   if (!a || !a.complete || a.totalUsd <= 0) return null;
   const { largestAsset, largestPct } = a.concentration;
-  if (!largestAsset || largestPct === null || largestPct <= targetPct + 1e-10) return null;
-  if (/^(USDC|USDT)$/i.test(largestAsset)) return null;
-  const movePct = largestPct - targetPct;
-  const moveUsd = a.totalUsd * movePct / 100;
-  const cashBeforePct = a.classes.find(c => c.key === 'stables')?.pct ?? 0;
-  const rate = a.totalBrl !== null ? a.totalBrl / a.totalUsd : null;
-  return { asset: largestAsset, beforePct: largestPct, afterPct: targetPct, cashBeforePct, cashAfterPct: cashBeforePct + movePct, moveUsd, moveBrl: rate !== null ? moveUsd * rate : null };
+  if (!largestAsset || largestPct === null || /^(USDC|USDT)$/i.test(largestAsset)) return null;
+  const assetBrl = a.totalBrl !== null ? a.totalBrl * largestPct / 100 : null;
+  return { asset: largestAsset, pct: largestPct, assetBrl, dropPct, dropLossBrl: assetBrl !== null ? assetBrl * dropPct / 100 : null };
+}
+
+/** Simulação do teto escolhido pelo próprio usuário: quanto passa desse teto, em BRL. */
+export function excessOverCap(v: ConcentrationView, capPct: number): number | null {
+  if (v.assetBrl === null || !Number.isFinite(capPct) || capPct < 0) return null;
+  if (v.pct <= capPct) return 0;
+  return v.assetBrl * (v.pct - capPct) / v.pct;
 }
 
 export type RiskLevel = 'baixo' | 'médio' | 'alto';
-/** Alternativas disponíveis na Whaile para o caixa parado, sem retorno prometido. */
-export const IDLE_CASH_ALTERNATIVES: Array<{ symbol: string; label: string; risk: RiskLevel; note: string; path?: string }> = [
+
+export type IdleCashAlternative = {
+  symbol: string;
+  label: string;
+  risk: RiskLevel;
+  note: string;
+  path?: string;
+};
+
+const IDLE_CASH_ALTERNATIVES_PT: IdleCashAlternative[] = [
   { symbol: 'USDY', label: 'USDY (Ondo)', risk: 'baixo', path: '/earn?tab=realyield', note: 'Títulos do Tesouro dos EUA e depósitos bancários. Resgate a qualquer momento, sujeito à cotação e liquidez. Riscos de emissor e câmbio' },
   { symbol: 'SPYx', label: 'SPYx · S&P 500', risk: 'médio', note: 'Token lastreado no ETF S&P 500. Venda via Swap, conforme liquidez. Oscilação de bolsa e câmbio' },
   { symbol: 'MSFTx', label: 'MSFTx · Microsoft', risk: 'médio', note: 'Token lastreado em Microsoft. Venda via Swap, conforme liquidez. Risco da empresa e câmbio' },
@@ -36,3 +51,37 @@ export const IDLE_CASH_ALTERNATIVES: Array<{ symbol: string; label: string; risk
   { symbol: 'BTC', label: 'BTC · Bitcoin', risk: 'alto', note: 'Bitcoin representado na Solana. Venda via Swap, conforme liquidez. Sem lastro em títulos; oscilação elevada' },
   { symbol: 'SOL', label: 'SOL · Solana', risk: 'alto', note: 'Moeda da rede Solana. Venda via Swap, conforme liquidez. Sem lastro em títulos; oscilação elevada' },
 ];
+
+const IDLE_CASH_ALTERNATIVES_EN: IdleCashAlternative[] = [
+  { symbol: 'USDY', label: 'USDY (Ondo)', risk: 'baixo', path: '/earn?tab=realyield', note: 'US Treasuries and bank deposits. Redeem anytime, subject to quote and liquidity. Issuer and FX risks' },
+  { symbol: 'SPYx', label: 'SPYx · S&P 500', risk: 'médio', note: 'Token backed by the S&P 500 ETF. Sell via Swap, subject to liquidity. Equity and FX volatility' },
+  { symbol: 'MSFTx', label: 'MSFTx · Microsoft', risk: 'médio', note: 'Token backed by Microsoft. Sell via Swap, subject to liquidity. Company and FX risk' },
+  { symbol: 'AAPLx', label: 'AAPLx · Apple', risk: 'médio', note: 'Token backed by Apple. Sell via Swap, subject to liquidity. Company and FX risk' },
+  { symbol: 'NVDAx', label: 'NVDAx · Nvidia', risk: 'alto', note: 'Token backed by Nvidia. Sell via Swap, subject to liquidity. High volatility and FX' },
+  { symbol: 'MUx', label: 'MUx · Micron', risk: 'alto', note: 'Token backed by Micron. Sell via Swap, subject to liquidity. Cyclical memory sector and FX' },
+  { symbol: 'SNDKx', label: 'SNDKx · SanDisk', risk: 'alto', note: 'Token backed by SanDisk. Sell via Swap, subject to liquidity. Cyclical memory sector and FX' },
+  { symbol: 'BTC', label: 'BTC · Bitcoin', risk: 'alto', note: 'Bitcoin represented on Solana. Sell via Swap, subject to liquidity. No bond backing; high volatility' },
+  { symbol: 'SOL', label: 'SOL · Solana', risk: 'alto', note: 'Solana network token. Sell via Swap, subject to liquidity. No bond backing; high volatility' },
+];
+
+/** Alternativas disponíveis na Whaile para o caixa parado, sem retorno prometido. */
+export const IDLE_CASH_ALTERNATIVES = IDLE_CASH_ALTERNATIVES_PT;
+
+export function idleCashAlternatives(locale: AppLocale = alfredLocale()): IdleCashAlternative[] {
+  return locale === 'en' ? IDLE_CASH_ALTERNATIVES_EN : IDLE_CASH_ALTERNATIVES_PT;
+}
+
+export function riskLabel(risk: RiskLevel, locale: AppLocale = alfredLocale()): string {
+  if (locale === 'en') {
+    return risk === 'baixo' ? 'low' : risk === 'médio' ? 'medium' : 'high';
+  }
+  return risk;
+}
+
+export function idleCashDisclaimer(locale: AppLocale = alfredLocale()): string {
+  return alfredCopy(
+    'Opções para comparar. Não é recomendação de investimento; retorno não é garantido.',
+    'Options to compare. Not investment advice; returns are not guaranteed.',
+    locale,
+  );
+}

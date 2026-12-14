@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { ArrowUp, X, Volume2, Loader2 } from "lucide-react";
+import { ArrowUp, X, Loader2, Maximize2, Mic, Square } from "lucide-react";
+import { toast } from "sonner";
+import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
 import AITextLoading from "@/components/ui/ai-text-loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,37 +16,42 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { ResponseStream } from "@/components/ui/response-stream";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
-import { useAlfredVoice } from "@/hooks/useAlfredVoice";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
+import { useBankerAgent, useBankerUnreadBadge } from "@/hooks/useBankerAgent";
 import { ChatMarketCard } from "@/components/alfred/ChatMarketCard";
 import { detectMarketFocus, detectChatVisual } from "@/services/alfred/marketFocus";
 import { ChatVisualCard } from "@/components/alfred/ChatVisualCards";
 import { useExchangeChat } from "@/hooks/useExchangeChat";
 import { ExchangeChatCard } from "@/components/exchanges/ExchangeChatCard";
 import { EXCHANGE_ACCOUNTS_ENABLED } from "@/config/featureFlags";
-import { ChatMemoryOptions } from '@/components/alfred/ChatMemoryOptions';
+import { FinancialAgentToggle } from '@/components/alfred/FinancialAgentToggle';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { readUserMemory, subscribeUserMemory } from '@/services/alfred/userMemoryService';
 import { BankerBriefing } from '@/components/alfred/BankerBriefing';
 import { chatProductLabels } from '@/services/alfred/chatProductLabels';
+import { readFinancialAgentEnabled, subscribeFinancialAgent } from '@/services/banker/financialAgentPref';
+import { readColorMode, subscribeColorMode, type ColorMode } from '@/lib/theme/colorMode';
 
 /** Espera a animação de abertura terminar no celular antes de abrir o teclado. */
 const FOCUS_DELAY = () =>
   typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? 420 : 100;
 
-const ASK_PLACEHOLDER = "Pergunte qualquer coisa...";
 
-type SheetMode = "collapsed" | "half" | "full";
+export type AlfredChatSheetMode = "collapsed" | "half" | "full";
+type SheetMode = AlfredChatSheetMode;
 
 const HALF_HEIGHT =
   "min(52dvh, calc(100dvh - 9rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))";
-const FULL_HEIGHT =
-  "min(calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), calc(100dvh - 4.25rem))";
+/** Full: edge-to-edge. Safe-area só no padding do header/composer — não encolher a altura
+ * (senão sobra faixa vazia acima do mascote no iPhone). */
+const FULL_HEIGHT = "100dvh";
 
 /** Mensagens já lidas: parse de markdown uma vez só por conteúdo. */
 const HistoryResponse = React.memo(({ content }: { content: string }) => (
-  <MessageResponse className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
+  <MessageResponse className="min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] [&_a]:break-all [&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2">
     {chatProductLabels(content)}
   </MessageResponse>
 ));
@@ -64,31 +71,32 @@ function sameMessageCard(previous: React.ReactNode, next: React.ReactNode): bool
     a.visual.request.amountBrl === b.visual.request.amountBrl && a.visual.request.months === b.visual.request.months &&
     a.visual.request.products.length === b.visual.request.products.length &&
     a.visual.request.products.every((product, i) => b.visual?.kind === 'simulation' && product === b.visual.request.products[i]);
+  if (a.visual.kind === 'theme_basket') {
+    return b.visual.kind === 'theme_basket' && a.visual.theme.id === b.visual.theme.id;
+  }
   return a.visual.kind !== 'compare' || (b.visual.kind === 'compare' &&
     a.visual.symbols[0] === b.visual.symbols[0] && a.visual.symbols[1] === b.visual.symbols[1]);
 }
 
-export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, loading, speaking, children }: {
+export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, children }: {
   msg: import('@/hooks/useAlfredChat').AlfredMessage;
-  speak: (id: string, text: string) => void;
-  loading: boolean;
-  speaking: boolean;
   children?: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const isUser = msg.role === "user";
   return (
             <div className={cn("chat-message-row flex min-w-0", isUser ? "justify-end" : "justify-start")}>
               <div className={cn("flex min-w-0 flex-col", isUser ? "max-w-[85%] items-end" : "max-w-[92%] items-start gap-3")}>
               <div
                 className={cn(
-                  "min-w-0 max-w-full break-words text-[15px] leading-relaxed md:text-sm",
+                  "min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] text-[15px] leading-relaxed md:text-sm",
                   isUser
                     ? "agentic-user-pill rounded-[22px] px-4 py-2.5 text-foreground"
                     : "agentic-agent-text px-0.5 py-0.5 text-foreground/95"
                 )}
               >
                 {msg.role === "assistant" ? (
-                  <div className="max-w-none">
+                  <div className="min-w-0 max-w-full overflow-hidden">
                     {msg.isStreaming && !msg.content ? (
                       <AITextLoading />
                     ) : msg.isStreaming ? (
@@ -96,7 +104,7 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                         {(text) => (
                           <MessageResponse
                             isAnimating
-                            className="[&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
+                            className="min-w-0 max-w-full overflow-hidden break-words [overflow-wrap:anywhere] [&_a]:break-all [&_p]:my-0 [&_p+p]:mt-3 [&_ul]:my-3 [&_ol]:my-3 [&_li]:my-2"
                           >
                             {chatProductLabels(text)}
                           </MessageResponse>
@@ -108,25 +116,8 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
                     {msg.isStreaming && msg.isPreparingOperation && !!msg.content && (
                       <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Preparando a operação
+                        {t("chat.preparingOp")}
                       </div>
-                    )}
-                    {!msg.isStreaming && !!msg.content && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        onClick={() => speak(msg.id, chatProductLabels(msg.content))}
-                        className="mt-1 inline-flex h-auto items-center gap-1 px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-primary"
-                        aria-label="Ouvir a resposta do Whaile"
-                      >
-                        {loading ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Volume2 className={cn("h-3.5 w-3.5", speaking && "text-primary")} />
-                        )}
-                        {speaking ? "Parar" : "Ouvir"}
-                      </Button>
                     )}
                   </div>
                 ) : (
@@ -137,15 +128,15 @@ export const ChatMessageRow = React.memo(function ChatMessageRow({ msg, speak, l
               </div>
             </div>
   );
-}, (previous, next) => previous.msg === next.msg && previous.speak === next.speak && previous.loading === next.loading && previous.speaking === next.speaking &&
+}, (previous, next) => previous.msg === next.msg &&
   sameMessageCard(previous.children, next.children));
 
-const SUGGESTION_CHIPS = [
-  { label: "Trocar SOL por USDC", message: "Quero trocar SOL por USDC" },
-  { label: "Qual o melhor rendimento hoje?", message: "Qual o melhor rendimento hoje?" },
-  { label: "Resumo do mercado", message: "Me dá um resumo do mercado" },
-  { label: "Notícias do dia", message: "Quais as notícias do dia?" },
-];
+const SUGGESTION_CHIP_KEYS = [
+  { labelKey: "chat.chipSwap", messageKey: "chat.chipSwap" },
+  { labelKey: "chat.chipYield", messageKey: "chat.chipYield" },
+  { labelKey: "chat.chipMarket", messageKey: "chat.chipMarket" },
+  { labelKey: "chat.chipInvest", messageKey: "chat.chipInvest" },
+] as const;
 
 export interface AlfredChatPanelProps {
   /**
@@ -157,17 +148,26 @@ export interface AlfredChatPanelProps {
   className?: string;
   /** Chamado quando o chat quer ser aberto (evento alfred:open no modo flutuante). */
   onRequestOpen?: () => void;
+  /** Home dock uses this to hide the Claude-style bottom nav while the sheet is open. */
+  onSheetModeChange?: (mode: AlfredChatSheetMode) => void;
 }
 
 export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   variant = "inline",
   className,
   onRequestOpen,
+  onSheetModeChange,
 }) => {
   const isFloating = variant === "floating";
   const reduceMotion = useReducedMotion();
   const [sheetMode, setSheetMode] = useState<SheetMode>("collapsed");
   const isExpanded = isFloating ? true : sheetMode !== "collapsed";
+
+  React.useEffect(() => {
+    if (isFloating) return;
+    onSheetModeChange?.(sheetMode);
+  }, [isFloating, onSheetModeChange, sheetMode]);
+
   const openSheet = useCallback((mode: SheetMode = "half") => {
     if (isFloating) {
       onRequestOpen?.();
@@ -189,12 +189,38 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const [inputValue, setInputValue] = useState("");
   const { user } = useAuth();
+  const { t } = useLanguage();
+  const askPlaceholder = t("chat.placeholder");
+  const voice = useAlfredVoiceInput();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const dragRef = useRef<{ startY: number; mode: SheetMode; moved: boolean } | null>(null);
+  const suppressCollapsedClickRef = useRef(false);
+
+  React.useEffect(() => {
+    if (voice.error) toast.error(voice.error);
+  }, [voice.error]);
+
+  // Same tap-to-talk in collapsed + open chat. Never await start() — Web Speech must
+  // begin in the click stack; awaiting also lets a second click stop an empty take.
+  const toggleMic = (e?: React.SyntheticEvent) => {
+    e?.stopPropagation();
+    if (voice.isTranscribing) return;
+    if (!isExpanded) openSheet("half");
+    if (voice.isRecording) {
+      void voice.stopAndTranscribe().then((text) => {
+        if (!text) return;
+        setInputValue((prev) => (prev ? `${prev.trim()} ${text}` : text));
+        window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 80);
+      });
+      return;
+    }
+    void voice.start();
+  };
+
   const chatPreferences = React.useSyncExternalStore(subscribeUserMemory, () => readUserMemory(user?.id));
   const { address: briefingWallet, tokens: memoryTokens = [] } = useUnifiedWallet();
   const exchangeChat = useExchangeChat();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const dragRef = useRef<{ startY: number; mode: SheetMode } | null>(null);
 
   const {
     lendingBriefPositions,
@@ -213,6 +239,20 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
   const { isLoading: privyLoading } = useUnifiedWallet();
+
+  const bankerOwner = user?.id ? `user:${user.id}` : briefingWallet ? `wallet:${briefingWallet}` : null;
+  const financialAgentOn = React.useSyncExternalStore(
+    subscribeFinancialAgent,
+    () => readFinancialAgentEnabled(bankerOwner),
+    () => true,
+  );
+  const colorMode = React.useSyncExternalStore(
+    subscribeColorMode,
+    readColorMode,
+    (): ColorMode => "dark",
+  );
+  const bankerUnread = useBankerUnreadBadge(bankerOwner);
+  useBankerAgent({ chatOpen: isExpanded, enabled: financialAgentOn });
 
   useEffect(() => {
     if (isExpanded) {
@@ -318,11 +358,30 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     }
   }, [isExpanded, sheetMode]);
 
+  const syncComposerHeight = useCallback((el: HTMLTextAreaElement | null = inputRef.current) => {
+    if (!el) return;
+    // Empty field must stay exactly 44px: Safari reports inflated scrollHeight and
+    // pushes the caret onto a second blank line under the placeholder.
+    if (!el.value) {
+      el.style.height = "44px";
+      el.scrollTop = 0;
+      return;
+    }
+    el.style.height = "44px";
+    const next = Math.min(el.scrollHeight, 128);
+    el.style.height = `${Math.max(44, next)}px`;
+  }, []);
+
+  useEffect(() => {
+    syncComposerHeight();
+  }, [inputValue, syncComposerHeight]);
+
   const handleSend = () => {
     if (!inputValue.trim()) return;
     // Explicit exchange requests use an isolated approval flow. All other messages keep their original path.
     if (!EXCHANGE_ACCOUNTS_ENABLED || !exchangeChat.handleMessage(inputValue)) sendMessage(inputValue);
     setInputValue("");
+    requestAnimationFrame(() => syncComposerHeight());
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -339,24 +398,43 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
   };
 
   const onHandlePointerDown = (e: React.PointerEvent) => {
-    if (isFloating || sheetMode === "collapsed") return;
-    dragRef.current = { startY: e.clientY, mode: sheetMode };
+    if (isFloating) return;
+    dragRef.current = { startY: e.clientY, mode: sheetMode, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onHandlePointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
     const delta = drag.startY - e.clientY;
+    if (Math.abs(delta) > 12) drag.moved = true;
+    if (drag.mode === "collapsed") {
+      // Pill colapsado: puxar pra cima abre half, mais alto abre full.
+      if (delta > 110) setSheetMode("full");
+      else if (delta > 40) setSheetMode("half");
+      return;
+    }
     if (delta > 56) setSheetMode("full");
     else if (delta < -56 && drag.mode === "full") setSheetMode("half");
     else if (delta < -110) setSheetMode("collapsed");
   };
   const onHandlePointerUp = () => {
+    const drag = dragRef.current;
+    if (drag?.mode === "collapsed" && drag.moved) {
+      // Evita o click do pill reabrir/resetar depois de um drag.
+      suppressCollapsedClickRef.current = true;
+      window.setTimeout(() => {
+        suppressCollapsedClickRef.current = false;
+      }, 280);
+    }
     dragRef.current = null;
   };
 
+  const openFromCollapsedClick = () => {
+    if (suppressCollapsedClickRef.current) return;
+    openSheet("half");
+  };
+
   // Voz: usuário fala (STT) e pode ouvir a resposta do Whaile (TTS).
-  const { speak, speakingId, loadingId } = useAlfredVoice();
   const runAlfredExecution = useAlfredModalExecution({
     execute,
     confirmOperation,
@@ -391,41 +469,79 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       ? detectChatVisual(latestUserText, latestAssistant.content || '') : null,
     [latestUserText, latestAssistant?.content, latestAssistant?.isStreaming, confirmationData]);
 
+  const composerPlaceholder = privyLoading ? t("chat.loadingWallet") : askPlaceholder;
+  // Native textarea placeholders are vertically centered by WebKit independently of
+  // padding/line-height, which leaves the caret above/below the hint. Draw our own.
   const composer = (
-    <div className="agentic-input-pill flex min-w-0 shrink-0 items-end gap-2 rounded-full px-2 py-1.5">
-      <Textarea
-        ref={inputRef}
-        value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        onFocus={() => !isExpanded && openSheet("half")}
-        placeholder={
-          privyLoading
-            ? "Carregando sua carteira..."
-            : ASK_PLACEHOLDER
-        }
-        rows={1}
-        className={cn(
-          "min-w-0 max-h-32 flex-1 resize-none border-0 bg-transparent px-3 text-base text-foreground shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0 md:min-h-[44px] md:py-2.5 md:text-sm",
-          isFloating ? "min-h-[44px] py-2.5" : "min-h-11 py-3"
+    <div className="agentic-input-pill flex min-w-0 shrink-0 items-center gap-2 rounded-full px-2 py-1.5">
+      <div className="relative min-w-0 flex-1">
+        {!inputValue && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-3 right-20 top-3 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-5 text-muted-foreground/70 md:text-sm"
+          >
+            {composerPlaceholder}
+          </span>
         )}
-        disabled={isLoading || privyLoading}
-      />
+        <Textarea
+          ref={inputRef}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onFocus={() => !isExpanded && openSheet("half")}
+          placeholder=""
+          aria-label={composerPlaceholder}
+          rows={1}
+          enterKeyHint="send"
+          className={cn(
+            "block box-border h-11 min-h-[44px] max-h-32 w-full resize-none border-0 bg-transparent px-3 py-3 text-base leading-5 text-foreground shadow-none placeholder:text-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm",
+            inputValue ? "overflow-y-auto" : "overflow-hidden",
+          )}
+          style={{ height: 44 }}
+          disabled={isLoading || privyLoading}
+        />
+      </div>
       <Button
+        type="button"
         size="icon"
-        className="agentic-send-btn mb-0.5 mr-0.5 h-10 w-10 shrink-0 rounded-full md:h-9 md:w-9"
+        variant="ghost"
+        className={cn(
+          "h-11 w-11 shrink-0 rounded-full text-foreground/80 hover:bg-muted/50 hover:text-foreground md:h-10 md:w-10",
+          voice.isRecording && "bg-destructive/15 text-destructive",
+        )}
+        onClick={(e) => toggleMic(e)}
+        onPointerDown={(e) => e.stopPropagation()}
+        disabled={isLoading || privyLoading || voice.isTranscribing}
+        aria-label={voice.isRecording ? "Parar ditado" : "Falar"}
+        aria-pressed={voice.isRecording}
+      >
+        {voice.isTranscribing ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : voice.isRecording ? (
+          <Square className="h-3.5 w-3.5 fill-current" />
+        ) : (
+          <Mic className="h-4 w-4" />
+        )}
+      </Button>
+      <button
+        type="button"
+        className={cn(
+          "liquid-glass home-glass-pill mr-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-0 text-foreground md:h-10 md:w-10",
+          "hover:bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-0",
+          "disabled:pointer-events-none disabled:opacity-45",
+        )}
         onClick={() => { if (!isExpanded) openSheet("half"); handleSend(); }}
         disabled={isLoading || privyLoading}
-        aria-label="Enviar"
+        aria-label={t("chat.send")}
       >
-        <ArrowUp className="h-4 w-4" />
-      </Button>
+        <ArrowUp className="h-4 w-4" strokeWidth={2.25} />
+      </button>
     </div>
   );
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!isFloating && isExpanded && (
+      {!isFloating && isExpanded && sheetMode === "half" && (
         <div className="flex shrink-0 flex-col">
           <div
             className="flex cursor-grab touch-none items-center justify-center pb-1 pt-2 active:cursor-grabbing"
@@ -437,27 +553,73 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           >
             <span className="agentic-sheet-handle h-1 w-10 rounded-full" />
           </div>
-          <div className="flex items-center justify-between px-1 pb-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <WhaileAvatar size={sheetMode === "full" ? 56 : 44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
-              <ChatMemoryOptions owner={user?.id} tokens={memoryTokens} />
-            </div>
-            <div className="flex items-center gap-1">
-              {sheetMode === "half" && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-full px-2 text-xs text-muted-foreground"
-                  onClick={() => setSheetMode("full")}
-                >
-                  Expandir
-                </Button>
+          {/* Half: mascote à esquerda (maior); controles leves à direita. */}
+          <div className="flex items-center justify-between px-1 pb-1.5">
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden="true">
+              {SHOW_WHAILE_MASCOT ? (
+                <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              ) : (
+                <span className="text-sm font-semibold text-foreground/80">W</span>
               )}
-              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 rounded-full text-foreground/80" aria-label="Fechar chat" onClick={closeSheet}>
+              {financialAgentOn && bankerUnread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
+                  {bankerUnread > 9 ? "9+" : bankerUnread}
+                </span>
+              )}
+            </span>
+            <div className="flex min-w-0 items-center gap-0.5">
+              <FinancialAgentToggle owner={bankerOwner} />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-foreground/70"
+                aria-label={t("chat.expand")}
+                onClick={() => setSheetMode("full")}
+              >
+                <Maximize2 className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 rounded-full text-foreground/80"
+                aria-label={t("chat.close")}
+                onClick={closeSheet}
+              >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
+        </div>
+      )}
+      {!isFloating && isExpanded && sheetMode === "full" && (
+        /* Full: mascote à esquerda + X à direita; arraste no header reduz/fecha. */
+        <div
+          className="flex shrink-0 cursor-grab touch-none items-center justify-between px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top,0px))] active:cursor-grabbing"
+          onPointerDown={(e) => {
+            if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
+            onHandlePointerDown(e);
+          }}
+          onPointerMove={onHandlePointerMove}
+          onPointerUp={onHandlePointerUp}
+          onPointerCancel={onHandlePointerUp}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {SHOW_WHAILE_MASCOT ? (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center" aria-hidden="true">
+                <WhaileAvatar size={56} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+              </span>
+            ) : null}
+            <FinancialAgentToggle owner={bankerOwner} />
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-10 w-10 shrink-0 rounded-full text-foreground/85"
+            aria-label={t("chat.close")}
+            onClick={closeSheet}
+          >
+            <X className="h-5 w-5" />
+          </Button>
         </div>
       )}
 
@@ -469,14 +631,14 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
           onTouchEnd={handleScroll}
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain", contain: "paint" }}
           className={cn(
-              "agentic-chat-scroller min-h-0 overflow-y-auto px-3 py-2 space-y-5",
+              "agentic-chat-scroller min-h-0 overflow-y-auto overflow-x-hidden px-3 py-2 space-y-5",
              isFloating ? "flex-1" : "flex-1 shrink"
           )}
         >
-          {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? "Carregando..." : "Mensagens anteriores"}</Button>}
-          {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>Voltar às mensagens recentes</Button>}
+          {hasOlderMessages && <Button variant="ghost" size="sm" disabled={loadingOlderMessages} onClick={() => void loadOlderMessages?.()}>{loadingOlderMessages ? t("common.loading") : t("chat.earlier")}</Button>}
+          {viewingOlderMessages && <Button variant="ghost" size="sm" onClick={showRecentMessages}>{t("common.back")}</Button>}
           {visibleMessages.map((msg) => (
-            <ChatMessageRow key={msg.id} msg={msg} speak={speak} loading={loadingId === msg.id} speaking={speakingId === msg.id}>
+            <ChatMessageRow key={msg.id} msg={msg}>
               {chatVisual && msg.id === latestAssistant?.id ? <ChatVisualCard visual={chatVisual} /> : marketSymbol && msg.id === latestAssistant?.id && <ChatMarketCard key={marketSymbol} symbol={marketSymbol} />}
             </ChatMessageRow>
           ))}
@@ -488,7 +650,17 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               <ExchangeChatCard entry={entry} onApprove={() => { void exchangeChat.approve(entry); }} onCancel={() => { void exchangeChat.cancel(entry); }} />
             </div>
           ))}
-          {!viewingOlderMessages && <BankerBriefing key={briefingWallet} wallet={briefingWallet} owner={user?.id} memory={chatPreferences} tokens={memoryTokens} positions={lendingBriefPositions} onExplore={() => handleChipClick('Compare cenários educativos para meu caixa ocioso, com riscos e liquidez, sem executar nenhuma operação.')} />}
+          {!viewingOlderMessages && financialAgentOn && (
+            <BankerBriefing
+              key={briefingWallet}
+              wallet={briefingWallet}
+              owner={user?.id}
+              memory={chatPreferences}
+              tokens={memoryTokens}
+              positions={lendingBriefPositions}
+              onExplore={() => handleChipClick(t('chat.exploreIdleCash'))}
+            />
+          )}
         </div>
       )}
 
@@ -497,19 +669,19 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
       </div>
 
       {!isFloating && isExpanded && (
-        <p className="mt-0.5 py-1 text-center text-[10px] leading-normal text-muted-foreground/80">O whaile é uma IA e pode errar. Confira antes de confirmar.</p>
+        <p className="mt-0.5 py-1 text-center text-[10px] leading-normal text-muted-foreground/80">{t("chat.disclaimer")}</p>
       )}
 
       {!hasUserMessages && !privyLoading && isExpanded && (
-        <div className="mt-2 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Perguntas rápidas">
-          {SUGGESTION_CHIPS.map((chip) => (
+        <div className="mt-2 flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("chat.quickPromptsAria")}>
+          {SUGGESTION_CHIP_KEYS.map((chip) => (
             <Button
-              key={chip.label}
-              onClick={() => handleChipClick(chip.message)}
+              key={chip.labelKey}
+              onClick={() => handleChipClick(t(chip.messageKey))}
               variant="ghost"
-              className="h-9 shrink-0 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-foreground/90 hover:bg-white/10 hover:text-foreground"
+              className="h-9 shrink-0 rounded-full border border-border bg-muted/60 px-3 text-xs text-foreground hover:bg-muted hover:text-foreground"
             >
-              {chip.label}
+              {t(chip.labelKey)}
             </Button>
           ))}
         </div>
@@ -524,8 +696,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <AlfredLiquidityDialog
           key={confirmationData.id || `liq-${confirmationData.summary}`}
           data={confirmationData}
-          onExecute={async () => {
-            await confirmOperation({ success: true });
+          onExecute={async (_data, txSignature) => {
+            if (!txSignature) {
+              await confirmOperation({ success: false, error: t('chat.sigMissing') });
+              return;
+            }
+            await confirmOperation({ success: true, txSignature });
           }}
           onCancel={cancelOperation}
         />
@@ -561,14 +737,12 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
 
   return (
     <>
-      {isExpanded && (
+      {/* Full only: blur contínuo. Half fica nítido pra carteira continuar usável em cima. */}
+      {sheetMode === "full" && (
         <button
           type="button"
-          aria-label="Fechar o chat"
-          className={cn(
-            "agentic-chat-backdrop fixed inset-0 z-30",
-            sheetMode === "full" ? "agentic-chat-backdrop-full" : "agentic-chat-backdrop-half"
-          )}
+          aria-label={t("chat.close")}
+          className="agentic-chat-backdrop agentic-chat-backdrop-full fixed inset-0 z-30"
           onClick={closeSheet}
         />
       )}
@@ -576,22 +750,24 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         <BorderBeam
           size="sm"
           colorVariant="ocean"
-          theme="dark"
+          theme={colorMode === "light" ? "light" : "dark"}
           strength={0.6}
           brightness={1.15}
           saturation={1.1}
           hueRange={25}
           duration={3}
-          borderRadius={isExpanded ? 28 : 9999}
+          borderRadius={sheetMode === "full" ? 0 : isExpanded ? 28 : 9999}
           active={!coarsePointer && !isExpanded}
         >
           <div
             className={cn(
               "agentic-chat-sheet w-full overflow-hidden",
               !reduceMotion && "agentic-sheet-motion",
-              isExpanded
-                ? "home-chat-expanded rounded-t-[28px] border border-white/10 border-b-0"
-                : "home-inline-chat-input rounded-full border border-white/10"
+              sheetMode === "full"
+                ? "home-chat-expanded agentic-chat-sheet-full"
+                : sheetMode === "half"
+                  ? "home-chat-expanded agentic-chat-sheet-half rounded-t-[28px]"
+                  : "home-inline-chat-input liquid-glass agentic-input-pill w-full rounded-full"
             )}
             style={{ height: heightForMode }}
           >
@@ -603,18 +779,49 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                aria-label="Abrir chat do Whaile"
-                onClick={() => openSheet("half")}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSheet("half"); } }}
-                className="flex h-full w-full cursor-text items-center gap-3 pl-3 pr-2"
+                aria-label={t("chat.expand")}
+                onClick={openFromCollapsedClick}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openFromCollapsedClick();
+                  }
+                }}
+                onPointerDown={onHandlePointerDown}
+                onPointerMove={onHandlePointerMove}
+                onPointerUp={onHandlePointerUp}
+                onPointerCancel={onHandlePointerUp}
+                className="flex h-full w-full cursor-grab touch-none items-center gap-3 pl-3 pr-2 active:cursor-grabbing"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
-                  <WhaileAvatar size={40} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center md:hidden" aria-hidden="true">
+                  {SHOW_WHAILE_MASCOT ? (
+                    <WhaileAvatar size={44} busy={isLoading} interactive={chatPreferences.eyeTracking !== false} />
+                  ) : null}
+                  {financialAgentOn && bankerUnread > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm">
+                      {bankerUnread > 9 ? "9+" : bankerUnread}
+                    </span>
+                  )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base text-muted-foreground/80 md:text-sm">{ASK_PLACEHOLDER}</span>
-                <span className="agentic-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8">
-                  <ArrowUp className="h-5 w-5 md:h-4 md:w-4" />
-                </span>
+                <span className="min-w-0 flex-1 truncate pr-3 text-base text-muted-foreground md:text-sm">{askPlaceholder}</span>
+                <button
+                  type="button"
+                  className={cn(
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground/80",
+                    voice.isRecording && "bg-destructive/15 text-destructive",
+                  )}
+                  aria-label={voice.isRecording ? "Parar ditado" : "Falar"}
+                  onClick={(e) => toggleMic(e)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {voice.isTranscribing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : voice.isRecording ? (
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                </button>
               </div>
             )}
           </div>

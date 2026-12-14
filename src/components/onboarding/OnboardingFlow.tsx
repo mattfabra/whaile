@@ -18,6 +18,12 @@ import {
   completeWhatsAppInvite,
   type WhatsAppInviteSession,
 } from '@/lib/onboarding/whatsappInvite';
+import {
+  consumePendingTermsAcceptance,
+  profileLegalFieldsFromAcceptance,
+} from '@/lib/legal/termsAcceptance';
+import { readStoredLocale } from '@/lib/i18n/locale';
+import { translate } from '@/lib/i18n/messages';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -58,7 +64,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     const linked = await completeWhatsAppInvite(waToken, userId);
     if (!linked) return false;
     await refreshProfile(userId);
-    toast.success('Conta criada! A Whaile já te chamou no WhatsApp.');
+    toast.success(translate(readStoredLocale() || 'pt', 'onboarding.waAccountCreated'));
     onComplete();
     return true;
   };
@@ -81,6 +87,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         setIsCreatingProfile(true);
         const user = await ensureSupabaseUser();
         if (user) {
+          const acceptance = consumePendingTermsAcceptance();
+          const legal = profileLegalFieldsFromAcceptance(acceptance);
+          const language = acceptance?.preferredLanguage === 'en' ? 'en' : 'pt';
           await supabase
             .from('profiles')
             .upsert({
@@ -90,9 +99,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               avatar_url: priorProfile.avatar_url,
               auth_method: 'privy',
               wallet_address: address,
+              ...legal,
               preferences: {
                 emoji: priorProfile.avatar_url,
                 onboardingCompleted: true,
+                language,
               },
             } as any, { onConflict: 'user_id' });
           await refreshProfile(user.id);
@@ -125,9 +136,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       const user = await ensureSupabaseUser();
       
       if (!user) {
-        throw new Error('Não foi possível preparar sua sessão no Supabase');
+        throw new Error(translate(readStoredLocale() || 'pt', 'onboarding.sessionError'));
       }
 
+      const acceptance = consumePendingTermsAcceptance();
+      const legal = profileLegalFieldsFromAcceptance(acceptance);
+      const language = acceptance?.preferredLanguage === 'en' ? 'en' : 'pt';
       const { error: profileError } = await supabase
         .from('profiles')
         .upsert({
@@ -137,11 +151,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           avatar_url: selectedEmoji,
           auth_method: 'privy',
           wallet_address: walletAddress,
+          ...legal,
           preferences: {
             emoji: selectedEmoji,
             userProfile: state.userProfile,
             onboardingCompleted: true,
             onboardingAnswers: state.answers,
+            language,
           }
         }, { onConflict: 'user_id' });
 
@@ -152,7 +168,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           details: (profileError as any).details,
           hint: (profileError as any).hint,
         });
-        toast.error(`Erro ao salvar perfil: ${profileError.message}`);
+        toast.error(
+          translate(readStoredLocale() || 'pt', 'onboarding.profileSaveError').replace(
+            '{message}',
+            profileError.message,
+          ),
+        );
         return; // Do NOT mark onboarding complete if save failed
       }
 
@@ -172,21 +193,24 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
     } catch (error) {
       console.error('❌ [ONBOARDING] Erro:', error);
-      toast.error('Erro ao criar perfil. Tente novamente.');
+      toast.error(translate(readStoredLocale() || 'pt', 'onboarding.profileCreateError'));
     } finally {
       setIsCreatingProfile(false);
     }
   };
 
+  const welcomeToast = () =>
+    toast.success(translate(readStoredLocale() || 'pt', 'onboarding.welcome'));
+
   const handleWhatsAppComplete = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à Whaile!');
+    welcomeToast();
     onComplete();
   };
 
   const handleWhatsAppSkip = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à Whaile!');
+    welcomeToast();
     onComplete();
   };
 

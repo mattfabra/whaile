@@ -1,9 +1,22 @@
+import { useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  applyAccentPreset,
+  persistAccentPreset,
+  readAccentPreset,
+} from "@/lib/theme/accentTheme";
+import {
+  applyColorMode,
+  persistColorMode,
+  readColorMode,
+  type ColorMode,
+} from "@/lib/theme/colorMode";
 
-import { useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
-import { hexToHslConverter } from '@/utils/themeUtils';
-import { useAuth } from '@/contexts/AuthContext';
-
+/**
+ * Accent is always blue. Color mode (light/dark) comes from localStorage,
+ * with profile preferences as a first-paint fallback when local is unset.
+ */
 export const ThemeManager = () => {
   const location = useLocation();
   const { profile } = useAuth();
@@ -11,32 +24,31 @@ export const ThemeManager = () => {
   useEffect(() => {
     const applyTheme = () => {
       try {
-        // First try from profile (Supabase), then fallback to localStorage
-        const prefs = profile?.preferences;
-        let customColor = prefs?.customThemeColor;
-        let accentColor = prefs?.accentColor;
+        // Force blue accent (rosa removed).
+        persistAccentPreset(readAccentPreset());
 
-        if (!customColor) {
-          const savedData = localStorage.getItem('whAileUserData');
-          if (savedData) {
-            const userData = JSON.parse(savedData);
-            if (userData.theme === "custom" && userData.customThemeColor) {
-              customColor = userData.customThemeColor;
-              accentColor = userData.accentColor;
-            }
-          }
+        const localMode = localStorage.getItem("whaile_color_mode");
+        if (localMode === "light" || localMode === "dark") {
+          applyColorMode(localMode);
+          return;
         }
 
-        if (customColor) {
-          const hslColor = hexToHslConverter(customColor);
-          const hslAccent = accentColor ? hexToHslConverter(accentColor) : hslColor;
-          document.documentElement.style.setProperty('--primary', hslColor);
-          document.documentElement.style.setProperty('--accent', hslAccent);
-          document.documentElement.style.setProperty('--ring', hslColor);
-          document.documentElement.setAttribute('data-theme', 'custom');
+        const prefs = profile?.preferences as Record<string, unknown> | undefined;
+        const fromProfile =
+          prefs?.colorMode === "light" || prefs?.colorMode === "dark"
+            ? (prefs.colorMode as ColorMode)
+            : null;
+
+        if (fromProfile) {
+          persistColorMode(fromProfile);
+          return;
         }
+
+        applyColorMode(readColorMode());
       } catch (error) {
         console.error("Error applying theme in ThemeManager:", error);
+        applyAccentPreset("blue");
+        applyColorMode("dark");
       }
     };
 

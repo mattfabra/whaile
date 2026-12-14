@@ -1,6 +1,8 @@
+import { uiT } from '@/lib/i18n/messages';
+
 export interface FearGreedSample { value: number; at: number }
 export function fearGreedLabel(v: number) {
-  return v <= 24 ? 'Medo Extremo' : v <= 44 ? 'Medo' : v <= 55 ? 'Neutro' : v <= 75 ? 'Ganância' : 'Ganância Extrema';
+  return v <= 24 ? uiT('fearGreed.extremeFear') : v <= 44 ? uiT('fearGreed.fear') : v <= 55 ? uiT('fearGreed.neutral') : v <= 75 ? uiT('fearGreed.greed') : uiT('fearGreed.extremeGreed');
 }
 export function parseFearGreed(payload: unknown): FearGreedSample[] {
   if (!payload || typeof payload !== 'object' || !('data' in payload) || !Array.isArray(payload.data)) return [];
@@ -25,7 +27,7 @@ export function loadFearGreed(): Promise<FearGreedSample[]> {
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch('https://api.alternative.me/fng/?limit=31', { signal: controller.signal });
-      if (!response.ok) throw new Error('Sentimento indisponível');
+      if (!response.ok) throw new Error(uiT('fearGreed.unavailable'));
       const samples = parseFearGreed(await response.json());
       if (samples.length) cache = { at: Date.now(), samples };
       return samples;

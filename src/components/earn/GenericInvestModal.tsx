@@ -9,6 +9,8 @@ import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage } from '@/lib/i18n/messages';
 
 interface GenericInvestModalProps {
   open: boolean;
@@ -26,6 +28,7 @@ export const GenericInvestModal = ({
   open, onOpenChange, onSuccess,
   title, description, apyPercent, infoText, successText, deposit,
 }: GenericInvestModalProps) => {
+  const { t } = useLanguage();
   const [amount, setAmount] = useState('');
   const [success, setSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -50,7 +53,7 @@ export const GenericInvestModal = ({
       emitOperationReceipt({ kind: 'renda_real', sent: `R$ ${formatBrl(numAmount)}`, detail: `APY ~${apyPercent}%`, txSignature: (result as any).txSignature });
       onSuccess?.();
     } else {
-      toast.error(result.error || 'Erro ao realizar investimento');
+      toast.error(result.error || t('invest.error'));
     }
     setIsProcessing(false);
   };
@@ -62,7 +65,7 @@ export const GenericInvestModal = ({
           <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <Info className="h-10 w-10 text-muted-foreground" />
-            <p className="text-muted-foreground">Conecte sua carteira Whaile para investir</p>
+            <p className="text-muted-foreground">{t('invest.connectToInvest')}</p>
           </div>
         </DialogContent>
       </Dialog>
@@ -73,11 +76,11 @@ export const GenericInvestModal = ({
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Investimento realizado!</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t('invest.successTitle')}</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-success" />
             <p className="text-sm text-muted-foreground">{successText}</p>
-            <Button onClick={() => onOpenChange(false)} className="w-full">Fechar</Button>
+            <Button onClick={() => onOpenChange(false)} className="w-full">{t('common.close')}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -93,7 +96,7 @@ export const GenericInvestModal = ({
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Quantidade de USDC a investir</label>
+            <label className="text-sm font-medium">{t('invest.amountLabel')}</label>
             <Input type="number" min="0" step="0.01" placeholder="0.00"
               value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} />
             {numAmount > 0 && rate && (
@@ -103,28 +106,28 @@ export const GenericInvestModal = ({
 
           {numAmount > 0 && (
             <div className="rounded-lg border bg-muted/50 p-3 space-y-2 text-sm">
-              <p className="font-medium text-foreground">Simulação de rendimento</p>
+              <p className="font-medium text-foreground">{t('invest.simTitle')}</p>
               <div className="space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Em 6 meses:</span>
+                  <span className="text-muted-foreground">{t('invest.in6Months')}</span>
                   <span className="font-medium text-success">+{formatBrl(yield6m)} USDC</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Em 1 ano:</span>
+                  <span className="text-muted-foreground">{t('invest.in1Year')}</span>
                   <span className="font-medium text-success">+{formatBrl(yield1y)} USDC</span>
                 </div>
                 <div className="flex justify-between border-t pt-1">
-                  <span className="text-muted-foreground">Em 1 ano (total):</span>
+                  <span className="text-muted-foreground">{t('invest.in1YearTotal')}</span>
                   <span className="font-semibold">{formatBrl(total1y)} USDC</span>
                 </div>
                 {rate && (
                   <p className="text-xs text-muted-foreground pt-1">
-                    Equivalente a aproximadamente R$ {formatBrl(total1y * rate)} em 1 ano
+                    {fillMessage(t('invest.approxBrlYear'), formatBrl(total1y * rate))}
                   </p>
                 )}
               </div>
               <p className="text-xs text-muted-foreground/70 italic">
-                Simulação baseada no rendimento estimado de {apyPercent}% ao ano. Rendimentos passados não garantem resultados futuros.
+                {fillMessage(t('invest.simDisclaimer'), apyPercent)}
               </p>
             </div>
           )}
@@ -135,7 +138,7 @@ export const GenericInvestModal = ({
           </div>
 
           <Button onClick={handleConfirm} disabled={isProcessing || numAmount <= 0} className="w-full">
-            {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</> : 'Confirmar investimento'}
+            {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('common.processing')}</> : t('invest.confirm')}
           </Button>
         </div>
       </DialogContent>

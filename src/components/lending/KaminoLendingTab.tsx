@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
 import { Loader2, TrendingUp, Info, HandCoins } from 'lucide-react';
 import { toast } from 'sonner';
-import { PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -26,12 +26,14 @@ import { calculateYieldFee, saveFeeToDB } from '@/services/solana/whaileFeeServi
 import { invalidateKaminoObligation } from '@/services/solana/kaminoKtx';
 import { useKaminoLendingPositions, markLendingPositionClosed } from '@/hooks/lending/useKaminoLendingPositions';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaConnection } from '@/services/solana/rpc';
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { JupiterEarnCard } from '@/components/earn/rwa/JupiterEarnCard';
 import { WhaileLoading } from '@/components/whaile/WhaileLoading';
 import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
 import { fetchLendingDisplayPrices } from '@/services/crypto/lendingDisplayPrices';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, uiTf } from '@/lib/i18n/messages';
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -65,6 +67,7 @@ const TokenLogo: React.FC<{ symbol: string }> = ({ symbol }) => {
 };
 
 export function KaminoLendingTab() {
+  const { t } = useLanguage();
   const { address, isConnected, solBalance, tokens, isLoadingBalance } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
@@ -146,7 +149,7 @@ export function KaminoLendingTab() {
   const handleDeposit = async () => {
     if (!address || !depositModal || !depositAmount) return;
     const amount = parseFloat(depositAmount);
-    if (isNaN(amount) || amount <= 0) { toast.error('Valor inválido'); return; }
+    if (isNaN(amount) || amount <= 0) { toast.error(t('toast.invalidAmount')); return; }
 
     setIsDepositing(true);
     try {
@@ -154,8 +157,7 @@ export function KaminoLendingTab() {
       const tokenInfo = KAMINO_TOKENS[depositModal];
       if (tokenInfo) {
         try {
-          const rpc = getSolanaRpcUrl();
-          const conn = new Connection(rpc, 'confirmed');
+          const conn = getSolanaConnection();
           const owner = new PublicKey(address);
           let available = 0;
           if (depositModal === 'SOL') {
@@ -176,7 +178,7 @@ export function KaminoLendingTab() {
           const unit = 10 ** (tokenInfo.decimals || 6);
           if (Math.round(available * unit) < Math.round(amount * unit)) {
             toast.error(
-              `Saldo de ${tokenInfo.label} insuficiente. Você tem ${available.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${tokenInfo.label} disponível.`
+              uiTf('lending.insufficientTokenBalance', tokenInfo.label, available.toLocaleString('pt-BR', { maximumFractionDigits: 6 }))
             );
             setIsDepositing(false);
             return;
@@ -191,7 +193,7 @@ export function KaminoLendingTab() {
             depositModal === 'SOL' ? amount + 0.028 : hasObligation ? 0.004 : 0.028;
           if (solBalance < solNeeded) {
             toast.error(
-              'Saldo insuficiente para depósito e taxas. É necessário manter ao menos 0,03 SOL livre para caução e taxas na rede Solana.'
+              t('lending.insufficientDepositFees')
             );
             setIsDepositing(false);
             return;
@@ -224,10 +226,10 @@ export function KaminoLendingTab() {
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
         loadPositions();
       } else {
-        toast.error(result.error || 'Erro ao depositar');
+        toast.error(result.error || t('lending.depositError'));
       }
     } catch (error: any) {
-      toast.error(error.message || 'Erro ao depositar');
+      toast.error(error.message || t('lending.depositError'));
     } finally {
       setIsDepositing(false);
     }
@@ -236,7 +238,7 @@ export function KaminoLendingTab() {
   const handleWithdraw = async () => {
     if (!address || !withdrawModal || !withdrawAmount) return;
     const amount = parseFloat(withdrawAmount);
-    if (isNaN(amount) || amount <= 0) { toast.error('Valor inválido'); return; }
+    if (isNaN(amount) || amount <= 0) { toast.error(t('toast.invalidAmount')); return; }
 
     setIsWithdrawing(true);
     try {
@@ -267,7 +269,7 @@ export function KaminoLendingTab() {
           await supabase.from('rwa_investments' as any).delete()
             .eq('wallet_address', address).eq('asset', `KAMINO-LENDING-${withdrawModal}`);
         } catch (_) { /* ignore */ }
-        toast.success('Posição já resgatada por completo', { description: 'Não há mais saldo desta posição no protocolo.' });
+        toast.success(t('lending.alreadyFullyRedeemed'), { description: t('lending.alreadyFullyRedeemedDesc') });
         setWithdrawModal(null);
         setWithdrawAmount('');
         setWithdrawIsAll(false);
@@ -312,7 +314,7 @@ export function KaminoLendingTab() {
         } catch (e) {
           console.warn('[KaminoLending] falha ao ajustar principal no DB:', e);
         }
-        emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${isAll ? result.onchainBefore : requested} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
+        emitOperationReceipt({ kind: 'resgatar', title: isAll ? t('lending.positionFullyRedeemed') : t('lending.redeemDone'), received: `${isAll ? result.onchainBefore : requested} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setWithdrawModal(null);
         setWithdrawAmount('');
         setWithdrawIsAll(false);
@@ -320,20 +322,20 @@ export function KaminoLendingTab() {
         loadPositions();
 
         if (isAll && result.leftover > 1e-6) {
-          toast.warning(`Ficou ${result.leftover.toFixed(6)} ${withdrawModal} na posição`, {
-            description: 'Esse valor continua seu, guardado na posição. Faça um novo resgate para retirá-lo.',
+          toast.warning(uiTf('lending.leftoverTitle', result.leftover.toFixed(6), withdrawModal), {
+            description: t('lending.leftoverDesc'),
           });
         }
       } else {
-        toast.error(result.error || 'Erro ao resgatar');
+        toast.error(result.error || t('lending.redeemError'));
       }
     } catch (error: any) {
       const raw = String(error?.message || '');
       const noPosition = /obligation|not found|no deposit|reserve/i.test(raw);
       toast.error(
         noPosition
-          ? 'Não encontramos esta posição no protocolo para resgatar. Atualize a tela e tente de novo.'
-          : (raw || 'Erro ao resgatar'),
+          ? t('lending.positionNotFoundRedeem')
+          : (raw || t('lending.redeemError')),
       );
 
     } finally {
@@ -347,29 +349,28 @@ export function KaminoLendingTab() {
   if (!isConnected) {
     return (
       <Card className="p-8 text-center bg-muted/40">
-        <p className="text-muted-foreground">Conecte sua carteira Whaile para começar</p>
+        <p className="text-muted-foreground">{t('earn.connectWalletTitle')}</p>
       </Card>
     );
   }
 
   if (loading) {
     return (
-      <WhaileLoading text="Carregando empréstimos..." />
+      <WhaileLoading text={t("lending.loading")} />
     );
   }
 
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-2xl font-bold mb-1">Emprestar</h2>
+        <h2 className="text-2xl font-bold mb-1">{t("lending.lend")}</h2>
       </div>
 
       <Card className="border-primary/20 bg-primary/5">
         <div className="p-5 flex items-start gap-3">
           <HandCoins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Deposite suas moedas e receba rendimento todos os dias. Você acompanha o rendimento em tempo real
-            e pode resgatar o valor emprestado quando quiser.
+{t("lending.lendDesc")}
           </p>
         </div>
       </Card>
@@ -395,32 +396,32 @@ export function KaminoLendingTab() {
                   <h4 className="font-semibold">{tokenInfo.label}</h4>
                 </div>
                 {isActive && (
-                  <Badge variant="secondary" className="font-normal">Ativo</Badge>
+                  <Badge variant="secondary" className="font-normal">{t("common.active")}</Badge>
                 )}
               </div>
               <p className="text-sm text-muted-foreground">
-                Seu {tokenInfo.label} é emprestado via Kamino Lend, gerando rendimento diário. Resgate quando quiser.
+                {t("lending.yourTokenPrefix")} {tokenInfo.label} {t("lending.tokenDesc")}
               </p>
               <dl className="text-sm divide-y divide-border/60">
                 <div className="flex items-center justify-between py-1.5">
-                  <dt className="text-muted-foreground">Perfil</dt>
-                  <dd className="font-medium">{copy.profile}</dd>
+                  <dt className="text-muted-foreground">{t("common.profile")}</dt>
+                  <dd className="font-medium">{copy.profile === "Conservador" ? t("memory.choiceConservative") : t("memory.choiceModerate")}</dd>
                 </div>
                 <div className="flex items-center justify-between py-1.5">
-                  <dt className="text-muted-foreground">Rendimento</dt>
-                  <dd className="font-medium">{apy > 0 ? `~${apy.toFixed(1)}% a.a.` : '—'}</dd>
+                  <dt className="text-muted-foreground">{t("common.yield")}</dt>
+                  <dd className="font-medium">{apy > 0 ? `~${apy.toFixed(1)}% ${t("common.perYear")}` : '—'}</dd>
                 </div>
                 <div className="flex items-center justify-between py-1.5">
-                  <dt className="text-muted-foreground">Frequência</dt>
-                  <dd className="font-medium">{copy.freq}</dd>
+                  <dt className="text-muted-foreground">{t("common.frequency")}</dt>
+                  <dd className="font-medium">{t("common.daily")}</dd>
                 </div>
                 <div className="flex items-center justify-between py-1.5">
-                  <dt className="text-muted-foreground">Moeda</dt>
-                  <dd className="font-medium">{copy.currency}</dd>
+                  <dt className="text-muted-foreground">{t("common.currency")}</dt>
+                  <dd className="font-medium">{token === "SOL" ? t("lending.currencySol") : token === "USDT" ? t("lending.currencyUsdt") : t("lending.dollarUsdc")}</dd>
                 </div>
                 {isActive && (
                   <div className="flex items-center justify-between py-1.5">
-                    <dt className="text-muted-foreground">Seu depósito</dt>
+                    <dt className="text-muted-foreground">{t("common.yourDeposit")}</dt>
                     <dd className="font-semibold">
                       {position.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
                       {brl && priceUsd > 0 && Number.isFinite(priceUsd) && (
@@ -433,7 +434,7 @@ export function KaminoLendingTab() {
                 )}
                 {isActive && (
                   <div className="flex items-center justify-between py-1.5">
-                    <dt className="text-muted-foreground">Já rendeu</dt>
+                    <dt className="text-muted-foreground">{t("lending.alreadyEarned")}</dt>
                     <dd className="font-semibold text-success">
                       {position.principalKnown ? (
                         <>
@@ -445,7 +446,7 @@ export function KaminoLendingTab() {
                           )}
                         </>
                       ) : (
-                        <span className="text-muted-foreground font-normal">Calculando</span>
+                        <span className="text-muted-foreground font-normal">{t("lending.calculating")}</span>
                       )}
                     </dd>
                   </div>
@@ -458,7 +459,7 @@ export function KaminoLendingTab() {
                   className="flex-1"
                   onClick={() => { setDepositModal(token); setDepositAmount(''); }}
                 >
-                  Emprestar agora
+                  {t("common.lendNow")}
                 </Button>
                 {isActive && (
                   <Button
@@ -466,7 +467,7 @@ export function KaminoLendingTab() {
                     className="flex-1"
                     onClick={() => { setWithdrawModal(token); setWithdrawAmount(''); setWithdrawIsAll(false); }}
                   >
-                    Resgatar
+                    {t("common.redeem")}
                   </Button>
                 )}
               </div>
@@ -481,12 +482,12 @@ export function KaminoLendingTab() {
       <Dialog open={!!depositModal} onOpenChange={(open) => { if (!open) setDepositModal(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Emprestar {KAMINO_TOKENS[depositModal || '']?.label || depositModal}</DialogTitle>
-            <DialogDescription>Informe quanto deseja emprestar.</DialogDescription>
+            <DialogTitle>{t("lending.lendToken")} {KAMINO_TOKENS[depositModal || '']?.label || depositModal}</DialogTitle>
+            <DialogDescription>{t('lending.askLendAmount')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Valor em {depositModal}</label>
+              <label className="text-sm font-medium">{t("lending.amountIn")} {depositModal}</label>
               <Input
                 type="number"
                 placeholder="0.00"
@@ -512,7 +513,7 @@ export function KaminoLendingTab() {
                 <p className="text-xs text-muted-foreground">
                   {usdBrlRate && Number.isFinite(prices[depositModal || '']) && prices[depositModal || ''] > 0
                     ? `≈ ${formatBrl(parseFloat(depositAmount) * prices[depositModal || ''] * usdBrlRate)}`
-                    : 'Cotação em reais indisponível no momento.'}
+                    : t('lending.brlQuoteUnavailable')}
                 </p>
               )}
             </div>
@@ -521,33 +522,33 @@ export function KaminoLendingTab() {
               <div className="rounded-lg border bg-muted/50 p-4 space-y-2">
                 <div className="flex items-center gap-2 mb-1">
                   <TrendingUp className="h-4 w-4 text-primary" />
-                  <span className="font-medium text-sm">Rendimento estimado</span>
+                  <span className="font-medium text-sm">{t("common.estimatedYield")}</span>
                 </div>
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Em 1 mês:</span>
+                    <span className="text-muted-foreground">{t('lending.in1Month')}</span>
                     <span className="font-medium text-primary">+{formatBrl(simulation.month1)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Em 6 meses:</span>
+                    <span className="text-muted-foreground">{t('lending.in6Months')}</span>
                     <span className="font-medium text-primary">+{formatBrl(simulation.month6)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Em 1 ano:</span>
+                    <span className="text-muted-foreground">{t('lending.in1Year')}</span>
                     <span className="font-medium text-primary">+{formatBrl(simulation.year1)}</span>
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground pt-1">
-                  Valores podem variar conforme as condições do mercado.
+                  {t('lending.marketMayVary')}
                 </p>
               </div>
             )}
 
-            {depositUi.insufficient && <p role="alert" className="text-sm text-destructive">Saldo insuficiente de {depositModal} para emprestar.</p>}
+            {depositUi.insufficient && <p role="alert" className="text-sm text-destructive">{fillMessage(t('lending.insufficientForLend'), depositModal)}</p>}
             <Button className="w-full" onClick={handleDeposit} disabled={isDepositing || depositUi.disabled}>
               {isDepositing
-                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</>
-                : 'Confirmar empréstimo'}
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('common.processing')}</>
+                : t("lending.confirmLend")}
             </Button>
           </div>
         </DialogContent>
@@ -557,12 +558,12 @@ export function KaminoLendingTab() {
       <Dialog open={!!withdrawModal} onOpenChange={(open) => { if (!open) setWithdrawModal(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Resgatar {KAMINO_TOKENS[withdrawModal || '']?.label || withdrawModal}</DialogTitle>
-            <DialogDescription>Informe quanto deseja resgatar.</DialogDescription>
+            <DialogTitle>{t("lending.redeemToken")} {KAMINO_TOKENS[withdrawModal || '']?.label || withdrawModal}</DialogTitle>
+            <DialogDescription>{t('lending.askRedeemAmount')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Valor em {withdrawModal}</label>
+              <label className="text-sm font-medium">{t("lending.amountIn")} {withdrawModal}</label>
               <div className="flex gap-2">
                 <Input
                   type="number"
@@ -580,7 +581,7 @@ export function KaminoLendingTab() {
                     if (pos) { setWithdrawAmount(String(pos.totalDeposited)); setWithdrawIsAll(true); }
                   }}
                 >
-                  Máximo
+                  {t("common.max")}
                 </Button>
               </div>
 
@@ -595,9 +596,9 @@ export function KaminoLendingTab() {
                 return (
                   <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2 mt-2">
                     <span className="text-muted-foreground flex items-center gap-1">
-                      Taxa Whaile (5% sobre juros)
+                      {t('lending.whaileFeeInterest')}
                       <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
-                        <TooltipContent><p className="text-xs max-w-[200px]">Mantém a plataforma funcionando e financia novas funcionalidades.</p></TooltipContent>
+                        <TooltipContent><p className="text-xs max-w-[200px]">{t('lending.feeKeepsPlatform')}</p></TooltipContent>
                       </Tooltip></TooltipProvider>
                     </span>
                     <span className="font-medium">
@@ -610,8 +611,8 @@ export function KaminoLendingTab() {
 
             <Button className="w-full" onClick={handleWithdraw} disabled={isWithdrawing || !withdrawAmount}>
               {isWithdrawing
-                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Resgatando...</>
-                : 'Confirmar resgate'}
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{t('earn.redeeming')}</>
+                : t("lending.confirmRedeem")}
             </Button>
           </div>
         </DialogContent>

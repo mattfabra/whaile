@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Shield, Copy, CheckCircle, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface TwoFactorSetupProps {
   open: boolean;
@@ -16,6 +17,7 @@ interface TwoFactorSetupProps {
 }
 
 export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChange, onComplete }) => {
+  const { t } = useLanguage();
   const [step, setStep] = useState<'generate' | 'verify' | 'backup'>('generate');
   const [secret, setSecret] = useState('');
   const [qrCodeUrl, setQrCodeUrl] = useState('');
@@ -46,7 +48,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
       setBackupCodes(data.backupCodes);
     } catch (error: any) {
       console.error('Error generating 2FA secret:', error);
-      toast.error('Erro ao gerar código 2FA');
+      toast.error(t('tfa.generateError'));
     } finally {
       setIsLoading(false);
     }
@@ -54,7 +56,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
 
   const verifyCode = async () => {
     if (!verificationCode || verificationCode.length !== 6) {
-      toast.error('Código deve ter 6 dígitos');
+      toast.error(t('tfa.codeSixDigits'));
       return;
     }
 
@@ -74,14 +76,14 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
       if (error) throw error;
 
       if (data.valid) {
-        toast.success('2FA ativado com sucesso!');
+        toast.success(t('tfa.enabledSuccess'));
         setStep('backup');
       } else {
-        toast.error('Código inválido. Tente novamente.');
+        toast.error(t('tfa.invalidCode'));
       }
     } catch (error: any) {
       console.error('Error verifying code:', error);
-      toast.error('Erro ao verificar código');
+      toast.error(t('tfa.verifyError'));
     } finally {
       setIsLoading(false);
     }
@@ -89,7 +91,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
 
   const copyBackupCodes = () => {
     navigator.clipboard.writeText(backupCodes.join('\n'));
-    toast.success('Códigos de backup copiados!');
+    toast.success(t('tfa.backupCopied'));
   };
 
   const handleComplete = () => {
@@ -111,10 +113,10 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-primary" />
-            Configurar Autenticação de Dois Fatores
+            {t('tfa.setupTitle')}
           </DialogTitle>
           <DialogDescription>
-            Adicione uma camada extra de segurança à sua conta
+            {t('tfa.setupDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,7 +125,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                Use um aplicativo autenticador como Google Authenticator, Authy ou Microsoft Authenticator
+                {t('tfa.useAuthenticator')}
               </AlertDescription>
             </Alert>
 
@@ -132,7 +134,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
                 <CardContent className="p-6 space-y-4">
                   <div className="text-center space-y-4">
                     <p className="text-sm text-muted-foreground">
-                      Escaneie o QR code com seu aplicativo autenticador:
+                      {t('tfa.scanQr')}
                     </p>
                     
                     {/* QR Code using external service */}
@@ -146,7 +148,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
 
                     <div className="space-y-2">
                       <p className="text-xs text-muted-foreground">
-                        Ou digite manualmente:
+                        {t('tfa.orEnterManual')}
                       </p>
                       <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
                         <code className="text-xs flex-1 break-all">{secret}</code>
@@ -155,7 +157,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
                           variant="ghost"
                           onClick={() => {
                             navigator.clipboard.writeText(secret);
-                            toast.success('Código copiado!');
+                            toast.success(t('tfa.codeCopied'));
                           }}
                         >
                           <Copy className="h-3 w-3" />
@@ -172,7 +174,7 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
               className="w-full"
               disabled={!qrCodeUrl}
             >
-              Continuar
+              {t('common.continue')}
             </Button>
           </div>
         )}
@@ -182,12 +184,12 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                Digite o código de 6 dígitos do seu aplicativo autenticador
+                {t('tfa.enterAuthenticatorCode')}
               </AlertDescription>
             </Alert>
 
             <div className="space-y-2">
-              <Label htmlFor="verification-code">Código de Verificação</Label>
+              <Label htmlFor="verification-code">{t('tfa.verificationCode')}</Label>
               <Input
                 id="verification-code"
                 type="text"
@@ -207,14 +209,14 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
                 onClick={() => setStep('generate')}
                 className="flex-1"
               >
-                Voltar
+                {t('common.back')}
               </Button>
               <Button
                 onClick={verifyCode}
                 disabled={isLoading || verificationCode.length !== 6}
                 className="flex-1"
               >
-                {isLoading ? 'Verificando...' : 'Verificar'}
+                {isLoading ? t('tfa.verifying') : t('tfa.verify')}
               </Button>
             </div>
           </div>
@@ -225,17 +227,17 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
             <Alert>
               <CheckCircle className="h-4 w-4 text-success" />
               <AlertDescription>
-                2FA ativado com sucesso! Guarde seus códigos de backup em um local seguro.
+                {t('tfa.backupSuccessAlert')}
               </AlertDescription>
             </Alert>
 
             <Card>
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-sm">Códigos de Backup</h4>
+                  <h4 className="font-semibold text-sm">{t('tfa.backupCodes')}</h4>
                   <Button size="sm" variant="ghost" onClick={copyBackupCodes}>
                     <Copy className="h-3 w-3 mr-1" />
-                    Copiar
+                    {t('common.copy')}
                   </Button>
                 </div>
                 
@@ -250,14 +252,14 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-xs">
-                    Cada código de backup pode ser usado apenas uma vez. Guarde-os em um local seguro!
+                    {t('tfa.backupOnce')}
                   </AlertDescription>
                 </Alert>
               </CardContent>
             </Card>
 
             <Button onClick={handleComplete} className="w-full">
-              Concluir
+              {t('tfa.finish')}
             </Button>
           </div>
         )}

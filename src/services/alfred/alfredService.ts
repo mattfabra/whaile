@@ -154,6 +154,8 @@ export async function streamAlfred(
     voiceMode?: boolean;
     /** Página em que o usuário está agora (consciência de contexto). */
     pageContext?: { path: string; name: string; description: string };
+    /** pt | en — chat + WhatsApp reply language. */
+    preferredLanguage?: "pt" | "en";
   },
   onToken: (token: string, fullText: string) => void,
   onComplete: (fullText: string) => void,
@@ -163,7 +165,13 @@ export async function streamAlfred(
   try {
     // Informational questions only; trades retain the original confirmation path.
     const request = parseSimulationRequest(params.message);
-    const deterministic = buildReadOnlyAnswer(params.message, params.userAssets, request ? await getLiveApyRates() : undefined, readPortfolioPnl(params.walletAddress));
+    const deterministic = buildReadOnlyAnswer(
+      params.message,
+      params.userAssets,
+      request ? await getLiveApyRates() : undefined,
+      readPortfolioPnl(params.walletAddress),
+      params.preferredLanguage === 'en' ? 'en' : 'pt',
+    );
     if (deterministic) {
       onComplete(deterministic);
       return;

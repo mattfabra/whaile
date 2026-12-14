@@ -1,12 +1,22 @@
-import { buildCorsHeaders } from "../_shared/cors.ts";
-import { allowRate, clientKey } from "../_shared/guard.ts";
+import { allowRate, clientKey, resolveCaller } from "../_shared/guard.ts";
 import { audioFormat } from "../_shared/audioFormat.ts";
+import { transcribeAudioFile } from "../_shared/transcribeAudio.ts";
+
+/** Public STT endpoint: allow any app origin (PWA / Safari / Capacitor / previews). */
+const cors: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
 Deno.serve(async (req) => {
-  const cors = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
-  if (!allowRate(clientKey(req, "voice"), 30, 60_000)) {
+  // Voz usa APIs pagas: limite por usuário logado; sem sessão, limite menor por IP.
+  const caller = await resolveCaller(req);
+  const voiceKey = caller.kind === "user" ? `user:${caller.userId}:voice` : clientKey(req, "voice");
+  const voiceLimit = caller.kind === "anonymous" ? 10 : 30;
+  if (caller.kind !== "internal" && !allowRate(voiceKey, voiceLimit, 60_000)) {
     return new Response(JSON.stringify({ error: "Muitas requisições. Aguarde um instante." }), {
       status: 429,
       headers: { ...cors, "Content-Type": "application/json" },
@@ -14,9 +24,8 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY ausente" }), {
+    if (!Deno.env.get("LOVABLE_API_KEY") && !Deno.env.get("OPENAI_API_KEY")) {
+      return new Response(JSON.stringify({ error: "STT não configurado" }), {
         status: 500,
         headers: { ...cors, "Content-Type": "application/json" },
       });
@@ -43,32 +52,33 @@ Deno.serve(async (req) => {
       });
     }
 
-    const startedAt = Date.now();
     const format = audioFormat(file.type, file.name);
-    console.info('[alfred-stt] transcription start', { mime: format.mime, extension: format.extension, bytes: file.size });
-    const upstream = new FormData();
-    upstream.append("model", "openai/gpt-4o-mini-transcribe");
-    upstream.append("file", new File([file], `recording.${format.extension}`, { type: format.mime }));
-    upstream.append("language", "pt");
-
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: upstream,
+    console.info("[alfred-stt] transcription start", {
+      mime: format.mime,
+      extension: format.extension,
+      bytes: file.size,
     });
 
-    console.info('[alfred-stt] transcription response', { status: res.status, durationMs: Date.now() - startedAt });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      return new Response(JSON.stringify({ error: "Falha na transcrição", detail }), {
-        status: res.status,
-        headers: { ...cors, "Content-Type": "application/json" },
-      });
+    const result = await transcribeAudioFile(file, file.name || `recording.${format.extension}`, file.type);
+    if (!result.ok) {
+      return new Response(
+        JSON.stringify({
+          error: result.error,
+          detail: result.detail,
+          needsCredits: result.needsCredits === true,
+        }),
+        {
+          status: result.status >= 400 && result.status < 600 ? result.status : 502,
+          headers: { ...cors, "Content-Type": "application/json" },
+        },
+      );
     }
 
-    const data = await res.json();
-    console.info('[alfred-stt] transcription complete', { hasText: Boolean(data?.text?.trim()), durationMs: Date.now() - startedAt });
-    return new Response(JSON.stringify({ text: data?.text ?? "" }), {
+    console.info("[alfred-stt] transcription complete", {
+      provider: result.provider,
+      hasText: Boolean(result.text.trim()),
+    });
+    return new Response(JSON.stringify({ text: result.text }), {
       headers: { ...cors, "Content-Type": "application/json" },
     });
   } catch (e) {

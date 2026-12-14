@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
+import { Save, Pencil, MessageCircle, Phone } from "lucide-react";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
 import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { WhatsAppConnectCard } from "@/components/settings/WhatsAppConnectCard";
 
@@ -10,22 +11,38 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { cn } from "@/lib/utils";
+import type { AppLocale } from "@/lib/i18n/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
+import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { toast } from "sonner";
+import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
 import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { ExportPrivyKeyButton } from "@/components/legal/ExportPrivyKeyButton";
 import { ExternalWalletLogo, getExternalWalletLabel } from "@/components/wallet/ExternalWalletLogo";
 import { LegalFooter } from "@/components/legal/LegalFooter";
+import {
+  persistColorMode,
+  readColorMode,
+  subscribeColorMode,
+  type ColorMode,
+} from "@/lib/theme/colorMode";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
-const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs = 12000): Promise<T> => {
+const withTimeout = async <T,>(
+  promise: PromiseLike<T>,
+  label: string,
+  timeoutMs = 12000,
+  timeoutTemplate = "{label} demorou demais. Tente novamente.",
+): Promise<T> => {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error(`${label} demorou demais. Tente novamente.`)), timeoutMs);
+    timeoutId = setTimeout(() => reject(new Error(timeoutTemplate.replace("{label}", label))), timeoutMs);
   });
 
   try {
@@ -38,6 +55,7 @@ const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs
 const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile, isLoading: isAuthLoading } = useAuth();
+  const { locale, setLocale, t } = useLanguage();
   const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet, externalWalletClientType } = useUnifiedWallet();
 
   // Account
@@ -53,6 +71,27 @@ const Settings: React.FC = () => {
 
   // Loading
   const [saving, setSaving] = useState(false);
+  const [colorMode, setColorMode] = useState<ColorMode>(() => readColorMode());
+
+  useEffect(() => {
+    const unsubscribe = subscribeColorMode(() => setColorMode(readColorMode()));
+    return () => { unsubscribe(); };
+  }, []);
+
+  const syncColorModeToProfile = async (mode: ColorMode) => {
+    const uid = user?.id ?? profile?.user_id;
+    if (!uid) return;
+    try {
+      const { data } = await supabase.from("profiles").select("preferences").eq("user_id", uid).maybeSingle();
+      const prefs = (data?.preferences && typeof data.preferences === "object" ? data.preferences : {}) as Record<string, unknown>;
+      await supabase
+        .from("profiles")
+        .update({ preferences: { ...prefs, colorMode: mode } } as any)
+        .eq("user_id", uid);
+    } catch {
+      /* best-effort */
+    }
+  };
 
   // Load profile data on mount / profile change
   useEffect(() => {
@@ -83,9 +122,9 @@ const Settings: React.FC = () => {
   }, [isPrivyConnected, isAuthLoading, profile, refreshProfile]);
 
   const validateName = (name: string) => {
-    if (name.length < 3) return "Mínimo de 3 caracteres";
-    if (name.length > 20) return "Máximo de 20 caracteres";
-    if (!/^[a-zA-Z0-9_]+$/.test(name)) return "Apenas letras, números e underline";
+    if (name.length < 3) return t("settings.nameMin");
+    if (name.length > 20) return t("settings.nameMax");
+    if (!/^[a-zA-Z0-9_]+$/.test(name)) return t("settings.nameChars");
     return "";
   };
 
@@ -115,12 +154,14 @@ const Settings: React.FC = () => {
           avatar: selectedEmoji,
           authMethod: "privy",
         }),
-        "Preparar sua sessão"
+        t("settings.prepareSessionLabel"),
+        12000,
+        t("settings.timeoutError")
       );
       const userId = ensuredProfile?.user_id ?? user?.id;
       console.log("💾 [SETTINGS] userId:", userId);
       if (!userId) {
-        toast.error("Não foi possível preparar sua sessão.");
+        toast.error(t("settings.sessionPrepareError"));
         return;
       }
 
@@ -145,7 +186,9 @@ const Settings: React.FC = () => {
           .eq("user_id", userId)
           .select()
           .maybeSingle(),
-        "Salvar seu perfil"
+        t("settings.saveProfileLabel"),
+        12000,
+        t("settings.timeoutError")
       );
 
       if (dbError) {
@@ -159,7 +202,7 @@ const Settings: React.FC = () => {
       }
 
       if (!data) {
-        throw new Error("Nenhum perfil foi atualizado. Faça login novamente.");
+        throw new Error(t("settings.profileNotUpdated"));
       }
 
       console.log("✅ [SETTINGS] Update OK:", data);
@@ -170,13 +213,23 @@ const Settings: React.FC = () => {
       }));
 
       setIsEditingName(false);
-      toast.success("Perfil atualizado!");
-      void withTimeout(refreshProfile(userId), "Atualizar a tela", 8000).catch((refreshError) => {
+      toast.success(t("settings.profileUpdated"));
+      void withTimeout(
+        refreshProfile(userId),
+        t("settings.refreshScreenLabel"),
+        8000,
+        t("settings.timeoutError"),
+      ).catch((refreshError) => {
         console.warn("⚠️ [SETTINGS] Refresh pós-save falhou, mantendo atualização local:", refreshError);
       });
     } catch (err: any) {
       console.error("❌ [SETTINGS] Erro ao salvar perfil:", err);
-      toast.error(`Erro ao salvar perfil: ${err?.message || "tente novamente"}`);
+      toast.error(
+        t("settings.profileSaveError").replace(
+          "{message}",
+          err?.message || t("settings.profileSaveErrorFallback"),
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -203,33 +256,19 @@ const Settings: React.FC = () => {
     }
 
     if (!userId) {
-      toast.error("Usuário não autenticado. Faça login novamente.");
+      toast.error(
+        (privyAddress || externalAccount)
+          ? t("wa.sessionError")
+          : t("wa.notAuthenticated"),
+      );
       return;
     }
-    let formatted = whatsappDigits;
-    if (formatted.length < 10) {
-      toast.error("Digite um número de WhatsApp válido com DDD");
-      return;
-    }
-    if (!formatted.startsWith("55")) {
-      formatted = "55" + formatted;
-    }
-
     setSavingWhatsApp(true);
     try {
-      console.log("📞 [SETTINGS] Salvando número:", formatted);
-      const activeWallet = privyAddress || externalAccount || null;
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({
-          whatsapp_number: formatted,
-          ...(activeWallet ? { wallet_address: activeWallet } : {}),
-        } as any)
-        .eq("user_id", userId);
-
-      if (dbError) {
-        console.error("❌ [SETTINGS] DB error:", dbError);
-        throw dbError;
+      const claimed = await claimWhatsAppNumber(userId, whatsappDigits);
+      if (claimed.ok === false) {
+        toast.error(claimed.message);
+        return;
       }
 
       // Try to send verification — don't block if it fails
@@ -237,7 +276,7 @@ const Settings: React.FC = () => {
         console.log("📨 [SETTINGS] Enviando mensagem de verificação...");
         const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
-            phone: formatted,
+            phone: claimed.phone,
             message: buildAlfredWelcomeMessage(profile?.display_name || profile?.username),
             type: "verification",
             userId: userId,
@@ -251,12 +290,12 @@ const Settings: React.FC = () => {
         console.error("⚠️ [SETTINGS] Edge function error (não bloqueante):", sendErr);
       }
 
-      setWhatsappSaved(formatted);
+      setWhatsappSaved(claimed.phone);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp conectado com sucesso!");
+      toast.success(t("wa.connectedSuccess"));
     } catch {
-      toast.error("Erro ao conectar WhatsApp");
+      toast.error(t("wa.connectError"));
     } finally {
       setSavingWhatsApp(false);
     }
@@ -268,7 +307,7 @@ const Settings: React.FC = () => {
       const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
       const userId = ensuredProfile?.user_id ?? user?.id;
       if (!userId) {
-        toast.error("Não foi possível identificar seu usuário.");
+        toast.error(t("wa.identifyError"));
         return;
       }
 
@@ -277,9 +316,9 @@ const Settings: React.FC = () => {
       setWhatsappSaved(null);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp desconectado.");
+      toast.success(t("wa.disconnectedSuccess"));
     } catch {
-      toast.error("Erro ao desconectar");
+      toast.error(t("wa.disconnectError"));
     } finally {
       setSavingWhatsApp(false);
     }
@@ -292,29 +331,27 @@ const Settings: React.FC = () => {
     <div className="min-h-screen bg-background pb-20">
       {/* Top bar */}
       <div className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border px-4 py-3 flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <h1 className="text-lg font-semibold text-foreground">Configurações</h1>
+        <GlassBackButton onClick={() => navigate(-1)} />
+        <h1 className="text-lg font-semibold text-foreground">{t("settings.title")}</h1>
       </div>
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-6 lg:max-w-4xl lg:px-6 lg:py-8">
         {/* ── SEÇÃO 1: MINHA CONTA ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Minha Conta</CardTitle>
-            <CardDescription>Personalize seu perfil na plataforma</CardDescription>
+            <CardTitle className="text-base">{t("settings.myAccount")}</CardTitle>
+            <CardDescription>{t("settings.myAccountHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {/* Display name */}
             <div className="space-y-2">
-              <Label htmlFor="displayName">Nome de exibição</Label>
+              <Label htmlFor="displayName">{t("settings.displayName")}</Label>
               <div className="flex gap-2 items-center">
                 <Input
                   id="displayName"
                   value={displayName}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="Seu nome"
+                  placeholder={t("settings.yourName")}
                   maxLength={20}
                   disabled={!isEditingName}
                   className={`${nameError ? "border-destructive" : ""} ${!isEditingName ? "opacity-70" : ""}`}
@@ -326,7 +363,7 @@ const Settings: React.FC = () => {
                 )}
               </div>
               {nameError && <p className="text-xs text-destructive">{nameError}</p>}
-              <p className="text-xs text-muted-foreground">3-20 caracteres. Letras, números e underline apenas.</p>
+              <p className="text-xs text-muted-foreground">{t("settings.nameHint")}</p>
             </div>
 
 
@@ -340,9 +377,36 @@ const Settings: React.FC = () => {
                 className="w-full gap-2"
               >
                 <Save className="h-4 w-4" />
-                {saving ? "Salvando..." : "Salvar alterações"}
+                {saving ? t("common.saving") : t("common.save")}
               </Button>
             )}
+          </CardContent>
+        </Card>
+
+        {/* ── LANGUAGE ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">{t("settings.language")}</CardTitle>
+            <CardDescription>{t("settings.languageHint")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-2">
+              {(["pt", "en"] as AppLocale[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => void setLocale(code)}
+                  className={cn(
+                    "h-11 rounded-xl border text-sm font-medium transition-colors",
+                    locale === code
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted/40",
+                  )}
+                >
+                  {code === "pt" ? t("lang.pt") : t("lang.en")}
+                </button>
+              ))}
+            </div>
           </CardContent>
         </Card>
 
@@ -359,27 +423,27 @@ const Settings: React.FC = () => {
         {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Minhas Carteiras</CardTitle>
-            <CardDescription>Gerencie suas carteiras conectadas</CardDescription>
+            <CardTitle className="text-base">{t("settings.myWallets")}</CardTitle>
+            <CardDescription>{t("settings.myWalletsHint")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
               <div className="flex items-center gap-3">
-                <WhaileAvatar size={32} interactive={false} />
+                {SHOW_WHAILE_MASCOT ? <WhaileAvatar size={32} interactive={false} /> : null}
                 <div>
                   <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
                   <p className="text-xs text-muted-foreground">
-                    {isPrivyConnected && privyAddress ? truncateAddress(privyAddress) : "Carteira principal"}
+                    {isPrivyConnected && privyAddress ? truncateAddress(privyAddress) : t("settings.mainWallet")}
                   </p>
                 </div>
               </div>
-              <span className="text-xs text-primary font-medium px-2 py-1 rounded-full bg-primary/10">Principal</span>
+              <span className="text-xs text-primary font-medium px-2 py-1 rounded-full bg-primary/10">{t("settings.mainWallet")}</span>
             </div>
             {isPrivyConnected && privyAddress && !isExternalConnected && (
               <ExportPrivyKeyButton address={privyAddress} />
             )}
             {isExternalConnected && (
-              <p className="text-xs text-muted-foreground">A chave privada de carteiras externas é gerenciada no próprio aplicativo da carteira.</p>
+              <p className="text-xs text-muted-foreground">{t("settings.externalKeyHint")}</p>
             )}
 
             {isExternalConnected && externalAccount && (
@@ -397,10 +461,10 @@ const Settings: React.FC = () => {
                   className="text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={() => {
                     disconnectWallet();
-                    toast.success("Carteira desconectada");
+                    toast.success(t("settings.walletDisconnected"));
                   }}
                 >
-                  Desconectar
+                  {t("common.disconnect")}
                 </Button>
               </div>
             )}
@@ -411,10 +475,42 @@ const Settings: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* ── SEÇÃO 5: SOBRE & LEGAL ── */}
+        {/* ── SEÇÃO 5: APARÊNCIA ── */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Sobre & Legal</CardTitle>
+            <CardTitle className="text-base">{t("settings.appearance")}</CardTitle>
+            <CardDescription>{t("settings.appearanceHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3">
+            {(["dark", "light"] as ColorMode[]).map((mode) => {
+              const selected = colorMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`min-h-11 rounded-xl border px-3 py-3 text-sm font-medium transition ${
+                    selected
+                      ? "border-primary bg-primary/15 text-foreground ring-2 ring-primary/40"
+                      : "border-border bg-muted/30 text-muted-foreground hover:bg-muted/60"
+                  }`}
+                  onClick={() => {
+                    persistColorMode(mode);
+                    setColorMode(mode);
+                    void syncColorModeToProfile(mode);
+                    toast.success(mode === "light" ? t("settings.lightMode") : t("settings.darkMode"));
+                  }}
+                >
+                  {mode === "light" ? t("settings.lightMode") : t("settings.darkMode")}
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        {/* ── SEÇÃO 6: SOBRE & LEGAL ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">{t("settings.aboutLegal")}</CardTitle>
             <CardDescription>Conheça a whaile e nossas políticas</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -428,19 +524,19 @@ const Settings: React.FC = () => {
               onClick={() => navigate('/terms')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Termos de Uso
+              {t("settings.terms")}
             </button>
             <button
               onClick={() => navigate('/privacy')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Política de Privacidade
+              {t("settings.privacy")}
             </button>
             <button
               onClick={() => navigate('/riscos')}
               className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
             >
-              Aviso de Riscos
+              {t("settings.risks")}
             </button>
             <LegalFooter />
           </CardContent>

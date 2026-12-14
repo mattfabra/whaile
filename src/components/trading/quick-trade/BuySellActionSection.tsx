@@ -4,6 +4,7 @@ import { PriceInfo } from "./PriceInfo";
 import { Button } from "@/components/ui/button";
 import { CryptoPrice } from "@/services/crypto/types";
 import { Loader2 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface BuySellActionSectionProps {
   parsedAmount: number;
@@ -27,7 +28,9 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
   onConfirm,
   isLoading = false,
   canCalculate = false
-}) => (
+}) => {
+  const { t } = useLanguage();
+  return (
   <>
     {/* Only show price info when all required data is available */}
     {canCalculate && parsedAmount > 0 && selectedCrypto && (
@@ -48,15 +51,16 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
       {isLoading ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Carregando...
+          {t("common.loading")}
         </>
       ) : !selectedCrypto
-        ? `Selecione uma criptomoeda`
+        ? t("common.selectAssetAction")
         : !isSufficientBalance 
-          ? "Saldo insuficiente"
+          ? t("common.insufficientBalance")
           : isBuying 
-            ? `Comprar ${selectedCrypto}` 
-            : `Vender ${selectedCrypto}`}
+            ? `${t("common.buy")} ${selectedCrypto}` 
+            : `${t("common.sell")} ${selectedCrypto}`}
     </Button>
   </>
-);
+  );
+};

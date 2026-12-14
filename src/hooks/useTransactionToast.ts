@@ -13,6 +13,7 @@
  * cross-operation collisions.
  */
 import { toast } from "sonner";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function genId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -22,8 +23,10 @@ function genId(): string {
 }
 
 export function useTransactionToast() {
+  const { t } = useLanguage();
+
   const start = (
-    label: string = "Enviando à rede Solana",
+    label: string = t("tx.sendingSolana"),
     id?: string | number
   ): string | number => {
     const toastId = id ?? genId();
@@ -39,7 +42,7 @@ export function useTransactionToast() {
   const sent = (
     toastId: string | number,
     txSignature?: string,
-    label: string = "Confirmando na rede Solana"
+    label: string = t("tx.confirmingSolana")
   ) => {
     const link = txSignature ? `https://solscan.io/tx/${txSignature}` : "";
     toast.loading(`${label}...`, {
@@ -47,7 +50,7 @@ export function useTransactionToast() {
       duration: Infinity,
       description: txSignature ? `Tx: ${txSignature.slice(0, 8)}...` : undefined,
       action: link
-        ? { label: "Ver no Solscan", onClick: () => window.open(link, "_blank") }
+        ? { label: t("tx.viewSolscan"), onClick: () => window.open(link, "_blank") }
         : undefined,
     });
   };
@@ -55,7 +58,7 @@ export function useTransactionToast() {
   const confirm = (
     toastId: string | number,
     txSignature?: string,
-    label: string = "Operação concluída"
+    label: string = t("tx.operationDone")
   ) => {
 
     // Dismiss the loading first, then create a brand-new success toast.
@@ -67,7 +70,7 @@ export function useTransactionToast() {
       duration: 8000,
       description: txSignature ? `Tx: ${txSignature.slice(0, 8)}...` : undefined,
       action: link
-        ? { label: "Ver no Solscan", onClick: () => window.open(link, "_blank") }
+        ? { label: t("tx.viewSolscan"), onClick: () => window.open(link, "_blank") }
         : undefined,
     });
   };
@@ -75,17 +78,17 @@ export function useTransactionToast() {
   const pending = (
     toastId: string | number,
     txSignature?: string,
-    label: string = "Transação enviada — confirmação pendente"
+    label: string = t("tx.pendingConfirm")
   ) => {
     toast.dismiss(toastId);
     const link = txSignature ? `https://solscan.io/tx/${txSignature}` : "";
     toast.warning(label, {
       duration: 10000,
       description: txSignature
-        ? "A rede ainda pode confirmar a operação. Verifique no Solscan."
-        : "A operação pode ter sido concluída. Atualize em alguns segundos.",
+        ? t("tx.pendingConfirmDesc")
+        : t("tx.pendingMaybeDone"),
       action: link
-        ? { label: "Ver no Solscan", onClick: () => window.open(link, "_blank") }
+        ? { label: t("tx.viewSolscan"), onClick: () => window.open(link, "_blank") }
         : undefined,
     });
   };
@@ -96,10 +99,10 @@ export function useTransactionToast() {
     onRetry?: () => void
   ) => {
     toast.dismiss(toastId);
-    toast.error(error || "Algo deu errado, tente novamente", {
+    toast.error(error || t("tx.somethingWrong"), {
       duration: 8000,
       action: onRetry
-        ? { label: "Tentar novamente", onClick: onRetry }
+        ? { label: t("tx.retry"), onClick: onRetry }
         : undefined,
     });
   };

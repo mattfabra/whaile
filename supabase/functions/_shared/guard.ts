@@ -88,6 +88,49 @@ export function rateLimit(
 }
 
 /**
+ * Per-IP rate limit backed by the database (shared by every function instance,
+ * survives restarts). Use for endpoints where abuse is costly (e.g. account
+ * creation). Fails OPEN: if the database check errors, the call is allowed so a
+ * database hiccup never blocks sign-in. Returns a 429 Response or null.
+ */
+export async function persistentRateLimit(
+  req: Request,
+  corsHeaders: Record<string, string>,
+  opts: { name: string; limit: number; windowSeconds: number },
+): Promise<Response | null> {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!SUPABASE_URL || !serviceKey) return null;
+  try {
+    const admin = createClient(SUPABASE_URL, serviceKey);
+    const { data, error } = await admin.rpc("edge_rate_limit_hit", {
+      _key: clientKey(req, opts.name),
+      _limit: opts.limit,
+      _window_seconds: opts.windowSeconds,
+    });
+    if (error) {
+      console.warn("[guard] persistent rate limit unavailable:", error.message);
+      return null;
+    }
+    if (data === false) {
+      return new Response(
+        JSON.stringify({ error: "Rate limit exceeded. Tente novamente mais tarde." }),
+        {
+          status: 429,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+            "Retry-After": String(opts.windowSeconds),
+          },
+        },
+      );
+    }
+  } catch (e) {
+    console.warn("[guard] persistent rate limit error:", e);
+  }
+  return null;
+}
+
+/**
  * Cron/server-to-server only: accepts `x-cron-secret` (CRON_SECRET) or
  * `x-internal-secret` (INTERNAL_SECRET). Returns a 401 Response when neither matches.
  */

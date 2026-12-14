@@ -8,6 +8,7 @@
  * mexer no perfil.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { canProveWalletOwnership, proveWalletOwnership } from "@/lib/wallet/walletProof";
 
 const registered = new Set<string>();
 
@@ -29,6 +30,20 @@ export async function registerActiveWallet(
       { _wallet: walletAddress, _source: source } as any,
     );
     if (!rpcError && linked === true) return true;
+
+    // Modo estrito do servidor: assumir a carteira exige provar que ela é sua
+    // (assinatura de uma mensagem, sem transação). Só chega aqui quando o
+    // servidor recusou o vínculo; com o modo desligado o passo acima já basta.
+    if (!rpcError && linked === false && canProveWalletOwnership()) {
+      const proved = await proveWalletOwnership(userId, walletAddress);
+      if (proved) {
+        const { data: relinked, error: relinkError } = await supabase.rpc(
+          "link_active_wallet" as any,
+          { _wallet: walletAddress, _source: source } as any,
+        );
+        if (!relinkError && relinked === true) return true;
+      }
+    }
 
     const { data, error } = await supabase
       .from("user_wallets" as any)

@@ -16,6 +16,8 @@ import { useBorrowingCalculations } from "./borrowing/useBorrowingCalculations";
 import { BorrowingFormInputs } from "./borrowing/BorrowingFormInputs";
 import { BorrowingLoanDetails } from "./borrowing/BorrowingLoanDetails";
 import { toast } from "sonner";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface BorrowingActionDialogProps {
   token: string;
@@ -28,6 +30,7 @@ export function BorrowingActionDialog({
   open,
   onClose
 }: BorrowingActionDialogProps) {
+  const { t } = useLanguage();
   const { createBorrowingPosition } = useWallet();
   
   const {
@@ -99,15 +102,15 @@ export function BorrowingActionDialog({
       
       if (success) {
         console.log("✅ [DIALOG] Operation completed successfully");
-        toast.success(`Empréstimo de ${numAmount} ${token} criado com sucesso!`);
+        toast.success(fillMessage(t("borrow.toast.created"), numAmount, token));
         onClose();
       } else {
         console.error("❌ [DIALOG] Operation failed");
-        toast.error("Falha ao criar empréstimo. Tente novamente.");
+        toast.error(t("borrow.toast.createFail"));
       }
     } catch (error) {
       console.error("❌ [DIALOG] Error during operation:", error);
-      toast.error("Erro ao processar empréstimo. Tente novamente.");
+      toast.error(t("borrow.toast.processError"));
     } finally {
       setLoading(false);
     }
@@ -119,16 +122,16 @@ export function BorrowingActionDialog({
                      collateralAsset;
   
   const getButtonText = () => {
-    if (loading) return "Processando...";
-    if (!isFormValid) return "Preencha todos os campos";
-    return "Confirmar operação";
+    if (loading) return t("common.processing");
+    if (!isFormValid) return t("common.fillAllFields");
+    return t("common.confirmOperation");
   };
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col">
         <DialogHeader className="flex-shrink-0">
-          <DialogTitle>Tomar empréstimo de {token}</DialogTitle>
+          <DialogTitle>{fillMessage(t("borrow.dialogTitle"), token)}</DialogTitle>
         </DialogHeader>
         
         <ScrollArea className="flex-1 -mx-6 px-6">
@@ -165,7 +168,7 @@ export function BorrowingActionDialog({
         
         <DialogFooter className="flex-shrink-0">
           <Button onClick={onClose} variant="outline" disabled={loading}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button 
             onClick={handleConfirm} 

@@ -11,8 +11,9 @@
 }
 
 .home-action-value {
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
   word-break: normal;
+  white-space: normal;
 }
 
 @media (max-width: 767px) {
@@ -129,10 +130,271 @@
     width: 100%;
     max-width: 100vw;
   }
+
+  /*
+   * Mobile Safari chrome (URL bar + bottom tabs) collapses when the *document* scrolls.
+   * Lock html/body/#root and scroll only .app-shell-scroll — same pattern as app-like sites
+   * (e.g. Hyperliquid). No transform/filter on the shell (keeps fixed chat/header anchored).
+   */
+  @media (max-width: 767px) {
+    html, body, #root {
+      height: 100%;
+      max-height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-height: 100%;
+      overflow: hidden;
+    }
+
+    .app-shell-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+    }
+  }
+
+  @supports (height: 100dvh) {
+    @media (max-width: 767px) {
+      html, body, #root, .app-shell {
+        height: 100dvh;
+        max-height: 100dvh;
+      }
+    }
+  }
   
   /* Make CSS variables accessible to all components */
   [data-theme="custom"] {
     color-scheme: dark;
+  }
+
+  /* Light mode: white background, black text (Berry-inspired). Accent stays blue. */
+  :root[data-color-mode="light"],
+  :root.light {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --background-deep: 0 0% 98%;
+    --foreground: 0 0% 4%;
+
+    --card: 0 0% 100%;
+    --surface-elevated: 0 0% 98%;
+    --surface-highest: 0 0% 96%;
+    --card-foreground: 0 0% 4%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
+
+    /* Light: Whaile blue → black (Berry). Keep text contrast on primary fills. */
+    --primary: 0 0% 8%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 9%;
+
+    --muted: 0 0% 94%;
+    /* Darker muted text for readable gray-on-white (was ~40% → hard to read). */
+    --muted-foreground: 0 0% 28%;
+
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 347 100% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 70% 36%;
+    --success-foreground: 0 0% 100%;
+    --portfolio-chart-up: 142 70% 36%;
+    --outline: 0 0% 70%;
+    --outline-dark: 0 0% 55%;
+
+    --warning: 38 92% 42%;
+    --warning-foreground: 0 0% 100%;
+
+    --wealth-crypto: 0 0% 8%;
+    --wealth-rwa: 43 55% 42%;
+    --wealth-stables: 0 0% 32%;
+    --wealth-yield: 158 50% 32%;
+
+    --border: 0 0% 88%;
+    --input: 0 0% 88%;
+    --ring: 0 0% 8%;
+  }
+
+  /* Light: sticky header blur reads as white glass, not dark smear. */
+  :root[data-color-mode="light"] .header-top-blur,
+  :root.light .header-top-blur {
+    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.85), hsl(0 0% 100% / 0));
+  }
+
+  /* Home header: real frosted band behind glass pills (Berry). */
+  .home-top-glass {
+    position: sticky;
+    isolation: isolate;
+  }
+  .home-top-glass-blur {
+    background: hsl(var(--background) / 0.55);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
+    mask-image: linear-gradient(to bottom, black 55%, transparent);
+  }
+  :root[data-color-mode="light"] .home-top-glass-blur,
+  :root.light .home-top-glass-blur {
+    background: hsl(0 0% 100% / 0.72);
+  }
+
+  /* Kill blue focus rings globally (Berry: no chrome outline). */
+  *:focus {
+    outline: none;
+  }
+  *:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  :root[data-color-mode="light"] [data-theme="custom"],
+  :root.light [data-theme="custom"] {
+    color-scheme: light;
+  }
+
+  /*
+   * Liquid Glass surface (Apple-inspired frosted pill).
+   * Used by Home header pills and the collapsed Alfred chat bar.
+   */
+  .liquid-glass,
+  .home-glass-pill,
+  .agentic-input-pill {
+    --lg-backdrop: blur(14px) saturate(170%) brightness(106%);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 9999px;
+    color: hsl(var(--foreground));
+    background-color: rgb(255 255 255 / 0.12);
+    -webkit-backdrop-filter: var(--lg-backdrop);
+    backdrop-filter: var(--lg-backdrop);
+    box-shadow:
+      inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.55),
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+      inset -1.4px -1.4px 2px -1px rgb(255 255 255 / 0.18),
+      0 2px 8px rgb(0 0 0 / 0.18),
+      0 10px 28px -6px rgb(0 0 0 / 0.22);
+    transition:
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  .liquid-glass::before,
+  .home-glass-pill::before,
+  .agentic-input-pill::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.75),
+      transparent 42%,
+      transparent 58%,
+      rgb(255 255 255 / 0.28)
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .home-glass-pill {
+    height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 0.85rem;
+    gap: 0.35rem;
+  }
+
+  .home-glass-pill > *,
+  .agentic-input-pill > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .home-glass-pill:active,
+  .agentic-input-pill:active {
+    transform: scale(0.97);
+  }
+
+  :root[data-color-mode="light"] .liquid-glass,
+  :root.light .liquid-glass,
+  :root[data-color-mode="light"] .home-glass-pill,
+  :root.light .home-glass-pill,
+  :root[data-color-mode="light"] .agentic-input-pill,
+  :root.light .agentic-input-pill {
+    color: hsl(0 0% 8%);
+    background-color: rgb(255 255 255 / 0.62);
+    box-shadow:
+      inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.9),
+      inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+      inset -1px -1px 2px -1px rgb(0 0 0 / 0.04),
+      0 2px 10px rgb(0 0 0 / 0.08),
+      0 12px 32px -8px rgb(0 0 0 / 0.12);
+  }
+
+  /* Expanded half sheet only — collapsed pill keeps liquid-glass. */
+  :root[data-color-mode="light"] .agentic-chat-sheet-half,
+  :root.light .agentic-chat-sheet-half {
+    background: rgb(255 255 255 / 0.92) !important;
+    border-color: rgb(0 0 0 / 0.08) !important;
+    color: hsl(0 0% 8%);
+    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.1);
+  }
+
+  :root[data-color-mode="light"] .agentic-send-btn,
+  :root.light .agentic-send-btn {
+    background: rgb(0 0 0 / 0.08) !important;
+    color: hsl(0 0% 8%) !important;
+    border: 1px solid rgb(0 0 0 / 0.1) !important;
+  }
+
+  :root[data-color-mode="light"] .agentic-send-btn:hover,
+  :root.light .agentic-send-btn:hover {
+    background: rgb(0 0 0 / 0.12) !important;
+  }
+
+  :root[data-color-mode="light"] .agentic-sheet-handle,
+  :root.light .agentic-sheet-handle {
+    background: rgb(0 0 0 / 0.22);
+  }
+
+  /* Light mode: avoid washed-out /70 /80 muted text on white. */
+  :root[data-color-mode="light"] .text-muted-foreground\/80,
+  :root.light .text-muted-foreground\/80,
+  :root[data-color-mode="light"] .text-muted-foreground\/70,
+  :root.light .text-muted-foreground\/70 {
+    color: hsl(var(--muted-foreground)) !important;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .liquid-glass,
+    .home-glass-pill,
+    .agentic-input-pill {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: hsl(var(--card));
+    }
   }
   
   /* Ensure theme color properties are applied globally with !important */
@@ -408,7 +670,7 @@
     height: var(--home-inline-chat-height);
   }
 
-  .home-chat-panel .home-chat-expanded {
+  .home-chat-panel .home-chat-expanded:not(.agentic-chat-sheet-full) {
     max-height: calc(100dvh - 5.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 }
@@ -442,8 +704,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .slide-shimmer { animation: none; } }
 
-/* Native page rubber-band; the chat keeps its own contained touch scroller. */
-html:has(.home-page), body:has(.home-page) { overscroll-behavior-y: auto; }
+/* Page rubber-band stays on the app shell scroller; chat keeps its own contained scroller. */
+@media (max-width: 767px) {
+  .app-shell-scroll:has(.home-page) {
+    overscroll-behavior-y: contain;
+  }
+}
 
 .whaile-scroll-paused * { animation-play-state: paused !important; }
 .chat-message-row, .chat-message-row * {
@@ -476,17 +742,37 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
   backdrop-filter: blur(28px);
 }
 .agentic-chat-backdrop-half {
-  background: rgba(0, 0, 0, 0.18);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  /* Kept for legacy class refs; half mode no longer mounts a backdrop. */
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .agentic-chat-backdrop { transition: none; }
 }
 
-.agentic-chat-sheet {
-  background: rgba(12, 14, 18, 0.92);
+/* Expanded sheets only — collapsed pill uses .liquid-glass. */
+.agentic-chat-sheet.agentic-chat-sheet-half {
+  border: 0;
+  background: rgba(14, 16, 20, 0.97);
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+}
+/* Full Kuro-style: sem caixa/borda — só o blur contínuo + conteúdo do chat. */
+.agentic-chat-sheet.agentic-chat-sheet-full {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent;
+  box-shadow: none;
+}
+/* Half header: gear compacto ao lado do mascote pequeno. */
+.agentic-half-header-controls button {
+  height: 2.25rem;
+  width: 2.25rem;
+}
+.agentic-half-header-controls button svg {
+  height: 1rem;
+  width: 1rem;
 }
 /* Spring-like sheet height (CSS height with dvh works; Motion cannot interpolate min()). */
 .agentic-sheet-motion {
@@ -495,9 +781,31 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
 @media (prefers-reduced-motion: reduce) {
   .agentic-sheet-motion { transition: none; }
 }
-.home-inline-chat-input.agentic-chat-sheet {
-  background: rgba(22, 26, 32, 0.88);
-  box-shadow: none;
+/* Collapsed chat pill: full-width liquid glass (no opaque sheet fill). */
+.home-inline-chat-input.agentic-chat-sheet.liquid-glass,
+.home-inline-chat-input.liquid-glass {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+  background-image: none;
+  background-color: rgb(255 255 255 / 0.12);
+  box-shadow:
+    inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.55),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+    inset -1.4px -1.4px 2px -1px rgb(255 255 255 / 0.18),
+    0 2px 8px rgb(0 0 0 / 0.18),
+    0 10px 28px -6px rgb(0 0 0 / 0.22);
+}
+
+:root[data-color-mode="light"] .home-inline-chat-input.liquid-glass,
+:root.light .home-inline-chat-input.liquid-glass {
+  background-color: rgb(255 255 255 / 0.62);
+  box-shadow:
+    inset 1px 1px 1px -0.5px rgb(255 255 255 / 0.9),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.06),
+    inset -1px -1px 2px -1px rgb(0 0 0 / 0.04),
+    0 2px 10px rgb(0 0 0 / 0.08),
+    0 12px 32px -8px rgb(0 0 0 / 0.12);
 }
 
 .agentic-sheet-handle {
@@ -510,24 +818,35 @@ html.whaile-chat-open .home-page *:not(.home-chat-expanded, .home-chat-expanded 
 }
 
 .agentic-agent-text {
-  color: rgba(255, 255, 255, 0.94);
-}
-
-.agentic-input-pill {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: hsl(var(--foreground) / 0.94);
 }
 
 .agentic-send-btn {
-  background: rgba(255, 255, 255, 0.12) !important;
-  color: #fff !important;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: hsl(var(--foreground)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .agentic-send-btn:hover {
-  background: rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.2) !important;
 }
 .agentic-send-btn:disabled {
   opacity: 0.45;
+}
+
+:root[data-color-mode="light"] .agentic-user-pill,
+:root.light .agentic-user-pill {
+  background: rgb(0 0 0 / 0.04);
+  border: 1px solid rgb(0 0 0 / 0.08);
+}
+
+:root[data-color-mode="light"] .agentic-chat-backdrop,
+:root.light .agentic-chat-backdrop {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+:root[data-color-mode="light"] .agentic-chat-backdrop-full,
+:root.light .agentic-chat-backdrop-full {
+  background: rgba(255, 255, 255, 0.55);
 }
 
 /* Edge-to-edge sheet while open; keep collapsed pill padded by the dock. */
@@ -541,8 +860,17 @@ html.whaile-chat-open .home-chat-dock > div {
   max-width: none;
 }
 
+/* Asset detail sheet owns the ask-Whaile CTA; keep chat mounted but invisible. */
+html.whaile-asset-sheet-open .home-chat-dock {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 @media (max-width: 767px) {
-  .home-chat-panel .home-chat-expanded {
+  .home-chat-panel .home-chat-expanded:not(.agentic-chat-sheet-full) {
     max-height: calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .home-chat-panel .home-chat-expanded.agentic-chat-sheet-full {
+    max-height: none;
   }
 }

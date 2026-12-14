@@ -2,7 +2,9 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut, AlertTriangle, CheckCircle2, ChevronDown, Building2 } from 'lucide-react';
+import { Copy, ExternalLink, Loader2, Coins, Send, QrCode, History, LogOut, AlertTriangle, CheckCircle2, ChevronDown, Building2 } from 'lucide-react';
+import { GlassBackButton } from '@/components/ui/glass-back-button';
+import { displayAssetName, displayAssetTicker } from '@/lib/assetDisplay';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
@@ -23,8 +25,8 @@ import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { walletDisplayPrice } from '@/services/solana/walletDisplayPrice';
 import { ExchangeAccountsDialog } from '@/components/exchanges/ExchangeAccountsDialog';
 import { EXCHANGE_ACCOUNTS_ENABLED } from '@/config/featureFlags';
-import { PortfolioPnlSummary } from '@/components/portfolio/PortfolioPnlSummary';
-
+import { WalletAssetDetailSheet, type WalletAssetDetail } from '@/components/wallet/WalletAssetDetailSheet';
+import { useLanguage } from '@/contexts/LanguageContext';
 const TokenLogo: React.FC<{ symbol: string; mint?: string; logoURI?: string }> = ({ symbol, mint, logoURI }) => <CryptoLogo symbol={symbol} mint={mint} logoURI={logoURI} size="lg" />;
 
 
@@ -44,6 +46,8 @@ export interface PendingTransferRequest {
   nonce: number;
 }
 
+type PanelView = 'main' | 'send' | 'review';
+
 interface MyWalletContentProps {
   variant?: 'panel' | 'page';
   resetSignal?: number;
@@ -51,13 +55,11 @@ interface MyWalletContentProps {
   onRequestClose?: () => void;
   pendingTransfer?: PendingTransferRequest | null;
   onSigningChange?: (signing: boolean) => void;
+  onViewChange?: (view: PanelView) => void;
 }
-
-type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
 // O usuário precisa confirmar no modal do Privy — dar tempo suficiente.
-const SEND_TIMEOUT_MS = 180_000;
 // Apenas stablecoins de verdade valem US$ 1,00. USDY, syrupUSDC e PAXG são
 // tokens de investimento e têm cotação própria (ver useRwaTokenPrices).
 const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD']);
@@ -87,8 +89,10 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onRequestClose,
   pendingTransfer = null,
   onSigningChange,
+  onViewChange,
 }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { t } = useLanguage();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
@@ -96,9 +100,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const { getUsdPrice: getRwaUsdPrice, isRwaToken } = useRwaTokenPrices();
 
   const [view, setView] = useState<PanelView>('main');
+  useEffect(() => {
+    onViewChange?.(view);
+  }, [view, onViewChange]);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [exchangeOpen, setExchangeOpen] = useState(false);
+  const [assetDetail, setAssetDetail] = useState<WalletAssetDetail | null>(null);
 
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('');
@@ -154,14 +162,10 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const copyAddress = () => {
     if (walletAddress) {
       navigator.clipboard.writeText(walletAddress);
-      toast.success('Endereço copiado!');
+      toast.success(t('wallet.addressCopied'));
     }
   };
 
-  const handleLock = () => {
-    lock();
-    onRequestClose?.();
-  };
   const handleConnectExternal = () => connectExternalWallet();
   const handleViewHistory = () => {
     if (walletAddress) window.open(`https://solscan.io/account/${walletAddress}`, '_blank');
@@ -211,15 +215,15 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
   const handleProceedToReview = () => {
     if (!isValidSolanaAddress(sendTo.trim())) {
-      toast.error('Endereço inválido. Verifique e tente novamente.');
+      toast.error(t('wallet.invalidAddress'));
       return;
     }
     if (addressIsSelf) {
-      toast.error('Você não pode enviar para o seu próprio endereço.');
+      toast.error(t('wallet.cannotSendSelf'));
       return;
     }
     if (amountNum <= 0 || amountNum > maxSendable) {
-      toast.error('Valor inválido ou saldo insuficiente.');
+      toast.error(t('wallet.invalidAmount'));
       return;
     }
     setView('review');
@@ -242,67 +246,81 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch {}
     await new Promise((r) => setTimeout(r, 60));
 
-    const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
-      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado. Tente novamente.' }), SEND_TIMEOUT_MS)
-    );
-
     try {
-      const sendPromise = sendToken === 'SOL'
-        ? sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signLegacyTx)
-        : sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signLegacyTx);
-
-      const result = await Promise.race([sendPromise, timeoutPromise]);
+      // Sem Promise.race que descarta a signature: confirmação pendente
+      // já devolve pending+signature no serviço de transferência.
+      const result = sendToken === 'SOL'
+        ? await sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signLegacyTx)
+        : await sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signLegacyTx);
 
       if (result.success) {
         recordSent(walletAddress, sendTo.trim());
-        toast.success(`Enviado ${amountNum} ${selectedTokenInfo.symbol} com sucesso!`, {
+        toast.success(
+          t('wallet.sendSuccess')
+            .replace('{amount}', String(amountNum))
+            .replace('{symbol}', selectedTokenInfo.symbol),
+          {
           description: `Tx: ${result.signature?.slice(0, 16)}...`,
           action: {
-            label: 'Ver no Solscan',
+            label: t('tx.viewSolscan'),
             onClick: () => window.open(`https://solscan.io/tx/${result.signature}`, '_blank'),
           },
         });
         window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'mywallet-transfer' } }));
         resetSendState();
         refreshBalance();
+      } else if (result.pending && result.signature) {
+        toast.message(t('wallet.sendPending'), {
+          description: t('wallet.sendPendingDesc'),
+          action: {
+            label: t('tx.viewSolscan'),
+            onClick: () => window.open(`https://solscan.io/tx/${result.signature}`, '_blank'),
+          },
+        });
+        resetSendState();
+        refreshBalance();
       } else {
-        toast.error(result.error || 'Erro ao enviar');
+        toast.error(result.error || t('wallet.sendError'));
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Erro inesperado');
+      toast.error(err?.message || t('tx.genericError'));
     } finally {
       setIsSending(false);
       onSigningChange?.(false);
     }
-  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState, onSigningChange]);
+  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState, onSigningChange, t]);
 
   const tokensWithBalance = tokens.filter(t => t.amount > 0);
   const topSpacing = variant === 'page' ? 'space-y-6' : 'mt-6 space-y-6';
 
   return (
     <>
-      {view !== 'main' && (
-        <div className={variant === 'page' ? 'flex items-center gap-2' : 'mt-6 flex items-center gap-2'}>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setView(view === 'review' ? 'send' : 'main')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+      {view === 'review' && (
+        <div className={variant === 'page' ? 'flex items-center gap-3' : 'mt-6 flex items-center gap-3'}>
+          <GlassBackButton onClick={() => setView('send')} />
           <div>
-            <h2 className="text-lg font-semibold text-foreground">{view === 'review' ? 'Revisar envio' : 'Enviar'}</h2>
-            <p className="text-xs text-muted-foreground">
-              {view === 'review' ? 'Confira os detalhes antes de assinar' : 'Envie tokens para outro endereço Solana'}
-            </p>
+            <h2 className="text-lg font-semibold text-foreground">{t("wallet.reviewSend")}</h2>
+            <p className="text-xs text-muted-foreground">{t("wallet.reviewSendHint")}</p>
+          </div>
+        </div>
+      )}
+      {view === 'send' && (
+        <div className={variant === 'page' ? 'flex items-center gap-3' : 'mt-6 flex items-center gap-3'}>
+          <GlassBackButton onClick={() => setView('main')} label={t("common.back")} />
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-lg font-semibold text-foreground">{t("common.send")}</h2>
+            <p className="text-xs text-muted-foreground">{t("wallet.sendHint")}</p>
           </div>
         </div>
       )}
 
       {view === 'main' && (
         <div className={topSpacing}>
-          <PortfolioPnlSummary />
           <div className="space-y-2">
-            <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
+            <label className="text-xs text-muted-foreground font-medium">{t("wallet.solanaAddress")}</label>
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
               <code className="text-xs flex-1 min-w-0 truncate text-foreground" title={walletAddress || undefined}>
-                {walletAddress || <span className="text-muted-foreground italic">Carregando endereço...</span>}
+                {walletAddress || <span className="text-muted-foreground italic">{t("wallet.loadingAddress")}</span>}
               </code>
               {walletAddress && (
                 <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
@@ -314,17 +332,33 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs text-muted-foreground font-medium">Saldo</label>
+              <label className="text-xs text-muted-foreground font-medium">{t("common.balance")}</label>
               {(isLoadingBalance || !isBalanceReady) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
             </div>
             <div className="p-4 rounded-lg bg-muted/50 border border-border">
               {!isBalanceReady ? (
-                <div className="space-y-2" aria-label="Carregando saldo">
+                <div className="space-y-2" aria-label={t("wallet.loadingBalanceAria")}>
                   <div className="h-5 w-28 rounded bg-muted animate-pulse" />
                   <div className="h-4 w-20 rounded bg-muted animate-pulse" />
                 </div>
               ) : (
-              <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 text-left min-h-[44px] rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  const usdValue = solUsd != null && solUsd > 0 ? solBalance * solUsd : null;
+                  const change = prices.find((p) => p.symbol.toUpperCase() === 'SOL')?.change24h;
+                  setAssetDetail({
+                    id: 'native:SOL',
+                    symbol: 'SOL',
+                    name: 'Solana',
+                    amount: solBalance,
+                    usdValue,
+                    brlValue: usdValue != null && usdBrl ? usdValue * usdBrl : null,
+                    change24hPct: typeof change === 'number' && Number.isFinite(change) ? change : null,
+                  });
+                }}
+              >
                 <div className="flex items-center gap-3">
                   <TokenLogo symbol="SOL" />
                   <div>
@@ -342,13 +376,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                     </p>
                   </div>
                 )}
-              </div>
+              </button>
               )}
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs text-muted-foreground font-medium">Tokens</label>
+            <label className="text-xs text-muted-foreground font-medium">{t("wallet.tokens")}</label>
             {!isBalanceReady ? (
               <div className="space-y-2">
                 <div className="h-14 rounded-lg bg-muted animate-pulse" />
@@ -357,15 +391,19 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             ) : tokensWithBalance.length === 0 ? (
               <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
                 <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
-                <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
+                <p className="text-xs text-muted-foreground">{t("wallet.noTokens")}</p>
               </div>
             ) : (
               <div className="space-y-2">
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
-                  const displaySymbol = token.symbol || resolved.symbol;
-                  const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
-                  const sym = (displaySymbol || '').toUpperCase();
+                  const rawSymbol = token.symbol || resolved.symbol;
+                  const displaySymbol = displayAssetTicker(rawSymbol) || rawSymbol;
+                  const displayName = displayAssetName(
+                    rawSymbol,
+                    resolved.name !== 'Unknown Token' ? resolved.name : null,
+                  );
+                  const sym = (rawSymbol || '').toUpperCase();
                   const isStable = STABLE_SYMBOLS.has(sym);
                   const rwaPrice = getRwaUsdPrice(sym);
                   const usdPrice = isStable
@@ -376,15 +414,33 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   const pricePending = isRwaToken(sym) && rwaPrice === null && !usdPrice;
                   const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
                   const usdValue = usdPrice ? token.amount * usdPrice : null;
+                  const change24h = prices.find(
+                    (p) => (p.mint && p.mint === token.mint) || (!p.mint && p.symbol.toUpperCase() === sym),
+                  )?.change24h;
                   return (
-                    <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                    <button
+                      type="button"
+                      key={token.mint || i}
+                      className="flex w-full items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border text-left min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => setAssetDetail({
+                        id: token.mint,
+                        symbol: displaySymbol,
+                        name: displayName,
+                        mint: token.mint,
+                        logoURI: resolved.logoURI,
+                        amount: token.amount,
+                        usdValue: usdValue != null && usdPrice && usdPrice > 0 ? usdValue : null,
+                        brlValue: brlValue != null && usdPrice && usdPrice > 0 ? brlValue : null,
+                        change24hPct: typeof change24h === 'number' && Number.isFinite(change24h) ? change24h : null,
+                      })}
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <TokenLogo symbol={displaySymbol} mint={token.mint} logoURI={resolved.logoURI} />
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
-                          <p className="text-xs text-muted-foreground truncate">{displayName}</p>
-                          {getWhaileTokenRole(displaySymbol) && (
-                            <p className="text-[11px] text-primary mt-0.5">{getWhaileTokenRole(displaySymbol)}</p>
+                          <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
+                          <p className="text-xs text-muted-foreground truncate">{displaySymbol}</p>
+                          {getWhaileTokenRole(rawSymbol) && (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">{getWhaileTokenRole(rawSymbol)}</p>
                           )}
                         </div>
                       </div>
@@ -405,9 +461,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                               <span> · ≈ R$ {brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             )}
                           </p>
-                        ) : <p className="text-[11px] text-muted-foreground">Cotação indisponível</p>}
+                        ) : <p className="text-[11px] text-muted-foreground">{t("wallet.quoteUnavailable")}</p>}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -417,52 +473,44 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           <div className="space-y-1.5">
             <AddFundsButton
               size="default"
-              label="Adicionar fundos"
+              label={t("funds.add")}
               className="w-full gap-2 bg-primary text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
             />
-            <WithdrawFundsButton size="default" label="Sacar em reais" className="w-full gap-2" />
+            <WithdrawFundsButton size="default" label={t("wallet.withdrawBrl")} className="w-full gap-2" />
           </div>
 
 
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
               <Send className="h-4 w-4" />
-              <span className="text-[10px]">Enviar</span>
+              <span className="text-[10px]">{t("common.send")}</span>
             </Button>
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setReceiveOpen(true)}>
               <QrCode className="h-4 w-4" />
-              <span className="text-[10px]">Receber</span>
+              <span className="text-[10px]">{t("common.receive")}</span>
             </Button>
             <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={handleViewHistory}>
               <History className="h-4 w-4" />
-              <span className="text-[10px]">Ver histórico</span>
+              <span className="text-[10px]">{t("wallet.history")}</span>
             </Button>
           </div>
 
           <div className="space-y-2 pt-2">
-            <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
-              {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Atualizar saldos
-            </Button>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={handleConnectExternal}>
               <ExternalLink className="h-4 w-4" />
-              Conectar wallet externa
+              {t("nav.externalWallet")}
             </Button>
             {EXCHANGE_ACCOUNTS_ENABLED ? (
              <Button variant="outline" className="h-auto min-h-10 w-full gap-2 whitespace-normal" onClick={() => setExchangeOpen(true)}>
               <Building2 className="h-4 w-4 shrink-0" />
-              Conectar corretora
+              {t("wallet.connectExchange")}
             </Button>
             ) : null}
             </div>
-            <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
-              <Lock className="h-4 w-4" />
-              Bloquear carteira
-            </Button>
             <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
               <LogOut className="h-4 w-4" />
-              Sair da conta
+              {t("nav.logout")}
             </Button>
           </div>
         </div>
@@ -471,21 +519,23 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
       {view === 'send' && (
         <div className={variant === 'page' ? 'space-y-4' : 'mt-6 space-y-4'}>
           <div className="space-y-2">
-            <label className="text-xs text-muted-foreground font-medium">Token</label>
+            <label className="text-xs text-muted-foreground font-medium">{t("wallet.token")}</label>
             <div className="relative">
               <select
                 value={sendToken}
                 onChange={(e) => { setSendToken(e.target.value); setSendAmount(''); }}
-                aria-label="Token para envio"
+                aria-label={t("wallet.tokenForSendAria")}
                 className="flex h-10 w-full appearance-none items-center rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm text-foreground ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <option value="SOL">SOL, {solBalance.toFixed(4)} disponível</option>
+                <option value="SOL">{t("wallet.availableOption").replace("{symbol}", "SOL").replace("{amount}", solBalance.toFixed(4))}</option>
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
                   const sym = token.symbol || resolved.symbol;
                   return (
                     <option key={i} value={token.mint}>
-                      {sym}, {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
+                      {t("wallet.availableOption")
+                        .replace("{symbol}", sym)
+                        .replace("{amount}", token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 }))}
                     </option>
                   );
                 })}
@@ -495,35 +545,35 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs text-muted-foreground font-medium">Endereço de destino</label>
+            <label className="text-xs text-muted-foreground font-medium">{t("wallet.destAddress")}</label>
             <Input
-              placeholder="Endereço Solana (base58)"
+              placeholder={t("wallet.destPlaceholder")}
               value={sendTo}
               onChange={(e) => setSendTo(e.target.value)}
               className={`font-mono text-xs ${!addressValid ? 'border-destructive' : ''}`}
             />
             {!addressValid && (
               <p className="text-xs text-destructive flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> Endereço inválido. Verifique e tente novamente.
+                <AlertTriangle className="h-3 w-3" /> {t("wallet.invalidAddress")}
               </p>
             )}
             {addressIsSelf && (
               <p className="text-xs text-destructive flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> Você não pode enviar para o seu próprio endereço.
+                <AlertTriangle className="h-3 w-3" /> {t("wallet.cannotSendSelf")}
               </p>
             )}
             {addressValid && sendTo && !addressIsSelf && isNewAddress && (
               <p className="text-xs text-warning flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> Primeiro envio para esse endereço. Confirme que está correto.
+                <AlertTriangle className="h-3 w-3" /> {t("wallet.firstSendWarn")}
               </p>
             )}
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs text-muted-foreground font-medium">Valor</label>
+              <label className="text-xs text-muted-foreground font-medium">{t("common.value")}</label>
               <button type="button" onClick={handleMax} className="text-xs text-primary hover:underline">
-                Máx: {maxSendable.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+                {t("wallet.maxPrefix")} {maxSendable.toLocaleString('en-US', { maximumFractionDigits: 6 })}
               </button>
             </div>
             <Input
@@ -536,23 +586,23 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             />
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">
-                Disponível: {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {selectedTokenInfo?.symbol}
+                {t("wallet.availablePrefix")} {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {selectedTokenInfo?.symbol}
               </span>
               {amountBrl != null && amountBrl > 0 && (
                 <span className="text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               )}
             </div>
             {sendToken === 'SOL' && (
-              <p className="text-[11px] text-muted-foreground">Reservamos 0.01 SOL para taxas de rede.</p>
+              <p className="text-[11px] text-muted-foreground">{t("wallet.feeReserve")}</p>
             )}
             {amountNum > maxSendable && amountNum > 0 && (
-              <p className="text-xs text-destructive">Saldo insuficiente.</p>
+              <p className="text-xs text-destructive">{t("common.insufficientBalance")}.</p>
             )}
           </div>
 
           <Button className="w-full gap-2 mt-4" onClick={handleProceedToReview} disabled={!canProceed}>
             <Send className="h-4 w-4" />
-            Revisar envio
+            {t("wallet.reviewSend")}
           </Button>
         </div>
       )}
@@ -561,7 +611,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
         <div className={variant === 'page' ? 'space-y-4' : 'mt-6 space-y-4'}>
           <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
             <div>
-              <p className="text-xs text-muted-foreground">Você está enviando</p>
+              <p className="text-xs text-muted-foreground">{t("wallet.youAreSending")}</p>
               <p className="text-2xl font-bold text-foreground">
                 {amountNum.toLocaleString('en-US', { maximumFractionDigits: 9 })} {selectedTokenInfo.symbol}
               </p>
@@ -571,12 +621,12 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             </div>
 
             <div className="border-t border-border pt-3">
-              <p className="text-xs text-muted-foreground mb-1">Para o endereço</p>
+              <p className="text-xs text-muted-foreground mb-1">{t("wallet.toAddress")}</p>
               <code className="text-xs break-all text-foreground block">{sendTo.trim()}</code>
             </div>
 
             <div className="border-t border-border pt-3 flex justify-between text-xs">
-              <span className="text-muted-foreground">Taxa de rede estimada</span>
+              <span className="text-muted-foreground">{t("wallet.estNetworkFee")}</span>
               <span className="text-foreground font-medium">~0.000005 SOL</span>
             </div>
           </div>
@@ -585,8 +635,8 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex gap-2">
               <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
               <div className="text-xs text-amber-200">
-                <p className="font-semibold">Primeiro envio para esse endereço.</p>
-                <p className="text-amber-200/80">Confira cuidadosamente, transações on-chain são irreversíveis.</p>
+                <p className="font-semibold">{t("wallet.firstSendTitle")}</p>
+                <p className="text-amber-200/80">{t("wallet.firstSendBody")}</p>
               </div>
             </div>
           )}
@@ -594,31 +644,42 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           {!isNewAddress && walletAddress && (
             <div className="rounded-lg border border-success/40 bg-success/10 p-3 flex gap-2">
               <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
-              <p className="text-xs text-emerald-200">Você já enviou para esse endereço antes.</p>
+              <p className="text-xs text-emerald-200">{t("wallet.sentBefore")}</p>
             </div>
           )}
 
           <div className="flex gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setView('send')} disabled={isSending}>
-              Voltar
+              {t("common.back")}
             </Button>
             <Button className="flex-1 gap-2" onClick={handleConfirmSend} disabled={isSending}>
               {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {isSending ? 'Processando...' : 'Confirmar e assinar'}
+              {isSending ? t("common.loading") : t("common.confirmSign")}
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground text-center">
-            Sua carteira Privy pedirá a assinatura para concluir o envio.
+            {t("wallet.privyWillAsk")}
           </p>
         </div>
       )}
+
+      <WalletAssetDetailSheet
+        open={!!assetDetail}
+        onOpenChange={(open) => { if (!open) setAssetDetail(null); }}
+        asset={assetDetail}
+        walletAddress={walletAddress}
+        onAskWhaile={(question) => {
+          onRequestClose?.();
+          window.dispatchEvent(new CustomEvent('alfred:open', { detail: { message: question, send: false, full: true } }));
+        }}
+      />
 
       {EXCHANGE_ACCOUNTS_ENABLED ? <ExchangeAccountsDialog open={exchangeOpen} onOpenChange={setExchangeOpen} /> : null}
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Receber</DialogTitle>
-            <DialogDescription>Compartilhe seu endereço Solana para receber tokens</DialogDescription>
+            <DialogTitle>{t("common.receive")}</DialogTitle>
+            <DialogDescription>{t("wallet.receiveDesc")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
             <div className="bg-background rounded-lg p-4 border border-border">
@@ -631,7 +692,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
               )}
             </div>
             <div className="w-full">
-              <label className="text-xs text-muted-foreground font-medium">Seu endereço</label>
+              <label className="text-xs text-muted-foreground font-medium">{t("wallet.yourAddress")}</label>
               <div className="flex items-center gap-2 p-3 mt-1 rounded-lg bg-muted/50 border border-border">
                 <code className="text-xs flex-1 break-all text-foreground">{walletAddress}</code>
                 <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
@@ -646,15 +707,15 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
       <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deseja sair da sua conta Whaile?</AlertDialogTitle>
+            <AlertDialogTitle>{t("wallet.logoutTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Você será desconectado e redirecionado para a tela inicial.
+              {t("wallet.logoutBody")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={async () => { onRequestClose?.(); await logout(); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Sair
+              {t("nav.logout")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -664,6 +725,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 };
 
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
+  const { t } = useLanguage();
   const [justOpenedAt, setJustOpenedAt] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [pendingTransfer, setPendingTransfer] = useState<PendingTransferRequest | null>(null);
@@ -715,7 +777,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         onEscapeKeyDown={(e) => { if (signing) e.preventDefault(); }}
       >
         <SheetHeader>
-          <SheetTitle className="text-lg">Minha Carteira</SheetTitle>
+          <SheetTitle className="text-lg">{t("wallet.title")}</SheetTitle>
           <SheetDescription>Gerencie sua Whaile Wallet</SheetDescription>
         </SheetHeader>
         <MyWalletContent

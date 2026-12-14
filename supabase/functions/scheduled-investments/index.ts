@@ -31,6 +31,11 @@ function computeNextRun(row: any): string {
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  // O cron atual (pg_cron) chama esta função só com a chave anon, sem
+  // x-cron-secret. Por isso chamadas sem segredo continuam aceitas, mas com
+  // limite de uso. A função só processa aportes vencidos e avança a agenda
+  // antes de enviar, então uma chamada externa não duplica nada. Para exigir o
+  // segredo, o cron precisa enviar `x-cron-secret` primeiro (ver docs/whaile-analise.md).
   const machine = requireMachineCaller(req, corsHeaders);
   if (machine) {
     const guard = rateLimit(req, corsHeaders, { name: "scheduled-investments", limit: 6, windowMs: 300_000 });

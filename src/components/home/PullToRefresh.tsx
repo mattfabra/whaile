@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { getAppScrollY } from "@/lib/layout/appShellScroll";
 
 const THRESHOLD = 64;
 const MAX_PULL = 110;
@@ -10,6 +11,7 @@ interface Props {
 
 /**
  * Silent gesture. The page and its fixed chat stay anchored on iOS.
+ * Uses the mobile app-shell scroller (not window) when present.
  */
 export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
   const startY = useRef<number | null>(null);
@@ -18,7 +20,7 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
 
   useEffect(() => {
     const onStart = (e: TouchEvent) => {
-      if (refreshingRef.current || window.scrollY > 0 || e.touches.length !== 1) return;
+      if (refreshingRef.current || getAppScrollY() > 0 || e.touches.length !== 1) return;
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest("[role=dialog], .home-chat-dock, [data-vaul-drawer]")) return;
       startY.current = e.touches[0].clientY;
@@ -26,7 +28,7 @@ export const PullToRefresh: React.FC<Props> = ({ onRefresh, children }) => {
     const onMove = (e: TouchEvent) => {
       if (startY.current == null) return;
       const dy = e.touches[0].clientY - startY.current;
-      if (dy <= 0 || window.scrollY > 0) {
+      if (dy <= 0 || getAppScrollY() > 0) {
         pullRef.current = 0;
         return;
       }

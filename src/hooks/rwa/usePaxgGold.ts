@@ -36,6 +36,7 @@ import {
   guardOnchainAfterRedeem,
   isRwaRedeemGuardActive,
 } from './rwaBalanceCache';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
 const PAXG_MINT = '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW';
 const ASSET = 'PAXOS-PAXG-GOLD';
@@ -147,7 +148,7 @@ export const usePaxgGold = (): UseRwaProduct => {
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
-      if (!address) return { success: false, error: 'Carteira não conectada' };
+      if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
       setStatus('depositing');
       setError(null);
       try {
@@ -160,12 +161,12 @@ export const usePaxgGold = (): UseRwaProduct => {
         if (!quote?.rawQuote) {
           quote = await jupiterService.getQuote('USDC', 'PAXG', amountUsdc, 500).catch(() => null);
         }
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC PAXG');
+        if (!quote?.rawQuote) throw new Error(uiT('rwa.err.quoteUsdcPaxg'));
         assertPaxgImpact(quote.priceImpact);
 
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-        if (!result.success) throw new Error(result.error || 'Falha no swap');
+        if (!result.success) throw new Error(result.error || uiT('rwa.err.swapFailed'));
 
         console.log('[PaxgGold] swap confirmado:', result.txSignature);
         await persistRwaDeposit({
@@ -194,7 +195,7 @@ export const usePaxgGold = (): UseRwaProduct => {
         void refresh();
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
-        const msg = e?.message || 'Erro ao investir em Ouro Digital';
+        const msg = e?.message || uiT('rwa.err.goldInvest');
         setError(msg);
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
@@ -205,7 +206,7 @@ export const usePaxgGold = (): UseRwaProduct => {
   );
 
   const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    if (!address) return { success: false, error: uiT('toast.walletNotConnected') };
     setError(null);
     try {
       const { data: rows, error: dbErr } = await supabase
@@ -223,7 +224,7 @@ export const usePaxgGold = (): UseRwaProduct => {
 
       invalidateTokenAccountCache(address, PAXG_MINT);
       const onchainBal = await fetchPaxgBalance(address);
-      if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
+      if (onchainBal === null) throw new Error(uiT('rwa.err.onchainBalance'));
 
       const amountToSwap = targetPaxg > 0 ? Math.min(targetPaxg, onchainBal) : onchainBal;
       console.log('[PaxgGold][withdraw]', { targetPaxg, onchainBal, amountToSwap });
@@ -253,13 +254,13 @@ export const usePaxgGold = (): UseRwaProduct => {
         quote = await jupiterService.getQuote('PAXG', 'USDC', amountToSwap, 500).catch(() => null);
       }
       if (!quote?.rawQuote) {
-        throw new Error('Não foi possível obter rota PAXG USDC no momento. Tente novamente em instantes.');
+        throw new Error(uiT('rwa.err.routePaxgUsdc'));
       }
       assertPaxgImpact(quote.priceImpact);
 
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-      if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
+      if (!result.success) throw new Error(result.error || uiT('rwa.err.swapRedeemFailed'));
 
       const { error: delErr } = await supabase
         .from('rwa_investments' as any)
@@ -283,7 +284,7 @@ export const usePaxgGold = (): UseRwaProduct => {
       void refresh();
       return { success: true, txSignature: result.txSignature };
     } catch (e: any) {
-      const msg = e?.message || 'Erro ao resgatar Ouro Digital';
+      const msg = e?.message || uiT('rwa.err.goldRedeem');
       console.error('[PaxgGold][withdraw] erro:', msg);
       setError(msg);
       setStatus('error');
@@ -296,9 +297,17 @@ export const usePaxgGold = (): UseRwaProduct => {
 };
 
 /** Blocks PAXG deposits/redeems when the Jupiter route impact is harmful (> 10%). */
-function assertPaxgImpact(priceImpactFraction: number | undefined) {
-  const impact = assessPriceImpact({ priceImpactFraction });
+function assertPaxgImpact(priceImpactFraction: number | null | undefined) {
+  const impact = assessPriceImpact({
+    priceImpactFraction,
+    // Missing impact must not look safe for RWA gold swaps.
+    requireAssessment: priceImpactFraction == null,
+  });
   if (impact.level === 'blocked') {
-    throw new Error(`Operação bloqueada pela trava de segurança: impacto de preço de ${formatImpactPct(impact.impactPct)}. O ouro está sem liquidez suficiente agora. Tente um valor menor ou mais tarde.`);
+    throw new Error(
+      priceImpactFraction == null
+        ? uiT('rwa.err.impactUnavailable')
+        : uiTf('rwa.err.impactBlocked', formatImpactPct(impact.impactPct)),
+    );
   }
 }

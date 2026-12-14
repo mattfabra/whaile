@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
+import { GlassBackButton } from "@/components/ui/glass-back-button";
+import { Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -10,18 +10,20 @@ import { EarnStaking } from "@/components/earn/EarnStaking";
 import { EarnLiquidity } from "@/components/earn/EarnLiquidity";
 import { EarnRealYield } from "@/components/earn/EarnRealYield";
 import { Posicoes } from "@/components/earn/Posicoes";
-
-const earnTabs: FluidTabItem[] = [
-  { id: "positions", label: "Posições", icon: LayoutDashboard },
-  { id: "staking", label: "Staking", icon: Coins },
-  { id: "liquidity", label: "Liquidez", icon: Droplets },
-  { id: "realyield", label: "Renda Real", icon: Landmark },
-];
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const Earn = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isConnected } = useUnifiedWallet();
+  const { t } = useLanguage();
+
+  const earnTabs: FluidTabItem[] = [
+    { id: "positions", label: t("earn.positions"), icon: LayoutDashboard },
+    { id: "staking", label: t("home.staking"), icon: Coins },
+    { id: "liquidity", label: t("earn.liquidity"), icon: Droplets },
+    { id: "realyield", label: t("earn.rwa"), icon: Landmark },
+  ];
 
   // 'farming' foi unificado em 'liquidity' — qualquer link antigo cai em Liquidez.
   const rawTab = searchParams.get('tab') || 'positions';
@@ -30,17 +32,14 @@ const Earn = () => {
 
   // Sync tab when URL changes (e.g. Whaile navigating cross-page)
   useEffect(() => {
-    const t = rawTab === 'farming' ? 'liquidity' : rawTab;
-    setActiveTab(t);
+    const tab = rawTab === 'farming' ? 'liquidity' : rawTab;
+    setActiveTab(tab);
   }, [rawTab]);
 
   if (!isConnected) {
     return (
       <div className="container mx-auto p-4 pb-20 lg:max-w-7xl lg:px-6 lg:py-8">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6" size="sm">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Voltar
-        </Button>
+        <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label={t("common.back")} />
         <WalletGate />
       </div>
     );
@@ -48,14 +47,11 @@ const Earn = () => {
 
   return (
     <div className="container mx-auto p-4 pb-20 lg:max-w-7xl lg:px-6 lg:py-8">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6" size="sm">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Voltar
-      </Button>
+      <GlassBackButton onClick={() => navigate(-1)} className="mb-6" label={t("common.back")} />
 
       <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-2">Investir</h1>
-        <p className="text-muted-foreground">Staking, Liquidez e Renda Real, ganhe rendimentos com seus ativos</p>
+        <h1 className="text-3xl font-bold mb-2">{t("earn.invest")}</h1>
+        <p className="text-muted-foreground">{t("home.investDesc")}</p>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">

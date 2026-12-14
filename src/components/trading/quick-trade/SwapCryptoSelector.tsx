@@ -7,6 +7,7 @@ import {
   getTradableXStockSymbols,
   getXStockUsdPrice,
 } from "@/services/solana/xstockPriceCache";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapCryptoSelectorProps {
   label: string;
@@ -21,6 +22,7 @@ export const SwapCryptoSelector: React.FC<SwapCryptoSelectorProps> = ({
   onChange,
   excludeSymbols = [],
 }) => {
+  const { t } = useLanguage();
   const [tradable, setTradable] = useState<Set<string>>(() => getTradableXStockSymbols());
 
   // Warm the cache for every xStock so we know which ones are tradable.
@@ -40,7 +42,7 @@ export const SwapCryptoSelector: React.FC<SwapCryptoSelectorProps> = ({
   const customTokens = useMemo(() => {
     return XSTOCKS.filter((s) => tradable.has(s.symbol.toUpperCase())).map((s) => ({
       symbol: s.symbol,
-      name: `${s.name} (Ação tokenizada)`,
+      name: s.name,
       address: s.mint,
       decimals: s.decimals,
       logoURI: s.logoURI,
@@ -56,7 +58,7 @@ export const SwapCryptoSelector: React.FC<SwapCryptoSelectorProps> = ({
         excludeSymbols={excludeSymbols}
         customTokens={customTokens}
         mergeCustomTokens
-        placeholder={label === "De:" ? "Selecione moeda para vender" : "Selecione moeda para receber"}
+        placeholder={label.startsWith(t("common.from")) ? t("swap.selectSell") : t("swap.selectReceive")}
       />
     </div>
   );

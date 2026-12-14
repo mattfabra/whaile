@@ -6,10 +6,13 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
 import { disconnectWhatsAppEverywhere } from "@/lib/whatsapp/disconnectWhatsApp";
+import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
+import { registerActiveWallet } from "@/lib/wallet/registerActiveWallet";
 import { toast } from "sonner";
 
 interface WhatsAppConnectCardProps {
@@ -23,7 +26,8 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   onConnected,
 }) => {
   const { user, profile, refreshProfile } = useAuth();
-  const { externalAccount, privyAddress } = useUnifiedWallet();
+  const { address, isAuthenticated, privyAddress, externalAccount } = useUnifiedWallet();
+  const { t } = useLanguage();
 
   const [whatsappInput, setWhatsappInput] = useState("");
   const [whatsappSaved, setWhatsappSaved] = useState<string | null>(null);
@@ -38,44 +42,57 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   const whatsappDigits = whatsappInput.replace(/\D/g, "");
   const canConnect = whatsappDigits.length >= 10;
 
+  const prepareSession = async (): Promise<string | null> => {
+    const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+    const userId = ensuredProfile?.user_id ?? user?.id ?? null;
+    if (!userId) return null;
+
+    const activeWallet = address || privyAddress || externalAccount || null;
+    if (activeWallet) {
+      // Vincula (e, no modo estrito do servidor, comprova) a carteira antes de
+      // reaproveitar a identidade ligada a ela.
+      await registerActiveWallet(userId, activeWallet);
+      try {
+        await supabase.rpc("claim_identity" as any, {
+          _email: null,
+          _wallet: activeWallet,
+        });
+      } catch (error) {
+        console.warn("[WhatsAppConnectCard] claim_identity:", error);
+      }
+    }
+
+    return userId;
+  };
+
   const handleConnectWhatsApp = async () => {
-    let userId = user?.id;
-    try {
-      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
-      userId = ensuredProfile?.user_id ?? userId;
-    } catch (error) {
-      console.error("[WhatsAppConnectCard] Erro ao preparar sessão do Supabase:", error);
-    }
-
-    if (!userId) {
-      toast.error("Usuário não autenticado. Faça login novamente.");
-      return;
-    }
-
-    let formatted = whatsappDigits;
-    if (formatted.length < 10) {
-      toast.error("Digite um número de WhatsApp válido com DDD");
-      return;
-    }
-    if (!formatted.startsWith("55")) formatted = "55" + formatted;
-
     setSavingWhatsApp(true);
     try {
-      const activeWallet = privyAddress || externalAccount || null;
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({
-          whatsapp_number: formatted,
-          ...(activeWallet ? { wallet_address: activeWallet } : {}),
-        } as any)
-        .eq("user_id", userId);
+      let userId: string | null = null;
+      try {
+        userId = await prepareSession();
+      } catch (error) {
+        console.error("[WhatsAppConnectCard] Erro ao preparar sessão do Supabase:", error);
+        toast.error(isAuthenticated ? t("wa.sessionError") : t("wa.notAuthenticated"));
+        return;
+      }
 
-      if (dbError) throw dbError;
+      if (!userId) {
+        toast.error(isAuthenticated ? t("wa.sessionError") : t("wa.notAuthenticated"));
+        return;
+      }
+
+      // Um número por usuário. Consentimento de avisos é separado (Termos/chat).
+      const claimed = await claimWhatsAppNumber(userId, whatsappDigits);
+      if (claimed.ok === false) {
+        toast.error(claimed.message);
+        return;
+      }
 
       try {
         await supabase.functions.invoke("send-whatsapp", {
           body: {
-            phone: formatted,
+            phone: claimed.phone,
             message: buildAlfredWelcomeMessage(profile?.display_name || profile?.username),
             type: "verification",
             userId,
@@ -85,13 +102,14 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         console.error("[WhatsAppConnectCard] Envio da mensagem falhou (não bloqueante):", sendErr);
       }
 
-      setWhatsappSaved(formatted);
+      setWhatsappSaved(claimed.phone);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp conectado com sucesso!");
+      toast.success(t("wa.connectedSuccess"));
       onConnected?.();
-    } catch {
-      toast.error("Erro ao conectar WhatsApp");
+    } catch (error) {
+      console.error("[WhatsAppConnectCard] Erro ao conectar:", error);
+      toast.error(t("wa.connectError"));
     } finally {
       setSavingWhatsApp(false);
     }
@@ -100,10 +118,9 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   const handleDisconnectWhatsApp = async () => {
     setSavingWhatsApp(true);
     try {
-      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
-      const userId = ensuredProfile?.user_id ?? user?.id;
+      const userId = await prepareSession();
       if (!userId) {
-        toast.error("Não foi possível identificar seu usuário.");
+        toast.error(t("wa.identifyError"));
         return;
       }
 
@@ -112,9 +129,9 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
       setWhatsappSaved(null);
       setWhatsappInput("");
       await refreshProfile(userId);
-      toast.success("WhatsApp desconectado.");
+      toast.success(t("wa.disconnectedSuccess"));
     } catch {
-      toast.error("Erro ao desconectar");
+      toast.error(t("wa.disconnectError"));
     } finally {
       setSavingWhatsApp(false);
     }
@@ -132,17 +149,17 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         disabled={savingWhatsApp}
         className="w-full"
       >
-        {savingWhatsApp ? "Desconectando..." : "Desconectar WhatsApp"}
+        {savingWhatsApp ? t("wa.disconnecting") : t("wa.disconnectCta")}
       </Button>
     </div>
   ) : (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="whatsapp">Número com DDD</Label>
+        <Label htmlFor="whatsapp">{t("wa.numberWithArea")}</Label>
         <Input
           id="whatsapp"
           inputMode="tel"
-          placeholder="(11) 99999-9999"
+          placeholder={t("wa.phonePlaceholder")}
           value={whatsappInput}
           onChange={(e) => setWhatsappInput(e.target.value)}
         />
@@ -152,7 +169,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
         disabled={!canConnect || savingWhatsApp}
         className="w-full"
       >
-        {savingWhatsApp ? "Conectando..." : "Conectar WhatsApp"}
+        {savingWhatsApp ? t("wa.connecting") : t("wa.connectCta")}
       </Button>
     </div>
   );
@@ -160,9 +177,7 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
   if (!withCard) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          Converse com a Whaile sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("wa.connectHint")}</p>
         {body}
       </div>
     );
@@ -173,11 +188,9 @@ export const WhatsAppConnectCard: React.FC<WhatsAppConnectCardProps> = ({
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <MessageCircle className="h-4 w-4" />
-          Conecte seu WhatsApp
+          {t("wa.connectTitle")}
         </CardTitle>
-        <CardDescription>
-          Converse com a Whaile sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
-        </CardDescription>
+        <CardDescription>{t("wa.connectHint")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">{body}</CardContent>
     </Card>

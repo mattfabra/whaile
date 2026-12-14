@@ -6,6 +6,8 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExternalLink, Calendar, TrendingUp, TrendingDown, AlertCircle, RefreshCw } from "lucide-react";
 import { fetchCryptoNews, ProcessedNewsArticle } from "@/services/crypto/cryptoNewsApi";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { intlLocale } from "@/lib/i18n/messages";
 
 interface NewsCarouselProps {
   cryptoSymbol: string;
@@ -17,6 +19,8 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
   cryptoSymbol,
   cryptoName
 }) => {
+  const { locale, t } = useLanguage();
+  const dateLocale = intlLocale(locale);
   const [news, setNews] = useState<ProcessedNewsArticle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,11 +30,11 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
     try {
       setIsLoading(true);
       setError(null);
-      const newsData = await fetchCryptoNews(cryptoSymbol);
+      const newsData = await fetchCryptoNews(cryptoSymbol, locale === "en" ? "en" : "pt");
       setNews(newsData);
     } catch (err) {
       console.error('Error loading news:', err);
-      setError('Erro ao carregar notícias');
+      setError(t("news.loadError"));
     } finally {
       setIsLoading(false);
     }
@@ -44,7 +48,7 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
     const interval = setInterval(loadNews, 10 * 60 * 1000);
     
     return () => clearInterval(interval);
-  }, [cryptoSymbol]);
+  }, [cryptoSymbol, locale]);
   const getSentimentColor = (sentiment: string) => {
     switch (sentiment) {
       case 'positive':
@@ -104,7 +108,7 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Notícias Recentes</h3>
+        <h3 className="text-lg font-semibold">{t("news.recentTitle")}</h3>
         <div className="flex items-center space-x-2">
           <Badge variant="secondary" className="text-xs">
             {cryptoSymbol}
@@ -127,7 +131,7 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
             <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
             <p className="text-sm text-muted-foreground">{error}</p>
             <Button variant="outline" size="sm" onClick={loadNews}>
-              Tentar novamente
+              {t("news.retry")}
             </Button>
           </div>
         </div>
@@ -156,11 +160,11 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center space-x-2 text-muted-foreground">
                       <Calendar className="h-3 w-3" />
-                      <span>{new Date(article.date).toLocaleDateString('pt-BR')}</span>
+                      <span>{new Date(article.date).toLocaleDateString(dateLocale)}</span>
                     </div>
                     <div className={`flex items-center space-x-1 ${getSentimentColor(article.sentiment)}`}>
                       {getSentimentIcon(article.sentiment)}
-                      <span className="capitalize">{article.sentiment === 'positive' ? 'Positiva' : article.sentiment === 'negative' ? 'Negativa' : 'Neutra'}</span>
+                      <span className="capitalize">{article.sentiment === 'positive' ? t("news.sentimentPositive") : article.sentiment === 'negative' ? t("news.sentimentNegative") : t("news.sentimentNeutral")}</span>
                     </div>
                   </div>
                   
@@ -184,7 +188,7 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
                       onClick={() => article.url !== '#' && window.open(article.url, '_blank')}
                     >
                       <ExternalLink className="h-3 w-3 mr-1" />
-                      <span className="text-xs">Ler mais</span>
+                      <span className="text-xs">{t("news.readMore")}</span>
                     </Button>
                   </div>
                 </div>
@@ -197,7 +201,7 @@ export const NewsCarousel: React.FC<NewsCarouselProps> = ({
       
       {!isLoading && !error && news.length === 0 && (
         <div className="text-center py-8 text-muted-foreground">
-          <p className="text-sm">Nenhuma notícia disponível para {cryptoName}</p>
+          <p className="text-sm">{t("news.emptyFor")} {cryptoName}</p>
         </div>
       )}
     </div>

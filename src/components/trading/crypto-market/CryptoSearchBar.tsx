@@ -5,6 +5,8 @@ import { Search } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import type { CryptoPrice } from "@/services/crypto/types";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
 
 interface CryptoSearchBarProps {
   prices: CryptoPrice[];
@@ -15,8 +17,10 @@ interface CryptoSearchBarProps {
 export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   prices,
   onSelect,
-  placeholder = "Pesquise qualquer moeda"
+  placeholder,
 }) => {
+  const { locale, t } = useLanguage();
+  const resolvedPlaceholder = placeholder ?? t("cryptoSearch.placeholder");
   const { rate } = useUsdBrlRate();
   const [search, setSearch] = useState("");
   const [isFocused, setIsFocused] = useState(false);
@@ -101,7 +105,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
 
   const formatPrice = (usd: number) => {
     const value = rate ? usd * rate : usd;
-    return value.toLocaleString("pt-BR", {
+    return value.toLocaleString(intlLocale(locale), {
       style: "currency",
       currency: rate ? "BRL" : "USD",
       minimumFractionDigits: 2,
@@ -125,7 +129,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
         <Input
           ref={inputRef}
           type="text"
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           value={search}
           onChange={handleInputChange}
           onFocus={handleFocus}
@@ -141,12 +145,12 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
         <div className="overflow-y-auto overscroll-contain touch-pan-y" style={{ maxHeight: dropdownLayout.maxHeight, WebkitOverflowScrolling: "touch" }}>
           {!hasResults ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
-              Nenhuma criptomoeda encontrada para "{search}"
+              {fillMessage(t("cryptoSearch.noneFor"), search)}
             </div>
           ) : (
             <div className="py-2">
               <div className="px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border">
-                Resultados da pesquisa
+                {t("cryptoSearch.results")}
               </div>
               {filteredCryptos.map((crypto) => (
                 <Button

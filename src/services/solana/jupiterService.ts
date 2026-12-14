@@ -5,12 +5,26 @@
  */
 
 import { Connection, VersionedTransaction } from '@solana/web3.js';
-import { getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection } from './rpc';
 import { XSTOCKS } from '@/config/xstocks';
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 import { quoteRequestGate, JUPITER_BUSY_MESSAGE } from './jupiterQuoteRequests';
+import {
+  baseUnitsToScaledUiAmount,
+  readScaledUiMultipliers,
+  scaledUiAmountToBaseUnits,
+} from './scaledUiAmount';
+import { isBestOfSwapEnabled } from './swapAggregatorMode';
+import { SWAP_FEE_RATE } from './whaileFeeService';
+import {
+  buildTitanSwapTransaction,
+  fetchTitanExecutableQuote,
+  titanInAmountRaw,
+  titanOutAmountRaw,
+  titanRouteLabels,
+  type TitanExecutableQuote,
+} from './titanSwap';
 
-const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
 
@@ -54,17 +68,37 @@ export interface JupiterSwapResult {
   error?: string;
 }
 
+export type SwapQuoteSource = 'jupiter' | 'titan';
+
 export interface QuoteResult {
   inputAmount: number;
   outputAmount: number;
   inputSymbol: string;
   outputSymbol: string;
-  priceImpact: number;
+  /**
+   * Jupiter-reported impact as a fraction (0.01 = 1%).
+   * `null` when the route does not report impact (Titan-only) — callers must
+   * use market value loss via assessPriceImpact, never treat missing as 0%.
+   */
+  priceImpact: number | null;
   fee: number;
   feeUsd: number;
   minimumReceived: number;
   route: string[];
-  rawQuote: JupiterQuoteResponse;
+  /** Jupiter wire quote when source is jupiter (also kept as Jupiter fallback snapshot). */
+  rawQuote: JupiterQuoteResponse | null;
+  source?: SwapQuoteSource;
+  /** Present when Titan won the best-of comparison. */
+  titanExecutable?: TitanExecutableQuote;
+}
+
+/** Net output after Whaile fee rate (fee is currently 0 — still applied so ranking stays correct when re-enabled). */
+function netOutAfterWhaileFee(outAmount: number): number {
+  return outAmount * (1 - SWAP_FEE_RATE);
+}
+
+function isQuoteResult(value: unknown): value is QuoteResult {
+  return !!value && typeof value === 'object' && 'outputAmount' in (value as object) && 'inputSymbol' in (value as object);
 }
 
 // Well-known Solana token mint addresses
@@ -183,16 +217,35 @@ async function fetchJupiterProxy(endpoint: string, params: Record<string, any>, 
 }
 
 class JupiterService {
-  private connection: Connection;
   private tokenList: JupiterTokenInfo[] = [];
   private tokenListLoaded = false;
-
-  constructor() {
-    this.connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-  }
+  private scaleCache = new Map<string, { multiplier: number; expiresAt: number }>();
 
   getConnection(): Connection {
-    return this.connection;
+    // Sempre a connection autenticada do proxy — Connection sem headers toma 401.
+    return getSolanaConnection();
+  }
+
+  private async getScaledUiMultipliers(mints: string[]): Promise<Map<string, number>> {
+    const now = Date.now();
+    const unique = [...new Set(mints)];
+    const missing = unique.filter((mint) => (this.scaleCache.get(mint)?.expiresAt ?? 0) <= now);
+    if (missing.length > 0) {
+      try {
+        const observed = await readScaledUiMultipliers(this.getConnection(), missing);
+        for (const mint of missing) {
+          const multiplier = observed.get(mint) ?? 1;
+          this.scaleCache.set(mint, { multiplier, expiresAt: now + 30_000 });
+        }
+      } catch (err) {
+        // Não derruba a cotação Jupiter se a leitura de escala falhar.
+        console.warn('[Jupiter] Scaled UI read failed; using 1x multipliers', err);
+        for (const mint of missing) {
+          this.scaleCache.set(mint, { multiplier: 1, expiresAt: now + 5_000 });
+        }
+      }
+    }
+    return new Map(unique.map((mint) => [mint, this.scaleCache.get(mint)?.multiplier ?? 1] as const));
   }
 
   getTokenMint(symbol: string): string | null {
@@ -303,14 +356,24 @@ class JupiterService {
   }
 
   /**
-   * Get swap quote from Jupiter API via proxy
+   * Get swap quote from Jupiter API via proxy.
+   * When best_of is enabled and userPublicKey is set, races Titan and keeps the higher net out.
    */
   async getQuote(
     inputSymbol: string,
     outputSymbol: string,
     amountIn: number,
     slippageBps: number = 50,
-    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number; priority?: boolean }
+    extra?: {
+      excludeDexes?: string;
+      restrictIntermediateTokens?: boolean;
+      onlyDirectRoutes?: boolean;
+      maxAccounts?: number;
+      priority?: boolean;
+      userPublicKey?: string;
+      /** Force Jupiter-only for this call (rollback / internal requote). */
+      jupiterOnly?: boolean;
+    }
   ): Promise<QuoteResult | null> {
     const inputToken = this.findTokenBySymbol(inputSymbol);
     const outputToken = this.findTokenBySymbol(outputSymbol);
@@ -319,7 +382,10 @@ class JupiterService {
       throw new Error(`Token não encontrado: ${!inputToken ? inputSymbol : outputSymbol}`);
     }
 
-    const amountInSmallestUnit = Math.round(amountIn * Math.pow(10, inputToken.decimals));
+    const multipliers = await this.getScaledUiMultipliers([inputToken.address, outputToken.address]);
+    const inputMultiplier = multipliers.get(inputToken.address) ?? 1;
+    const outputMultiplier = multipliers.get(outputToken.address) ?? 1;
+    const amountInSmallestUnit = scaledUiAmountToBaseUnits(amountIn, inputToken.decimals, inputMultiplier);
 
     if (amountInSmallestUnit <= 0) return null;
 
@@ -337,43 +403,212 @@ class JupiterService {
     if (extra?.onlyDirectRoutes) quoteParams.onlyDirectRoutes = 'true';
     if (extra?.maxAccounts) quoteParams.maxAccounts = String(extra.maxAccounts);
 
-    const quote: JupiterQuoteResponse = await callJupiterProxy('quote', quoteParams, 8000, extra?.priority === true);
+    const jupiterPromise = callJupiterProxy('quote', quoteParams, 8000, extra?.priority === true).then(
+      (quote: JupiterQuoteResponse) => {
+        const outputAmount = baseUnitsToScaledUiAmount(quote.outAmount, outputToken.decimals, outputMultiplier);
+        const minimumReceived = baseUnitsToScaledUiAmount(
+          quote.otherAmountThreshold,
+          outputToken.decimals,
+          outputMultiplier,
+        );
 
-    const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
-    const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
-    
-    const SOL_MINT = 'So11111111111111111111111111111111111111112';
-    const SOL_DECIMALS = 9;
-    let totalFeeSolSmallestUnit = 0;
-    const routeLabels: string[] = [];
-    
-    for (const step of (quote.routePlan || [])) {
-      const feeAmount = parseInt(step.swapInfo.feeAmount || '0');
-      if (step.swapInfo.feeMint === SOL_MINT) {
-        totalFeeSolSmallestUnit += feeAmount;
-      }
-      if (step.swapInfo.label && !routeLabels.includes(step.swapInfo.label)) {
-        routeLabels.push(step.swapInfo.label);
-      }
+        const SOL_MINT = 'So11111111111111111111111111111111111111112';
+        const SOL_DECIMALS = 9;
+        let totalFeeSolSmallestUnit = 0;
+        const routeLabels: string[] = [];
+
+        for (const step of quote.routePlan || []) {
+          const feeAmount = parseInt(step.swapInfo.feeAmount || '0');
+          if (step.swapInfo.feeMint === SOL_MINT) {
+            totalFeeSolSmallestUnit += feeAmount;
+          }
+          if (step.swapInfo.label && !routeLabels.includes(step.swapInfo.label)) {
+            routeLabels.push(step.swapInfo.label);
+          }
+        }
+
+        const fee = totalFeeSolSmallestUnit / Math.pow(10, SOL_DECIMALS);
+        const priceImpact = parseFloat(quote.priceImpactPct || '0');
+
+        console.log(
+          `🪐 [Jupiter] Quote: ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol} (impact: ${priceImpact}%)`,
+        );
+
+        const result: QuoteResult = {
+          inputAmount: amountIn,
+          outputAmount,
+          inputSymbol: inputSymbol.toUpperCase(),
+          outputSymbol: outputSymbol.toUpperCase(),
+          priceImpact,
+          fee,
+          feeUsd: 0,
+          minimumReceived,
+          route: routeLabels,
+          rawQuote: quote,
+          source: 'jupiter',
+        };
+        return result;
+      },
+    );
+
+    const wantBestOf =
+      !extra?.jupiterOnly &&
+      isBestOfSwapEnabled() &&
+      !!extra?.userPublicKey;
+
+    if (!wantBestOf) {
+      return jupiterPromise;
     }
 
-    const fee = totalFeeSolSmallestUnit / Math.pow(10, SOL_DECIMALS);
-    const priceImpact = parseFloat(quote.priceImpactPct || '0');
+    const titanPromise = fetchTitanExecutableQuote({
+      inputMint: inputToken.address,
+      outputMint: outputToken.address,
+      amount: amountInSmallestUnit.toString(),
+      userPublicKey: extra!.userPublicKey!,
+      slippageBps,
+    }).then((executable) => {
+      if (!executable) return null;
+      const outRaw = titanOutAmountRaw(executable.route);
+      const inRaw = titanInAmountRaw(executable.route);
+      const outputAmount = baseUnitsToScaledUiAmount(outRaw, outputToken.decimals, outputMultiplier);
+      const inputAmountUi = baseUnitsToScaledUiAmount(inRaw, inputToken.decimals, inputMultiplier);
+      const slipBps = Number(executable.route.slippageBps ?? slippageBps);
+      const minimumReceived = outputAmount * (1 - Math.max(0, slipBps) / 10_000);
+      const result: QuoteResult = {
+        inputAmount: inputAmountUi || amountIn,
+        outputAmount,
+        inputSymbol: inputSymbol.toUpperCase(),
+        outputSymbol: outputSymbol.toUpperCase(),
+        // Titan does not report pool impact — never fake 0% (that skipped safety).
+        priceImpact: null,
+        fee: 0,
+        feeUsd: 0,
+        minimumReceived,
+        route: titanRouteLabels(executable.route, executable.provider),
+        rawQuote: null,
+        source: 'titan',
+        titanExecutable: executable,
+      };
+      console.log(
+        `🟣 [Titan] Quote (${executable.provider}): ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol}`,
+      );
+      return result;
+    });
 
-    console.log(`🪐 [Jupiter] Quote: ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol} (impact: ${priceImpact}%)`);
+    const [jupiterSettled, titanSettled] = await Promise.allSettled([jupiterPromise, titanPromise]);
+    const jupiterQuote =
+      jupiterSettled.status === 'fulfilled' ? jupiterSettled.value : null;
+    const titanQuote =
+      titanSettled.status === 'fulfilled' ? titanSettled.value : null;
 
-    return {
-      inputAmount: amountIn,
-      outputAmount,
-      inputSymbol: inputSymbol.toUpperCase(),
-      outputSymbol: outputSymbol.toUpperCase(),
-      priceImpact,
-      fee,
-      feeUsd: 0,
-      minimumReceived,
-      route: routeLabels,
-      rawQuote: quote,
-    };
+    if (jupiterSettled.status === 'rejected' && !titanQuote) {
+      throw jupiterSettled.reason;
+    }
+
+    if (jupiterQuote && titanQuote) {
+      const jNet = netOutAfterWhaileFee(jupiterQuote.outputAmount);
+      const tNet = netOutAfterWhaileFee(titanQuote.outputAmount);
+      if (tNet > jNet) {
+        // Keep Jupiter wire quote as emergency fallback + borrow its impact signal.
+        return {
+          ...titanQuote,
+          rawQuote: jupiterQuote.rawQuote,
+          priceImpact: jupiterQuote.priceImpact,
+        };
+      }
+      console.log(
+        `🪐 [BestOf] Jupiter wins (${jNet.toFixed(6)} ≥ Titan ${tNet.toFixed(6)} net after Whaile fee)`,
+      );
+      return jupiterQuote;
+    }
+
+    if (titanQuote) {
+      console.warn('[BestOf] Jupiter failed; using Titan quote');
+      return titanQuote;
+    }
+
+    if (jupiterQuote) {
+      console.warn('[BestOf] Titan unavailable; using Jupiter quote');
+      return jupiterQuote;
+    }
+
+    return null;
+  }
+
+  /**
+   * Build an unsigned Jupiter swap VersionedTransaction (no sign / send).
+   * Used by theme-basket Jito bundles so many legs share one approval + blockhash.
+   */
+  async buildSwapTransaction(
+    quote: JupiterQuoteResponse | QuoteResult,
+    userPublicKey: string,
+    opts?: { refreshBlockhash?: boolean },
+  ): Promise<
+    | { ok: true; transaction: VersionedTransaction; blockhash: string; lastValidBlockHeight: number }
+    | { ok: false; error: string }
+  > {
+    const quoteResult = isQuoteResult(quote) ? quote : null;
+    const jupiterWire: JupiterQuoteResponse | null = quoteResult
+      ? quoteResult.rawQuote
+      : (quote as JupiterQuoteResponse);
+
+    if (quoteResult?.source === 'titan' && !jupiterWire) {
+      return {
+        ok: false,
+        error: 'Cesta atômica exige cotação Jupiter (Titan sem wire quote).',
+      };
+    }
+    if (!jupiterWire) {
+      return { ok: false, error: 'Cotação inválida para montar a transação.' };
+    }
+
+    try {
+      console.log('🪐 [Jupiter] Building swap transaction (no send)...', { userPublicKey });
+
+      const swapData = await callJupiterProxy('swap', {
+        quoteResponse: jupiterWire,
+        userPublicKey,
+        wrapAndUnwrapSol: true,
+        dynamicComputeUnitLimit: true,
+        prioritizationFeeLamports: {
+          priorityLevelWithMaxLamports: {
+            maxLamports: 1_500_000,
+            priorityLevel: 'veryHigh',
+          },
+        },
+      }, 20000);
+
+      const { swapTransaction } = swapData;
+      if (!swapTransaction) {
+        return { ok: false, error: 'Jupiter não retornou transação. Tente novamente.' };
+      }
+
+      const transaction = VersionedTransaction.deserialize(
+        Buffer.from(swapTransaction, 'base64'),
+      );
+
+      let blockhash: string;
+      let lastValidBlockHeight: number;
+      if (opts?.refreshBlockhash !== false) {
+        const fresh = await this.getConnection().getLatestBlockhash('confirmed');
+        blockhash = fresh.blockhash;
+        lastValidBlockHeight = fresh.lastValidBlockHeight;
+        transaction.message.recentBlockhash = blockhash;
+      } else {
+        blockhash = transaction.message.recentBlockhash;
+        lastValidBlockHeight = 0;
+      }
+
+      return { ok: true, transaction, blockhash, lastValidBlockHeight };
+    } catch (buildErr: any) {
+      console.error('[Jupiter] Build failed:', buildErr);
+      return {
+        ok: false,
+        error: buildErr.message?.includes('demorou')
+          ? 'Jupiter demorou para responder. Tente novamente.'
+          : `Não foi possível preparar a transação: ${buildErr.message || 'erro desconhecido'}`,
+      };
+    }
   }
 
   /**
@@ -387,67 +622,95 @@ class JupiterService {
    *    status check before deciding success/failure.
    */
   async executeSwap(
-    quote: JupiterQuoteResponse,
+    quote: JupiterQuoteResponse | QuoteResult,
     userPublicKey: string,
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     onSignatureSent?: (txSignature: string) => void
   ): Promise<JupiterSwapResult> {
-    // 1) Build transaction via Jupiter proxy
-    let transaction: VersionedTransaction;
-    let blockhash: string;
-    let lastValidBlockHeight: number;
-    try {
-      console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey });
+    const quoteResult = isQuoteResult(quote) ? quote : null;
+    const jupiterWire: JupiterQuoteResponse | null = quoteResult
+      ? quoteResult.rawQuote
+      : (quote as JupiterQuoteResponse);
 
-      const swapData = await callJupiterProxy('swap', {
-        quoteResponse: quote,
-        userPublicKey,
-        wrapAndUnwrapSol: true,
-        dynamicComputeUnitLimit: true,
-        // Prioridade alta com teto de 0.0015 SOL: a transação entra em bloco
-        // muito mais rápido do que com 'auto' em momentos de congestionamento.
-        prioritizationFeeLamports: {
-          priorityLevelWithMaxLamports: {
-            maxLamports: 1_500_000,
-            priorityLevel: 'veryHigh',
-          },
-        },
-      }, 20000);
-
-      const { swapTransaction } = swapData;
-      if (!swapTransaction) {
-        return { success: false, error: 'Jupiter não retornou transação. Tente novamente.' };
+    // Titan path: assemble from portal instructions. On build failure, fresh Jupiter requote+execute.
+    if (quoteResult?.source === 'titan' && quoteResult.titanExecutable) {
+      try {
+        console.log('🟣 [Titan] Building swap transaction...', {
+          userPublicKey,
+          provider: quoteResult.titanExecutable.provider,
+        });
+        const built = await buildTitanSwapTransaction(quoteResult.titanExecutable, userPublicKey);
+        return await this.sendSignedSwap(
+          built.transaction,
+          built.blockhash,
+          built.lastValidBlockHeight,
+          signTransaction,
+          onSignatureSent,
+          'Titan',
+        );
+      } catch (titanBuildErr: any) {
+        console.warn('[Titan] Build failed; falling back to fresh Jupiter quote', titanBuildErr);
+        try {
+          const fresh = await this.getQuote(
+            quoteResult.inputSymbol,
+            quoteResult.outputSymbol,
+            quoteResult.inputAmount,
+            50,
+            { userPublicKey, jupiterOnly: true, priority: true },
+          );
+          if (!fresh?.rawQuote) {
+            return {
+              success: false,
+              error: titanBuildErr?.message?.includes('demorou')
+                ? 'Titan demorou e a Jupiter também falhou. Tente novamente.'
+                : `Titan falhou e não houve fallback Jupiter: ${titanBuildErr?.message || 'erro'}`,
+            };
+          }
+          return this.executeSwap(fresh.rawQuote, userPublicKey, signTransaction, onSignatureSent);
+        } catch (fallbackErr: any) {
+          return {
+            success: false,
+            error: `Titan falhou e o fallback Jupiter também: ${fallbackErr?.message || titanBuildErr?.message || 'erro'}`,
+          };
+        }
       }
-
-      const transactionBuffer = Buffer.from(swapTransaction, 'base64');
-      transaction = VersionedTransaction.deserialize(transactionBuffer);
-
-      // 1b) Replace blockhash with a FRESH one (every attempt)
-      // Jupiter embeds a blockhash, but it can be ~30s old by the time
-      // the user signs. We overwrite it just before signing so the network
-      // never rejects the tx as expired.
-      const fresh = await this.connection.getLatestBlockhash('confirmed');
-      blockhash = fresh.blockhash;
-      lastValidBlockHeight = fresh.lastValidBlockHeight;
-      transaction.message.recentBlockhash = blockhash;
-      console.log(`🪐 [Jupiter] Using fresh blockhash: ${blockhash.slice(0, 8)}…`);
-    } catch (buildErr: any) {
-      console.error('[Jupiter] Build failed:', buildErr);
-      return {
-        success: false,
-        error: buildErr.message?.includes('demorou')
-          ? 'Jupiter demorou para responder. Tente novamente.'
-          : `Não foi possível preparar a transação: ${buildErr.message || 'erro desconhecido'}`,
-      };
     }
+
+    if (!jupiterWire) {
+      return { success: false, error: 'Cotação inválida para execução.' };
+    }
+
+    const built = await this.buildSwapTransaction(jupiterWire, userPublicKey);
+    if (built.ok === false) {
+      return { success: false, error: built.error };
+    }
+
+    return this.sendSignedSwap(
+      built.transaction,
+      built.blockhash,
+      built.lastValidBlockHeight,
+      signTransaction,
+      onSignatureSent,
+      'Jupiter',
+    );
+  }
+
+  private async sendSignedSwap(
+    transaction: VersionedTransaction,
+    blockhash: string,
+    lastValidBlockHeight: number,
+    signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
+    onSignatureSent: ((txSignature: string) => void) | undefined,
+    label: string,
+  ): Promise<JupiterSwapResult> {
 
     // 2) Sign with Privy
     let signedTransaction: VersionedTransaction;
     try {
-      console.log('🪐 [Jupiter] Signing transaction...');
+      console.log(`🪐 [${label}] Signing transaction...`);
       signedTransaction = await signTransaction(transaction);
     } catch (signErr: any) {
-      console.error('[Jupiter] Signing failed:', signErr);
+      console.error(`[${label}] Signing failed:`, signErr);
       const msg = String(signErr?.message || '').toLowerCase();
       if (msg.includes('user rejected') || msg.includes('rejected') || msg.includes('cancel')) {
         return { success: false, error: 'Transação cancelada pelo usuário' };
@@ -458,15 +721,15 @@ class JupiterService {
     // 3) Send raw transaction
     let txSignature: string;
     try {
-      console.log('🪐 [Jupiter] Sending transaction...');
+      console.log(`🪐 [${label}] Sending transaction...`);
       const rawTransaction = signedTransaction.serialize();
-      txSignature = await this.connection.sendRawTransaction(rawTransaction, {
+      txSignature = await this.getConnection().sendRawTransaction(rawTransaction, {
         skipPreflight: true,
         maxRetries: 3,
       });
-      console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
+      console.log(`🪐 [${label}] Transaction sent: ${txSignature}`);
     } catch (sendErr: any) {
-      console.error('[Jupiter] sendRawTransaction failed:', sendErr);
+      console.error(`[${label}] sendRawTransaction failed:`, sendErr);
       const raw = String(sendErr?.message || '');
       const lower = raw.toLowerCase();
       if (lower.includes('blockhash not found') || lower.includes('block height exceeded')) {
@@ -485,13 +748,13 @@ class JupiterService {
     }
 
     // Notify caller immediately so the UI can transition (modal close toast)
-    try { onSignatureSent?.(txSignature); } catch (cbErr) { console.warn('[Jupiter] onSignatureSent callback error:', cbErr); }
+    try { onSignatureSent?.(txSignature); } catch (cbErr) { console.warn(`[${label}] onSignatureSent callback error:`, cbErr); }
 
     // 4) Confirm with hard 30s timeout
     const CONFIRM_TIMEOUT_MS = 30_000;
     try {
       const confirmation = await Promise.race([
-        this.connection.confirmTransaction(
+        this.getConnection().confirmTransaction(
           { signature: txSignature, blockhash, lastValidBlockHeight },
           'confirmed'
         ),
@@ -502,27 +765,27 @@ class JupiterService {
 
       if (confirmation && (confirmation as any).value?.err) {
         const onchainErr = (confirmation as any).value.err;
-        console.error('[Jupiter] Transaction failed on-chain:', onchainErr);
+        console.error(`[${label}] Transaction failed on-chain:`, onchainErr);
         return { success: false, error: parseInstructionError(onchainErr, txSignature), txSignature };
       }
 
-      console.log(`✅ [Jupiter] Swap confirmed: ${txSignature}`);
+      console.log(`✅ [${label}] Swap confirmed: ${txSignature}`);
       return { success: true, txSignature };
     } catch (confirmErr: any) {
       // Timeout or RPC error — do a final status check before giving up.
-      console.warn(`[Jupiter] Confirmation issue (${confirmErr.message}), doing final status check...`);
+      console.warn(`[${label}] Confirmation issue (${confirmErr.message}), doing final status check...`);
       try {
-        const { value } = await this.connection.getSignatureStatuses([txSignature]);
+        const { value } = await this.getConnection().getSignatureStatuses([txSignature]);
         const status = value?.[0];
         if (status?.err) {
           return { success: false, error: parseInstructionError(status.err, txSignature), txSignature };
         }
         if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
-          console.log(`✅ [Jupiter] Swap confirmed (final check): ${txSignature}`);
+          console.log(`✅ [${label}] Swap confirmed (final check): ${txSignature}`);
           return { success: true, txSignature };
         }
       } catch (statusErr) {
-        console.warn('[Jupiter] Final status check failed:', statusErr);
+        console.warn(`[${label}] Final status check failed:`, statusErr);
       }
       return {
         success: false,

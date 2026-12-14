@@ -17,11 +17,14 @@ import { BuyCryptoDialog } from "@/components/trading/dialogs/BuyCryptoDialog";
 
 import { CryptoPriceChart } from "@/components/crypto/CryptoPriceChart";
 import { ArrowUpDown } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
 
 const CryptoDetails = () => {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
   const { prices, isLoading } = useCryptoPrices();
+  const { locale, t } = useLanguage();
   
   // All hooks must be at the top to ensure consistent execution
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
@@ -89,13 +92,13 @@ const CryptoDetails = () => {
           className="mb-6"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Voltar
+          {t("common.back")}
         </Button>
         <Card>
           <CardContent className="text-center py-12">
-            <h2 className="text-xl font-semibold mb-2">Criptomoeda não encontrada</h2>
+            <h2 className="text-xl font-semibold mb-2">{t("cryptoDetails.notFoundTitle")}</h2>
             <p className="text-muted-foreground">
-              Não conseguimos encontrar dados para {symbol?.toUpperCase()}
+              {fillMessage(t("cryptoDetails.notFoundBody"), symbol?.toUpperCase() ?? "")}
             </p>
           </CardContent>
         </Card>
@@ -112,7 +115,7 @@ const CryptoDetails = () => {
         className="mb-6"
       >
         <ArrowLeft className="h-4 w-4 mr-2" />
-        Voltar ao Mercado
+        {t("cryptoDetails.backToMarket")}
       </Button>
 
       {/* Crypto Info Header */}
@@ -159,7 +162,7 @@ const CryptoDetails = () => {
         {/* Market Data */}
         <Card>
           <CardHeader>
-            <CardTitle>Dados do Mercado</CardTitle>
+            <CardTitle>{t("cryptoDetails.marketData")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
@@ -184,21 +187,21 @@ const CryptoDetails = () => {
               </div>
               <Separator />
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Preço Atual</span>
+                <span className="text-muted-foreground">{t("cryptoDetails.currentPrice")}</span>
                 <span className="font-medium">${formatDecimal(cryptoData.price, 2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Mudança 24h</span>
+                <span className="text-muted-foreground">{t("cryptoDetails.change24h")}</span>
                 <span className={`font-medium ${changeColor}`}>
                   {isPositive ? "+" : ""}{formatDecimal(cryptoData.change24h, 2)}%
                 </span>
               </div>
               <Separator />
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Última Atualização</span>
+                <span className="text-muted-foreground">{t("cryptoDetails.lastUpdate")}</span>
                 <span className="font-medium text-xs">
-                  {new Date(cryptoData.lastUpdated).toLocaleTimeString('pt-BR')}
+                  {new Date(cryptoData.lastUpdated).toLocaleTimeString(intlLocale(locale))}
                 </span>
               </div>
             </div>
@@ -208,7 +211,7 @@ const CryptoDetails = () => {
         {/* Operations */}
         <Card>
           <CardHeader>
-            <CardTitle>Operações Disponíveis</CardTitle>
+            <CardTitle>{t("cryptoDetails.operations")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <Button 
@@ -217,7 +220,7 @@ const CryptoDetails = () => {
               variant="outline"
             >
               <CreditCard className="h-4 w-4 mr-2" />
-              Comprar {cryptoData.symbol}
+              {fillMessage(t("cryptoDetails.buySymbol"), cryptoData.symbol)}
             </Button>
             
             <Button 
@@ -226,7 +229,7 @@ const CryptoDetails = () => {
               variant="outline"
             >
               <ArrowUpDown className="h-4 w-4 mr-2" />
-              Trocar {cryptoData.symbol}
+              {fillMessage(t("cryptoDetails.swapSymbol"), cryptoData.symbol)}
             </Button>
             
             <Button 
@@ -235,7 +238,7 @@ const CryptoDetails = () => {
               variant="outline"
             >
               <Coins className="h-4 w-4 mr-2" />
-              Fazer Staking
+              {t("cryptoDetails.stake")}
             </Button>
             
             <Button 
@@ -244,7 +247,7 @@ const CryptoDetails = () => {
               variant="outline"
             >
               <PiggyBank className="h-4 w-4 mr-2" />
-              Emprestar
+              {t("cryptoDetails.lend")}
             </Button>
             
             <Button 
@@ -253,7 +256,7 @@ const CryptoDetails = () => {
               variant="outline"
             >
               <ChevronDown className="h-4 w-4 mr-2" />
-              Pedir Empréstimo
+              {t("cryptoDetails.borrow")}
             </Button>
             
             <Button 
@@ -262,7 +265,7 @@ const CryptoDetails = () => {
               variant="outline"
             >
               <Shield className="h-4 w-4 mr-2" />
-              Seguro DeFi
+              {t("cryptoDetails.defiInsurance")}
             </Button>
           </CardContent>
         </Card>
@@ -271,7 +274,7 @@ const CryptoDetails = () => {
       {/* News Section */}
       <Card>
         <CardHeader>
-          <CardTitle>Notícias e Análises</CardTitle>
+          <CardTitle>{t("cryptoDetails.newsTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
           <NewsCarousel 

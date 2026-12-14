@@ -9,9 +9,8 @@
 
 import { useCallback } from 'react';
 import { useWallets, useSignTransaction, useSignAndSendTransaction } from '@privy-io/react-auth/solana';
-import { VersionedTransaction, Transaction, Connection } from '@solana/web3.js';
+import { VersionedTransaction, Transaction } from '@solana/web3.js';
 import bs58 from 'bs58';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
 
 /**
  * Normalize Privy/wallet errors into clear, user-facing messages.
@@ -39,8 +38,6 @@ function normalizeWalletError(error: any): Error {
   return new Error(`Erro ao assinar: ${raw}`);
 }
 
-const SOLANA_RPC_URL = getSolanaRpcUrl();
-
 export function useSolanaSign() {
   const { wallets, ready } = useWallets();
   const { signTransaction } = useSignTransaction();
@@ -53,12 +50,15 @@ export function useSolanaSign() {
     if (!wallets || wallets.length === 0) return null;
 
     if (preferredAddress) {
-      // Match by address first
+      // Match by address first — Privy embedded, Phantom, Solflare, etc.
       const match = wallets.find(w => w.address === preferredAddress);
       if (match) return match;
+      const lower = preferredAddress.toLowerCase();
+      const loose = wallets.find(w => (w.address || '').toLowerCase() === lower);
+      if (loose) return loose;
     }
 
-    // Fallback: first Privy wallet, then any
+    // Fallback only when no preferred address: Privy embedded, else any connected wallet.
     const privyWallet = wallets.find(w => (w as any).walletClientType === 'privy' || (w as any).meta?.name === 'Privy');
     return privyWallet ?? wallets[0] ?? null;
   }, [wallets]);
@@ -102,6 +102,70 @@ export function useSolanaSign() {
       throw normalizeWalletError(error);
     }
   }, [findWallet, signTransaction, wallets]);
+
+  /**
+   * Sign multiple VersionedTransactions in one wallet prompt when the
+   * standard wallet supports batch signTransaction(...inputs).
+   * Falls back to sequential prompts if the batch call is unsupported.
+   */
+  const signAllVersionedTxs = useCallback(async (
+    txs: VersionedTransaction[],
+    preferredAddress?: string,
+  ): Promise<VersionedTransaction[]> => {
+    if (!txs.length) return [];
+    if (txs.length === 1) {
+      return [await signVersionedTx(txs[0]!, preferredAddress)];
+    }
+
+    const wallet = findWallet(preferredAddress);
+    if (!wallet) {
+      throw new Error('Nenhuma carteira Solana disponível. Verifique se está logado.');
+    }
+
+    console.log('[SolanaSign] Batch signing', {
+      count: txs.length,
+      walletAddress: wallet.address?.slice(0, 8),
+      walletName: (wallet as any).meta?.name || (wallet as any).walletClientType,
+    });
+
+    try {
+      const inputs = txs.map((tx) => ({
+        transaction: tx.serialize(),
+        wallet: wallet as any,
+      }));
+      const result = await (signTransaction as any)(...inputs);
+      const outputs = Array.isArray(result) ? result : [result];
+      if (outputs.length !== txs.length) {
+        throw new Error('A carteira não assinou todas as transações da cesta.');
+      }
+      return outputs.map((r: { signedTransaction: Uint8Array | ArrayBuffer }) =>
+        VersionedTransaction.deserialize(
+          r.signedTransaction instanceof Uint8Array
+            ? r.signedTransaction
+            : new Uint8Array(r.signedTransaction as ArrayBuffer),
+        ),
+      );
+    } catch (batchErr: any) {
+      const msg = String(batchErr?.message || batchErr || '').toLowerCase();
+      const userCancel =
+        msg.includes('rejected') ||
+        msg.includes('cancelled') ||
+        msg.includes('canceled') ||
+        msg.includes('denied') ||
+        msg.includes('user exited') ||
+        msg.includes('user closed');
+      if (userCancel) {
+        throw normalizeWalletError(batchErr);
+      }
+
+      console.warn('[SolanaSign] Batch sign unavailable; sequential fallback', batchErr);
+      const signed: VersionedTransaction[] = [];
+      for (const tx of txs) {
+        signed.push(await signVersionedTx(tx, preferredAddress));
+      }
+      return signed;
+    }
+  }, [findWallet, signTransaction, signVersionedTx]);
 
   /**
    * Sign a legacy Transaction using Privy's official hook
@@ -242,6 +306,7 @@ export function useSolanaSign() {
 
   return {
     signVersionedTx,
+    signAllVersionedTxs,
     signLegacyTx,
     signAndSendVersionedTx,
     wallets,

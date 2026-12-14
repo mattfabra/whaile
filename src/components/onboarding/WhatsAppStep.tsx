@@ -7,7 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { toast } from "sonner";
 import { buildAlfredWelcomeMessage } from "@/lib/whatsapp/welcomeMessage";
+import { claimWhatsAppNumber } from "@/lib/whatsapp/claimWhatsAppNumber";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface WhatsAppStepProps {
   onComplete: () => void;
@@ -29,6 +31,7 @@ function getRawDigits(formatted: string): string {
 
 export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, displayName }) => {
   const { privyAddress, externalAccount } = useUnifiedWallet();
+  const { t } = useLanguage();
   const [phone, setPhone] = useState("+55 ");
   const [isLoading, setIsLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
@@ -49,15 +52,15 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
     console.log("🟢 [ONBOARDING] Botão Conectar WhatsApp clicado");
 
     if (!isValidPhone()) {
-      toast.error("Número de telefone inválido");
+      toast.error(t("onboarding.invalidPhone"));
       return;
     }
 
     setIsLoading(true);
     try {
       const rawPhone = getRawDigits(phone);
-      const formattedPhone = rawPhone.startsWith("55") ? rawPhone : `55${rawPhone}`;
       let userId: string | null = null;
+      let formattedPhone: string | null = null;
 
       try {
         const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
@@ -65,20 +68,28 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
 
         if (userId) {
           const activeWallet = privyAddress || externalAccount || null;
-          const { error: profileError } = await supabase
-            .from("profiles")
-            .update({
-              whatsapp_number: formattedPhone,
-              ...(activeWallet ? { wallet_address: activeWallet } : {}),
-            } as any)
-            .eq("user_id", userId);
-
-          if (profileError) {
-            console.error("❌ [ONBOARDING] DB error:", profileError);
+          if (activeWallet) {
+            const { error: walletError } = await supabase
+              .from("profiles")
+              .update({ wallet_address: activeWallet } as any)
+              .eq("user_id", userId);
+            if (walletError) console.error("❌ [ONBOARDING] wallet update:", walletError);
           }
+
+          const claimed = await claimWhatsAppNumber(userId, rawPhone);
+          if (claimed.ok === false) {
+            toast.error(claimed.message);
+            return;
+          }
+          formattedPhone = claimed.phone;
         }
       } catch (profileErr) {
         console.error("⚠️ [ONBOARDING] Falha ao preparar sessão/perfil:", profileErr);
+      }
+
+      if (!formattedPhone) {
+        toast.error(t("onboarding.waConnectFailed"));
+        return;
       }
 
       // Send verification message — don't block if it fails
@@ -100,11 +111,11 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
       }
 
       setIsConnected(true);
-      toast.success("WhatsApp conectado!");
+      toast.success(t("onboarding.waConnectedShort"));
       setTimeout(onComplete, 1500);
     } catch (error) {
       console.error("WhatsApp connection error:", error);
-      toast.error("Erro ao conectar WhatsApp. Tente novamente.");
+      toast.error(t("onboarding.waConnectRetry"));
     } finally {
       setIsLoading(false);
     }
@@ -117,9 +128,9 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-success/10 mx-auto">
             <CheckCircle className="h-10 w-10 text-success" />
           </div>
-          <h2 className="text-2xl font-bold">WhatsApp Conectado!</h2>
+          <h2 className="text-2xl font-bold">{t("onboarding.waConnectedTitle")}</h2>
           <p className="text-muted-foreground">
-            A Whaile já te mandou a primeira mensagem no WhatsApp.
+            {t("onboarding.waFirstMessage")}
           </p>
         </div>
       </div>
@@ -135,10 +146,10 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
             <MessageCircle className="h-8 w-8 text-success" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">
-            Conecte seu WhatsApp
+            {t("wa.connectTitle")}
           </h1>
           <p className="text-muted-foreground text-lg">
-            Receba alertas, notícias e confirmações de operações direto no seu WhatsApp.
+            {t("nav.connectWhatsAppHint")}
           </p>
         </div>
 
@@ -147,7 +158,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
           <div className="space-y-3">
             <Label htmlFor="phone" className="text-sm font-medium flex items-center gap-2">
               <Phone className="h-4 w-4" />
-              Número de WhatsApp
+              {t("wa.numberLabel")}
             </Label>
             <Input
               id="phone"
@@ -158,7 +169,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               autoFocus
             />
             <p className="text-xs text-muted-foreground">
-              Formato: +55 DDD + número (ex: +55 11 99999-9999)
+              {t("onboarding.phoneFormatHint")}
             </p>
           </div>
 
@@ -172,12 +183,12 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               {isLoading ? (
                 <>
                   <Loader2 className="animate-spin h-5 w-5 mr-2" />
-                  Conectando...
+                  {t("wa.connecting")}
                 </>
               ) : (
                 <>
                   <MessageCircle className="mr-2 h-5 w-5" />
-                  Conectar WhatsApp
+                  {t("wa.connectCta")}
                 </>
               )}
             </Button>
@@ -188,13 +199,13 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip, 
               className="w-full text-muted-foreground"
               disabled={isLoading}
             >
-              Pular por agora
+              {t("wa.skip")}
             </Button>
           </div>
         </div>
 
         <p className="text-center text-sm text-muted-foreground">
-          Você poderá conectar depois nas Configurações
+          {t("onboarding.connectLater")}
         </p>
       </div>
     </div>

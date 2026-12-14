@@ -4,6 +4,14 @@ import { getXStockUsdPrice } from './xstockPriceCache';
 const observedPrices = new Map<string, { price: number; at: number }>();
 const OBSERVATION_TTL_MS = 5 * 60_000;
 
+/**
+ * PENDÊNCIA (backlog item 5 — NÃO implementar ainda):
+ * Quando a cotação do pool/Jupiter divergir muito da bolsa de referência
+ * (ex.: CRWDx ~−10%), avaliar exibir o preço de referência da bolsa ao lado
+ * do preço on-chain/pool. Decisão de produto ainda pendente; não inventar
+ * cotação nem misturar fontes sem regra explícita de divergência.
+ */
+
 /** Read-only token market data, resolved by mint, never the underlying ticker. */
 async function fetchMarketData() {
   const changes = new Map<string, number>();

@@ -3,12 +3,11 @@
  * Program: 24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi
  */
 
-import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
-import { getSolanaRpcUrl } from './rpc';
+import { PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { getSolanaConnection } from './rpc';
 
 const METEORA_VAULT_PROGRAM_ADDRESS = '24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi';
 const USDC_MINT_ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const SOLANA_RPC_URL = getSolanaRpcUrl();
 
 export async function buildMeteoraVaultDepositTx(
   userPubkey: PublicKey,
@@ -74,7 +73,7 @@ export async function sendMeteoraVaultTransaction(
   signedTx: VersionedTransaction
 ): Promise<{ success: boolean; txSignature?: string; error?: string }> {
   try {
-    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+    const connection = getSolanaConnection();
     const rawTx = signedTx.serialize();
     const txSignature = await connection.sendRawTransaction(rawTx, {
       skipPreflight: false,

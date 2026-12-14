@@ -3,15 +3,16 @@ import { Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const SUGGESTION_CHIPS = [
-  { label: "Meu rendimento", message: "Como está meu rendimento?" },
-  { label: "Trocar moedas", message: "Quero trocar moedas" },
-  { label: "Quero investir", message: "Quero investir" },
-  { label: "Fazer staking", message: "Quero fazer staking" },
-  { label: "Aprender sobre DeFi", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
-  { label: "Produtos Whaile", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
-
+const SUGGESTION_CHIPS: Array<{ labelKey: MessageKey; messageKey: MessageKey }> = [
+  { labelKey: "chat.chipYield", messageKey: "chat.msgYield" },
+  { labelKey: "chat.chipSwapCoins", messageKey: "chat.msgSwapCoins" },
+  { labelKey: "chat.chipInvest", messageKey: "chat.msgInvest" },
+  { labelKey: "chat.chipStaking", messageKey: "chat.msgStaking" },
+  { labelKey: "chat.chipLearnDefi", messageKey: "chat.msgLearnDefi" },
+  { labelKey: "chat.chipProducts", messageKey: "chat.msgProducts" },
 ];
 
 const openAlfred = (message?: string, send = false) => {
@@ -21,6 +22,7 @@ const openAlfred = (message?: string, send = false) => {
 };
 
 export const AlfredCompactLauncher: React.FC = () => {
+  const { t } = useLanguage();
   const [value, setValue] = useState("");
 
   const handleSubmit = () => {
@@ -42,14 +44,14 @@ export const AlfredCompactLauncher: React.FC = () => {
             }
           }}
           onFocus={() => openAlfred()}
-          placeholder="Fale com o Whaile..."
+          placeholder={t("chat.placeholder")}
           className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
         />
         <Button
           size="icon"
           className="h-9 w-9 shrink-0"
           onClick={handleSubmit}
-          aria-label="Abrir a Whaile"
+          aria-label={t("chat.openAria")}
         >
           <Send className="h-4 w-4" />
         </Button>
@@ -57,11 +59,11 @@ export const AlfredCompactLauncher: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
         {SUGGESTION_CHIPS.map((chip) => (
           <button
-            key={chip.label}
-            onClick={() => openAlfred(chip.message, true)}
+            key={chip.labelKey}
+            onClick={() => openAlfred(t(chip.messageKey), true)}
             className="w-full h-9 px-3 flex items-center justify-center text-center text-xs leading-tight rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
           >
-            {chip.label}
+            {t(chip.labelKey)}
           </button>
         ))}
       </div>

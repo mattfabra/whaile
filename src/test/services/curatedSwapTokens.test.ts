@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { getLogoForSymbol } from '@/config/tokenLogos';
 import { jupiterService, registerTokenMint } from '@/services/solana/jupiterService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useJupiterTokenList } from '@/hooks/useJupiterTokenList';
+import { buildScaledUiMintData } from '@/services/solana/scaledUiAmount';
 
 vi.mock('@/services/solana/rpc', () => ({ getSolanaRpcUrl: () => 'http://localhost:8899' }));
 
@@ -20,7 +21,16 @@ const EXPECTED = [
   ['wNEAR', '3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG', 9],
 ] as const;
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.spyOn(jupiterService.getConnection(), 'getMultipleAccountsInfo').mockImplementation(async (keys) =>
+    keys.map(() => ({ data: Buffer.from(buildScaledUiMintData({ multiplier: 1 })) })) as any,
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('Curated manual swap tokens', () => {
   it('NEAR resolves to the registered wNEAR mint', () => {
@@ -39,11 +49,30 @@ describe('Curated manual swap tokens', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const paying = await jupiterService.getQuote(symbol, 'USDC', 1);
-    expect(paying?.rawQuote.inputMint).toBe(mint);
-    expect(paying?.rawQuote.inAmount).toBe(String(10 ** decimals));
+    expect(paying?.rawQuote?.inputMint).toBe(mint);
+    expect(paying?.rawQuote?.inAmount).toBe(String(10 ** decimals));
     const receiving = await jupiterService.getQuote('USDC', symbol, 1);
-    expect(receiving?.rawQuote.outputMint).toBe(mint);
+    expect(receiving?.rawQuote?.outputMint).toBe(mint);
     expect(receiving?.outputAmount).toBe(1000000 / 10 ** decimals);
+  });
+
+  it('SNDKx quotes convert 8x UI amounts to raw input and scale received output', async () => {
+    const mint = jupiterService.getTokenMint('SNDKx')!;
+    vi.mocked(jupiterService.getConnection().getMultipleAccountsInfo).mockImplementation(async (keys) =>
+      keys.map((key) => ({
+        data: Buffer.from(buildScaledUiMintData({ multiplier: key.toBase58() === mint ? 8 : 1 })),
+      })) as any,
+    );
+    vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
+      const { params } = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ inputMint: params.inputMint, outputMint: params.outputMint, inAmount: params.amount, outAmount: '1000000', otherAmountThreshold: '990000', priceImpactPct: '0', routePlan: [] }) };
+    }));
+
+    const paying = await jupiterService.getQuote('SNDKx', 'USDC', 1);
+    expect(paying?.rawQuote?.inAmount).toBe('12500000');
+    const receiving = await jupiterService.getQuote('USDC', 'SNDKx', 1);
+    expect(receiving?.outputAmount).toBe(0.08);
+    expect(receiving?.minimumReceived).toBeCloseTo(0.0792, 8);
   });
 
   it('WXRP resolves to the XRP mint and remains searchable under its alias', async () => {

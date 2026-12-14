@@ -10,6 +10,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireMachineCaller } from "../_shared/guard.ts";
 import { getWhatsAppProvider } from "../_shared/whatsapp/provider.ts";
+import { extractWalletEvents, fmtAmount, isNotableOutflow, type WalletEvent } from "../_shared/alfred/walletEvents.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -76,7 +77,11 @@ async function syncWebhook() {
 
   const payload = {
     webhookURL: WEBHOOK_URL,
-    transactionTypes: ["TRANSFER", "SWAP"],
+    // Padrão: TRANSFER e SWAP. Para registrar mais tipos (ex.: ANY), defina
+    // HELIUS_WEBHOOK_TYPES="ANY" ou uma lista separada por vírgula. Mais tipos
+    // significam mais eventos e mais consumo do plano da Helius.
+    transactionTypes: (Deno.env.get("HELIUS_WEBHOOK_TYPES") || "TRANSFER,SWAP")
+      .split(",").map((t) => t.trim().toUpperCase()).filter((t) => /^[A-Z0-9_]{1,40}$/.test(t)),
     accountAddresses: addresses,
     webhookType: "enhanced",
     authHeader: secret,
@@ -133,6 +138,7 @@ async function handleTransactions(body: unknown) {
   for (const tx of txs) {
     for (const t of [...(tx?.nativeTransfers ?? []), ...(tx?.tokenTransfers ?? [])]) {
       if (t?.toUserAccount) involved.add(String(t.toUserAccount));
+      if (t?.fromUserAccount) involved.add(String(t.fromUserAccount));
     }
   }
   if (involved.size === 0) return;
@@ -145,6 +151,14 @@ async function handleTransactions(body: unknown) {
   const walletUser = new Map<string, string>();
   for (const r of [...(prof.data ?? []), ...(uw.data ?? [])] as any[]) walletUser.set(r.wallet_address, r.user_id);
   if (walletUser.size === 0) return;
+
+  // Histórico de movimentos (entradas e saídas) para o Alfred. Falha aqui nunca
+  // impede o aviso de depósito abaixo.
+  try {
+    await recordWalletEvents(db, txs, walletUser);
+  } catch (e) {
+    console.error("[helius-webhook] wallet_events erro", e);
+  }
 
   const deposits = txs.flatMap((tx) => extractDeposits(tx, new Set(walletUser.keys())));
   if (deposits.length === 0) return;
@@ -171,6 +185,85 @@ async function handleTransactions(body: unknown) {
     const ok = await provider.sendText(phone, message);
     await db.from("whatsapp_messages").update({ status: ok ? "sent" : "failed" })
       .eq("wallet_address", d.wallet).eq("type", dedupeType);
+  }
+}
+
+async function recordWalletEvents(
+  db: ReturnType<typeof admin>,
+  txs: unknown[],
+  walletUser: Map<string, string>,
+) {
+  const wallets = new Set(walletUser.keys());
+  const events: WalletEvent[] = txs.flatMap((tx) => extractWalletEvents(tx, wallets, (m) => MINT_SYMBOLS[m]));
+  if (events.length === 0) return;
+
+  const rows = events.map((e) => ({
+    user_id: walletUser.get(e.wallet)!,
+    wallet_address: e.wallet,
+    signature: e.signature,
+    kind: e.kind,
+    tx_type: e.txType,
+    mint: e.mint,
+    symbol: e.symbol,
+    amount: e.amount,
+    counterparty: e.counterparty,
+    summary: e.summary,
+    occurred_at: e.occurredAt,
+  }));
+  const { data, error } = await db
+    .from("wallet_events")
+    .upsert(rows, { onConflict: "signature,wallet_address,kind,mint", ignoreDuplicates: true })
+    .select("signature, wallet_address, kind, mint");
+  if (error) throw error;
+
+  // Só avisa de movimentos realmente novos (o upsert devolve apenas as linhas inseridas).
+  const fresh = new Set((data ?? []).map((r: any) => `${r.signature}|${r.wallet_address}|${r.kind}|${r.mint}`));
+  const newEvents = events.filter((e) => fresh.has(`${e.signature}|${e.wallet}|${e.kind}|${e.mint}`));
+  await alertNotableOutflows(db, newEvents, walletUser);
+}
+
+// Alerta de saída relevante. Desligado por padrão: ative com WALLET_OUTFLOW_ALERTS=on.
+// Exige consentimento de mensagens no WhatsApp e respeita o opt-out.
+async function alertNotableOutflows(
+  db: ReturnType<typeof admin>,
+  events: WalletEvent[],
+  walletUser: Map<string, string>,
+) {
+  if ((Deno.env.get("WALLET_OUTFLOW_ALERTS") ?? "").toLowerCase() !== "on") return;
+  const own = new Set(walletUser.keys());
+  const outflows = events.filter((e) => isNotableOutflow(e) && !(e.counterparty && own.has(e.counterparty)));
+  if (outflows.length === 0) return;
+
+  const userIds = [...new Set(outflows.map((e) => walletUser.get(e.wallet)!))];
+  const { data: profiles } = await db
+    .from("profiles")
+    .select("user_id, whatsapp_number, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at")
+    .in("user_id", userIds)
+    .not("whatsapp_number", "is", null)
+    .not("whatsapp_messages_consent_at", "is", null)
+    .is("whatsapp_messages_opted_out_at", null);
+  const phoneOf = new Map((profiles ?? []).map((p: any) => [p.user_id, String(p.whatsapp_number)]));
+
+  const provider = getWhatsAppProvider();
+  for (const e of outflows) {
+    const userId = walletUser.get(e.wallet)!;
+    const phone = phoneOf.get(userId);
+    if (!phone) continue;
+    const label = e.mint === "So11111111111111111111111111111111111111112" ? "SOL" : e.symbol;
+    const dedupeType = `outflow:${e.signature.slice(0, 24)}:${label.slice(0, 8)}`;
+    const { data: seen } = await db
+      .from("whatsapp_messages").select("id").eq("wallet_address", e.wallet).eq("type", dedupeType).limit(1);
+    if (seen && seen.length) continue;
+
+    const message =
+      `Saiu ${fmtAmount(e.amount)} ${label} da sua carteira Whaile. ` +
+      `Se foi você, é só ignorar. Se você não reconhece essa saída, não assine nada novo e fale comigo por aqui.`;
+    await db.from("whatsapp_messages").insert({
+      user_id: userId, wallet_address: e.wallet, phone, message, type: dedupeType, status: "sending",
+    });
+    const ok = await provider.sendText(phone, message);
+    await db.from("whatsapp_messages").update({ status: ok ? "sent" : "failed" })
+      .eq("wallet_address", e.wallet).eq("type", dedupeType);
   }
 }
 

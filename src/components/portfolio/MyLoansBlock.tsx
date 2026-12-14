@@ -19,13 +19,15 @@ import { useKaminoJlp } from '@/hooks/lending/useKaminoJlp';
 import { useJupiterLendingBasis } from '@/hooks/positions/useJupiterLendingBasis';
 import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { LiveNumber, useLiveAccrual } from './LiveLendAmount';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 
 // APY exibido vem da mesma fonte ao vivo usada na tela "Emprestar".
 
-export const MyLoansBlock: React.FC = () => {
+export const MyLoansBlock: React.FC = () => {  const { t } = useLanguage();
+
   const { address } = useUnifiedWallet();
   const navigate = useNavigate();
   const { rate: brlRate } = useUsdBrlRate();
@@ -58,23 +60,32 @@ export const MyLoansBlock: React.FC = () => {
 
   return (
     <Card className="rounded-3xl bg-card shadow-md border-border">
-      <CardHeader className="px-4 pb-2 pt-4">
-        <CardTitle className="text-base flex items-center gap-2">
+      <CardHeader className="px-3 pb-1.5 pt-3 sm:px-4 sm:pb-2 sm:pt-4">
+        <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
           <HandCoins className="h-4 w-4 shrink-0 text-primary" />
-          Meus Empréstimos Ativos
+          {t("portfolio.myActiveLoans")}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2 px-4 pb-4">
+      <CardContent className="space-y-1.5 px-3 pb-3 sm:space-y-2 sm:px-4 sm:pb-4">
         {isolated.map(p => {
           const basis = p.key === 'jupiter-earn-usdc-main' ? jupiterBasis.data : null;
+          const gainReliable = Boolean(
+            basis
+            && Number.isFinite(basis.principal as number)
+            && (basis.principal as number) > 0
+            && basis.firstDepositAt
+            && Number.isFinite(basis.earningsAmount as number),
+          );
           return <LendRow key={p.key} label={`Emprestei USDC · ${p.name}`} logo={p.key === 'jupiter-earn-usdc-main' ? 'jlUSDC' : 'KMNO'}
             token="USDC" amount={Number(p.position?.assets ?? 0) / 1e6} apy={p.position?.annualRate ?? null}
-            price={Number(getPriceBySymbol('USDC')?.price) || null} earnings={basis?.earningsAmount ?? null}
+            price={Number(getPriceBySymbol('USDC')?.price) || null}
+            earnings={gainReliable ? (basis?.earningsAmount ?? null) : null}
             brlRate={brlRate} onClick={() => navigate(`/lending?tab=lending&product=${p.key}`)} />;
         })}
         {deposits.map((d) => {
           const apy = ({ USDC: liveApy.lending.usdc, USDT: liveApy.lending.usdt, SOL: liveApy.lending.sol } as Record<string, number>)[d.token] ?? 0;
           const price = usdValue(d.token, 1) || null;
+          // Kamino: só visual do card; lógica de principal permanece no hook existente.
           return <LendRow key={`lend-${d.token}`} label={`Emprestei ${d.token} · Kamino`} logo={d.token} token={d.token}
             amount={d.amount} apy={apy} price={price} earnings={d.principalKnown ? d.earningsAmount : null}
             brlRate={brlRate} onClick={() => navigate("/lending?tab=lending")} />;
@@ -117,16 +128,17 @@ const LendRow: React.FC<{ label: string; logo: string; token: string; amount: nu
   const liveEarnings = earnings != null ? earnings + Math.max(0, live - amount) : null;
   const valueUsd = price ? live * price : null;
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="flex w-full items-center gap-3 rounded-2xl bg-muted/40 px-3 py-2.5 text-left transition-colors hover:bg-muted/70">
-      <CryptoLogo symbol={logo} size="md" />
+    <button type="button" onClick={onClick} aria-label={label} className="flex w-full items-center gap-2 rounded-2xl bg-muted/40 px-2.5 py-2 text-left transition-colors hover:bg-muted/70 sm:gap-3 sm:px-3 sm:py-2.5">
+      <CryptoLogo symbol={logo} size="sm" className="sm:hidden" />
+      <CryptoLogo symbol={logo} size="md" className="hidden sm:block" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs text-muted-foreground">{label}{apy ? ` · ${fmt(apy, 1)}% a.a.` : ''}</span>
-        <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold text-foreground">
-          <LiveNumber value={live} decimals={6} suffix={token} />
+        <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{label}{apy ? ` · ${fmt(apy, 1)}% a.a.` : ''}</span>
+        <span className="flex items-baseline justify-between gap-x-2 whitespace-nowrap text-sm font-semibold text-foreground">
+          <LiveNumber value={live} decimals={8} suffix={token} />
           {valueUsd != null && (brlRate ? <LiveNumber value={valueUsd * brlRate} decimals={2} prefix="R$" /> : <LiveNumber value={valueUsd} decimals={2} prefix="$" />)}
         </span>
         {liveEarnings != null && price && liveEarnings * price >= 0.005 && (
-          <span className="block text-xs font-medium text-success">+${fmt(liveEarnings * price)}</span>
+          <span className="block text-[11px] font-medium text-success sm:text-xs">+${fmt(liveEarnings * price)}</span>
         )}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

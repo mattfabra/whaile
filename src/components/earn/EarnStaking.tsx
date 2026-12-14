@@ -14,12 +14,14 @@ import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/sol
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EarnStakingProps {
   onNavigateTab?: (tab: string) => void;
 }
 
 export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
+  const { t } = useLanguage();
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
   const { signLegacyTx, signVersionedTx } = useSolanaSign();
 
@@ -44,6 +46,9 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     isWithdrawing,
     deposit,
     withdraw,
+    withdrawDelayed,
+    claimPendingDelayed,
+    pendingDelayed,
     refreshBalances
   } = useSolanaStaking(walletAddress, signTransactionForStaking, signAndSendForStaking);
 
@@ -151,11 +156,11 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     return (
       <Card className="p-8 text-center space-y-4">
         <Wallet className="h-12 w-12 mx-auto text-muted-foreground" />
-        <h2 className="text-xl font-bold">Conecte sua carteira Whaile para começar</h2>
+        <h2 className="text-xl font-bold">{t("earn.connectWalletTitle")}</h2>
         <p className="text-sm text-muted-foreground">
-          Você precisa estar conectado para depositar Solana e começar a ganhar rendimentos.
+          {t("earn.connectWalletDesc")}
         </p>
-        <Button onClick={login} size="lg">Conectar carteira</Button>
+        <Button onClick={login} size="lg">{t("common.connectWallet")}</Button>
       </Card>
     );
   }
@@ -210,14 +215,14 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     <div className="space-y-6">
       {/* Explicação */}
       <div>
-        <h2 className="text-2xl font-bold">Staking</h2>
+        <h2 className="text-2xl font-bold">{t("earn.stakingTitle")}</h2>
       </div>
       <Card className="border-primary/20 bg-primary/5">
         <div className="p-5 flex items-start gap-3">
           <Coins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
             Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia.
-            Quando quiser resgatar, é só solicitar e receber tudo de volta com os ganhos incluídos.
+            Resgate instantâneo usa swap Jupiter (com slippage).
           </p>
         </div>
       </Card>
@@ -226,10 +231,10 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-3">
           <TrendingUp className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Seus Depósitos</h3>
+          <h3 className="font-semibold">{t("earn.yourDeposits")}</h3>
         </div>
         <div className="text-3xl font-bold">{totalDeposited.toFixed(4)} SOL</div>
-        <p className="text-sm text-muted-foreground mt-1">Total depositado em rendimento</p>
+        <p className="text-sm text-muted-foreground mt-1">{t("earn.totalDepositedYield")}</p>
       </Card>
 
       {/* Opções de rendimento */}
@@ -253,7 +258,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               </div>
               {opt.description && <p className="text-xs text-muted-foreground mb-3">{opt.description}</p>}
               <div>
-                <div className="text-xs text-muted-foreground">Saldo depositado</div>
+                <div className="text-xs text-muted-foreground">{t("common.depositedBalance")}</div>
                 <div className="text-xl font-bold">{opt.balance.toFixed(4)} SOL</div>
                 {hasResidual && (
                   <div className="text-[11px] text-muted-foreground mt-0.5">
@@ -263,29 +268,67 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               </div>
               {opt.balance > 0 && (
                 <div className="mt-2">
-                  <div className="text-xs text-muted-foreground">Rendimento acumulado</div>
+                  <div className="text-xs text-muted-foreground">{t("common.earningsAccrued")}</div>
                   {renderEarnings(opt.earnings, opt.balance)}
                 </div>
               )}
               {hasResidual && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full mt-3"
-                  disabled={isBusy}
-                  onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
-                >
-                  {isWithdrawing ? (
-                    <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
-                  ) : (
-                    <><ArrowUpFromLine className="mr-2 h-3 w-3" />Resgatar tudo</>
-                  )}
-                </Button>
+                <div className="mt-3 space-y-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    disabled={isBusy}
+                    onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
+                  >
+                    {isWithdrawing ? (
+                      <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
+                    ) : (
+                      <><ArrowUpFromLine className="mr-2 h-3 w-3" />{t("earn.redeemInstant")}</>
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-xs"
+                    disabled={isBusy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void withdrawDelayed(opt.type, opt.tokenBalance).catch(() => {});
+                    }}
+                  >
+                    Unstake com espera (stake pool)
+                  </Button>
+                </div>
               )}
             </Card>
           );
         })}
       </div>
+
+      {pendingDelayed.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <h3 className="font-semibold">Unstakes em espera</h3>
+          <p className="text-xs text-muted-foreground">
+            Depois do cooldown, toque em sacar para receber SOL na carteira.
+          </p>
+          {pendingDelayed.map((pending) => (
+            <div key={pending.id} className="flex items-center justify-between gap-3 border border-border rounded-lg p-3">
+              <div className="text-sm">
+                <div className="font-medium">{pending.product === 'premium' ? 'Jito' : 'BlazeStake'}</div>
+                <div className="text-xs text-muted-foreground break-all">{pending.stakeAccount}</div>
+              </div>
+              <Button
+                size="sm"
+                disabled={isBusy}
+                onClick={() => { void claimPendingDelayed(pending).catch(() => {}); }}
+              >
+                {t("earn.withdrawSol")}
+              </Button>
+            </div>
+          ))}
+        </Card>
+      )}
 
       {/* Ações */}
       <div className="flex gap-3">
@@ -296,7 +339,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
           disabled={isBusy}
         >
           <ArrowDownToLine className="h-4 w-4 mr-2" />
-          Depositar Solana
+          {t("earn.depositSolana")}
         </Button>
         <Button
           variant="outline"
@@ -307,7 +350,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
           disabled={isBusy}
         >
           <ArrowUpFromLine className="h-4 w-4 mr-2" />
-          Resgatar
+          {t("common.redeem")}
         </Button>
       </div>
 
@@ -315,13 +358,13 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       {activeAction === 'deposit' && (
         <Card className="p-5 space-y-4">
           <div>
-            <h4 className="font-semibold mb-1">Depositar em {options.find(o => o.type === selectedType)?.title}</h4>
+            <h4 className="font-semibold mb-1">{t("earn.depositInto")} {options.find(o => o.type === selectedType)?.title}</h4>
             <p className="text-xs text-muted-foreground">
-              Rendimento estimado: {options.find(o => o.type === selectedType)?.rate}
+              {t("earn.estimatedYieldLabel")}: {options.find(o => o.type === selectedType)?.rate}
             </p>
           </div>
           <div>
-            <label className="text-sm font-medium mb-2 block">Quantidade (SOL)</label>
+            <label className="text-sm font-medium mb-2 block">{t("earn.amountSol")}</label>
             <Input
               type="number"
               placeholder="0.00"
@@ -381,9 +424,9 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
             size="lg"
           >
             {isDepositing ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processando...</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("common.processing")}</>
             ) : (
-              'Confirmar Depósito'
+              t("earn.confirmDeposit")
             )}
           </Button>
         </Card>

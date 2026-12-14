@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { uiT } from "@/lib/i18n/messages";
 
 export interface WhatsAppAction {
   type: "whatsapp_action";
@@ -17,7 +18,7 @@ export function useAlfredWhatsApp() {
     async (message: string) => {
       const phone = profile?.whatsapp_number;
       if (!phone) {
-        toast.error("WhatsApp não conectado. Vá em Configurações para conectar.");
+        toast.error(uiT("whatsapp.toast.notConnected"));
         return false;
       }
 
@@ -32,11 +33,11 @@ export function useAlfredWhatsApp() {
         });
 
         if (error) throw error;
-        toast.success("Mensagem enviada no WhatsApp!");
+        toast.success(uiT("whatsapp.toast.sent"));
         return true;
       } catch (e) {
         console.error("WhatsApp send error:", e);
-        toast.error("Erro ao enviar mensagem no WhatsApp.");
+        toast.error(uiT("whatsapp.toast.sendError"));
         return false;
       }
     },

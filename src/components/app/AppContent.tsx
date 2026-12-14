@@ -15,11 +15,15 @@ import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
 import { WithdrawFundsListener } from "@/components/offramp/WithdrawFundsListener";
 import { AlfredSnapshotPublisher } from "@/components/alfred/AlfredSnapshotPublisher";
 import { AccountSync } from "@/components/app/AccountSync";
+import { WalletProofSigner } from "@/components/app/WalletProofSigner";
 import { PortraitGuard } from "@/components/app/PortraitGuard";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { APP_SHELL_SCROLL_ID, resetAppScrollTop } from "@/lib/layout/appShellScroll";
 
 export const AppContent = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { locale } = useLanguage();
   
   useEffect(() => {
     // Apply theme on mount
@@ -35,6 +39,10 @@ export const AppContent = () => {
     // Removed automatic redirect logic to prevent users being kicked out of pages like /auth
   }, [navigate, location]);
 
+  useEffect(() => {
+    resetAppScrollTop();
+  }, [location.pathname]);
+
   return (
     <ErrorBoundary>
       <PortraitGuard />
@@ -43,16 +51,23 @@ export const AppContent = () => {
       
       <NotificationListeners />
       <AlfredSnapshotPublisher />
+      <WalletProofSigner />
       <AccountSync />
-      <div className={`container mx-auto px-4 ${location.pathname === '/' || location.pathname === '/index' ? 'py-0' : 'py-4'}`}>
-        <TestnetBanner />
+      {/* Mobile: document stays locked; this shell scrolls so Safari chrome does not collapse. */}
+      <div className="app-shell">
+        <div id={APP_SHELL_SCROLL_ID} className="app-shell-scroll">
+          <div className={`container mx-auto px-4 ${location.pathname === '/' || location.pathname === '/index' ? 'py-0' : 'py-4'}`}>
+            <TestnetBanner />
+          </div>
+          {/* Remount route tree on language change so static PT copy cannot linger. */}
+          <LazyRoutes key={locale} />
+        </div>
+        <AlfredVoiceMode key={`voice-${locale}`} />
+        <AlfredFloatingWidget />
+        <WithdrawFundsListener />
+        <Toaster />
+        <Sonner />
       </div>
-      <LazyRoutes />
-      <AlfredVoiceMode />
-      <AlfredFloatingWidget />
-      <WithdrawFundsListener />
-      <Toaster />
-      <Sonner />
     </ErrorBoundary>
   );
 };

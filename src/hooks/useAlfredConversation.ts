@@ -303,12 +303,16 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
+      const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
       const form = new FormData();
       form.append("file", blob, "recording.wav");
       const res = await fetch(STT_URL, {
         signal: controller.signal,
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: {
+          ...(anonKey ? { apikey: anonKey } : {}),
+          Authorization: `Bearer ${token || anonKey || ""}`,
+        },
         body: form,
       });
       if (!res.ok) return null;

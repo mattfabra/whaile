@@ -7,6 +7,7 @@ import { CryptoPrice } from "@/services/crypto/types";
 import { QuoteResult } from "@/services/solana/jupiterService";
 import { assessPriceImpact, marketUsdPrice } from "@/lib/swap/priceImpactGuard";
 import { PriceImpactNotice } from "./PriceImpactNotice";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapActionSectionProps {
   parsedAmount: number;
@@ -39,6 +40,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   jupiterQuote = null,
   quoteError = null,
 }) => {
+  const { t } = useLanguage();
   const riskKind = getAssetRiskKind(toCrypto, fromCrypto);
   const { acked, acknowledge } = useAssetRiskAck(riskKind);
   const impact = jupiterQuote
@@ -48,6 +50,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         outputAmount: jupiterQuote.outputAmount,
         inputPriceUsd: marketUsdPrice(referencePrices, fromCrypto),
         outputPriceUsd: marketUsdPrice(referencePrices, toCrypto),
+        requireAssessment: jupiterQuote.priceImpact == null || jupiterQuote.source === "titan",
       })
     : null;
   return (
@@ -67,7 +70,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
       <p className="text-xs text-destructive text-center">{quoteError}</p>
     )}
     {!jupiterQuote && canCalculate && !isLoading && !quoteError && (
-      <p className="text-xs text-muted-foreground text-center">Não foi possível obter cotação. Tente novamente.</p>
+      <p className="text-xs text-muted-foreground text-center">{t("common.quoteUnavailable")}</p>
     )}
     {impact && !isLoading && <PriceImpactNotice assessment={impact} />}
     {riskKind && !acked && <AssetRiskNotice kind={riskKind} onAcknowledge={acknowledge} />}

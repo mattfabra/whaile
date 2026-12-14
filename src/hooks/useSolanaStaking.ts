@@ -1,16 +1,24 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { Connection, PublicKey, VersionedTransaction, Transaction } from '@solana/web3.js';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
+import {
+  claimDelayedUnstake,
+  getDelayedUnstakeStatus,
+  listPendingDelayedUnstakes,
+  startDelayedUnstake,
+  type PendingDelayedUnstake,
+} from '@/services/solana/stakePoolDelayedUnstake';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import { solToBrlNow } from '@/services/exchange/costBasis';
-import { getSolanaRpcUrl } from '@/services/solana/rpc';
+import { getSolanaConnection } from '@/services/solana/rpc';
 import { getStickyDate } from '@/utils/positionFirstSeen';
+import { uiT, uiTf } from '@/lib/i18n/messages';
 
-const RPC_URL = getSolanaRpcUrl();
 
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
@@ -180,6 +188,7 @@ export const useSolanaStaking = (
   signAndSendTransaction?: ((tx: VersionedTransaction) => Promise<string>) | null
 ) => {
   const { tokens } = useUnifiedWallet();
+  const { signLegacyTx } = useSolanaSign();
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,
     classicSolEquivalent: 0, premiumSolEquivalent: 0,
@@ -191,6 +200,7 @@ export const useSolanaStaking = (
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [pendingDelayed, setPendingDelayed] = useState<PendingDelayedUnstake[]>([]);
   // Track which type the user is actively withdrawing — only this type may be zeroed by a refresh
   const withdrawingTypeRef = useRef<StakingType | null>(null);
   // Suppress context/fallback balances briefly after a withdraw so stale token-list
@@ -235,7 +245,7 @@ export const useSolanaStaking = (
 
   const { toast } = useToast();
 
-  const connection = useMemo(() => new Connection(RPC_URL, 'confirmed'), []);
+  const connection = useMemo(() => getSolanaConnection(), []);
 
   const contextJitoBalance = useMemo(
     () => tokens.find(t => t.mint === JITOSOL_MINT)?.amount ?? 0,
@@ -447,11 +457,11 @@ export const useSolanaStaking = (
 
   const deposit = useCallback(async (type: StakingType, amount: number) => {
     if (!walletAddress || !signTransaction) {
-      toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para depositar.' });
+      toast({ variant: 'destructive', title: uiT('toast.walletNotConnected'), description: uiT('toast.connectToDeposit') });
       return;
     }
     if (amount <= 0) {
-      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para depositar.' });
+      toast({ variant: 'destructive', title: uiT('toast.invalidAmount'), description: uiT('toast.invalidDepositAmount') });
       return;
     }
 
@@ -461,7 +471,7 @@ export const useSolanaStaking = (
       const exchangeRate = await service.getExchangeRate(connection);
       const txId = await service.deposit(connection, signTransaction, walletAddress, amount);
       await addStoredDeposit(walletAddress, type, amount, exchangeRate);
-      toast({ title: 'Depósito realizado!', description: `${amount} SOL depositados com sucesso.` });
+      toast({ title: uiT('toast.depositSuccess'), description: uiTf('toast.depositSuccessDesc', amount) });
       // Only refresh the type that changed
       await refreshType(type);
       // Deferred refreshes to capture on-chain propagation
@@ -472,8 +482,8 @@ export const useSolanaStaking = (
       console.error('Deposit error:', error);
       toast({
         variant: 'destructive',
-        title: 'Erro ao depositar',
-        description: error?.message || 'Não foi possível processar seu depósito.'
+        title: uiT('toast.depositError'),
+        description: error?.message || uiT('toast.depositErrorDesc')
       });
       throw error;
     } finally {
@@ -481,13 +491,97 @@ export const useSolanaStaking = (
     }
   }, [walletAddress, signTransaction, toast, refreshType, connection]);
 
+  const refreshPendingDelayed = useCallback(() => {
+    if (!walletAddress) {
+      setPendingDelayed([]);
+      return;
+    }
+    setPendingDelayed(listPendingDelayedUnstakes(walletAddress));
+  }, [walletAddress]);
+
+  useEffect(() => {
+    refreshPendingDelayed();
+  }, [refreshPendingDelayed]);
+
+  const withdrawDelayed = useCallback(async (type: StakingType, poolTokenAmount: number) => {
+    if (!walletAddress) {
+      toast({ variant: 'destructive', title: uiT('toast.walletNotConnected'), description: uiT('toast.connectToRedeem') });
+      return;
+    }
+    if (!(poolTokenAmount > 0)) {
+      toast({ variant: 'destructive', title: uiT('toast.invalidAmount'), description: uiT('toast.invalidUnstakeAmount') });
+      return;
+    }
+    setIsWithdrawing(true);
+    try {
+      const result = await startDelayedUnstake({
+        connection,
+        product: type,
+        wallet: walletAddress,
+        poolTokenAmount,
+        signLegacy: (tx: Transaction) => signLegacyTx(tx, walletAddress),
+      });
+      refreshPendingDelayed();
+      toast({
+        title: uiT('toast.delayedUnstakeStarted'),
+        description: uiT('toast.delayedUnstakeStartedDesc'),
+      });
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-delayed-unstake' } }));
+      await refreshType(type);
+      return result.signature;
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: uiT('toast.delayedUnstakeError'),
+        description: error?.message || uiT('toast.delayedUnstakeErrorDesc'),
+      });
+      throw error;
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [walletAddress, connection, signLegacyTx, toast, refreshPendingDelayed, refreshType]);
+
+  const claimPendingDelayed = useCallback(async (pending: PendingDelayedUnstake) => {
+    if (!walletAddress) return;
+    setIsWithdrawing(true);
+    try {
+      const status = await getDelayedUnstakeStatus(connection, pending);
+      if (!status.ready) {
+        toast({
+          variant: 'destructive',
+          title: uiT('toast.stillWaiting'),
+          description: uiTf('toast.stillWaitingDesc', status.state),
+        });
+        return;
+      }
+      const sig = await claimDelayedUnstake({
+        connection,
+        pending,
+        signLegacy: (tx: Transaction) => signLegacyTx(tx, walletAddress),
+      });
+      refreshPendingDelayed();
+      toast({ title: uiT('toast.solRedeemed'), description: uiT('toast.delayedUnstakeDone') });
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-delayed-claim' } }));
+      return sig;
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: uiT('toast.claimSolError'),
+        description: error?.message || uiT('toast.claimSolErrorDesc'),
+      });
+      throw error;
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [walletAddress, connection, signLegacyTx, toast, refreshPendingDelayed]);
+
   const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number, forceMax?: boolean) => {
     if (!walletAddress || !signTransaction) {
-      toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
+      toast({ variant: 'destructive', title: uiT('toast.walletNotConnected'), description: uiT('toast.connectToRedeem') });
       return;
     }
     if (!forceMax && amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
-      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para resgatar.' });
+      toast({ variant: 'destructive', title: uiT('toast.invalidAmount'), description: uiT('toast.invalidRedeemAmount') });
       return;
     }
 
@@ -522,7 +616,7 @@ export const useSolanaStaking = (
       }
       window.dispatchEvent(new CustomEvent('positions-updated', { detail: { source: 'staking-withdraw' } }));
       window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'staking-withdraw' } }));
-      toast({ title: 'Resgate realizado!', description: forceMax ? 'Posição resgatada por completo.' : `${amount} SOL resgatados com sucesso.` });
+      toast({ title: uiT('toast.redeemSuccess'), description: forceMax ? uiT('toast.redeemFullDesc') : uiTf('toast.redeemPartialDesc', amount) });
       // Only refresh the type that was withdrawn
       await refreshType(type);
       // Deferred reconciliation — confirm propagation. Clear withdrawing flag after the last one.
@@ -541,8 +635,8 @@ export const useSolanaStaking = (
       void refreshType(type);
       toast({
         variant: 'destructive',
-        title: 'Erro ao resgatar',
-        description: error?.message || 'Não foi possível processar seu resgate.'
+        title: uiT('toast.redeemError'),
+        description: error?.message || uiT('toast.redeemErrorDesc')
       });
       throw error;
     } finally {
@@ -593,6 +687,10 @@ export const useSolanaStaking = (
     isWithdrawing,
     deposit,
     withdraw,
+    withdrawDelayed,
+    claimPendingDelayed,
+    pendingDelayed,
+    refreshPendingDelayed,
     refreshBalances,
     refreshType,
   };

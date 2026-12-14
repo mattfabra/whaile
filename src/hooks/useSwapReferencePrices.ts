@@ -9,7 +9,7 @@ export function useSwapReferencePrices(prices: CryptoPrice[], from: string, to: 
   const stocks = useMemo(() => XSTOCKS.filter(s => [from, to].some(symbol => symbol.toUpperCase() === s.symbol.toUpperCase())), [from, to]);
   const ids = stocks.map(s => s.mint).sort().join(',');
   const query = useQuery({
-    queryKey: ['swap-base-unit-references', ids], enabled: !!ids,
+    queryKey: ['swap-ui-references', ids], enabled: !!ids,
     staleTime: 15_000, refetchInterval: 30_000, retry: false,
     queryFn: async () => {
       const controller = new AbortController();

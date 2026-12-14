@@ -5,17 +5,20 @@ import { Landmark, ArrowUpRight, ArrowDownLeft, AlertTriangle } from "lucide-rea
 import { useNavigate } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { resolveInvestedBrl } from "@/utils/investedBasis";
+import { useLanguage } from '@/contexts/LanguageContext';
+import { intlLocale } from '@/lib/i18n/messages';
+import type { AppLocale } from '@/lib/i18n/locale';
 
 
-const fmtBrl = (n: number) =>
-  `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtBrl = (n: number, locale: AppLocale) =>
+  `R$ ${n.toLocaleString(intlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const fmtNum = (n: number, dec = 4) =>
-  n.toLocaleString('pt-BR', { minimumFractionDigits: Math.min(2, dec), maximumFractionDigits: dec });
+const fmtNum = (n: number, locale: AppLocale, dec = 4) =>
+  n.toLocaleString(intlLocale(locale), { minimumFractionDigits: Math.min(2, dec), maximumFractionDigits: dec });
 
-const fmtDate = (iso: string | null) => {
+const fmtDate = (iso: string | null, locale: AppLocale) => {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('pt-BR');
+  return new Date(iso).toLocaleDateString(intlLocale(locale));
 };
 
 const TOKEN_LABELS: Record<string, string> = {
@@ -39,6 +42,7 @@ interface LendingPositionCardProps {
 export const LendingPositionCard = ({
   token, depositedAmount, depositDate, brlRate, tokenPriceUsd,
 }: LendingPositionCardProps) => {
+  const { t, locale } = useLanguage();
   const navigate = useNavigate();
   const { address } = useUnifiedWallet();
   const apy = TOKEN_APYS[token] ?? 5;
@@ -72,32 +76,32 @@ export const LendingPositionCard = ({
           <h4 className="font-semibold text-sm">{label}</h4>
         </div>
         <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-          ~{apy}% a.a.
+          ~{apy}% {t("common.perYear")}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
-          <span className="text-muted-foreground text-xs">Depositado</span>
-          <div className="font-semibold">{fmtNum(depositedAmount)} {label}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.deposited")}</span>
+          <div className="font-semibold">{fmtNum(depositedAmount, locale)} {label}</div>
           {brlRate && (
-            <span className="text-xs text-muted-foreground">~{fmtBrl(depositedBrlFrozen ?? depositedUsd * brlRate)}</span>
+            <span className="text-xs text-muted-foreground">~{fmtBrl(depositedBrlFrozen ?? depositedUsd * brlRate, locale)}</span>
           )}
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Rendimento acumulado</span>
-          <div className="font-semibold text-success">+{fmtNum(accumulatedYield)} {label}</div>
+          <span className="text-muted-foreground text-xs">{t("common.earningsAccrued")}</span>
+          <div className="font-semibold text-success">+{fmtNum(accumulatedYield, locale)} {label}</div>
           {brlRate && (
-            <span className="text-xs text-success">+{fmtBrl(yieldUsd * brlRate)}</span>
+            <span className="text-xs text-success">+{fmtBrl(yieldUsd * brlRate, locale)}</span>
           )}
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Depositado em</span>
-          <div className="font-semibold text-sm">{fmtDate(depositDate)}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.depositedOn")}</span>
+          <div className="font-semibold text-sm">{fmtDate(depositDate, locale)}</div>
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Projeção em 1 ano</span>
-          <div className="font-semibold text-success">+{fmtNum(projectionOneYear)} {label}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.projection1y")}</span>
+          <div className="font-semibold text-success">+{fmtNum(projectionOneYear, locale)} {label}</div>
         </div>
       </div>
 
@@ -108,7 +112,7 @@ export const LendingPositionCard = ({
           className="flex-1 text-xs"
           onClick={() => navigate('/lending')}
         >
-          Depositar mais
+          {t("earn.depositMore")}
         </Button>
         <Button
           size="sm"
@@ -116,7 +120,7 @@ export const LendingPositionCard = ({
           className="flex-1 text-xs"
           onClick={() => navigate('/lending')}
         >
-          Resgatar
+          {t("common.redeem")}
         </Button>
       </div>
     </Card>
@@ -141,6 +145,7 @@ export const BorrowPositionCard = ({
   collateralToken, collateralAmount, borrowedToken, borrowedAmount,
   interestRate, borrowDate, brlRate, collateralPriceUsd, borrowedPriceUsd,
 }: BorrowPositionCardProps) => {
+  const { t, locale } = useLanguage();
   const navigate = useNavigate();
   const collateralLabel = TOKEN_LABELS[collateralToken] ?? collateralToken;
   const borrowedLabel = TOKEN_LABELS[borrowedToken] ?? borrowedToken;
@@ -164,54 +169,54 @@ export const BorrowPositionCard = ({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ArrowDownLeft className="h-4 w-4 text-warning" />
-          <h4 className="font-semibold text-sm">Empréstimo em {borrowedLabel}</h4>
+          <h4 className="font-semibold text-sm">{t("earn.loanIn")} {borrowedLabel}</h4>
         </div>
         <span className="text-xs font-bold text-warning bg-warning/10 px-2 py-0.5 rounded-full">
-          {fmtNum(interestRate, 1)}% juros
+          {fmtNum(interestRate, locale, 1)}% {t("earn.interestShort")}
         </span>
       </div>
 
       {isAtRisk && (
         <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded">
           <AlertTriangle className="h-3.5 w-3.5" />
-          <span>Atenção: o valor da sua garantia está baixo. O sistema pode usar sua garantia automaticamente.</span>
+          <span>{t("earn.collateralLowWarning")}</span>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
-          <span className="text-muted-foreground text-xs">Garantia depositada</span>
-          <div className="font-semibold">{fmtNum(collateralAmount)} {collateralLabel}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.collateralDeposited")}</span>
+          <div className="font-semibold">{fmtNum(collateralAmount, locale)} {collateralLabel}</div>
           {brlRate && (
-            <span className="text-xs text-muted-foreground">~{fmtBrl(collateralValueUsd * brlRate)}</span>
+            <span className="text-xs text-muted-foreground">~{fmtBrl(collateralValueUsd * brlRate, locale)}</span>
           )}
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Valor emprestado</span>
-          <div className="font-semibold">{fmtNum(borrowedAmount)} {borrowedLabel}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.borrowedAmount")}</span>
+          <div className="font-semibold">{fmtNum(borrowedAmount, locale)} {borrowedLabel}</div>
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Juros acumulados</span>
-          <div className="font-semibold text-warning">+{fmtNum(accruedInterest)} {borrowedLabel}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.interestAccrued")}</span>
+          <div className="font-semibold text-warning">+{fmtNum(accruedInterest, locale)} {borrowedLabel}</div>
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Total a pagar</span>
-          <div className="font-semibold">{fmtNum(totalOwed)} {borrowedLabel}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.totalToPay")}</span>
+          <div className="font-semibold">{fmtNum(totalOwed, locale)} {borrowedLabel}</div>
           {brlRate && (
-            <span className="text-xs text-muted-foreground">~{fmtBrl(totalOwedUsd * brlRate)}</span>
+            <span className="text-xs text-muted-foreground">~{fmtBrl(totalOwedUsd * brlRate, locale)}</span>
           )}
         </div>
         <div>
-          <span className="text-muted-foreground text-xs">Emprestado em</span>
-          <div className="font-semibold text-sm">{fmtDate(borrowDate)}</div>
+          <span className="text-muted-foreground text-xs">{t("earn.borrowedOn")}</span>
+          <div className="font-semibold text-sm">{fmtDate(borrowDate, locale)}</div>
         </div>
       </div>
 
       {/* Simple progress bar for time since borrow */}
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>Tempo decorrido</span>
-          <span>{Math.floor(daysSinceBorrow)} dias</span>
+          <span>{t("earn.timeElapsed")}</span>
+          <span>{Math.floor(daysSinceBorrow)} {t("earn.days")}</span>
         </div>
         <Progress value={Math.min(100, daysSinceBorrow / 3.65)} className="h-2" />
       </div>
@@ -222,7 +227,7 @@ export const BorrowPositionCard = ({
         className="w-full text-xs"
         onClick={() => navigate('/lending')}
       >
-        Pagar empréstimo
+        {t("earn.repayLoan")}
       </Button>
     </Card>
   );

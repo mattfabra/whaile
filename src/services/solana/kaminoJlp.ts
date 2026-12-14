@@ -4,7 +4,7 @@ import { address, createSolanaRpc, createNoopSigner, isSignerRole, isWritableRol
 import BN from 'bn.js';
 import bs58 from 'bs58';
 import Decimal from 'decimal.js';
-import { getSolanaConnection, getSolanaRpcUrl } from './rpc';
+import { getSolanaConnection, getSolanaRpcHttpHeaders, getSolanaRpcUrl } from './rpc';
 import { confirmationState, usdcUnits } from './jupiterEarnRules';
 import { KAMINO_JLP, validateJlpPosition } from './kaminoJlpRules';
 
@@ -19,7 +19,7 @@ export function clearPendingJlp(wallet: string) { localStorage.removeItem(storag
 
 async function context(wallet: string) {
   const sdk = await import('@kamino-finance/klend-sdk');
-  const rpc = createSolanaRpc(getSolanaRpcUrl());
+  const rpc = createSolanaRpc(getSolanaRpcUrl() as any, { headers: getSolanaRpcHttpHeaders() as any });
   const market = await sdk.KaminoMarket.load(rpc, address(KAMINO_JLP.market), 400, address(KAMINO_JLP.program));
   if (!market) throw new Error('Mercado Kamino JLP indisponível.');
   const reserve = market.getReserveByAddress(address(KAMINO_JLP.reserve));

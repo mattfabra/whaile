@@ -9,6 +9,7 @@
 import { buildServerSnapshot } from "./serverSnapshot.ts";
 import type { InboundMessage, WhatsAppProvider } from "../whatsapp/provider.ts";
 import { audioFormat } from "../audioFormat.ts";
+import { transcribeAudioFile } from "../transcribeAudio.ts";
 
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const RATE_LIMIT_PER_MINUTE = 20;
@@ -43,6 +44,9 @@ export interface InboundProfile {
   display_name?: string | null;
   username?: string | null;
   whatsapp_number?: string | null;
+  whatsapp_messages_consent_at?: string | null;
+  whatsapp_messages_opted_out_at?: string | null;
+  preferred_language?: string | null;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -59,32 +63,38 @@ export async function isDuplicate(admin: Admin, providerMessageId: string): Prom
 }
 
 export async function transcribeAudio(bytes: Uint8Array, mime: string): Promise<string> {
-  const apiKey = Deno.env.get("LOVABLE_API_KEY");
-  if (!apiKey) return "";
   const startedAt = Date.now();
   try {
     const format = audioFormat(mime);
-    console.info('[handleInbound] transcription start', { mime: format.mime, extension: format.extension, bytes: bytes.byteLength });
-    const form = new FormData();
-    form.append("model", "openai/gpt-4o-mini-transcribe");
-    form.append("file", new File([new Blob([bytes as BlobPart])], `audio.${format.extension}`, { type: format.mime }));
-    form.append("language", "pt");
-
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: form,
+    console.info("[handleInbound] transcription start", {
+      mime: format.mime,
+      extension: format.extension,
+      bytes: bytes.byteLength,
     });
-    console.info('[handleInbound] transcription response', { status: res.status, durationMs: Date.now() - startedAt });
-    if (!res.ok) {
-      console.error("[handleInbound] transcrição falhou:", res.status);
+    const result = await transcribeAudioFile(
+      new Blob([bytes as BlobPart], { type: format.mime }),
+      `audio.${format.extension}`,
+      format.mime,
+    );
+    console.info("[handleInbound] transcription response", {
+      ok: result.ok,
+      durationMs: Date.now() - startedAt,
+    });
+    if (!result.ok) {
+      console.error("[handleInbound] transcrição falhou:", result.status, result.error);
       return "";
     }
-    const data = await res.json();
-    console.info('[handleInbound] transcription complete', { hasText: Boolean(data?.text?.trim()), durationMs: Date.now() - startedAt });
-    return String(data?.text || "").trim();
+    console.info("[handleInbound] transcription complete", {
+      provider: result.provider,
+      hasText: Boolean(result.text.trim()),
+      durationMs: Date.now() - startedAt,
+    });
+    return result.text.trim();
   } catch (e) {
-    console.error("[handleInbound] transcrição erro:", { errorType: e instanceof Error ? e.name : 'UnknownError', durationMs: Date.now() - startedAt });
+    console.error("[handleInbound] transcrição erro:", {
+      errorType: e instanceof Error ? e.name : "UnknownError",
+      durationMs: Date.now() - startedAt,
+    });
     return "";
   }
 }
@@ -113,13 +123,13 @@ async function getOrCreateSession(admin: Admin, userId: string, channel: string,
   return (created?.id as string) || null;
 }
 
-async function loadHistory(admin: Admin, sessionId: string) {
+async function loadHistory(admin: Admin, sessionId: string, limit = 10) {
   const { data } = await admin
     .from("conversation_messages")
     .select("role, content, created_at")
     .eq("session_id", sessionId)
     .order("created_at", { ascending: false })
-    .limit(10);
+    .limit(Math.max(2, Math.min(limit, 20)));
 
   return (data || [])
     .reverse()
@@ -536,6 +546,31 @@ export async function handleInbound(params: {
 
   if (!userText) return;
 
+  // Opt-out de avisos proativos: "parar" (e sinônimos curtos)
+  const normalizedStop = userText
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim()
+    .toLowerCase();
+  if (
+    /^(parar|pare|stop|cancelar avisos|cancela avisos|desligar avisos|nao quero mais avisos|stop alerts|unsubscribe|opt out|opt-out)$/.test(
+      normalizedStop,
+    )
+  ) {
+    await admin
+      .from("profiles")
+      .update({ whatsapp_messages_opted_out_at: new Date().toISOString() })
+      .eq("user_id", profile.user_id);
+    const stopLang = profile.preferred_language === "en" ? "en" : "pt";
+    await provider.sendText(
+      inbound.phone,
+      stopLang === "en"
+        ? "Done — I stopped proactive whaile alerts on this WhatsApp. Replies when you message still work. To turn alerts back on, authorize in Settings or by accepting the Terms."
+        : "Pronto — parei os avisos proativos da whaile neste WhatsApp. Operações e respostas quando você escrever continuam normais. Se quiser de novo, autorize nas Configurações ou no aceite dos Termos.",
+    );
+    return;
+  }
+
   const reserved = await saveMessage(admin, sessionId, "user", userText, inbound.providerMessageId, {
     channel,
     via: viaAudio ? "audio" : "text",
@@ -545,14 +580,19 @@ export async function handleInbound(params: {
   if (!reserved) return;
 
   const t0 = Date.now();
-  const [history, snapshot] = await Promise.all([loadHistory(admin, sessionId), snapshotPromise]);
+  // WhatsApp/Telegram: histórico curto — o modelo só responde depois do SSE
+  // completo, e respostas longas do passado incham o prompt.
+  const historyLimit = channel === "whatsapp" || channel === "telegram" ? 6 : 10;
+  const [history, snapshot] = await Promise.all([loadHistory(admin, sessionId, historyLimit), snapshotPromise]);
   console.log("[handleInbound] contexto pronto em", Date.now() - t0, "ms");
 
+  const preferredLanguage = profile.preferred_language === "en" ? "en" : "pt";
   let reply = await callAlfred({
     message: userText,
     walletAddress: profile.wallet_address || undefined,
     userId: profile.user_id,
     channel,
+    preferredLanguage,
     conversationHistory: history.slice(0, -1),
     userAssets: snapshot,
     userProfile: {
@@ -564,7 +604,9 @@ export async function handleInbound(params: {
   if (!reply) {
     await provider.sendText(
       inbound.phone,
-      "Estou com dificuldade de acessar os dados agora. Tenta de novo em alguns instantes."
+      preferredLanguage === "en"
+        ? "I'm having trouble fetching your data right now. Please try again in a moment."
+        : "Estou com dificuldade de acessar os dados agora. Tenta de novo em alguns instantes."
     );
     return;
   }
@@ -586,6 +628,7 @@ export async function handleInbound(params: {
       walletAddress: profile.wallet_address || undefined,
       userId: profile.user_id,
       channel,
+      preferredLanguage,
       conversationHistory: [],
       userAssets: snapshot,
       userProfile: {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, X, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,6 +8,7 @@ import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { XSTOCKS } from "@/config/xstocks";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   resolveToken,
   resolveTokenAsync,
@@ -51,6 +53,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
   onSelect,
   onClose,
 }) => {
+  const { t } = useLanguage();
   const reduce = useReducedMotion();
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -156,7 +159,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       const existing = bySymbol.get(key);
       bySymbol.set(key, {
         symbol: s.symbol,
-        name: `${s.name} (Ação tokenizada)`,
+        name: s.name,
         address: s.mint,
         decimals: s.decimals,
         logoURI: existing?.logoURI || s.logoURI,
@@ -184,33 +187,48 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
 
   const visibleOptions = useMemo(() => options.slice(0, visibleCount), [options, visibleCount]);
 
-  return (
+  // Portal to body: Vaul swap drawer creates a containing block; without a portal
+  // the picker looks "squeezed" inside the swap sheet. z must beat DrawerContent (9999).
+  // pointer-events-auto + data-vaul-no-drag: modal drawers mark body inert / steal drag.
+  const sheet = (
     <AnimatePresence>
       {open && (
         <>
           <motion.button
             type="button"
-            aria-label="Fechar seleção de moeda"
+            data-token-picker=""
+            data-vaul-no-drag=""
+            aria-label={t("common.closeTokenPicker")}
             onClick={onClose}
+            onPointerDown={(e) => e.stopPropagation()}
             initial={reduce ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
+            className="pointer-events-auto fixed inset-0 z-[10050] bg-background/70 backdrop-blur-sm"
           />
 
           <motion.div
+            data-token-picker=""
+            data-vaul-no-drag=""
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("common.selectToken")}
             initial={reduce ? false : { y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: reduce ? 0.15 : 0.45, ease: EASE_DRAWER }}
-            className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border border-border bg-card p-4 shadow-2xl"
-            style={{ paddingBottom: keyboardOffset > 0 ? keyboardOffset + 16 : undefined }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto fixed inset-x-0 bottom-0 z-[10060] mx-auto flex w-full max-w-none flex-col rounded-t-3xl border border-border bg-card p-4 shadow-2xl sm:max-w-lg"
+            style={{
+              paddingBottom: keyboardOffset > 0 ? keyboardOffset + 16 : undefined,
+              maxHeight: "min(85dvh, 720px)",
+            }}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex shrink-0 items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-foreground">Selecionar moeda</p>
+                <p className="text-sm font-semibold text-foreground">{t("common.selectToken")}</p>
                 <p className="text-xs text-muted-foreground">
-                  {side === "from" ? "Moeda para pagar" : "Moeda para receber"}
+                  {side === "from" ? t("common.tokenToPay") : t("common.tokenToReceive")}
                 </p>
               </div>
               <button
@@ -222,18 +240,26 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
               </button>
             </div>
 
-            <div className="relative mb-3">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative mb-3 shrink-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 // Sem autoFocus: o teclado só abre quando o usuário toca no campo.
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar moeda ou ação"
+                onPointerDown={(e) => e.stopPropagation()}
+                placeholder={t("common.searchToken")}
                 className="pl-9"
+                autoComplete="off"
+                enterKeyHint="search"
               />
             </div>
 
-            <div className="max-h-[45vh] space-y-1 overflow-auto pr-1">
+            <div
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 [-webkit-overflow-scrolling:touch]"
+              style={{ maxHeight: "min(50vh, 420px)" }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+            >
               {isLoading && options.length === 0 ? (
                 <div className="space-y-2 p-2">
                   {[1, 2, 3, 4].map((i) => (
@@ -242,7 +268,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                 </div>
               ) : options.length === 0 ? (
                 <p className="p-6 text-center text-sm text-muted-foreground">
-                  Nenhuma moeda encontrada
+                  {t("common.noTokenFound")}
                 </p>
               ) : (
                 visibleOptions.map((token) => {
@@ -260,8 +286,10 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                     >
                       <CryptoLogo symbol={token.symbol} logoURI={token.logoURI} mint={token.address} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <span className="font-semibold text-foreground">{token.symbol}</span>
-                        <p className="truncate text-xs text-muted-foreground">{token.name}</p>
+                        <span className="font-semibold text-foreground">{token.name}</span>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {token.symbol.replace(/x$/i, "")}
+                        </p>
                       </div>
                       {balance > 0 && (
                         <span className="text-sm text-muted-foreground">{formatAmount(balance)}</span>
@@ -287,4 +315,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === "undefined") return sheet;
+  return createPortal(sheet, document.body);
 };

@@ -5,6 +5,7 @@ import { PriceInfoProps } from "../types";
 import { formatCurrency } from "../utils/formatters";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuoteResult } from "@/services/solana/jupiterService";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ExtendedPriceInfoProps extends PriceInfoProps {
   jupiterQuote?: QuoteResult | null;
@@ -19,6 +20,7 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
   isLoading = false,
   jupiterQuote = null,
 }) => {
+  const { t } = useLanguage();
   const calculationResult = useMemo(() => {
     // Only use Jupiter quote data — no manual calculations
     if (jupiterQuote) {
@@ -43,12 +45,17 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       rate: 0,
       rateFormatted: "—",
       fee: 0,
-      priceImpact: 0,
+      priceImpact: null as number | null,
       minimumReceived: 0,
       route: [],
       isJupiter: false,
     };
   }, [fromCrypto, toCrypto, amount, prices, type, jupiterQuote]);
+
+  const impactPct =
+    calculationResult.priceImpact == null
+      ? null
+      : jupiterImpactToPercent(calculationResult.priceImpact);
   
   const getDecimalPrecision = (symbol: string) => {
     return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
@@ -80,28 +87,28 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
   
   return (
     <div className="space-y-2 p-3 rounded-md bg-muted/50">
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">Você pagará:</span>
-        <span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.youPay")}:</span>
+        <span className="min-w-0 break-words text-right">
           {formatCurrency(calculationResult.fromValue, getDecimalPrecision(fromCrypto))} {fromCrypto}
         </span>
       </div>
       
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">Você receberá:</span>
-        <span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.youReceive")}:</span>
+        <span className="min-w-0 break-words text-right">
           {formatCurrency(calculationResult.toValue, getDecimalPrecision(toCrypto))} {toCrypto}
         </span>
       </div>
       
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">Taxa de câmbio:</span>
-        <span>{calculationResult.rateFormatted}</span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.exchangeRate")}:</span>
+        <span className="min-w-0 break-words text-right">{calculationResult.rateFormatted}</span>
       </div>
       
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">Taxa da transação:</span>
-        <span>
+      <div className="flex items-start justify-between gap-3 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("common.txFee")}:</span>
+        <span className="min-w-0 break-words text-right">
           {calculationResult.fee > 0 
             ? `${formatCurrency(calculationResult.fee, 6)} SOL`
             : `0,00 SOL`
@@ -109,18 +116,24 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         </span>
       </div>
 
-      {calculationResult.isJupiter && calculationResult.priceImpact > 0 && (
+      {calculationResult.isJupiter && impactPct != null && impactPct > 0 && (
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Impacto de preço:</span>
-          <span className={jupiterImpactToPercent(calculationResult.priceImpact) > 3 ? 'text-destructive' : ''}>
-            {jupiterImpactToPercent(calculationResult.priceImpact).toFixed(2)}%
+          <span className="text-muted-foreground">{t("common.priceImpact")}:</span>
+          <span className={impactPct > 3 ? 'text-destructive' : ''}>
+            {impactPct.toFixed(2)}%
           </span>
+        </div>
+      )}
+      {calculationResult.isJupiter && impactPct == null && (
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">{t("common.priceImpact")}:</span>
+          <span className="text-muted-foreground">—</span>
         </div>
       )}
 
       {calculationResult.isJupiter && calculationResult.minimumReceived > 0 && (
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Mínimo a receber:</span>
+          <span className="text-muted-foreground">{t("common.minReceived")}:</span>
           <span>
             {formatCurrency(calculationResult.minimumReceived, getDecimalPrecision(toCrypto))} {toCrypto}
           </span>
@@ -128,9 +141,9 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       )}
 
       {calculationResult.isJupiter && calculationResult.route.length > 0 && (
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Via:</span>
-          <span className="text-xs text-muted-foreground">
+        <div className="flex items-start justify-between gap-3 text-sm">
+          <span className="shrink-0 text-muted-foreground">{t("common.via")}:</span>
+          <span className="min-w-0 break-words text-right text-xs text-muted-foreground">
             {calculationResult.route.join('')}
           </span>
         </div>

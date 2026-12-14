@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from "react";
 import { preloadSwap } from "@/components/trading/preloadSwap";
 
 const SwapDialog = lazy(() => preloadSwap().then(m => ({ default: m.SwapDialog })));
-import { Header } from "@/components/layout/Header";
+import { HomeTopBar } from "@/components/home/HomeTopBar";
 import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
@@ -11,7 +11,6 @@ import { HomeActionGrid } from "@/components/home/HomeActionGrid";
 import { AddFundsModal } from "@/components/onramp/AddFundsModal";
 import { WithdrawFundsModal } from "@/components/offramp/WithdrawFundsModal";
 import { useLocation } from "react-router-dom";
-import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,7 +29,6 @@ const Index = () => {
   const [swapToken, setSwapToken] = useState<string | null>(null);
   const location = useLocation();
 
-  const wallet = useWallet();
   const { user, profile, isLoading: authLoading, refreshProfile } = useAuth();
   const { address, isLoading: walletLoading, refreshBalance } = useUnifiedWallet();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
@@ -148,7 +146,7 @@ const Index = () => {
 
   return (
     <div className="home-page min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      <Header />
+      <HomeTopBar />
 
       <main className="home-content px-4 pt-1 pb-4 lg:px-6 lg:py-6">
         {!isLoaded && (

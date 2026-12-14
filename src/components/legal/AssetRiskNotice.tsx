@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { XSTOCKS } from "@/config/xstocks";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 type Kind = "xstock" | "usdy";
 const STORAGE_KEY: Record<Kind, string> = {
   xstock: "whaile:risk-ack:xstock",
   usdy: "whaile:risk-ack:usdy",
+};
+
+const TEXT_KEY: Record<Kind, MessageKey> = {
+  xstock: "assetRisk.xstock",
+  usdy: "assetRisk.usdy",
 };
 
 export const getAssetRiskKind = (...symbols: (string | undefined | null)[]): Kind | null => {
@@ -32,18 +39,14 @@ export const useAssetRiskAck = (kind: Kind | null) => {
   return { acked, acknowledge };
 };
 
-const TEXT: Record<Kind, string> = {
-  xstock:
-    "xStocks são tokens lastreados emitidos pela Backed Assets que acompanham o preço do respectivo ativo (por exemplo, AAPLx acompanha o preço de Apple e TSLAx acompanha o preço de Tesla). Eles não conferem direitos de sócio, voto ou dividendos societários diretos.",
-  usdy:
-    "USDY é um token de rendimento lastreado em títulos de curto prazo do Tesouro dos EUA e depósitos bancários, emitido pela Ondo Finance.",
+export const AssetRiskNotice: React.FC<{ kind: Kind; onAcknowledge: () => void }> = ({ kind, onAcknowledge }) => {
+  const { t } = useLanguage();
+  return (
+    <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
+      <p className="text-xs leading-relaxed text-muted-foreground">{t(TEXT_KEY[kind])}</p>
+      <Button type="button" variant="outline" size="sm" className="w-full" onClick={onAcknowledge}>
+        {t("assetRisk.ack")}
+      </Button>
+    </div>
+  );
 };
-
-export const AssetRiskNotice: React.FC<{ kind: Kind; onAcknowledge: () => void }> = ({ kind, onAcknowledge }) => (
-  <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
-    <p className="text-xs leading-relaxed text-muted-foreground">{TEXT[kind]}</p>
-    <Button type="button" variant="outline" size="sm" className="w-full" onClick={onAcknowledge}>
-      Entendi e estou ciente
-    </Button>
-  </div>
-);

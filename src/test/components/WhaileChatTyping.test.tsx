@@ -38,7 +38,7 @@ vi.mock("@/components/ui/border-beam", () => ({
 }));
 vi.mock('@/components/alfred/ChatVisualCards', () => ({ ChatVisualCard: ({ visual }: { visual: unknown }) => { mocks.cardDraw(visual); return null; } }));
 vi.mock('@/components/alfred/BankerBriefing', () => ({ BankerBriefing: () => null }));
-vi.mock('@/components/alfred/ChatMemoryOptions', () => ({ ChatMemoryOptions: () => null }));
+vi.mock('@/components/alfred/FinancialAgentToggle', () => ({ FinancialAgentToggle: () => null }));
 vi.mock('@/hooks/useExchangeChat', () => ({ useExchangeChat: () => ({ entries: [], handleMessage: () => false, approve: vi.fn(), cancel: vi.fn() }) }));
 
 describe("chat typing stays independent of the mascot", () => {
@@ -187,8 +187,7 @@ describe("chat typing stays independent of the mascot", () => {
 
   it('skips equivalent cards but updates changed symbols and keys without serialization', () => {
     const msg = { id: 'row', role: 'assistant' as const, content: 'Resumo', timestamp: new Date() };
-    const speak = vi.fn();
-    const row = (symbols: [string, string], key = 'compare') => <ChatMessageRow msg={msg} speak={speak} loading={false} speaking={false}><ChatVisualCard key={key} visual={{ kind: 'compare', symbols }} /></ChatMessageRow>;
+    const row = (symbols: [string, string], key = 'compare') => <ChatMessageRow msg={msg}><ChatVisualCard key={key} visual={{ kind: 'compare', symbols }} /></ChatMessageRow>;
     const { rerender } = render(row(['SOL', 'BTC']));
     const serialize = vi.spyOn(JSON, 'stringify');
     const initial = mocks.cardDraw.mock.calls.length;

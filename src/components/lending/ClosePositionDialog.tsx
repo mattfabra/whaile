@@ -12,6 +12,7 @@ import { Spinner } from "../ui/spinner";
 import { useClosePositionDialog } from "./dialog/useClosePositionDialog";
 import { PositionDescription } from "./dialog/PositionDescription";
 import { OperationMessages } from "./dialog/OperationMessages";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ClosePositionDialogProps {
   positionId: string;
@@ -26,6 +27,7 @@ export function ClosePositionDialog({
   symbol,
   onOpenChange
 }: ClosePositionDialogProps) {
+  const { t } = useLanguage();
   const {
     loading,
     error,
@@ -44,19 +46,21 @@ export function ClosePositionDialog({
     return (
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Carregando...</AlertDialogTitle>
+          <AlertDialogTitle>{t("common.loading")}</AlertDialogTitle>
         </AlertDialogHeader>
         <Spinner className="mx-auto my-6" />
       </AlertDialogContent>
     );
   }
   
-  const operationType = type === "lending" ? "resgate" : "pagamento";
+  const confirmLabel = type === "lending"
+    ? t("lending.closeConfirmRedeem")
+    : t("lending.closeConfirmPayment");
   
   return (
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>Confirmar {operationType}</AlertDialogTitle>
+        <AlertDialogTitle>{confirmLabel}</AlertDialogTitle>
         <PositionDescription
           type={type}
           totalAmount={totalAmount}
@@ -72,7 +76,7 @@ export function ClosePositionDialog({
       
       <AlertDialogFooter>
         <AlertDialogCancel onClick={handleCancel} disabled={loading}>
-          Cancelar
+          {t("common.cancel")}
         </AlertDialogCancel>
         <Button 
           variant={type === "lending" ? "default" : "destructive"}
@@ -81,7 +85,7 @@ export function ClosePositionDialog({
           onClick={handleClose}
         >
           {loading && <Spinner className="mr-2 h-4 w-4" />}
-          {loading ? "Processando..." : `Confirmar ${operationType}`}
+          {loading ? t("common.processing") : confirmLabel}
         </Button>
       </AlertDialogFooter>
     </AlertDialogContent>

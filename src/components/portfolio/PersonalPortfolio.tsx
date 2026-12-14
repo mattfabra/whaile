@@ -9,30 +9,30 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { AssetList } from "./assets/AssetList";
 
 import { LockedCollateralSection } from "./LockedCollateralSection";
-import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { LiquidityPositionsBlock } from "./LiquidityPositionsBlock";
 import { ProtectedInvestmentBlock } from "./ProtectedInvestmentBlock";
 import { RealYieldBlock } from "./RealYieldBlock";
 import { MyLoansBlock } from "./MyLoansBlock";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Show ANY non-zero on-chain balance. Local-mode dust cleanup uses LOCAL_DUST.
 const DUST_THRESHOLD = 0;
 const LOCAL_DUST = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
+  const { t } = useLanguage();
+
   const { assets: localAssets, setAssets, borrowingPositions } = useWallet();
   // UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected, walletType } = useUnifiedWallet();
   // UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
-  const { 
-    assets: onchainAssets, 
-    isLoading: isLoadingOnchain,
+  const {
+    assets: onchainAssets,
     pricesReady,
     balancesReady,
-    lastUpdated,
-    refresh: refreshOnchain 
+    refresh: refreshOnchain,
   } = useOnchainAssets();
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -222,24 +222,16 @@ export const PersonalPortfolio: React.FC = () => {
     <div className="space-y-4">
       <section className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-          <h2 className="text-xl font-bold text-foreground">Portfólio Pessoal</h2>
-          <div className="flex items-center gap-2 min-w-0">
-              <OnchainBalanceIndicator 
-                isLoading={isLoadingOnchain}
-                lastUpdated={lastUpdated}
-                onRefresh={handleRefreshPortfolio}
-              />
-
-              {userImpact.hasEcoMode && (
-                <Badge className="bg-success/20 text-success hover:bg-success/30 shrink-0">
-                  <Leaf className="h-3 w-3 mr-1" /> Whaile Verde
-                </Badge>
-              )}
-          </div>
+          <h2 className="text-xl font-bold text-foreground">{t("portfolio.title")}</h2>
+          {userImpact.hasEcoMode ? (
+            <Badge className="shrink-0 bg-success/20 text-success hover:bg-success/30">
+              <Leaf className="mr-1 h-3 w-3" /> {t("portfolio.greenBadge")}
+            </Badge>
+          ) : null}
         </div>
         <div>
           {isConnected && !balancesReady ? (
-            <div className="space-y-4" aria-label="Carregando ativos reais">
+            <div className="space-y-4" aria-label={t("portfolio.loadingAssetsAria")}>
               <Skeleton className="h-16 w-full rounded-lg" />
               <Skeleton className="h-16 w-full rounded-lg" />
               <Skeleton className="h-16 w-full rounded-lg" />

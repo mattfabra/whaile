@@ -9,8 +9,10 @@ import { useWallet } from "@/contexts/WalletContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Eye } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function LendingTabContent() {
+  const { t } = useLanguage();
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
@@ -59,7 +61,7 @@ export function LendingTabContent() {
           <CryptoDropdown
             value={selectedToken || ""}
             onChange={handleSelectToken}
-            placeholder="Buscar token para emprestar"
+            placeholder={t("lending.searchLend")}
           />
         </div>
         <Button 
@@ -68,7 +70,7 @@ export function LendingTabContent() {
           className="ml-3 shrink-0"
         >
           <Eye className="w-4 h-4 mr-1" />
-          Minhas Posições
+          {t("common.myPositions")}
         </Button>
       </div>
       
@@ -76,7 +78,7 @@ export function LendingTabContent() {
       {activeTokens.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center">
-            <h3 className="text-sm font-medium">Suas posições ativas</h3>
+            <h3 className="text-sm font-medium">{t("home.activePositions")}</h3>
             <Badge variant="outline" className="ml-2 bg-primary/10">
               {lendingPositions.length} posição{lendingPositions.length !== 1 ? 'ões' : ''}
             </Badge>

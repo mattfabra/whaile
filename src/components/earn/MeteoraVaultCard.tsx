@@ -7,8 +7,10 @@ import { useMeteoraVault } from "@/hooks/useMeteoraVault";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { GenericInvestModal } from "./GenericInvestModal";
 import { GenericRedeemModal } from "./GenericRedeemModal";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export const MeteoraVaultCard = () => {
+  const { t } = useLanguage();
   const [investOpen, setInvestOpen] = useState(false);
   const [redeemOpen, setRedeemOpen] = useState(false);
   const { balance, deposit, withdraw, refetch } = useMeteoraVault();
@@ -21,19 +23,19 @@ export const MeteoraVaultCard = () => {
     <>
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-semibold">Rendimento Otimizado em Dólar</h4>
+          <h4 className="font-semibold">{t("earn.investOptimizedTitle")}</h4>
           <Badge className="bg-success/15 text-success border-success/30 hover:bg-success/20">
-            <TrendingUp className="h-3 w-3 mr-1" />Ativo
+            <TrendingUp className="h-3 w-3 mr-1" />{t("common.active")}
           </Badge>
         </div>
         <p className="text-sm text-muted-foreground">
           Seu dinheiro é alocado automaticamente nas melhores oportunidades do mercado para maximizar seu rendimento em dólar.
         </p>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">Moderado</span></div>
-          <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">~15-25% a.a.</span></div>
-          <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">Contínua</span></div>
-          <div><span className="text-muted-foreground">Moeda:</span> <span className="font-medium">Dólar (USDC)</span></div>
+          <div><span className="text-muted-foreground">{t("common.profile")}:</span> <span className="font-medium">Moderado</span></div>
+          <div><span className="text-muted-foreground">{t("common.yield")}:</span> <span className="font-medium text-primary">~15-25% a.a.</span></div>
+          <div><span className="text-muted-foreground">{t("common.frequency")}:</span> <span className="font-medium">Contínua</span></div>
+          <div><span className="text-muted-foreground">{t("common.currency")}:</span> <span className="font-medium">{t("lending.dollarUsdc")}</span></div>
         </div>
 
         {balance > 0 && (
@@ -59,9 +61,9 @@ export const MeteoraVaultCard = () => {
         )}
 
         <div className="flex gap-2">
-          <Button onClick={() => setInvestOpen(true)} className="flex-1">Investir agora</Button>
+          <Button onClick={() => setInvestOpen(true)} className="flex-1">{t("common.investNow")}</Button>
           {balance > 0 && (
-            <Button variant="outline" onClick={() => setRedeemOpen(true)} className="flex-1">Resgatar</Button>
+            <Button variant="outline" onClick={() => setRedeemOpen(true)} className="flex-1">{t("common.redeem")}</Button>
           )}
         </div>
       </Card>

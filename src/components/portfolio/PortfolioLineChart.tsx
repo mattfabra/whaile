@@ -125,7 +125,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
             <rect x="0" y="0" width={cursor?.x ?? WIDTH} height={HEIGHT} />
           </clipPath>
         </defs>
-        <path d={chart.path || ""} fill="none" stroke="hsl(var(--muted))" strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
+        <path d={chart.path || ""} fill="none" stroke="hsl(var(--muted-foreground) / 0.22)" strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
         <path
           d={chart.path || ""}
           fill="none"
@@ -138,7 +138,25 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         />
         {cursor && (
           <g className="pointer-events-none">
-            <circle cx={cursor.x} cy={cursor.y} r="7" fill="hsl(var(--portfolio-chart-up))" stroke="hsl(var(--background))" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            <line
+              x1={cursor.x}
+              x2={cursor.x}
+              y1={0}
+              y2={HEIGHT}
+              stroke="hsl(var(--muted-foreground) / 0.35)"
+              strokeWidth="1.5"
+              strokeDasharray="4 5"
+              vectorEffect="non-scaling-stroke"
+            />
+            <circle
+              cx={cursor.x}
+              cy={cursor.y}
+              r="7"
+              fill="hsl(var(--portfolio-chart-up))"
+              stroke="hsl(var(--background))"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
           </g>
         )}
       </svg>

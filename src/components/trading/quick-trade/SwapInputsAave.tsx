@@ -6,6 +6,7 @@ import { useJupiterTokenList } from "@/hooks/useJupiterTokenList";
 import { TokenPickerDrawer } from "./TokenPickerDrawer";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { TokenStatsWidget } from "@/components/trading/market/TokenStatsWidget";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapInputsAaveProps {
   fromCrypto: string;
@@ -39,6 +40,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
   onFromCryptoChange,
   onToCryptoChange,
 }) => {
+  const { t } = useLanguage();
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
   const { getTokenBySymbol, ensureLoaded } = useJupiterTokenList("", []);
 
@@ -98,11 +100,11 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               <CryptoLogo symbol={fromCrypto} image={fromToken?.logoURI} size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
-                  <span className="truncate">{fromToken?.name || fromCrypto || "Selecionar moeda/ação"}</span>
+                  <span className="truncate">{fromToken?.name || fromCrypto || t("common.selectAssetAction")}</span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </div>
                 <div className="truncate text-xs text-muted-foreground sm:text-sm">
-                  Saldo {formatBalance(fromCryptoBalance)} {fromCrypto}
+                  {t("common.balance")} {formatBalance(fromCryptoBalance)} {fromCrypto}
                 </div>
               </div>
             </button>
@@ -118,7 +120,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
                     : "bg-muted text-foreground hover:bg-accent"
                 }`}
               >
-                {isError || isMax ? "Usando máximo" : "Usar máximo"}
+                {isError || isMax ? t("common.usingMax") : t("common.useMax")}
               </button>
             </div>
           </div>
@@ -132,7 +134,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               value={amount}
               onChange={handleInputChange}
               placeholder="0"
-              aria-label="Valor a trocar"
+              aria-label={t("common.amountToSwap")}
               enterKeyHint="done"
               onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
               className="h-14 w-full select-text bg-transparent text-center text-4xl font-medium tabular-nums text-foreground caret-foreground outline-none placeholder:text-muted-foreground sm:h-20 sm:text-6xl"
@@ -149,7 +151,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
                     transition={{ opacity: { duration: 0.25 }, duration: 0.25, delay: 0.15 }}
                     className="text-sm font-medium text-destructive sm:text-base"
                   >
-                    Saldo insuficiente de {fromCrypto}
+                    {t("common.insufficientBalance")} {fromCrypto}
                   </motion.div>
                 ) : (
                   <motion.div
@@ -178,7 +180,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
           <button
             type="button"
             onClick={onSwitch}
-            aria-label="Inverter moedas"
+            aria-label={t("common.invertTokens")}
             className="rounded-full border border-border bg-background p-1.5 transition-colors hover:bg-muted"
           >
             <ChevronDown size={18} className="text-muted-foreground" />
@@ -194,11 +196,11 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             <CryptoLogo symbol={toCrypto} image={toToken?.logoURI} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
-                <span className="truncate">{toToken?.name || toCrypto || "Selecionar moeda/ação"}</span>
+                <span className="truncate">{toToken?.name || toCrypto || t("common.selectAssetAction")}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="truncate text-xs text-muted-foreground sm:text-sm">
-                Receber {toCrypto}
+                {t("common.receiveLabel")} {toCrypto}
               </div>
             </div>
           </button>

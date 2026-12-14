@@ -32,6 +32,8 @@ import {
 
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage } from '@/lib/i18n/messages';
 
 interface Props {
   open: boolean;
@@ -85,6 +87,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   readOnly = false,
   initialRangeWidth,
 }) => {
+  const { t } = useLanguage();
   const {
     isPreviewing, isExecuting, progress,
     solBalance, usdcBalance, usdtBalance,
@@ -247,7 +250,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   // Nesse momento o aviso de saldo só assusta — a operação já está em andamento.
   const balanceBlocked =
     requestedSourceAmount > 0 && (exceedsWalletBalance || !balanceValidation.ok) && !isExecuting && progress.length === 0;
-  const balanceMessage = `Disponível para investir com ${source}: ${balancesBrl[source].toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`;
+  const balanceMessage = fillMessage(t('liq.availableWith'), source, balancesBrl[source].toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 
 
   // Cotação do SOL é obrigatória para converter reais em SOL. Se a primeira
@@ -284,7 +287,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (!pool || !preview) return;
     const previewErrors = preview.errors ?? [];
     if (previewErrors.length > 0) {
-      toast.error(previewErrors[0] || 'Não foi possível cotar essa operação agora.');
+      toast.error(previewErrors[0] || t('liq.quoteFail'));
       return;
     }
     if (!balanceValidation.ok) {
@@ -337,7 +340,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Mínimos por moeda de pagamento (SOL: perna mínima + abertura da conta DLMM;
   // stables: 10 unidades + 0,04 SOL livres para assinar).
-  const minLabel = source === 'SOL' ? 'Valor mínimo: 0,06 SOL' : `Valor mínimo: 10 ${source}`;
+  const minLabel = source === 'SOL' ? t('liq.minSol') : fillMessage(t('liq.minToken'), source);
   const belowHardMin =
     requestedSourceAmount > 0 &&
     (source === 'SOL' ? requestedSourceAmount < 0.06 : requestedSourceAmount < 10);
@@ -348,23 +351,23 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   // Motivo pelo qual o botão está travado — sempre visível para o usuário.
   const blockReason = (() => {
     if (isExecuting) return null;
-    if (brlNum <= 0) return 'Informe quanto quer investir.';
-    if (!usdBrl) return 'Buscando a cotação do dólar...';
-    if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
+    if (brlNum <= 0) return t('liq.enterAmount');
+    if (!usdBrl) return t('liq.fetchingUsd');
+    if (source === 'SOL' && solUsd === 0) return t('liq.fetchingSol');
     if (belowHardMin) return minLabel;
-    if (source !== 'SOL' && solBalance < 0.04) return 'Mantenha ao menos 0,04 SOL livre na carteira para assinar.';
+    if (source !== 'SOL' && solBalance < 0.04) return t('liq.keepSolFree');
     if (!balanceValidation.ok || exceedsWalletBalance) return balanceMessage;
 
     if (hasPreviewErrors) return previewErrors[0];
-    if (isPreviewing || !preview) return 'Calculando a operação...';
+    if (isPreviewing || !preview) return t('liq.calculating');
     return null;
   })();
 
 
   const stepLabel = (s: typeof progress[number]) => {
-    if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.displayName}`;
-    if (s.step === 'swap-b') return `Convertendo para ${pool?.tokenB.displayName}`;
-    return 'Depositando na liquidez';
+    if (s.step === 'swap-a') return fillMessage(t('liq.convertingTo'), pool?.tokenA.displayName ?? '');
+    if (s.step === 'swap-b') return fillMessage(t('liq.convertingTo'), pool?.tokenB.displayName ?? '');
+    return t('liq.depositingLiq');
   };
 
 
@@ -375,19 +378,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle>
-            {readOnly ? 'Confirmar depósito em ' : 'Depositar em '}{pool?.tokenA.displayName}/{pool?.tokenB.displayName}
+            {readOnly ? t('liq.confirmDepositIn') : t('liq.depositIn')}{pool?.tokenA.displayName}/{pool?.tokenB.displayName}
           </DialogTitle>
           <DialogDescription>
             {readOnly
-              ? 'A Whaile já preparou os valores abaixo. Revise e confirme.'
-              : 'Informe quanto quer investir em reais. O sistema cuida do resto.'}
+              ? t('liq.whailePrepared')
+              : t('liq.enterBrl')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {/* BRL input */}
           <div>
-            <Label>{readOnly ? 'Valor a investir (definido pela Whaile)' : 'Quanto quer investir? (em R$)'}</Label>
+            <Label>{readOnly ? t('liq.amountSetByWhaile') : t('liq.howMuchBrl')}</Label>
             <div className="relative mt-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
               <Input
@@ -407,7 +410,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* Source selector, inline buttons (no portal) */}
           <div>
-            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pela Whaile)' : 'Pagar com'}</Label>
+            <Label className="mb-1 block">{readOnly ? t('liq.payingWithWhaile') : t('common.payWith')}</Label>
             <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
               {allowedSources.map(opt => {
                 const isActive = source === opt;
@@ -428,7 +431,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                     )}
                   >
                     <div className="text-sm font-semibold">{opt}</div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5" title="Saldo disponível para investir">
+                    <div className="text-[10px] text-muted-foreground mt-0.5" title={t("liq.balanceTitle")}>
                       {fmtBrl(balancesBrl[opt])}
                     </div>
                   </button>
@@ -436,17 +439,17 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
               })}
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
-              Este par aceita apenas {allowedSources.join(', ')} como moeda de entrada.
+              {fillMessage(t('liq.pairAccepts'), allowedSources.join(', '))}
             </p>
             {requestedSourceAmount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                Equivale a ~{requestedSourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
+                {fillMessage(t('liq.equalsApprox'), requestedSourceAmount.toFixed(source === 'SOL' ? 4 : 2), source)}
               </p>
             )}
 
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
-                <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
+                <Loader2 className="w-3 h-3 animate-spin" /> {t('liq.loadingSolPrice')}
               </p>
             )}
           </div>
@@ -457,23 +460,23 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           {brlNum > 0 && (
             <dl className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               <div className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">Valor a investir</dt>
+                <dt className="text-muted-foreground">{t('liq.investAmount')}</dt>
                 <dd className="font-medium whitespace-nowrap tabular-nums">{fmtBrl(brlNum)}</dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">Pool de destino</dt>
+                <dt className="text-muted-foreground">{t('liq.destPool')}</dt>
                 <dd className="font-medium">{pool?.tokenA.displayName}/{pool?.tokenB.displayName}</dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">Rendimento estimado (APY)</dt>
+                <dt className="text-muted-foreground">{t('liq.estApy')}</dt>
                 <dd className="font-medium whitespace-nowrap tabular-nums">
-                  {apyMedian > 0 ? `~${apyMedian.toFixed(1)}% a.a.` : 'Sem dados recentes'}
+                  {apyMedian > 0 ? `~${apyMedian.toFixed(1)}% a.a.` : t('liq.noRecentData')}
                 </dd>
               </div>
               {preview && preview.totalPriceImpactPct > 1 && (
                 <p className="text-xs text-warning flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" />
-                  Impacto de preço: ~{preview.totalPriceImpactPct.toFixed(2)}%
+                  {fillMessage(t('liq.priceImpact'), preview.totalPriceImpactPct.toFixed(2))}
                 </p>
               )}
             </dl>
@@ -486,7 +489,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           {/* Execution progress */}
           {progress.length > 0 && (
             <div className="rounded-lg border border-border p-3 space-y-2 text-sm">
-              <p className="text-xs font-medium text-muted-foreground">Andamento da operação</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('liq.progress')}</p>
               {progress.map((s, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs">
                   {s.state === 'done' && <CheckCircle2 className="w-4 h-4 text-success" />}
@@ -499,7 +502,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 </div>
               ))}
               <p className="text-xs text-muted-foreground">
-                Você precisará confirmar {progress.length} transações na sua carteira.
+                {fillMessage(t('liq.confirmNTx'), progress.length)}
               </p>
             </div>
           )}
@@ -511,7 +514,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             )}
             <div className="flex gap-2">
               <Button variant="outline" onClick={onClose} disabled={isExecuting} className="flex-1">
-                Cancelar
+                {t('common.cancel')}
               </Button>
               <Button
                 className="flex-1"
@@ -519,9 +522,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 disabled={isExecuting || blockReason !== null}
               >
                 {isExecuting ? (
-                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Processando...</>
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t('common.processing')}</>
                 ) : (
-                  'Confirmar depósito'
+                  t('common.confirmDeposit')
                 )}
               </Button>
             </div>

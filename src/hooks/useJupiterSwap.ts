@@ -13,6 +13,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 import { JUPITER_BUSY_MESSAGE } from '@/services/solana/jupiterQuoteRequests';
+import { uiT } from '@/lib/i18n/messages';
 
 const QUOTE_REFRESH_INTERVAL = 30_000;
 
@@ -59,7 +60,9 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       loadingRef.current = true;
       setIsLoadingQuote(true);
       setQuoteError(null);
-      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
+      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount, 50, {
+        userPublicKey: solanaAddress || undefined,
+      });
       if (latestRequestRef.current !== requestId) return;
       if (result) {
         setQuote(result);
@@ -74,17 +77,17 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         if (/429|Too many requests|rate.limit|muitas consultas/i.test(msg)) {
           setQuoteError(JUPITER_BUSY_MESSAGE);
         } else if (/TOKEN_NOT_TRADABLE|not tradable|not supported/i.test(msg)) {
-          setQuoteError('Esta moeda está sem troca disponível na Jupiter. Escolha outra moeda.');
+          setQuoteError(uiT('swap.err.notTradable'));
         } else if (/COULD_NOT_FIND_ANY_ROUTE|NO_ROUTES_FOUND|no route/i.test(msg)) {
-          setQuoteError('Não há troca disponível para este par e valor no momento.');
+          setQuoteError(uiT('swap.err.noRoute'));
         } else if (msg.includes('demorou') || msg.includes('AbortError') || msg.includes('timed out')) {
-          setQuoteError('Cotação demorou demais. Tente novamente.');
+          setQuoteError(uiT('swap.err.quoteTimeout'));
         } else if (msg.includes('Token não encontrado')) {
           setQuoteError(msg);
         } else if (msg.includes('Proxy') || msg.includes('status')) {
-          setQuoteError('Serviço temporariamente indisponível. Tente novamente em instantes.');
+          setQuoteError(uiT('swap.err.serviceDown'));
         } else {
-          setQuoteError('Não foi possível obter cotação. Tente novamente.');
+          setQuoteError(uiT('swap.err.noQuote'));
         }
         setQuote(null);
       }
@@ -94,7 +97,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         setIsLoadingQuote(false);
       }
     }
-  }, []);
+  }, [solanaAddress]);
 
   const debouncedFetch = useCallback(
     debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
@@ -150,8 +153,10 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   }, [debouncedFetch]);
 
   const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
-    if (!quote?.rawQuote) return { success: false, error: 'Nenhuma cotação disponível' };
-    if (!solanaAddress) return { success: false, error: 'Conecte sua carteira para realizar a troca' };
+    if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
+      return { success: false, error: uiT('swap.err.noQuoteAvailable') };
+    }
+    if (!solanaAddress) return { success: false, error: uiT('swap.err.connectToSwap') };
 
     // Pre-flight: ensure Privy/wallet are hydrated so we never hang waiting for a signer.
     const ready = validateSignReady(solanaAddress);
@@ -168,7 +173,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         return await signVersionedTx(tx, solanaAddress);
       };
 
-      const result = await jupiterService.executeSwap(quote.rawQuote, solanaAddress, signTransaction);
+      const result = await jupiterService.executeSwap(quote, solanaAddress, signTransaction);
 
       if (result.success) {
         try {
@@ -179,7 +184,12 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
               from_asset: quote.inputSymbol, to_asset: quote.outputSymbol,
               from_amount: quote.inputAmount, to_amount: quote.outputAmount,
               tx_hash: result.txSignature || null, status: 'confirmed',
-              metadata: { source: 'jupiter', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
+              metadata: {
+                source: quote.source || 'jupiter',
+                priceImpact: quote.priceImpact,
+                fee: quote.fee,
+                route: quote.route,
+              },
             });
           }
         } catch (dbError) { console.warn('[Jupiter] Failed to save transaction to DB:', dbError); }
@@ -193,13 +203,13 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         return { success: true, txSignature: result.txSignature };
       }
 
-      return { success: false, error: result.error || 'Algo deu errado, tente novamente' };
+      return { success: false, error: result.error || uiT('swap.err.generic') };
     } catch (error: any) {
       console.error('[Jupiter] Execute swap error:', error);
       if (error.message?.includes('cancelada') || error.message?.includes('rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário' };
+        return { success: false, error: uiT('swap.err.userCancelled') };
       }
-      return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
+      return { success: false, error: error.message || uiT('swap.err.generic') };
     } finally {
       // Only the latest execution can clear the spinner — prevents a stale
       // call from forcing isExecuting=false while a newer call is still running.

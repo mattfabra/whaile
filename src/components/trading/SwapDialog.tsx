@@ -4,6 +4,7 @@ import { SwapPanel } from "@/components/trading/quick-trade/SwapPanel";
 import { TradingConfirmationDialog } from "@/components/trading/quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "@/components/trading/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SwapDialogProps {
   open: boolean;
@@ -16,6 +17,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   onOpenChange,
   preselectedToken
 }) => {
+  const { t } = useLanguage();
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [tradeKey, setTradeKey] = useState(0);
@@ -48,30 +50,44 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // modal={false}: Vaul's modal layer marks the rest of document.body as inert /
+    // pointer-events:none. TokenPicker portals to body, so with modal=true the
+    // search field and list look visible but cannot focus, type, or scroll.
+    <Dialog open={open} onOpenChange={onOpenChange} modal={false}>
       <DialogContent 
         className="h-[min(90dvh,760px)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[500px]"
         onPointerDownOutside={(e) => {
-          // Prevent closing when clicking on dropdown elements
+          // Portaled token picker / dropdowns live outside Vaul content — don't dismiss Swap.
           const target = e.target as Element;
-          if (target.closest('[data-radix-popper-content-wrapper]') || target.closest('[role="listbox"]')) {
+          if (
+            target.closest("[data-token-picker]") ||
+            target.closest("[data-radix-popper-content-wrapper]") ||
+            target.closest('[role="listbox"]')
+          ) {
             e.preventDefault();
           }
         }}
         onInteractOutside={(e) => {
-          // Prevent closing when interacting with dropdown elements
           const target = e.target as Element;
-          if (target.closest('[data-radix-popper-content-wrapper]') || target.closest('[role="listbox"]')) {
+          if (
+            target.closest("[data-token-picker]") ||
+            target.closest("[data-radix-popper-content-wrapper]") ||
+            target.closest('[role="listbox"]')
+          ) {
             e.preventDefault();
           }
         }}
+        onFocusOutside={(e) => {
+          const target = e.target as Element;
+          if (target.closest("[data-token-picker]")) e.preventDefault();
+        }}
       >
         <DialogHeader>
-          <DialogTitle>Comprar Tokens</DialogTitle>
+          <DialogTitle>{t("swap.title")}</DialogTitle>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
         {contentReady ? <SwapPanel onConfirm={handleSwapConfirm} initialToCrypto={preselectedToken} /> : (
-          <div className="space-y-4" aria-label="Carregando Swap" aria-busy="true">
+          <div className="space-y-4" aria-label={t("swap.loading")} aria-busy="true">
             <Skeleton className="h-28 w-full rounded-lg" />
             <Skeleton className="h-28 w-full rounded-lg" />
             <Skeleton className="h-10 w-full" />

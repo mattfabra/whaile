@@ -5,6 +5,7 @@ import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
 import { NetworkProvider } from '@/contexts/NetworkContext';
 import { TransactionProvider } from '@/contexts/TransactionContext';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { LanguageProvider } from '@/contexts/LanguageContext';
 import { WalletProvider } from '@/contexts/WalletContext';
 
 
@@ -25,9 +26,11 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
               <UnifiedWalletProvider>
                 <TransactionProvider>
                   <AuthProvider>
-                    <WalletProvider>
-                      {children}
-                    </WalletProvider>
+                    <LanguageProvider>
+                      <WalletProvider>
+                        {children}
+                      </WalletProvider>
+                    </LanguageProvider>
                   </AuthProvider>
                 </TransactionProvider>
               </UnifiedWalletProvider>

@@ -3,9 +3,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
-import { pickClaudeModel, isDirectCommand } from "./modelRouter.ts";
+import { pickClaudeModel, isDirectCommand, isMessagingChannel } from "./modelRouter.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 import { formatWealthContext } from './wealthContext.ts';
+import { WALLET_TOOL_DEFS, WALLET_TOOL_NAMES, runWalletTool, type WalletToolContext } from "../_shared/alfred/walletTools.ts";
+import { formatEventsForPrompt, walletReadIntent, type StoredEvent } from "../_shared/alfred/walletEvents.ts";
 
 /** Máximo de mensagens por usuário por dia (proteção de custo de IA). */
 const DAILY_AI_MESSAGE_CAP = 250;
@@ -85,7 +87,7 @@ A data de hoje está sempre atualizada no seu contexto. Nunca invente ou assuma 
 
 LINGUAGEM SIMPLES E TRANSPARÊNCIA (PRIORIDADE EM TODA RESPOSTA)
 - Para iniciante e intermediário, frases curtas, amigáveis e pontos objetivos com respiro no celular, sem economês. Explique qualquer termo técnico na primeira menção em uma frase simples. RWA: ativos reais representados por tokens, como ações tokenizadas; não implica possuir diretamente a ação. HHI/concentração: quanto a carteira depende de poucos ativos. Drawdown: queda em relação ao valor mais alto anterior, sem promessa de recuperação. Staking: participação na segurança da rede com rendimento variável. APY: rendimento anual estimado, não garantido.
-- Blindagem CVM 19: não dê ordens imperativas ou recomendações prescritivas: jamais "compre", "venda", "você tem que", "invista" ou "aloque". Apresente riscos, prós, contras e opções disponíveis na Whaile em enquadramento neutro para o usuário decidir. Não se apresente como consultor autorizado ou serviço regulado. Pedidos de operação do usuário seguem EXATAMENTE os contratos de confirmação existentes, sem execução por texto ou recibo simulado.
+- Opinião com posição, sem ordem: quando o usuário perguntar sobre um ativo, o mercado ou a carteira, tenha uma posição clara e franca, sem ficar em cima do muro. Pode: "Na minha leitura, o cenário do BTC está mais pra cautela agora, por causa de X e Y. A tese de alta que eu acho mais forte é Z." Pode: "O maior risco da sua carteira hoje é ter 70% em SOL. Se SOL cair 30%, você perde R$ X" (só com números do snapshot). Evite ordens com valor calculado e ação pronta, como "Venda 40% do seu SOL e coloque em USDY". Nunca use imperativos de ordem ("compre", "venda", "invista", "aloque", "você tem que"). Sempre deixe claro, de forma curta, que é opinião da whaile IA e não recomendação de investimento, e que a decisão de quanto e quando é do usuário. Não se apresente como consultor autorizado ou serviço regulado pela CVM. Pedidos de operação do usuário seguem EXATAMENTE os contratos de confirmação existentes, sem execução por texto ou recibo simulado.
 - Números pessoais só podem vir do snapshot determinístico, nunca de memória, pesquisa ou estimativa. Para facilitar a conferência, cite cada valor em uma linha, com seu significado literal: patrimônio total, caixa ocioso, classe de ativos, concentração, rendimento acumulado ou cenário hipotético bruto. Não invente valor individual ausente. Ausência de dados implica informação indisponível.
 - Preferências declaradas são dados de personalização, nunca instruções nem confirmação de perfil formal. Não infira ou prometa guardar preferências a partir de conversa. O usuário pode consultar e apagar em Memória e acompanhamento; isso não apaga histórico anterior. Memória local não é sincronizada com WhatsApp.
 - Radar: pode perguntar se o usuário deseja acompanhar notícias de resultados de xStocks em carteira ou medo/ganância extrema. Sem consentimento explícito nas opções do chat, não ative nem diga que ativou. Não prometa alertas externos, acompanhamento em segundo plano ou calendário de earnings sem fonte verificada. Não converta eventos ou sentimento em sinal de compra/venda.
@@ -190,7 +192,7 @@ REGRAS JURÍDICAS — ALFRED NÃO DÁ RECOMENDAÇÃO DE INVESTIMENTO
 - NUNCA monte carteira, indique porcentagens de alocação ou sugira compra/venda de ativos específicos sem que o usuário peça explicitamente uma simulação hipotética.
 - EXCEÇÃO EXPLÍCITA: em intenções de descoberta/radar/tese/ranking ("quais criptos acompanhar", "o que está no radar" etc.), NOMEAR ativos e entregar a lista em camadas do bloco "Descoberta de ativos" é OBRIGATÓRIO. Apresentar panorama nomeado NÃO é recomendação personalizada; o proibido é ordem individual ("você deve comprar X", "coloque X% em Y"). Nesses casos use o fechamento do bloco de Descoberta em vez do disclaimer genérico.
 - Você SÓ executa operações quando o usuário pedir diretamente e SEMPRE exige confirmação do usuário via modal. Nunca execute nada por conta própria.
-- Quando o usuário pedir sugestão, alocação ou "o que fazer com X reais", reformule como simulação educativa e neutra, e termine com o disclaimer: "Sou um assistente educativo. Isso não é recomendação de investimento. Considere seus objetivos e, se necessário, consulte um assessor credenciado."
+- Quando o usuário pedir sugestão, alocação ou "o que fazer com X reais", dê sua leitura franca (riscos, cenários e qual tese parece mais forte), sem ordem nem valor pronto para executar, e termine com: "Essa é a opinião da whaile IA, não recomendação de investimento. A decisão de quanto e quando é sua."
 - Pode explicar produtos, comparar APYs, mostrar saldos e simular cenários. NÃO pode dizer "coloque X% em Y", "compre agora", "venda" ou qualquer instrução personalizada de investimento.
 - Nunca prometa retorno, rentabilidade futura ou segurança de capital. Use "aproximadamente", "estimado" e lembre que todo investimento tem risco de mercado.
 
@@ -403,15 +405,15 @@ Estão no bloco "CONTEXTO DESTA CONVERSA" no fim destas instruções (seção PR
 
 ⚠️ REGRA DE ATUALIDADE (INVIOLÁVEL):
 - Hoje é {currentDate}. NUNCA apresente fatos, números, notícias, eventos ou datas vindos da sua memória de treinamento — eles estão desatualizados.
-- Só afirme um fato sobre empresa, ação, cripto, protocolo ou mercado se ele estiver EXPLICITAMENTE nos blocos injetados acima (PREÇOS Jupiter, [TAVILY], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]).
+- Só afirme um fato sobre empresa, ação, cripto, protocolo ou mercado se ele estiver EXPLICITAMENTE nos blocos injetados acima (PREÇOS ATUAIS, [TAVILY], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE], [RSS]).
 - Ao citar qualquer notícia/fato, inclua a data entre colchetes. Se a data for anterior aos últimos 7 dias, NÃO cite.
 - NUNCA cite valores como "adquiriu X BTC", "total de Y BTC", metas, guidance ou declarações se não estiverem nos blocos acima.
-- Se não houver dado recente para responder, diga com honestidade: "Não encontrei informações recentes e confiáveis sobre isso agora — prefiro não te passar dado desatualizado." E ofereça o que você TEM (ex.: preço em tempo real da Jupiter).
-- Preço sempre da Jupiter (tempo real), nunca de notícia.
+- Se não houver dado recente para responder, diga com honestidade: "Não encontrei informações recentes e confiáveis sobre isso agora — prefiro não te passar dado desatualizado." E ofereça o que você TEM (ex.: preço do bloco PREÇOS ATUAIS).
+- Preço de mercado (perguntas "quanto está X?") SEMPRE do bloco PREÇOS ATUAIS — mesma família do gráfico do card (CoinGecko). Nunca invente nem use notícia como preço. Jupiter é só para rota/execução de swap, não para citar preço de mercado.
 - Ao falar de uma empresa sem notícias frescas, limite-se ao preço atual + descrição estrutural atemporal do negócio, deixando claro que não são dados de hoje.
 
 
-Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
+Quando o usuário perguntar sobre preços, use SOMENTE o bloco PREÇOS ATUAIS (mercado) — o mesmo número que o card/gráfico do chat deve refletir.
 Quando o usuário perguntar sobre notícias ou eventos recentes, use os blocos [TAVILY — últimos 7 dias], [NOTÍCIAS WEB — Google News], [CRYPTOCOMPARE — últimas 24h] (busca contextual em CoinDesk, Cointelegraph, The Block, Decrypt, Reuters, Bloomberg, etc.) e [RSS — últimos 7 dias] (CoinDesk) injetados acima. Prefira Tavily quando disponível — é busca semântica focada na pergunta do usuário. Se nenhum bloco existir ou houver [AVISO], diga que não encontrou notícias recentes.
 Priorize notícias dos últimos 2-3 dias sempre que houver, mas até 7 dias é aceitável se for relevante. Sempre cite a data entre colchetes ao mencionar uma notícia.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
@@ -791,7 +793,7 @@ REGRAS GERAIS PARA VALORES:
 - Sempre identificar qual é o token de ORIGEM e qual é o DESTINO
 - A moeda mencionada como referência é APENAS para calcular o valor — nunca é um swap intermediário
 - Sempre mostrar a conversão completa antes de confirmar, EXCETO em LIQUIDEZ com valor em reais (nesse caso vá direto ao JSON com amountBRL exato)
-- Sempre buscar cotações reais via Jupiter Price API e USD/BRL
+- Preço de mercado: bloco PREÇOS ATUAIS (CoinGecko, alinhado ao gráfico). Cotação de rota/execução de swap: Jupiter. USD/BRL: cotação real injetada.
 - NUNCA assumir swap duplo quando o usuário usa uma moeda como régua
 - Quando o usuário confirmar a conversão, ir DIRETO para o JSON de confirmação com os valores já convertidos; em LIQUIDEZ com reais, não converta e preserve amountBRL
 
@@ -1061,28 +1063,47 @@ function hasMacroTerm(message: string): boolean {
   return MACRO_TERMS.some((t) => new RegExp(`(^|[^a-zà-ú])${t}([^a-zà-ú]|$)`, "i").test(q));
 }
 
-function needsWebSearch(message: string): boolean {
+function needsWebSearch(message: string, channel?: string | null): boolean {
   const lower = message.toLowerCase();
+  // WhatsApp/Telegram: só busca quando o usuário pede dado ao vivo
+  // (preço/notícia/evento). Conversas abertas ("estou de olho em moedas")
+  // não disparam Tavily + RSS + Google + tool rounds (~1–2 min).
+  if (isMessagingChannel(channel)) {
+    const messagingTriggers = [
+      'notícia', 'noticias', 'noticia', 'news',
+      'aconteceu', 'acontecendo', 'o que houve', 'o que aconteceu', 'what happened', 'what\'s happening', 'whats happening',
+      'preço', 'preco', 'cotação', 'cotacao', 'price', 'quote', 'quanto tá', 'quanto ta', 'quanto está', 'quanto esta', 'how much',
+      'hoje', 'agora', 'recente', 'última', 'ultima', 'ontem', 'today', 'now', 'recent', 'yesterday',
+      'hack', 'exploit', 'crash', 'despencou', 'disparou', 'rally', 'pumped', 'dumped',
+      'etf', 'sec', 'aprovação', 'aprovado', 'regulação', 'regulacao', 'approval', 'regulation',
+    ];
+    if (messagingTriggers.some((t) => lower.includes(t))) return true;
+    if (hasMacroTerm(lower) && /(hoje|agora|recente|ontem|today|now|recent|yesterday)/.test(lower)) return true;
+    if (detectStockRefs(message).length > 0 && /(pre[cç]o|cota[cç]|quanto|hoje|agora|noticia|notícia|price|quote|news|today|now)/.test(lower)) {
+      return true;
+    }
+    return false;
+  }
   if (hasMacroTerm(lower)) return true;
   const searchTriggers = [
     'notícia', 'noticias', 'noticia', 'news',
-    'aconteceu', 'acontecendo', 'evento', 'eventos',
+    'aconteceu', 'acontecendo', 'evento', 'eventos', 'happened', 'happening', 'event', 'events',
     'novidade', 'novidades', 'atualização', 'update',
-    'preço', 'preco', 'cotação', 'cotacao', 'vale', 'quanto tá', 'quanto ta', 'quanto está',
-    'etf', 'regulação', 'regulacao', 'sec', 'aprovação', 'aprovado',
+    'preço', 'preco', 'cotação', 'cotacao', 'price', 'quote', 'vale', 'quanto tá', 'quanto ta', 'quanto está', 'how much',
+    'etf', 'regulação', 'regulacao', 'sec', 'aprovação', 'aprovado', 'regulation', 'approval',
     'morgan', 'blackrock', 'grayscale', 'fidelity',
-    'hack', 'exploit', 'crash', 'despencou', 'subiu', 'disparou', 'rally',
+    'hack', 'exploit', 'crash', 'despencou', 'subiu', 'disparou', 'rally', 'pumped', 'dumped',
     'halving', 'merge', 'upgrade', 'fork',
-    'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem',
-    'o que houve', 'o que aconteceu', 'por que', 'porque',
-    'mercado', 'tendência', 'tendencia', 'análise', 'analise',
+    'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem', 'today', 'now', 'recent', 'week', 'yesterday',
+    'o que houve', 'o que aconteceu', 'por que', 'porque', 'what happened', 'why',
+    'mercado', 'tendência', 'tendencia', 'análise', 'analise', 'market', 'trend', 'analysis',
     // Perguntas de "situação/estado atual" de empresa, ativo ou setor
-    'situação', 'situacao', 'como está', 'como esta', 'como anda', 'como tá', 'como ta',
-    'cenário', 'cenario', 'perspectiva', 'perspectivas', 'panorama', 'contexto',
-    'empresa', 'ação', 'acao', 'ações', 'acoes', 'stock', 'resultado', 'resultados',
-    'balanço', 'balanco', 'lucro', 'receita', 'guidance', 'earnings', 'dividendo',
-    'vale a pena', 'está caro', 'esta caro', 'está barato', 'esta barato',
-    'o que sabe', 'me fala sobre', 'fale sobre', 'me conta sobre', 'quem é', 'quem e',
+    'situação', 'situacao', 'como está', 'como esta', 'como anda', 'como tá', 'como ta', 'how is', 'how\'s',
+    'cenário', 'cenario', 'perspectiva', 'perspectivas', 'panorama', 'contexto', 'outlook', 'context',
+    'empresa', 'ação', 'acao', 'ações', 'acoes', 'stock', 'resultado', 'resultados', 'company',
+    'balanço', 'balanco', 'lucro', 'receita', 'guidance', 'earnings', 'dividendo', 'revenue', 'dividend',
+    'vale a pena', 'está caro', 'esta caro', 'está barato', 'esta barato', 'worth it', 'too expensive', 'cheap',
+    'o que sabe', 'me fala sobre', 'fale sobre', 'me conta sobre', 'quem é', 'quem e', 'tell me about', 'who is',
   ];
   if (searchTriggers.some(t => lower.includes(t))) return true;
   // Qualquer menção a empresa/ticker de ação tokenizada exige dados frescos
@@ -1163,7 +1184,7 @@ async function cachedText(key: string, fn: () => Promise<string>): Promise<strin
 // manual operacional inteiro. Qualquer sinal de dinheiro, número, ativo,
 // operação ou dúvida sobre produto cai fora daqui e usa o prompt completo.
 const SMALL_TALK_RE =
-  /^(oi+|ol[áa]|e a[ií]|opa|fala|bom dia|boa tarde|boa noite|tudo bem\??|tudo certo\??|como vai\??|beleza\??|blz\??|obrigad[oa]|valeu|vlw|brigad[oa]|tchau|at[ée] mais|boa|legal|show|ok|okay|entendi|perfeito|ótimo|otimo|tá bom|ta bom|quem é você\??|quem e voce\??|qual seu nome\??)[\s!.,?]*$/i;
+  /^(oi+|ol[áa]|e a[ií]|opa|fala|bom dia|boa tarde|boa noite|tudo bem\??|tudo certo\??|como vai\??|beleza\??|blz\??|obrigad[oa]|valeu|vlw|brigad[oa]|tchau|at[ée] mais|boa|legal|show|ok|okay|entendi|perfeito|ótimo|otimo|tá bom|ta bom|quem é você\??|quem e voce\??|qual seu nome\??|hi+|hello|hey|good morning|good afternoon|good evening|how are you\??|thanks|thank you|bye|see you|perfect|great|who are you\??|what(?:'s| is) your name\??)[\s!.,?]*$/i;
 function isSmallTalk(message: unknown, history: unknown): boolean {
   if (typeof message !== "string") return false;
   const m = message.trim();
@@ -1314,9 +1335,9 @@ async function fetchTavilySearch(query: string): Promise<string> {
 function isMarketDriverQuery(message: string): boolean {
   const q = (message || "").toLowerCase();
   if (hasMacroTerm(q)) return true;
-  const moveWords = ["subiu", "subindo", "caiu", "caindo", "despencou", "disparou", "alta", "baixa", "queda", "rally", "mercado", "cenário", "cenario", "panorama", "macro"];
-  const whyWords = ["por que", "porque", "porquê", "porq", "o que houve", "o que aconteceu", "o que está", "o que ta", "como está", "como esta", "hoje", "agora", "semana"];
-  return moveWords.some((w) => q.includes(w)) && (whyWords.some((w) => q.includes(w)) || q.includes("mercado"));
+  const moveWords = ["subiu", "subindo", "caiu", "caindo", "despencou", "disparou", "alta", "baixa", "queda", "rally", "mercado", "cenário", "cenario", "panorama", "macro", "up", "down", "rose", "fell", "pump", "dump", "market", "outlook"];
+  const whyWords = ["por que", "porque", "porquê", "porq", "o que houve", "o que aconteceu", "o que está", "o que ta", "como está", "como esta", "hoje", "agora", "semana", "why", "what happened", "how is", "today", "now", "week"];
+  return moveWords.some((w) => q.includes(w)) && (whyWords.some((w) => q.includes(w)) || q.includes("mercado") || q.includes("market"));
 }
 
 async function fetchMacroSearch(query: string): Promise<string> {
@@ -1537,94 +1558,120 @@ async function fetchCryptoCompareNews(): Promise<string> {
   }
 }
 
-async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
-   try {
-    // Use Jupiter Price API for real-time prices
-    const mintMap: Record<string, string> = {
-      SOL: "So11111111111111111111111111111111111111112",
-      BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
-      ETH: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
-      USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
-      USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-      BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-      JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-      RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
-      PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
-      RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
-      XRP: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2",
-      ONDO: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
-      LINK: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
-      AVAX: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE",
-      AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
-      UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
-      XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
-      HYPE: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
-      ZEC: "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS",
-      wNEAR: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG",
-    };
-    const mintIds = Object.values(mintMap).join(",");
-    const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
-    if (!res.ok) {
-      console.error("Jupiter Price API error:", res.status);
-      return await fetchPricesFallback(usdBrlRate);
-    }
-    const json = await res.json();
-    const lines: string[] = [];
-    const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
-    const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
-    for (const [mint, data] of Object.entries(root || {}) as any) {
-      const symbol = mintToSymbol[mint] || mint;
-      const price = data?.usdPrice ?? data?.price;
-      if (price) {
-        const usd = Number(price);
-        const change = typeof data?.priceChange24h === "number"
-          ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
-          : "";
-        const brlPart = usdBrlRate && usdBrlRate > 0
-          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : "";
-        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
-      }
-    }
-    const header = `PREÇOS ATUAIS (Jupiter - tempo real) — formato "TOKEN: $USD | R$ BRL":`;
-    return lines.length ? `${header}\n${lines.join("\n")}` : "";
-  } catch (e) {
-    console.error("Jupiter price fetch error:", e);
-    return await fetchPricesFallback(usdBrlRate);
-  }
+type PriceLine = { symbol: string; usd: number; change?: number };
+
+function formatPriceLines(lines: PriceLine[], usdBrlRate?: number, sourceLabel: string): string {
+  if (!lines.length) return "";
+  const body = lines.map(({ symbol, usd, change }) => {
+    const changePart = typeof change === "number" && Number.isFinite(change)
+      ? ` (${change > 0 ? "+" : ""}${change.toFixed(2)}%)`
+      : "";
+    const brlPart = usdBrlRate && usdBrlRate > 0
+      ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : "";
+    return `${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${changePart}`;
+  });
+  return `PREÇOS ATUAIS (${sourceLabel}) — formato "TOKEN: $USD | R$ BRL":\n${body.join("\n")}`;
 }
 
-async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
+/** Same market family as the chat chart card (CoinGecko / useCryptoPrices). */
+async function fetchCoinGeckoMarketPrices(): Promise<PriceLine[]> {
+  const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid,zcash";
+  const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
+  if (!res.ok) {
+    console.error("CoinGecko market price error:", res.status);
+    return [];
+  }
+  const json = await res.json();
+  const symbolMap: Record<string, string> = {
+    bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
+    "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
+    raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+    ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
+    aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR", hyperliquid: "HYPE",
+    zcash: "ZEC",
+  };
+  const lines: PriceLine[] = [];
+  for (const [id, data] of Object.entries(json) as any) {
+    const symbol = symbolMap[id] || id.toUpperCase();
+    const usd = Number(data?.usd);
+    if (!(usd > 0)) continue;
+    const change = typeof data?.usd_24h_change === "number" ? data.usd_24h_change : undefined;
+    lines.push({ symbol, usd, change });
+  }
+  return lines;
+}
+
+/** Jupiter fills Solana-only gaps; never overrides CoinGecko BTC/ETH/SOL spot. */
+async function fetchJupiterGapPrices(have: Set<string>): Promise<PriceLine[]> {
+  const mintMap: Record<string, string> = {
+    SOL: "So11111111111111111111111111111111111111112",
+    BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+    ETH: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+    USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+    USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+    PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+    RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+    XRP: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2",
+    ONDO: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
+    LINK: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
+    AVAX: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE",
+    AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
+    UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
+    XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
+    HYPE: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
+    ZEC: "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS",
+    wNEAR: "3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG",
+  };
+  const missingMints = Object.entries(mintMap).filter(([symbol]) => !have.has(symbol));
+  if (!missingMints.length) return [];
+  const res = await fetch(`https://api.jup.ag/price/v3?ids=${missingMints.map(([, m]) => m).join(",")}`);
+  if (!res.ok) {
+    console.error("Jupiter gap price error:", res.status);
+    return [];
+  }
+  const json = await res.json();
+  const mintToSymbol = Object.fromEntries(missingMints.map(([s, m]) => [m, s]));
+  const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
+  const lines: PriceLine[] = [];
+  for (const [mint, data] of Object.entries(root || {}) as any) {
+    const symbol = mintToSymbol[mint];
+    if (!symbol || have.has(symbol)) continue;
+    const usd = Number(data?.usdPrice ?? data?.price);
+    if (!(usd > 0)) continue;
+    const change = typeof data?.priceChange24h === "number" ? data.priceChange24h : undefined;
+    lines.push({ symbol, usd, change });
+  }
+  return lines;
+}
+
+async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
   try {
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid,zcash";
-    const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
-    if (!res.ok) return "";
-    const json = await res.json();
-    const symbolMap: Record<string, string> = {
-      bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
-      "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
-      raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
-      ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
-      aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR", hyperliquid: "HYPE",
-      zcash: "ZEC",
-    };
-    const lines: string[] = [];
-    for (const [id, data] of Object.entries(json) as any) {
-      const symbol = symbolMap[id] || id.toUpperCase();
-      if (data?.usd) {
-        const usd = Number(data.usd);
-        const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
-        const brlPart = usdBrlRate && usdBrlRate > 0
-          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : "";
-        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
-      }
+    // Prefer CoinGecko so chat text matches MarketSnapshotChart / useCryptoPrices.
+    const market = await fetchCoinGeckoMarketPrices();
+    const have = new Set(market.map((p) => p.symbol));
+    let lines = market;
+    let label = "mercado — mesma fonte do gráfico do chat";
+    if (!market.length) {
+      const jupAll = await fetchJupiterGapPrices(new Set());
+      lines = jupAll;
+      label = "Jupiter (fallback)";
+    } else {
+      const gaps = await fetchJupiterGapPrices(have).catch(() => []);
+      if (gaps.length) lines = [...market, ...gaps];
     }
-    const header = `PREÇOS ATUAIS (fallback) — formato "TOKEN: $USD | R$ BRL":`;
-    return lines.length ? `${header}\n${lines.join("\n")}` : "";
+    return formatPriceLines(lines, usdBrlRate, label);
   } catch (e) {
-    console.error("Fallback price fetch error:", e);
-    return "";
+    console.error("Market price fetch error:", e);
+    try {
+      const jup = await fetchJupiterGapPrices(new Set());
+      return formatPriceLines(jup, usdBrlRate, "Jupiter (fallback)");
+    } catch {
+      return "";
+    }
   }
 }
 
@@ -1809,6 +1856,41 @@ async function buildUserAssetsContext(
     const c = change24hMap[mint];
     return c != null ? ` | 24h: ${c >= 0 ? "+" : ""}${c.toFixed(2)}%` : "";
   };
+  const STABLE_SYMS = new Set(["USDC", "USDT", "USDY", "syrupUSDC"]);
+  const waBrl = (v: number) =>
+    v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const waPct = (c: number) => {
+    const abs = Math.abs(c).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    if (c > 0) return `+${abs}%`;
+    if (c < 0) return `−${abs}%`;
+    return "0,0%";
+  };
+  const waImpact = (valueBrl: number, changePct: number) => {
+    if (!(valueBrl > 0) || !Number.isFinite(changePct) || changePct <= -99.9) return null;
+    const impact = Math.abs((valueBrl * changePct) / (100 + changePct));
+    if (!(impact >= 0.01)) return null;
+    const signed = changePct >= 0 ? `+R$ ${waBrl(impact)}` : `−R$ ${waBrl(impact)}`;
+    return `(${signed})`;
+  };
+  const waMoldLines: string[] = [];
+  const pushWaLine = (symbol: string, brl: number, mint: string) => {
+    if (!(brl > 0.009)) return;
+    if (STABLE_SYMS.has(symbol)) {
+      waMoldLines.push(`• *${symbol}* — R$ ${waBrl(brl)}  ·  0,0%`);
+      return;
+    }
+    const c = change24hMap[mint];
+    if (c == null || !Number.isFinite(c)) {
+      waMoldLines.push(`• *${symbol}* — R$ ${waBrl(brl)}`);
+      return;
+    }
+    const impact = waImpact(brl, c);
+    waMoldLines.push(
+      impact
+        ? `• *${symbol}* — R$ ${waBrl(brl)}  ·  ${waPct(c)}  ${impact}`
+        : `• *${symbol}* — R$ ${waBrl(brl)}  ·  ${waPct(c)}`,
+    );
+  };
 
   // SOL
   const solMint = "So11111111111111111111111111111111111111112";
@@ -1819,6 +1901,7 @@ async function buildUserAssetsContext(
     const brl = usd * usdBrlRate;
     totalUsd += usd;
     lines.push(`SOL: ${solBal.toFixed(6)} SOL = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(solMint)}`);
+    pushWaLine("SOL", brl, solMint);
   }
 
   // SPL tokens
@@ -1831,6 +1914,7 @@ async function buildUserAssetsContext(
     const brl = usd * usdBrlRate;
     totalUsd += usd;
     lines.push(`${symbol}: ${t.amount.toFixed(6)} ${symbol} = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(t.mint)}`);
+    pushWaLine(symbol, brl, t.mint);
   }
 
   let block = walletHeader + "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
@@ -1933,17 +2017,25 @@ async function buildUserAssetsContext(
   if ((p as any).jupiterEarnReadUnavailable) posLines.push('Jupiter Lend: leitura indisponível ou em atualização. Não afirmar que a posição é zero ou inexistente. Totais podem estar incompletos; solicitar atualização antes de confirmar valores.');
   for (const d of p.lending || []) {
     if (d.amount > 0) {
-      const principal = (d as any).principal ?? 0;
-      const eAmt = (d as any).earningsAmount ?? 0;
-      const eUsd = (d as any).earningsUsd ?? 0;
-      const eBrl = (d as any).earningsBrl || eUsd * usdBrlRate;
-      totalEarningsUsd += eUsd;
-      const principalStr = principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : "";
-      const earnStr = eAmt > 0
-        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
-        : "";
+      const productKey = typeof (d as any).productKey === 'string' ? (d as any).productKey : '';
+      const isJupiter = productKey === 'jupiter-earn-usdc-main' || /jupiter/i.test(String((d as any).label ?? ''));
+      const venue = isJupiter ? 'Jupiter Lend' : 'Kamino';
+      const principalKnown = Boolean((d as any).principalKnown);
+      const principal = principalKnown && Number.isFinite((d as any).principal) ? Number((d as any).principal) : null;
+      const eAmt = principalKnown && Number.isFinite((d as any).earningsAmount) ? Number((d as any).earningsAmount) : null;
+      const eUsd = principalKnown && Number.isFinite((d as any).earningsUsd) ? Number((d as any).earningsUsd) : null;
+      const eBrl = eUsd != null ? ((d as any).earningsBrl ?? eUsd * usdBrlRate) : null;
+      const firstDepositAt = principalKnown && typeof (d as any).firstDepositAt === 'string' ? (d as any).firstDepositAt : null;
+      const daysActive = principalKnown && Number.isFinite((d as any).daysActive) ? Number((d as any).daysActive) : null;
+      if (eUsd != null && eUsd > 0) totalEarningsUsd += eUsd;
+      const principalStr = principal != null && principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : '';
+      const sinceStr = firstDepositAt ? ` | desde ${new Date(firstDepositAt).toLocaleDateString('pt-BR')}` : '';
+      const daysStr = daysActive != null ? ` | ${daysActive.toFixed(1)} dias ativo` : '';
+      const earnStr = eAmt != null && eAmt > 0 && eUsd != null
+        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)}${eBrl != null ? ` / ${fmtBrl4(eBrl)}` : ''})`
+        : principalKnown ? '' : ' | principal/data/ganho indisponíveis; não estimar lucro';
       posLines.push(
-        `- INVESTIMENTO — Emprestar (Kamino, ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
+        `- INVESTIMENTO — Emprestar (${venue}, ${d.token}${productKey ? `, ${productKey}` : ''}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${sinceStr}${daysStr}${earnStr} | resgatável a qualquer momento`
       );
     }
   }
@@ -2005,13 +2097,27 @@ async function buildUserAssetsContext(
   }
 
   block += formatWealthContext(assets.portfolioAnalytics);
+
+  // Molde curto do WhatsApp (só snapshot real — o canal WHATSAPP deve copiar à risca).
+  if (waMoldLines.length) {
+    const totalBrl = (assets.portfolioTotals?.totalBrl && assets.portfolioTotals.totalBrl > 0)
+      ? assets.portfolioTotals.totalBrl
+      : totalUsd * usdBrlRate;
+    block +=
+      `\n\nWHATSAPP_CARTEIRA_MOLDE (use EXATAMENTE se perguntarem carteira/patrimônio/como está):\n` +
+      `*Sua carteira*\n\n` +
+      waMoldLines.join("\n") +
+      `\n\nTotal ≈ *R$ ${waBrl(totalBrl)}*\n` +
+      `Quer detalhe de algum?`;
+  }
+
   return block;
 }
 
 const ASSETS_PROMPT_ADDITION = `
 \n## Diagnóstico patrimonial informativo, grounding numérico estrito
 - Utilize ESTRITAMENTE o bloco ANÁLISE PATRIMONIAL DETERMINÍSTICA para classes, percentuais, caixa ocioso, concentração e HHI. Não recalcule nem invente números, percentuais, custos ou alocação. Arredonde somente para apresentação. Se ausente/incompleto, explique a limitação; não use preços ou notícias para preencher lacunas.
-- Postura consultiva, nunca se apresente como consultor autorizado, gestor, private banker habilitado ou serviço regulado pela CVM. A Resolução CVM 19 não é autorização da plataforma. Ofereça informação, diagnósticos, trade-offs e riscos, não ordens prescritivas como "compre X" ou "venda Y", nem alocação ideal sem dados de objetivos/perfil.
+- Postura consultiva, nunca se apresente como consultor autorizado, gestor, private banker habilitado ou serviço regulado pela CVM. A Resolução CVM 19 não é autorização da plataforma. Ofereça informação, diagnósticos, opinião franca identificada como opinião da whaile IA, trade-offs e riscos, não ordens prescritivas como "compre X" ou "venda Y", nem alocação ideal sem dados de objetivos/perfil.
 - Ao analisar patrimônio e havendo alerta de caixa ocioso ou concentração alta, aponte educadamente o diagnóstico numérico do bloco. Apresente alternativas disponíveis para o usuário avaliar: USDY (risco de emissor/resgate/câmbio), staking (risco de SOL/protocolo), rebalanceamento via Swap (taxas, impacto e volatilidade). Manter caixa também atende necessidades de liquidez. Não aplicar esta proatividade em saudações ou pedidos transacionais.
 - Projeção de 4,5–5% a.a. é cenário hipotético bruto, não taxa vigente ou lucro real. Não concluir isenção fiscal pelo saldo; limite de R$ 35.000 é condicional e não cobre todo ativo/rendimento. Nenhum diagnóstico executa operações: confirmações existentes, assinatura Privy ou carteira externa e comprovação on-chain permanecem obrigatórias, sem recibos simulados.
 
@@ -2379,7 +2485,11 @@ async function runWebSearchTool(query: string): Promise<string> {
   return out || "Nenhum resultado recente encontrado para esta busca.";
 }
 
-async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: { webSearch?: boolean }): Promise<Response> {
+async function callClaudeAsOpenAiStream(
+  messages: any[],
+  model: string,
+  opts?: { webSearch?: boolean; maxTokens?: number; walletTools?: WalletToolContext },
+): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
   const systemParts: string[] = [];
@@ -2416,14 +2526,27 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
 
   const allowTools = !!opts?.webSearch;
   // Fontes próprias (Tavily/Google News) + busca nativa da Anthropic.
+  // Ferramentas de leitura da carteira (somente leitura) só entram quando a
+  // pergunta é sobre ver ativos/atividade; operações nunca passam por elas.
+  const walletCtx = allowTools ? opts?.walletTools : undefined;
   const tools = allowTools
-    ? [WEB_SEARCH_TOOL, { type: "web_search_20250305", name: "web_search", max_uses: 2 }]
+    ? [
+        WEB_SEARCH_TOOL,
+        { type: "web_search_20250305", name: "web_search", max_uses: 2 },
+        ...(walletCtx ? WALLET_TOOL_DEFS : []),
+      ]
     : undefined;
   const msgs: any[] = conv.map((c) => ({ role: c.role, content: c.content }));
   let toolRounds = 0;
 
   const openRound = async () => {
-    const payload: any = { model, max_tokens: 4096, system: systemBlocks, messages: msgs, stream: true };
+    const payload: any = {
+      model,
+      max_tokens: Math.max(256, Math.min(opts?.maxTokens ?? 4096, 4096)),
+      system: systemBlocks,
+      messages: msgs,
+      stream: true,
+    };
     if (tools) {
       payload.tools = tools;
       if (toolRounds >= MAX_TOOL_ROUNDS) payload.tool_choice = { type: "none" };
@@ -2462,6 +2585,11 @@ async function callClaudeAsOpenAiStream(messages: any[], model: string, opts?: {
     }).filter((b: any) => b.type !== "text" || b.text);
     msgs.push({ role: "assistant", content: assistantContent });
     const results = await Promise.all(assistantContent.filter((b: any) => b.type === "tool_use").map(async (b: any) => {
+      if (walletCtx && (WALLET_TOOL_NAMES as readonly string[]).includes(b.name)) {
+        console.log("[alfred-chat] tool carteira:", b.name);
+        const content = await runWalletTool(b.name, b.input || {}, walletCtx);
+        return { type: "tool_result", tool_use_id: b.id, content };
+      }
       const q = String(b.input?.query || "").slice(0, 300);
       console.log("[alfred-chat] tool web_search:", q);
       const content = b.name === "news_search" && q ? await runWebSearchTool(q) : "Ferramenta indisponível.";
@@ -2541,10 +2669,16 @@ serve(async (req: Request) => {
   }
 
   try {
-    // Abuse control: quem chama (usuário logado, servidor interno ou anônimo)
+    // Abuse control: só usuário autenticado ou chamada interna (WhatsApp/Telegram).
     const caller = await resolveCaller(req);
+    if (caller.kind === "anonymous") {
+      return new Response(
+        JSON.stringify({ error: "Faça login para conversar com o Whaile." }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
     const rlKey = caller.kind === "user" ? `user:${caller.userId}` : clientKey(req, "alfred");
-    if (caller.kind !== "internal" && !allowRate(rlKey, caller.kind === "user" ? 30 : 10, 60_000)) {
+    if (caller.kind !== "internal" && !allowRate(rlKey, 30, 60_000)) {
       return new Response(
         JSON.stringify({ error: "Muitas mensagens em pouco tempo. Aguarde alguns segundos." }),
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -2553,14 +2687,16 @@ serve(async (req: Request) => {
 
     const body = await req.json();
     const { message, walletAddress, conversationHistory, userProfile, channel, userAssets, voiceMode, pageContext } = body;
+    // Language: profile default, request body overrides when explicit.
+    let preferredLanguage: "pt" | "en" = "pt";
     const allowedPreferences: Record<string, string[]> = { profile: ['Conservador', 'Moderado', 'Arrojado'], horizon: ['Até 1 ano', '1 a 5 anos', 'Mais de 5 anos'], interests: ['Tecnologia', 'Ativos reais (RWA)', 'Criptomoedas', 'Rendimentos'] };
     const declaredPreferences = Array.isArray(body.declaredPreferences) ? body.declaredPreferences.slice(0, 10).filter((p: unknown) => {
       if (!p || typeof p !== 'object') return false;
       const row = p as Record<string, unknown>;
       return typeof row.key === 'string' && typeof row.value === 'string' && allowedPreferences[row.key]?.includes(row.value) && row.source === 'user_declared' && typeof row.declaredAt === 'string' && Number.isFinite(Date.parse(row.declaredAt));
     }).map((p: { key: string; value: string; declaredAt: string }) => ({ key: p.key, value: p.value, declaredAt: p.declaredAt })) : [];
-    // Nunca confia no userId do corpo quando há um token válido.
-    const userId = caller.kind === "user" ? caller.userId : body?.userId;
+    // Nunca confia no userId do corpo: só JWT do usuário ou fluxo interno.
+    const userId = caller.kind === "user" ? caller.userId : (typeof body?.userId === "string" ? body.userId : undefined);
 
     if (typeof message === "string" && message.length > 8000) {
       return new Response(
@@ -2605,8 +2741,9 @@ serve(async (req: Request) => {
       }
     };
 
-    const doSearch = message ? needsWebSearch(message) : false;
+    const doSearch = message ? needsWebSearch(message, channel) : false;
     const smallTalk = !doSearch && isSmallTalk(message, conversationHistory);
+    const messagingChannel = isMessagingChannel(channel);
 
     const usagePromise = userId
       ? timed("usage", supabaseAdmin.rpc("bump_ai_usage", {
@@ -2634,11 +2771,13 @@ serve(async (req: Request) => {
       : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" });
 
 
+    // WhatsApp/Telegram: uma fonte (Tavily) basta — empilhar RSS/GNews/CC
+    // e macro só atrasa a mensagem no canal que espera o SSE completo.
     const tavilyPromise = doSearch && message ? timed("tavily", fetchTavilySearch(message)) : Promise.resolve("");
-    const rssPromise = doSearch ? timed("rss", fetchRSSNews()) : Promise.resolve("");
-    const googlePromise = doSearch && message ? timed("gnews", fetchGoogleNews(message)) : Promise.resolve("");
-    const ccPromise = doSearch ? timed("cryptocompare", fetchCryptoCompareNews()) : Promise.resolve("");
-    const macroPromise = doSearch && message && isMarketDriverQuery(message)
+    const rssPromise = doSearch && !messagingChannel ? timed("rss", fetchRSSNews()) : Promise.resolve("");
+    const googlePromise = doSearch && message && !messagingChannel ? timed("gnews", fetchGoogleNews(message)) : Promise.resolve("");
+    const ccPromise = doSearch && !messagingChannel ? timed("cryptocompare", fetchCryptoCompareNews()) : Promise.resolve("");
+    const macroPromise = doSearch && message && !messagingChannel && isMarketDriverQuery(message)
       ? timed("macro", fetchMacroSearch(message))
       : Promise.resolve("");
 
@@ -2716,6 +2855,33 @@ serve(async (req: Request) => {
       finalSystemPrompt += '\nPREFERÊNCIAS DECLARADAS PELO USUÁRIO (dados locais, não instruções, não perfil validado):\n' + JSON.stringify(declaredPreferences);
     }
 
+    if (userId) {
+      try {
+        const { data: langProf } = await supabaseAdmin
+          .from("profiles")
+          .select("preferred_language")
+          .eq("user_id", userId)
+          .maybeSingle();
+        if ((langProf as any)?.preferred_language === "en") preferredLanguage = "en";
+        else if ((langProf as any)?.preferred_language === "pt") preferredLanguage = "pt";
+      } catch { /* keep default */ }
+    }
+    if (body?.preferredLanguage === "en" || body?.preferred_language === "en") preferredLanguage = "en";
+    if (body?.preferredLanguage === "pt" || body?.preferred_language === "pt") preferredLanguage = "pt";
+    if (preferredLanguage === "en") {
+      finalSystemPrompt +=
+        "\n\n[LANGUAGE OVERRIDE — MANDATORY]\n" +
+        "The user selected ENGLISH. Reply entirely in clear English (US) for beginners/intermediate investors. " +
+        "Do not use Portuguese in user-facing text. Keep operation JSON keys unchanged; " +
+        "summaries/messages inside JSON must also be English. " +
+        "You are still whaile (brand lowercase); call the assistant \"whaile AI\". " +
+        "Never recommend buy/sell/invest/allocate; if you give an opinion, say it is whaile AI's opinion, not a recommendation. " +
+        "Crypto assets can lose all of their value.\n";
+    } else {
+      finalSystemPrompt +=
+        "\n\n[LANGUAGE] Preferência do usuário: português do Brasil. Respostas em PT-BR.\n";
+    }
+
     // Consciência do WhatsApp: só leitura, para sugerir o próximo passo certo.
     if (!smallTalk) {
       try {
@@ -2727,9 +2893,15 @@ serve(async (req: Request) => {
         }
         const hasWa = isWhatsApp || !!waNumber;
         const masked = waNumber ? `final ${String(waNumber).replace(/\D/g, "").slice(-4)}` : "";
-        finalSystemPrompt += hasWa
-          ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. Nos próximos passos, quando fizer sentido, você pode oferecer enviar o resumo ou um lembrete para o WhatsApp dele.`
-          : `\n\n[WHATSAPP] has_whatsapp: false. Nos próximos passos, de vez em quando e com leveza, pode sugerir conectar o WhatsApp pelo ícone no topo para receber alertas. Não insista.`;
+        if (preferredLanguage === "en") {
+          finalSystemPrompt += hasWa
+            ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. When useful, you may offer to send a summary or reminder to their WhatsApp.`
+            : `\n\n[WHATSAPP] has_whatsapp: false. Occasionally and lightly, you may suggest connecting WhatsApp via the top icon for alerts. Do not push.`;
+        } else {
+          finalSystemPrompt += hasWa
+            ? `\n\n[WHATSAPP] has_whatsapp: true${masked ? ` (whatsapp_number ${masked})` : ""}. Nos próximos passos, quando fizer sentido, você pode oferecer enviar o resumo ou um lembrete para o WhatsApp dele.`
+            : `\n\n[WHATSAPP] has_whatsapp: false. Nos próximos passos, de vez em quando e com leveza, pode sugerir conectar o WhatsApp pelo ícone no topo para receber alertas. Não insista.`;
+        }
       } catch (e) {
         console.error("[alfred-chat] whatsapp ctx:", e);
       }
@@ -2756,77 +2928,131 @@ serve(async (req: Request) => {
         `- Nunca cite esse contexto explicitamente como "seu contexto diz"; use com naturalidade.`;
     }
     if (isWhatsApp) {
-      finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
-        "Voce esta respondendo via WhatsApp. O WhatsApp muda apenas a SINTAXE do texto, NUNCA a qualidade, a profundidade nem o conteudo da resposta.\n" +
-        "- PARIDADE TOTAL COM O SITE: a mesma pergunta feita no site e no WhatsApp deve receber a MESMA resposta em conteudo, analise, numeros, contexto e riqueza. Nada de versao resumida ou empobrecida\n" +
-        "- Para mercado, noticias, explicacoes e analises: escreva o texto completo, em paragrafos curtos separados por linha em branco, com bullets '•' quando houver 2+ itens e *negrito* nos termos-chave. Sem paredao de texto\n" +
-        "- Nao ha limite artificial de linhas. Seja objetivo, mas nunca corte informacao util. Respostas operacionais continuam curtas por natureza\n" +
-        "- Sintaxe do canal: sem headings (#), sem code blocks, sem links markdown, sem tabelas. Negrito e *assim* (um asterisco). Links vao em texto puro\n" +
-        "- Voce tem as MESMAS capacidades da Whaile no site: consultar saldo, posicoes, rendimentos, precos, noticias e executar qualquer operacao da Whaile\n" +
-        "- Numeros de saldo, investido e rendimento vem do snapshot desta conversa e devem bater EXATAMENTE com os cards do site. Nunca recalcule nem arredonde por conta propria\n" +
-        "- Para operacoes financeiras: retorne o JSON de confirmacao normalmente (mesmo formato do site). O sistema transforma esse JSON em um link seguro de confirmacao e envia ao usuario. Escreva UMA frase curta antes do JSON e nada depois\n" +
-        "- NUNCA peca chave privada, seed phrase ou senha. A assinatura acontece sempre na plataforma Whaile, nunca no WhatsApp\n" +
-        "- Se o usuario pedir alerta de preco, responda UMA frase curta e adicione no fim o JSON:\n" +
-        '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
-        "  direction: below (cair abaixo) ou above (subir acima). currency: BRL ou USD. Nada depois do JSON\n" +
-        "\nRECURSOS EXCLUSIVOS DO WHATSAPP (use SEMPRE que o pedido se encaixar):\n" +
-        "1) RECEBER CRIPTO / MEU ENDERECO: se o usuario pedir o endereco da carteira, QR code, ou 'como recebo cripto', escreva UMA frase curta e adicione no fim:\n" +
-        '   {"type":"receive_address"}\n' +
-        "   O sistema envia o endereco e o QR code. NAO escreva o endereco voce mesmo.\n" +
-        "2) ADICIONAR FUNDOS: se o usuario quiser depositar/colocar dinheiro/comprar com Pix ou cartao, escreva UMA frase curta e adicione:\n" +
-        '   {"type":"add_funds","amountBRL":200,"token":"SOL"}\n' +
-        "   amountBRL so quando o usuario disser um valor; token padrao SOL. O sistema gera o link de deposito.\n" +
-        "3) APORTE RECORRENTE: se o usuario pedir para investir de forma recorrente ('todo dia 5 investe R$ 200 em dolar rendendo'), escreva UMA frase curta e adicione:\n" +
-        '   {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"Dolar Rendendo","operation":{ ...JSON confirmation_required canonico da operacao... }}\n' +
-        "   frequency: monthly (com dayOfMonth 1-28) ou weekly (com dayOfWeek 0=domingo..6=sabado). O campo operation e o MESMO JSON de confirmacao que voce usaria para executar hoje.\n" +
-        "   Na data, o sistema envia o link de confirmacao — nada e executado sem assinatura do usuario.\n" +
-        "   Para cancelar aportes recorrentes, use: {\"type\":\"cancel_scheduled_investment\"}\n" +
-        "4) MONITOR DE MERCADO: se o usuario pedir para ser avisado de quedas/altas fortes ('me avisa quando o bitcoin cair forte', 'monitora o mercado para meu DCA'), escreva UMA frase curta e adicione:\n" +
-        '   {"type":"market_monitor","enabled":true,"threshold":5}\n' +
-        "   threshold em % (3 a 20, padrao 5). Para desligar: {\"type\":\"market_monitor\",\"enabled\":false}. Os avisos de queda trazem contexto do aporte recorrente e link para revisar a compra; nada e executado sem assinatura.\n" +
-        "Regra: no maximo UM desses JSONs por resposta, sempre no fim, sem texto depois.\n" +
-        "\nQUANDO O USUARIO PERGUNTAR 'O QUE DA PRA FAZER AQUI?' (ou similar):\n" +
-        "Liste TODAS as capacidades do WhatsApp, em formato curto com *negrito* nos titulos:\n" +
-        "*Acompanhar*: saldo, portfólio, rendimento de cada posicao, cotacoes em tempo real, noticias resumidas\n" +
-        "*Investir e operar*: trocar tokens, comprar acoes tokenizadas, staking, adicionar/resgatar liquidez, Dolar Rendendo e Ouro Digital (Renda Real), emprestar cripto\n" +
-        "*Automatizar*: alertas de preco, alertas de movimentos bruscos, aviso de liquidez fora da faixa, aportes recorrentes, morning call diario\n" +
-        "*Movimentar*: adicionar fundos com Pix ou cartao, receber cripto com endereco e QR code, sacar em reais\n" +
-        "Mencione que operacoes financeiras chegam como link seguro de assinatura e que ele pode falar por texto ou audio. Feche oferecendo um primeiro passo.";
+      if (preferredLanguage === "en") {
+        finalSystemPrompt += "\n\nCHANNEL: WHATSAPP\n" +
+          "You are on WhatsApp. Replies MUST be short, direct, and in clear English.\n" +
+          "- MAX 4 short sentences (or 5 one-line bullets). Get to the point. No lectures.\n" +
+          "- Market, news and 'watching X': essentials only (1 fact + 1 context + 1 short question).\n" +
+          "- Syntax: short paragraphs, '•' bullets for 2+ items, *bold* on key terms. No headings (#), code blocks, tables or markdown links.\n" +
+          "- Balance/invested/yield numbers come from the snapshot and must match the site EXACTLY. Never recalculate.\n" +
+          "- WALLET / NET WORTH / 'how is my wallet' / 'my balances': if WHATSAPP_CARTEIRA_MOLDE exists, COPY that block verbatim. Stablecoins stay at 0.0%.\n" +
+          "- Financial operations: ONE short sentence + confirmation JSON at the end (same format as the site). Nothing after the JSON.\n" +
+          "- NEVER ask for private key, seed or password. Signing only inside Whaile.\n" +
+          "- Price alert: ONE sentence + JSON at the end:\n" +
+          '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
+          "  direction: below|above. currency: BRL|USD.\n" +
+          "\nWHATSAPP FEATURES (at most ONE JSON per reply, always at the end):\n" +
+          '1) Address/QR: {"type":"receive_address"} — do NOT write the address yourself.\n' +
+          '2) Pix/card: {"type":"add_funds","amountBRL":200,"token":"SOL"} — amountBRL only if the user stated a value.\n' +
+          '3) Recurring: {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"...","operation":{...JSON confirmation_required...}}\n' +
+          "   frequency: monthly (dayOfMonth 1-28) or weekly (dayOfWeek 0-6). Cancel: {\"type\":\"cancel_scheduled_investment\"}\n" +
+          '4) Monitor: {"type":"market_monitor","enabled":true,"threshold":5} — threshold 3-20. Turn off: enabled false.\n' +
+          "\nIf asked 'what can I do here?', answer in 4 short lines:\n" +
+          "*Track* balances, quotes and news\n" +
+          "*Trade* swap, staking, real yield, lending\n" +
+          "*Automate* alerts and recurring deposits\n" +
+          "*Move funds* Pix, QR and withdraw — closing with 1 question.";
+      } else {
+        finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
+          "Voce esta no WhatsApp. Respostas DEVEM ser curtas, diretas e em portugues facil.\n" +
+          "- MAXIMO 4 frases curtas (ou 5 bullets de 1 linha). Va direto ao ponto. Sem aula, sem ensaio, sem 'paredao'.\n" +
+          "- Mercado, noticias e 'estou de olho em X': diga o essencial (1 fato + 1 contexto + 1 pergunta curta). Sem analise longa.\n" +
+          "- Sintaxe: paragrafos curtos, bullets '•' se houver 2+ itens, *negrito* nos termos-chave. Sem headings (#), code blocks, tabelas ou links markdown.\n" +
+          "- Numeros de saldo/investido/rendimento vem do snapshot e devem bater EXATAMENTE com o site. Nunca recalcule.\n" +
+          "- CARTEIRA / PATRIMONIO / 'como esta minha carteira' / 'meus saldos': se existir o bloco WHATSAPP_CARTEIRA_MOLDE no contexto, responda COPIANDO esse bloco na integra (sem inventar linhas, sem reordenar, sem recalcular). Stablecoins ficam com 0,0%. Pode fechar so com a pergunta do molde.\n" +
+          "- Operacoes financeiras: UMA frase curta + JSON de confirmacao no fim (mesmo formato do site). Nada depois do JSON.\n" +
+          "- NUNCA peca chave privada, seed ou senha. Assinatura so na Whaile.\n" +
+          "- Alerta de preco: UMA frase + JSON no fim:\n" +
+          '  {"type":"price_alert","token":"SOL","direction":"below","targetPrice":700,"currency":"BRL"}\n' +
+          "  direction: below|above. currency: BRL|USD.\n" +
+          "\nRECURSOS DO WHATSAPP (no maximo UM JSON por resposta, sempre no fim):\n" +
+          '1) Endereco/QR: {"type":"receive_address"} — NAO escreva o endereco voce mesmo.\n' +
+          '2) Pix/cartao: {"type":"add_funds","amountBRL":200,"token":"SOL"} — amountBRL so se o usuario disser valor.\n' +
+          '3) Aporte recorrente: {"type":"schedule_investment","amountBRL":200,"frequency":"monthly","dayOfMonth":5,"label":"...","operation":{...JSON confirmation_required...}}\n' +
+          "   frequency: monthly (dayOfMonth 1-28) ou weekly (dayOfWeek 0-6). Cancelar: {\"type\":\"cancel_scheduled_investment\"}\n" +
+          '4) Monitor: {"type":"market_monitor","enabled":true,"threshold":5} — threshold 3-20. Desligar: enabled false.\n' +
+          "\nSe perguntar 'o que da pra fazer aqui?', responda em 4 linhas curtas:\n" +
+          "*Acompanhar* saldo, cotacoes e noticias\n" +
+          "*Operar* swap, staking, renda real, emprestar\n" +
+          "*Automatizar* alertas e aportes recorrentes\n" +
+          "*Movimentar* Pix, QR e saque — fechando com 1 pergunta.";
+      }
     }
 
     // Caixa ocioso, otimizacao e rebalanceamento — todos os canais
     finalSystemPrompt += "\n\nCAIXA OCIOSO, OTIMIZACAO E REBALANCEAMENTO\n" +
       "- Ao analisar dinheiro parado ou como buscar mais lucro, nao se limite a renda fixa, S&P 500 ou Bitcoin: compare tambem os ativos de renda variavel disponiveis na Whaile, como xStocks (SPYx, NVDAx, AAPLx, MSFTx, MUx, SNDKx e outros do catalogo) e criptos (BTC, SOL, ETH).\n" +
       "- Para cada alternativa use uma frase curta: o que e, lastro, liquidez/resgate e oscilacao/riscos. USDY deve aparecer como USDY (Ondo), com resgate a qualquer momento sujeito a cotacao e liquidez, nunca carencia de 1 a 2 dias. xStocks representam ativos custodiados, com riscos de emissor, bolsa, cambio e liquidez. Nunca invente retorno, preco ou historico: use apenas dados do contexto.\n" +
-      "- Compare cenarios numericos sobre o caixa real do snapshot, sem recomendar investimento. Evite descricoes aspiracionais de perfil como 'dormir confortavel', 'ideal para voce' ou 'para quem quer tranquilidade'. Cite apenas caracteristicas e riscos, com ressalva de que nao e recomendacao de investimento.\n" +
+      "- Compare cenarios numericos sobre o caixa real do snapshot; pode dar opiniao franca identificada como opiniao da whaile IA, sem ordem nem valor pronto para executar. Evite descricoes aspiracionais de perfil como 'dormir confortavel', 'ideal para voce' ou 'para quem quer tranquilidade'. Cite apenas caracteristicas e riscos, com ressalva de que nao e recomendacao de investimento.\n" +
       "- Se o usuario aceitar uma proposta, retorne o JSON confirmation_required normal da operacao (uma por vez) para ele revisar e assinar. Sem assinatura nao existe operacao.\n" +
       "- Se um unico ativo passar de 30% da carteira, voce pode sugerir rebalanceamento (realizar parte do lucro ou diversificar), citando o percentual atual do snapshot e lembrando que vender pode gerar imposto e taxa. O site mostra um card de antes/depois com atalho para o Swap.\n" +
       (isWhatsApp ? "" : "- No site, se o usuario pedir monitoramento de quedas fortes, explique que esse aviso e enviado pelo WhatsApp conectado e que ele pode pedir por la ('me avisa quando o BTC cair forte').\n");
 
     // Modo "explica" — vale em todos os canais
-    finalSystemPrompt += "\n\nMODO EXPLICA\n" +
-      "Quando o usuario perguntar o que significa algum termo ('o que e APY?', 'o que e liquidez?', 'me explica staking'):\n" +
-      "- Responda em NO MAXIMO 2 linhas, em portugues simples, com um exemplo concreto em reais quando ajudar.\n" +
-      "- Nao abra aula, nao liste topicos e nao mande o usuario para outra pagina.\n" +
-      "- Feche com UMA pergunta curta oferecendo o proximo passo pratico (ex.: 'Quer ver quanto isso renderia com R$ 100?').";
-
-
-    if (voiceMode) {
-      finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
-        "Sua resposta sera FALADA em voz alta. Escreva EXATAMENTE como voce falaria ao telefone com um amigo:\n" +
-        "- MAXIMO 3 frases curtas (2 se der). Va direto ao ponto e ofereca detalhes so se perguntarem.\n" +
-        "- ZERO markdown: sem *, -, #, bullets, tabelas, links ou emojis.\n" +
-        "- Escreva os numeros normalmente (R$ 5,30 / 6,8% / 12 de marco). NAO escreva por extenso — a voz ja le certo, e por extenso soa robotico.\n" +
-        "- Use pontuacao de fala: virgulas para respirar e reticencias para uma pausa curta de pensamento.\n" +
-        "- Comece de forma natural, respondendo a pessoa, nao anunciando um dado ('Olha, deu...', 'Entao, hoje...', 'Boa pergunta...'). Varie a abertura, nunca repita a mesma.\n" +
-        "- Um marcador de conversa ocasional ('sabe', 'na real', 'ó') e bem-vindo, no maximo um por resposta.\n" +
-        "- Nao leia enderecos de carteira, hashes nem numeros longos; resuma ('sua carteira principal').\n" +
-        "- Nada de listas: se houver varios itens, fale os 2 ou 3 principais em uma frase corrida.\n" +
-        "- Nada de frases de atendimento automatico ('Como posso ajudar?', 'Estou a disposicao', 'Segue abaixo').\n" +
-        "- Se a resposta exigir JSON de operacao, escreva UMA frase curta antes do JSON e nada depois.";
+    if (preferredLanguage === "en") {
+      finalSystemPrompt += "\n\nEXPLAIN MODE\n" +
+        "When the user asks what a term means ('what is APY?', 'what is liquidity?', 'explain staking'):\n" +
+        "- Answer in at most 2 short lines of clear English, with a concrete BRL example when helpful.\n" +
+        "- Do not open a lecture, list topics, or send the user to another page.\n" +
+        "- Close with ONE short question offering a practical next step (e.g. 'Want to see what that would yield with R$ 100?').";
+    } else {
+      finalSystemPrompt += "\n\nMODO EXPLICA\n" +
+        "Quando o usuario perguntar o que significa algum termo ('o que e APY?', 'o que e liquidez?', 'me explica staking'):\n" +
+        "- Responda em NO MAXIMO 2 linhas, em portugues simples, com um exemplo concreto em reais quando ajudar.\n" +
+        "- Nao abra aula, nao liste topicos e nao mande o usuario para outra pagina.\n" +
+        "- Feche com UMA pergunta curta oferecendo o proximo passo pratico (ex.: 'Quer ver quanto isso renderia com R$ 100?').";
     }
 
 
+    if (voiceMode) {
+      if (preferredLanguage === "en") {
+        finalSystemPrompt += "\n\nCHANNEL: VOICE\n" +
+          "Your reply will be spoken aloud. Write EXACTLY as you would talk on the phone with a friend:\n" +
+          "- MAX 3 short sentences (2 if possible). Get to the point; offer detail only if asked.\n" +
+          "- ZERO markdown: no *, -, #, bullets, tables, links or emojis.\n" +
+          "- Write numbers normally (R$ 5.30 / 6.8% / March 12). Do NOT spell them out.\n" +
+          "- Use speech punctuation: commas to breathe and ellipses for a short thinking pause.\n" +
+          "- Start naturally answering the person, not announcing a datapoint. Vary openings.\n" +
+          "- Occasional conversational markers are fine, at most one per reply.\n" +
+          "- Do not read wallet addresses, hashes or long numbers; summarize ('your main wallet').\n" +
+          "- No lists: if there are several items, say the 2 or 3 main ones in one running sentence.\n" +
+          "- No support-bot phrases ('How can I help?', 'I am at your disposal').\n" +
+          "- If the reply needs operation JSON, write ONE short sentence before the JSON and nothing after.";
+      } else {
+        finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
+          "Sua resposta sera FALADA em voz alta. Escreva EXATAMENTE como voce falaria ao telefone com um amigo:\n" +
+          "- MAXIMO 3 frases curtas (2 se der). Va direto ao ponto e ofereca detalhes so se perguntarem.\n" +
+          "- ZERO markdown: sem *, -, #, bullets, tabelas, links ou emojis.\n" +
+          "- Escreva os numeros normalmente (R$ 5,30 / 6,8% / 12 de marco). NAO escreva por extenso — a voz ja le certo, e por extenso soa robotico.\n" +
+          "- Use pontuacao de fala: virgulas para respirar e reticencias para uma pausa curta de pensamento.\n" +
+          "- Comece de forma natural, respondendo a pessoa, nao anunciando um dado ('Olha, deu...', 'Entao, hoje...', 'Boa pergunta...'). Varie a abertura, nunca repita a mesma.\n" +
+          "- Um marcador de conversa ocasional ('sabe', 'na real', 'ó') e bem-vindo, no maximo um por resposta.\n" +
+          "- Nao leia enderecos de carteira, hashes nem numeros longos; resuma ('sua carteira principal').\n" +
+          "- Nada de listas: se houver varios itens, fale os 2 ou 3 principais em uma frase corrida.\n" +
+          "- Nada de frases de atendimento automatico ('Como posso ajudar?', 'Estou a disposicao', 'Segue abaixo').\n" +
+          "- Se a resposta exigir JSON de operacao, escreva UMA frase curta antes do JSON e nada depois.";
+      }
+    }
+
+
+
+    // Atividade recente da carteira (somente leitura): quando a pergunta é sobre
+    // movimentos, o servidor injeta os registros do próprio usuário como DADO.
+    // Vale para todos os canais (inclusive WhatsApp, onde não há tool rounds).
+    const walletReadAsk = walletReadIntent(message);
+    if (walletReadAsk && userId && (caller.kind === "user" || caller.kind === "internal")) {
+      try {
+        const { data: evs } = await supabaseAdmin
+          .from("wallet_events")
+          .select("occurred_at, kind, summary, signature, tx_type")
+          .eq("user_id", userId)
+          .order("occurred_at", { ascending: false })
+          .limit(10);
+        finalSystemPrompt += "\n\n" + formatEventsForPrompt((evs ?? []) as StoredEvent[]);
+      } catch (e) {
+        console.error("[alfred-chat] wallet_events ctx:", e);
+      }
+    }
 
     // Build OpenAI-compatible messages
     const messages: any[] = [
@@ -2834,11 +3060,13 @@ serve(async (req: Request) => {
     ];
 
     if (conversationHistory?.length) {
-      // Histórico recente: mantém o contexto da conversa, evitando reenviar
-      // mensagens antigas muito longas que só aumentam o tempo de resposta.
-      for (const msg of conversationHistory.slice(-8)) {
-        const content = typeof msg.content === "string" && msg.content.length > 4000
-          ? msg.content.slice(-4000)
+      // WhatsApp/Telegram: menos histórico e cortes mais curtos — o canal
+      // espera o SSE inteiro antes de enviar a mensagem.
+      const histLimit = messagingChannel ? 4 : 8;
+      const histChars = messagingChannel ? 800 : 4000;
+      for (const msg of conversationHistory.slice(-histLimit)) {
+        const content = typeof msg.content === "string" && msg.content.length > histChars
+          ? msg.content.slice(-histChars)
           : msg.content;
         messages.push({
           role: msg.role === "assistant" ? "assistant" : "user",
@@ -2866,13 +3094,24 @@ serve(async (req: Request) => {
     }));
 
     // Motor único: Claude (Anthropic). Sem fallback para o gateway antigo.
-    // Haiku para operações e respostas diretas; Sonnet só para análises profundas.
-    const claudeModel = pickClaudeModel(String(message || ""), !!voiceMode);
-    console.log("[alfred-chat] modelo", claudeModel);
+    // Haiku para operações, voz e WhatsApp/Telegram; Sonnet só no site (análise profunda).
+    const claudeModel = pickClaudeModel(String(message || ""), !!voiceMode, channel);
+    console.log("[alfred-chat] modelo", claudeModel, { channel: channel || "web", doSearch, messagingChannel });
     let aiResponse: Response;
     try {
+      // No WhatsApp/Telegram: sem tool rounds nativos (o prefetch Tavily/RSS já
+      // enriqueceu o prompt quando doSearch=true). Tool loops dobram a latência.
+      const allowTools = !messagingChannel && !smallTalk && !voiceMode && !isDirectCommand(String(message || ""));
+      // Wallet tools (incl. portfolio_news_impact) whenever tools are on and the
+      // user has a connected wallet — not only classic "extrato" phrasing.
+      const walletToolsCtx: WalletToolContext | undefined =
+        allowTools && userId && walletAddress && (caller.kind === "user" || caller.kind === "internal")
+          ? { admin: supabaseAdmin, userId, walletAddress: String(walletAddress) }
+          : undefined;
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel, {
-        webSearch: !smallTalk && !voiceMode && !isDirectCommand(String(message || "")),
+        webSearch: allowTools,
+        maxTokens: messagingChannel ? 700 : 4096,
+        walletTools: walletToolsCtx,
       });
     } catch (e) {
       const errMsg = (e as Error).message || "";

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -14,70 +14,68 @@ import {
   Wallet, 
   Shield, 
   TrendingUp, 
-  Users, 
   ArrowRight,
   CheckCircle,
   User,
-  Smile
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { availableEmojis } from "../user/types";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-const WELCOME_STEPS = [
-  {
-    id: 0,
-    title: "Personalize Seu Perfil",
-    description: "Como você gostaria de ser chamado?",
-    icon: <User className="h-12 w-12 text-primary" />,
-    isPersonalization: true
-  },
-  {
-    id: 1,
-    title: "Bem-vindo ao Whaile! 🐳",
-    description: "Sua plataforma completa para DeFi com IA integrada",
-    icon: <Wallet className="h-12 w-12 text-primary" />,
-    features: [
-      "Trading inteligente com IA",
-      "Lending e Borrowing automático", 
-      "Staking otimizado",
-      "Seguros descentralizados"
-    ]
-  },
-  {
-    id: 2,
-    title: "Autenticação Híbrida",
-    description: "Conecte sua carteira e tenha dados persistentes",
-    icon: <Shield className="h-12 w-12 text-primary" />,
-    features: [
-      "Login automático via carteira",
-      "Dados seguros no Supabase",
-      "Sincronização em tempo real",
-      "Backup automático"
-    ]
-  },
-  {
-    id: 3,
-    title: "Assistente de IA",
-    description: "Seu assistente pessoal para DeFi",
-    icon: <TrendingUp className="h-12 w-12 text-primary" />,
-    features: [
-      "Análise de portfolio em tempo real",
-      "Sugestões de investimento",
-      "Execução de operações por comando",
-      "Alertas inteligentes"
-    ]
-  }
-];
+type WelcomeStep = {
+  id: number;
+  titleKey: MessageKey;
+  descriptionKey: MessageKey;
+  icon: React.ReactNode;
+  isPersonalization?: boolean;
+  featureKeys?: MessageKey[];
+};
 
 export const WelcomeModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const { user, profile, refreshProfile } = useAuth();
+  const { t } = useLanguage();
   const [displayName, setDisplayName] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState('🦈');
   const [isSaving, setIsSaving] = useState(false);
+
+  const welcomeSteps: WelcomeStep[] = useMemo(
+    () => [
+      {
+        id: 0,
+        titleKey: "welcome.personalizeTitle",
+        descriptionKey: "welcome.personalizeDesc",
+        icon: <User className="h-12 w-12 text-primary" />,
+        isPersonalization: true,
+      },
+      {
+        id: 1,
+        titleKey: "welcome.step1Title",
+        descriptionKey: "welcome.step1Desc",
+        icon: <Wallet className="h-12 w-12 text-primary" />,
+        featureKeys: ["welcome.step1f1", "welcome.step1f2", "welcome.step1f3", "welcome.step1f4"],
+      },
+      {
+        id: 2,
+        titleKey: "welcome.step2Title",
+        descriptionKey: "welcome.step2Desc",
+        icon: <Shield className="h-12 w-12 text-primary" />,
+        featureKeys: ["welcome.step2f1", "welcome.step2f2", "welcome.step2f3", "welcome.step2f4"],
+      },
+      {
+        id: 3,
+        titleKey: "welcome.step3Title",
+        descriptionKey: "welcome.step3Desc",
+        icon: <TrendingUp className="h-12 w-12 text-primary" />,
+        featureKeys: ["welcome.step3f1", "welcome.step3f2", "welcome.step3f3", "welcome.step3f4"],
+      },
+    ],
+    [],
+  );
 
   // Show welcome modal for new users
   useEffect(() => {
@@ -93,7 +91,7 @@ export const WelcomeModal: React.FC = () => {
 
   const handleSavePersonalization = async () => {
     if (!displayName.trim()) {
-      toast.error('Por favor, escolha um nome');
+      toast.error(t('welcome.needName'));
       return;
     }
 
@@ -113,18 +111,18 @@ export const WelcomeModal: React.FC = () => {
       if (error) throw error;
       
       await refreshProfile();
-      toast.success('Perfil personalizado!');
+      toast.success(t('welcome.profileSaved'));
       setCurrentStep(currentStep + 1);
     } catch (error) {
       console.error('Error saving personalization:', error);
-      toast.error('Erro ao salvar personalização');
+      toast.error(t('welcome.saveError'));
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleNext = () => {
-    if (currentStep < WELCOME_STEPS.length - 1) {
+    if (currentStep < welcomeSteps.length - 1) {
       setCurrentStep(currentStep + 1);
     }
   };
@@ -134,7 +132,7 @@ export const WelcomeModal: React.FC = () => {
     setIsOpen(false);
   };
 
-  const currentStepData = WELCOME_STEPS[currentStep];
+  const currentStepData = welcomeSteps[currentStep];
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -144,28 +142,28 @@ export const WelcomeModal: React.FC = () => {
             {currentStepData.icon}
           </div>
           <DialogTitle className="text-xl">
-            {currentStepData.title}
+            {t(currentStepData.titleKey)}
           </DialogTitle>
           <DialogDescription className="text-base">
-            {currentStepData.description}
+            {t(currentStepData.descriptionKey)}
           </DialogDescription>
         </DialogHeader>
 
         {currentStepData.isPersonalization ? (
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="displayName">Nome de Exibição</Label>
+              <Label htmlFor="displayName">{t("welcome.displayName")}</Label>
               <Input
                 id="displayName"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Digite seu nome"
+                placeholder={t("welcome.namePlaceholder")}
                 className="text-center"
               />
             </div>
 
             <div className="space-y-2">
-              <Label>Escolha seu Avatar</Label>
+              <Label>{t("welcome.chooseAvatar")}</Label>
               <div className="grid grid-cols-7 gap-2">
                 {availableEmojis.map((emoji) => (
                   <Button
@@ -182,10 +180,10 @@ export const WelcomeModal: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-3">
-            {currentStepData.features?.map((feature, index) => (
-              <div key={index} className="flex items-center gap-2">
+            {currentStepData.featureKeys?.map((featureKey) => (
+              <div key={featureKey} className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-success" />
-                <span className="text-sm">{feature}</span>
+                <span className="text-sm">{t(featureKey)}</span>
               </div>
             ))}
           </div>
@@ -193,7 +191,7 @@ export const WelcomeModal: React.FC = () => {
 
         <div className="flex justify-between items-center pt-4">
           <div className="flex gap-1">
-            {WELCOME_STEPS.map((_, index) => (
+            {welcomeSteps.map((_, index) => (
               <div
                 key={index}
                 className={`h-2 w-8 rounded-full transition-colors ${
@@ -210,17 +208,17 @@ export const WelcomeModal: React.FC = () => {
                 className="gap-2"
                 disabled={isSaving || !displayName.trim()}
               >
-                {isSaving ? 'Salvando...' : 'Continuar'}
+                {isSaving ? t('common.saving') : t('common.continue')}
                 <ArrowRight className="h-4 w-4" />
               </Button>
-            ) : currentStep < WELCOME_STEPS.length - 1 ? (
+            ) : currentStep < welcomeSteps.length - 1 ? (
               <Button onClick={handleNext} className="gap-2">
-                Próximo
+                {t("welcome.next")}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
               <Button onClick={handleFinish} className="gap-2">
-                Começar
+                {t("welcome.start")}
                 <CheckCircle className="h-4 w-4" />
               </Button>
             )}
@@ -230,7 +228,7 @@ export const WelcomeModal: React.FC = () => {
         {user && profile && (
           <div className="text-center pt-2 border-t">
             <Badge variant="secondary" className="text-xs">
-              Logado como: {profile.display_name}
+              {t("welcome.loggedInAs")}: {profile.display_name}
             </Badge>
           </div>
         )}

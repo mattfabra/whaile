@@ -12,6 +12,18 @@ const corsHeaders = {
 const APP_URL = Deno.env.get("SITE_URL") || "https://whaile.com.br";
 const provider = getWhatsAppProvider();
 
+let warnedMissingSecret = false;
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  let diff = ab.length ^ bb.length;
+  const len = Math.max(ab.length, bb.length);
+  for (let i = 0; i < len; i++) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  return diff === 0;
+}
+
 function ok(body: Record<string, unknown>) {
   return new Response(JSON.stringify({ ok: true, ...body }), {
     status: 200,
@@ -35,7 +47,7 @@ async function findProfile(admin: any, phone: string): Promise<InboundProfile | 
 
   const { data } = await admin
     .from("profiles")
-    .select("user_id, display_name, username, wallet_address, whatsapp_number, updated_at")
+    .select("user_id, display_name, username, wallet_address, whatsapp_number, updated_at, whatsapp_messages_consent_at, whatsapp_messages_opted_out_at, preferred_language")
     .in("whatsapp_number", [...candidates]);
 
   const rows = (data || []) as InboundProfile[];
@@ -65,6 +77,22 @@ serve(async (req: Request) => {
     if (mode === "subscribe" && expected && token === expected) {
       return new Response(challenge || "", { status: 200 });
     }
+    return new Response("forbidden", { status: 403 });
+  }
+
+  // Fail closed: sem WHATSAPP_WEBHOOK_SECRET não processa inbound.
+  // Com segredo, só aceita ?token=<segredo> (Z-API / whatsapp-diagnose "fix").
+  const webhookSecret = Deno.env.get("WHATSAPP_WEBHOOK_SECRET") || "";
+  if (!webhookSecret) {
+    if (!warnedMissingSecret) {
+      warnedMissingSecret = true;
+      console.error("[whatsapp-webhook] WHATSAPP_WEBHOOK_SECRET ausente — recusando POST");
+    }
+    return new Response("forbidden", { status: 403 });
+  }
+  const provided = new URL(req.url).searchParams.get("token") || "";
+  if (!timingSafeEqual(provided, webhookSecret)) {
+    console.warn("[whatsapp-webhook] chamada recusada: token ausente ou inválido");
     return new Response("forbidden", { status: 403 });
   }
 

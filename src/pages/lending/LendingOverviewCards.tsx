@@ -1,5 +1,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface LendingOverviewCardsProps {
   totalLent: number;
@@ -14,30 +16,29 @@ export function LendingOverviewCards({
   lendingPositionsCount,
   borrowingPositionsCount
 }: LendingOverviewCardsProps) {
+  const { t } = useLanguage();
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-      {/* Total Lent Card */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-xl">Total Fornecido</CardTitle>
+          <CardTitle className="text-xl">{t("lendingPage.totalProvided")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-3xl font-bold">${totalLent.toLocaleString()}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            {lendingPositionsCount} posições ativas
+            {fillMessage(t("lendingPage.activePositions"), lendingPositionsCount)}
           </p>
         </CardContent>
       </Card>
       
-      {/* Total Borrowed Card */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-xl">Total Emprestado</CardTitle>
+          <CardTitle className="text-xl">{t("lendingPage.totalBorrowed")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-3xl font-bold">${totalBorrowed.toLocaleString()}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            {borrowingPositionsCount} posições ativas
+            {fillMessage(t("lendingPage.activePositions"), borrowingPositionsCount)}
           </p>
         </CardContent>
       </Card>

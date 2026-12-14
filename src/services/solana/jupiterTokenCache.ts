@@ -10,7 +10,6 @@
  * que o swap aceite qualquer moeda resolvida, não só as pré-cadastradas.
  */
 
-import { getSolanaRpcUrl } from './rpc';
 import { registerTokenMint } from './jupiterService';
 import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
 
@@ -157,9 +156,10 @@ const pendingResolutions = new Map<string, Promise<CachedTokenInfo | null>>();
 const failedResolutions = new Set<string>();
 
 async function fetchAssetFromHelius(mint: string): Promise<CachedTokenInfo | null> {
+  const { getSolanaRpcHttpHeaders, getSolanaRpcUrl } = await import('./rpc');
   const res = await fetch(getSolanaRpcUrl(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getSolanaRpcHttpHeaders() },
     body: JSON.stringify({
       jsonrpc: '2.0',
       id: `das-${mint.slice(0, 8)}`,
