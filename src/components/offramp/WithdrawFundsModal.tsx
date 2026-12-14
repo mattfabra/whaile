@@ -36,7 +36,7 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
             {t("funds.withdrawBrl")}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            O Pix direto ainda está sendo implementado. Enquanto isso, você pode enviar cripto para uma corretora ou carteira e sacar por lá.
+            {t("funds.withdrawDesc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -57,32 +57,32 @@ export const WithdrawFundsModal: React.FC<WithdrawFundsModalProps> = ({ open, on
             </div>
           </dl>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            São os ativos livres na carteira, sem valores investidos. Reserve 0,01 SOL para as taxas de rede.
+            {t("funds.freeAssetsNote")}
           </p>
         </section>
 
         <section aria-label={t("funds.convertOutside")} className="space-y-3 border-t border-border py-4">
           <h3 className="text-sm font-semibold">{t("funds.convertOutside")}</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Você pode enviar cripto para Binance, Mercado Bitcoin ou uma carteira pessoal. Em uma corretora, a conversão em reais e o saque via Pix dependem dos ativos, redes, limites e serviços disponíveis na sua conta.
+            {t("funds.convertOutsideBody")}
           </p>
           <ol className="list-decimal space-y-2 pl-4 text-xs leading-relaxed text-muted-foreground">
             <li>
-              Na corretora ou carteira de destino, escolha um ativo aceito e copie o endereço de depósito na{' '}
-              <strong className="text-foreground">rede Solana</strong>.
+              {t("funds.convertStep1a")}{' '}
+              <strong className="text-foreground">{t("funds.convertStep1b")}</strong>.
             </li>
-            <li>No whaile, abra Minha carteira e use Enviar. Confira o endereço, a rede e o valor antes de confirmar.</li>
-            <li>Após o depósito chegar à corretora, converta para reais e solicite o Pix, se disponível.</li>
+            <li>{t("funds.convertStep2")}</li>
+            <li>{t("funds.convertStep3")}</li>
           </ol>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Nunca envie para uma rede diferente. Confira taxas e depósito mínimo no destino; transferir para uma carteira pessoal não converte o valor em reais.
+            {t("funds.convertWarn")}
           </p>
         </section>
 
-        <section aria-label="Pix direto" className="space-y-3 border-t border-border pt-4">
+        <section aria-label={t("funds.pixDirectAria")} className="space-y-3 border-t border-border pt-4">
           <div role="note" className="flex items-start gap-2 rounded-md bg-muted/40 p-3">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p className="text-xs leading-relaxed text-muted-foreground">Pix direto no whaile:</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("funds.pixDirectNote")}</p>
           </div>
           <PixBridgePanel walletAddress={walletAddress} mode="offramp" />
         </section>

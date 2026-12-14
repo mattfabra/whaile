@@ -29,7 +29,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error('Não foi possível copiar o endereço. Tente novamente.');
+      toast.error(t('funds.copyFailed'));
     }
   };
 
@@ -40,14 +40,14 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     </span>
   );
 
-  const description = 'Deposite SOL ou USDC na rede Solana. Pix e cartão ainda estão sendo implementados.';
+  const description = t("funds.description");
 
   const content = (
     <div className="mx-4 space-y-5 pb-5 sm:mx-0">
       <div role="note" className="flex items-start gap-2 rounded-md bg-muted/40 p-3">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         <p className="text-xs leading-relaxed text-muted-foreground">
-          A forma disponível agora é depositar SOL ou USDC diretamente no endereço da sua carteira Solana abaixo.
+          {t("funds.availableNowNote")}
         </p>
       </div>
       <section aria-label={t("funds.cryptoDirect")} className="space-y-3">
@@ -55,7 +55,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
           <Wallet className="h-4 w-4 text-primary" />
           {t("funds.cryptoDirect")}
         </h3>
-        <p className="text-xs text-muted-foreground">Receba SOL, USDC e USDT na rede Solana. Envie apenas pela rede Solana.</p>
+        <p className="text-xs text-muted-foreground">{t("funds.cryptoReceiveHint")}</p>
         {walletAddress ? (
           <div className="mx-auto w-fit rounded-md bg-foreground p-4">
             <QRCodeSVG
@@ -64,11 +64,11 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
               level="M"
               bgColor="hsl(var(--foreground))"
               fgColor="hsl(var(--background-deep))"
-              title="QR Code da sua carteira Solana"
+              title={t("funds.qrTitle")}
             />
           </div>
         ) : (
-          <p className="py-4 text-center text-xs text-muted-foreground">Conecte sua carteira para ver o endereço e o QR Code.</p>
+          <p className="py-4 text-center text-xs text-muted-foreground">{t("funds.connectForQr")}</p>
         )}
         <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 p-2">
           <span className="min-w-0 flex-1 truncate px-1 font-mono text-xs" title={walletAddress ?? undefined}>
@@ -87,8 +87,8 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
         </div>
       </section>
 
-      <section aria-label="Pix e cartão" className="space-y-3 border-t border-border pt-4">
-        <h3 className="text-xs font-medium text-muted-foreground">Pix e cartão</h3>
+      <section aria-label={t("funds.pixCardSection")} className="space-y-3 border-t border-border pt-4">
+        <h3 className="text-xs font-medium text-muted-foreground">{t("funds.pixCardSection")}</h3>
         <PixBridgePanel walletAddress={walletAddress} mode="onramp" />
       </section>
     </div>

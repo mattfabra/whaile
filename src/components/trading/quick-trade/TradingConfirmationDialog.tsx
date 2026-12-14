@@ -109,11 +109,11 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       console.log('[TradingDialog] Already executing, ignoring duplicate click');
       return;
     }
-    if (!walletAddress) { toast.error("Conecte sua carteira primeiro"); return; }
+    if (!walletAddress) { toast.error(t("swap.connectWalletFirst")); return; }
 
     setIsExecuting(true);
     setCanForceClose(false);
-    setExecutionStep('Obtendo cotação...');
+    setExecutionStep(t("swap.gettingQuote"));
     forceCloseTimerRef.current = setTimeout(() => setCanForceClose(true), ALLOW_CLOSE_AFTER_MS);
 
     let progressToastId: string | number | null = null;
@@ -131,12 +131,12 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           { userPublicKey: walletAddress || undefined },
         );
       } catch (quoteErr: any) {
-        toast.error(quoteErr.message || "Não foi possível obter cotação. Tente novamente.");
+        toast.error(quoteErr.message || t("common.quoteUnavailable"));
         return;
       }
 
       if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
-        toast.error("Não foi possível obter cotação. Tente novamente.");
+        toast.error(t("common.quoteUnavailable"));
         return;
       }
 
@@ -149,11 +149,11 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         requireAssessment: quote.priceImpact == null || quote.source === "titan",
       });
       if (freshImpact.level === "blocked") {
-        toast.error("Swap bloqueado: impacto de preço muito alto ou indisponível nesta rota. O par está sem liquidez suficiente no momento.");
+        toast.error(t("swap.blockedImpact"));
         return;
       }
 
-      setExecutionStep('Aguardando assinatura no Privy...');
+      setExecutionStep(t("swap.waitingPrivy"));
       const signTx = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
         return await signVersionedTx(tx, walletAddress);
       };
@@ -164,7 +164,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         if (modalClosed) return;
         modalClosed = true;
         console.log(`✍️ [TradingDialog] Signature received (${txSig.slice(0, 8)}…), closing modal & switching to toast.`);
-        progressToastId = txToast.start('Enviando à rede Solana');
+        progressToastId = txToast.start(t("tx.sendingSolana"));
         // Feedback imediato: já mostra o link do Solscan enquanto a rede confirma.
         txToast.sent(progressToastId, txSig);
 
@@ -174,7 +174,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         watchSignature(txSig, ({ confirmed }) => {
           if (!confirmed || toastResolved) return;
           toastResolved = true;
-          txToast.confirm(watchedToastId, txSig, 'Troca concluída');
+          txToast.confirm(watchedToastId, txSig, t("swap.completed"));
           window.dispatchEvent(new CustomEvent('portfolio-updated', {
             detail: { timestamp: Date.now(), source: 'quick-trade-swap' },
           }));
@@ -187,7 +187,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         onClose();
       };
 
-      setExecutionStep('Confirmando transação na rede Solana...');
+      setExecutionStep(t("swap.confirmingOnSolana"));
       const result = await jupiterService.executeSwap(quote, walletAddress, signTx, onSignatureSent);
 
       if (result.success) {
@@ -221,32 +221,33 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
         if (progressToastId !== null) {
           if (!toastResolved) {
-            txToast.confirm(progressToastId, result.txSignature, 'Troca concluída');
+            txToast.confirm(progressToastId, result.txSignature, t("swap.completed"));
             toastResolved = true;
           }
         } else {
           // Modal never closed via signature (edge case) — show success directly
           const txLink = result.txSignature ? `https://solscan.io/tx/${result.txSignature}` : '';
-          toast.success('Troca realizada com sucesso!', {
+          toast.success(t("swap.successToast"), {
             description: txLink ? `Tx: ${result.txSignature?.slice(0, 8)}...` : undefined,
-            action: txLink ? { label: 'Ver no Solscan', onClick: () => window.open(txLink, '_blank') } : undefined,
+            action: txLink ? { label: t("tx.viewSolscan"), onClick: () => window.open(txLink, '_blank') } : undefined,
           });
         }
         onTradeComplete();
         if (!modalClosed) onClose();
       } else {
         if (progressToastId !== null && !toastResolved) {
-          txToast.fail(progressToastId, result.error || 'Algo deu errado, tente novamente');
+          txToast.fail(progressToastId, result.error || t("tx.somethingWrong"));
           toastResolved = true;
         } else {
-          toast.error(result.error || "Algo deu errado, tente novamente");
+          toast.error(result.error || t("tx.somethingWrong"));
         }
       }
     } catch (error: any) {
       console.error("Error executing trade:", error);
-      const msg = error.message?.includes('cancelada') || error.message?.includes('rejected')
-        ? "Transação cancelada pelo usuário"
-        : (error.message || "Algo deu errado, tente novamente");
+      const raw = String(error?.message || "");
+      const msg = /cancelada|cancelled|rejected/i.test(raw)
+        ? t("tx.cancelledByUser")
+        : (error.message || t("tx.somethingWrong"));
       if (progressToastId !== null && !toastResolved) {
         txToast.fail(progressToastId, msg);
         toastResolved = true;
@@ -340,7 +341,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger><Info className="h-3 w-3 text-muted-foreground" /></TooltipTrigger>
-                      <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                      <TooltipContent><p className="text-xs max-w-[200px]">{t("swap.feeTooltip")}</p></TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </span>

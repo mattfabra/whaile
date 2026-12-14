@@ -18,6 +18,9 @@ import {
   visibleConfirmDetails,
 } from "@/components/alfred/confirmationDetails";
 import { ConfirmDistortionWave, useConfirmWave } from "@/components/ui/confirm-distortion-wave";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { intlLocale } from "@/lib/i18n/messages";
 
 const TIMEOUT_MS = 90000;
 
@@ -28,27 +31,27 @@ interface Props {
   isExecuting?: boolean;
 }
 
-const operationLabels: Record<string, string> = {
-  swap: "Trocar moedas",
-  theme_basket: "Cesta temática",
-  staking: "Staking",
-  farming: "Grupo de Investimento",
-  liquidez: "Liquidez",
-  liquidez_resgate: "Resgate de Liquidez",
-  resgate_liquidez: "Resgate de Liquidez",
-  renda_real: "Renda Real",
-  renda_real_resgate: "Resgate de Renda Real",
-  emprestar: "Emprestar (garantia)",
-  emprestar_resgate: "Resgatar Emprestado",
-  pegar_emprestado: "Pegar Emprestado",
-  pagar_emprestimo: "Pagar Empréstimo",
-  adicionar_garantia: "Adicionar Garantia",
-  transfer: "Enviar para endereço externo",
-  unstaking: "Resgatar Staking",
+const OPERATION_KEYS: Record<string, MessageKey> = {
+  swap: "confirm.op.swap",
+  theme_basket: "confirm.op.theme_basket",
+  staking: "confirm.op.staking",
+  farming: "confirm.op.farming",
+  liquidez: "confirm.op.liquidez",
+  liquidez_resgate: "confirm.op.liquidez_resgate",
+  resgate_liquidez: "confirm.op.liquidez_resgate",
+  renda_real: "confirm.op.renda_real",
+  renda_real_resgate: "confirm.op.renda_real_resgate",
+  emprestar: "confirm.op.emprestar",
+  emprestar_resgate: "confirm.op.emprestar_resgate",
+  pegar_emprestado: "confirm.op.pegar_emprestado",
+  pagar_emprestimo: "confirm.op.pagar_emprestimo",
+  adicionar_garantia: "confirm.op.adicionar_garantia",
+  transfer: "confirm.op.transfer",
+  unstaking: "confirm.op.unstaking",
 };
 
-function fmtAmt(n: number, digits = 4) {
-  return n.toLocaleString("pt-BR", {
+function fmtAmt(n: number, digits = 4, locale = "pt-BR") {
+  return n.toLocaleString(locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: digits,
   });
@@ -85,6 +88,8 @@ function DetailRow({
 }
 
 function ThemeBasketReview({ details }: { details: Record<string, unknown> }) {
+  const { locale, t } = useLanguage();
+  const numberLocale = intlLocale(locale);
   const legs = parseThemeBasketLegs(details);
   const paySymbol = String(details.pagarCom || "").trim() || "USDC";
   const tema = String(details.tema || "").trim();
@@ -95,14 +100,14 @@ function ThemeBasketReview({ details }: { details: Record<string, unknown> }) {
   return (
     <div className="space-y-3">
       <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-        {tema ? <DetailRow label="Tema" value={tema} /> : null}
-        <DetailRow label="Pagar com" value={paySymbol} />
-        {total ? <DetailRow label="Total" value={total} /> : null}
+        {tema ? <DetailRow label={t("confirm.theme")} value={tema} /> : null}
+        <DetailRow label={t("confirm.payWith")} value={paySymbol} />
+        {total ? <DetailRow label={t("confirm.total")} value={total} /> : null}
       </div>
 
       <div className="overflow-hidden rounded-lg bg-muted">
         <div className="border-b border-border/50 px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-          Alocação
+          {t("confirm.allocation")}
         </div>
         {legs.length ? (
           <ul className="divide-y divide-border/40">
@@ -115,27 +120,27 @@ function ThemeBasketReview({ details }: { details: Record<string, unknown> }) {
                   {leg.symbol}
                   {leg.weightPct != null ? (
                     <span className="ml-1.5 font-normal text-muted-foreground">
-                      {leg.weightPct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
+                      {leg.weightPct.toLocaleString(numberLocale, { maximumFractionDigits: 1 })}%
                     </span>
                   ) : null}
                 </span>
                 {leg.fromAmount != null ? (
                   <span className="shrink-0 tabular-nums text-muted-foreground">
-                    ~{fmtAmt(leg.fromAmount)} {paySymbol}
+                    ~{fmtAmt(leg.fromAmount, 4, numberLocale)} {paySymbol}
                   </span>
                 ) : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-3 py-2.5 text-xs text-muted-foreground">Sem pernas para exibir.</p>
+          <p className="px-3 py-2.5 text-xs text-muted-foreground">{t("confirm.noLegs")}</p>
         )}
       </div>
 
       <div className="rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
         {assinatura.includes("Jito") || assinatura.includes("signAll")
-          ? "1 aprovação · bundle Jito"
-          : assinatura || "1 aprovação na carteira"}
+          ? t("confirm.jitoApproval")
+          : assinatura || t("confirm.walletApproval")}
       </div>
 
       {aviso ? <p className="text-xs leading-relaxed text-muted-foreground">{aviso}</p> : null}
@@ -144,30 +149,34 @@ function ThemeBasketReview({ details }: { details: Record<string, unknown> }) {
 }
 
 // Banner explicativo p/ evitar confusão entre os 3 produtos Kamino
-function getKaminoProductBanner(operation: string, details: Record<string, any>): { title: string; subtitle: string; tone: "yield" | "collateral" | "borrow" } | null {
+function getKaminoProductBanner(
+  operation: string,
+  details: Record<string, any>,
+  t: (key: MessageKey) => string,
+): { title: string; subtitle: string; tone: "yield" | "collateral" | "borrow" } | null {
   if (operation === "renda_real" || operation === "renda_real_resgate") {
     const product = String(details?.product || "").toLowerCase();
     if (product === "kamino") {
       return {
-        title: "Dólar Rendendo (Renda Real)",
-        subtitle: "Investimento em USDC pra render ~6% a.a. Não é empréstimo nem garantia.",
+        title: t("confirm.kaminoYieldTitle"),
+        subtitle: t("confirm.kaminoYieldSub"),
         tone: "yield",
       };
     }
-    if (product === "maple") return { title: "🇺🇸 Crédito Privado Americano", subtitle: "Investimento em syrupUSDC.", tone: "yield" };
-    if (product === "protected") return { title: "Investimento Protegido", subtitle: "70% Kamino + 30% Maple.", tone: "yield" };
+    if (product === "maple") return { title: t("confirm.mapleTitle"), subtitle: t("confirm.mapleSub"), tone: "yield" };
+    if (product === "protected") return { title: t("confirm.protectedTitle"), subtitle: t("confirm.protectedSub"), tone: "yield" };
   }
   if (operation === "emprestar" || operation === "emprestar_resgate") {
     return {
-      title: "Emprestar, Depósito de garantia (Kamino Lending)",
-      subtitle: "Deposita o token como colateral para liberar crédito depois. Não é o produto Dólar Rendendo.",
+      title: t("confirm.collateralTitle"),
+      subtitle: t("confirm.collateralSub"),
       tone: "collateral",
     };
   }
   if (operation === "pegar_emprestado" || operation === "pagar_emprestimo" || operation === "adicionar_garantia") {
     return {
-      title: "Empréstimo (Kamino)",
-      subtitle: "Operação de crédito, diferente de Renda Real.",
+      title: t("confirm.borrowTitle"),
+      subtitle: t("confirm.borrowSub"),
       tone: "borrow",
     };
   }
@@ -175,7 +184,9 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
 }
 
 export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
-  const label = operationLabels[data.operation] || data.operation;
+  const { t } = useLanguage();
+  const opKey = OPERATION_KEYS[data.operation];
+  const label = opKey ? t(opKey) : data.operation;
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
   const [timeoutReached, setTimeoutReached] = useState(false);
   const [hasCompleted, setHasCompleted] = useState(false);
@@ -193,8 +204,8 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     setHasCompleted(false);
     setTimeoutReached(false);
     setReadyToTrack(false);
-    const t = setTimeout(() => setReadyToTrack(true), 500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setReadyToTrack(true), 500);
+    return () => clearTimeout(timer);
   }, [data.id, data.summary, data.operation]);
 
   const effectiveExecuting = readyToTrack && isExecuting;
@@ -216,7 +227,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     setHasCompleted(true);
     onConfirm();
     if (hasWhatsApp) {
-      const msg = `${label} enviado para assinatura na carteira.\n${data.summary}`;
+      const msg = `${t("confirm.waSent").replace("{label}", label)}\n${data.summary}`;
       sendOperationNotification(msg);
     }
   };
@@ -232,14 +243,14 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
           className="bg-background"
           revealedContent={
             <div className="flex min-h-[12rem] flex-col items-center justify-center gap-2 bg-background p-6 text-center">
-              <p className="text-sm font-medium text-foreground">Abrindo assinatura…</p>
-              <p className="text-xs text-muted-foreground">Confirme na carteira quando o Privy aparecer.</p>
+              <p className="text-sm font-medium text-foreground">{t("confirm.openingSign")}</p>
+              <p className="text-xs text-muted-foreground">{t("confirm.confirmInPrivy")}</p>
             </div>
           }
           overlay={
             <DialogFooter className="mt-2 flex gap-2 bg-background/80 p-1 backdrop-blur-sm">
               <Button variant="outline" onClick={onCancel} className="flex-1" disabled={(effectiveExecuting || waveActive) && !timeoutReached}>
-                <X className="mr-1 h-4 w-4" /> Cancelar
+                <X className="mr-1 h-4 w-4" /> {t("common.cancel")}
               </Button>
               <Button
                 ref={confirmBtnRef}
@@ -254,11 +265,11 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "150ms" }} />
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary-foreground" style={{ animationDelay: "300ms" }} />
                     </span>
-                    Processando...
+                    {t("common.processing")}
                   </>
                 ) : (
                   <>
-                    <Check className="mr-1 h-4 w-4" /> Confirmar
+                    <Check className="mr-1 h-4 w-4" /> {t("common.confirm")}
                   </>
                 )}
               </Button>
@@ -267,18 +278,18 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
         >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
-            Confirmar {label}
+            {t("confirm.titlePrefix")} {label}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             {isBasket
-              ? "Revise a alocação e assine uma vez"
-              : "Revise os detalhes da operação antes de confirmar"}
+              ? t("confirm.reviewBasket")
+              : t("confirm.reviewOp")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-w-0 space-y-3 overflow-x-hidden py-2">
           {(() => {
-            const banner = getKaminoProductBanner(data.operation, details);
+            const banner = getKaminoProductBanner(data.operation, details, t);
             if (!banner) return null;
             const toneClass =
               banner.tone === "yield"
@@ -303,17 +314,17 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             <div className="space-y-2 rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-sm">
               <div className="flex items-center gap-2 font-semibold text-destructive">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                Transferência para endereço externo
+                {t("confirm.transferWarnTitle")}
               </div>
               <ul className="space-y-1 text-xs text-destructive/90">
-                <li>Esta ação é IRREVERSÍVEL</li>
-                <li>Verifique o endereço com cuidado</li>
-                <li>Certifique-se que é a rede Solana</li>
-                <li>Nunca envie para exchanges sem verificar a rede</li>
+                <li>{t("confirm.transferIrreversible")}</li>
+                <li>{t("confirm.transferCheckAddr")}</li>
+                <li>{t("confirm.transferCheckNetwork")}</li>
+                <li>{t("confirm.transferNoExchange")}</li>
               </ul>
               {details.toAddress ? (
                 <div className="mt-2 rounded bg-background/50 p-2">
-                  <div className="text-[10px] uppercase text-muted-foreground">Endereço destino</div>
+                  <div className="text-[10px] uppercase text-muted-foreground">{t("confirm.destAddress")}</div>
                   <div className="break-all font-mono text-[11px] text-foreground">
                     {String(details.toAddress)}
                   </div>
@@ -342,7 +353,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
 
           {details.totalBRL ? (
             <div className="flex items-center justify-between gap-3 border-t pt-2 text-sm font-semibold">
-              <span className="shrink-0">Total em reais</span>
+              <span className="shrink-0">{t("confirm.totalBrl")}</span>
               <span className="min-w-0 break-words text-right">{String(details.totalBRL)}</span>
             </div>
           ) : null}
@@ -351,8 +362,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
               <span className="text-destructive">
-                Se sua garantia perder muito valor, ela pode ser usada
-                automaticamente para cobrir o empréstimo.
+                {t("confirm.borrowLiquidation")}
               </span>
             </div>
           )}
@@ -361,7 +371,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
               <span className="text-destructive">
-                A operação está demorando. Você pode cancelar e tentar novamente.
+                {t("confirm.takingLong")}
               </span>
             </div>
           )}
@@ -370,7 +380,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             <p className="break-words text-xs leading-relaxed text-muted-foreground">{data.message}</p>
           ) : isBasket ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Nada roda sem a sua aprovação na carteira.
+              {t("confirm.needsApproval")}
             </p>
           ) : null}
         </div>
