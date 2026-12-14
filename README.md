@@ -48,7 +48,65 @@ CoinGecko is the **source of truth for market stats and asset news** for catalog
 - **On-chain reads:** RPC through `solana-rpc-proxy` → Helius; Helius DAS for metadata of unknown mints.
 - **Balances:** SPL token balances and associated token account (ATA) derivation.
 - **Swaps:** Jupiter (with Titan best-of routing) for majors and long-tail SPL mints.
-- **Yield:** lending, liquid staking and xStock mints configured in the repo (`knownTokens`, `xstocks`, `swapTokenCatalog`), using Kamino, Jupiter Lend and stake pools.
+- **Protocols:** every DeFi and tokenization protocol below runs on Solana mainnet, with transactions signed by the user.
+
+## Protocols we use
+
+Every protocol below runs on **Solana**. The agent can prepare operations on them, but the user always confirms and signs.
+
+### Trading and execution
+
+| Protocol | What we use it for | Where in the code |
+|----------|--------------------|-------------------|
+| **Jupiter** (Swap API) | Quotes and swaps for majors and long-tail SPL tokens; also the deposit/withdraw route for liquid staking, xStocks and yield tokens | `src/services/solana/jupiterService.ts`, `jupiter-proxy` |
+| **Titan** | Second swap aggregator; we run Jupiter and Titan in parallel and pick the better net output ("best-of") | `src/services/solana/titanSwap.ts`, `swapAggregatorMode.ts`, `titan-proxy` |
+| **Jito** (block engine bundles) | Atomic multi-swap bundles for theme baskets (up to 5 txs) | `src/services/solana/jitoBundle.ts` |
+
+### Lending and yield
+
+| Protocol | What we use it for | Where in the code |
+|----------|--------------------|-------------------|
+| **Kamino Lend** | Supply and borrow USDC, USDT and SOL; the "Dólar Rendendo" USDC product | `src/services/solana/kaminoLendingService.ts`, `kaminoKtx.ts`, `kamino-ktx` |
+| **Kamino JLP** | JLP position (Jupiter Liquidity Provider token) managed through Kamino | `src/services/solana/kaminoJlp.ts` |
+| **Jupiter Lend / Earn** | USDC earn vault | `src/services/solana/jupiterEarn.ts` |
+| **Meteora DLMM** | Liquidity pools, farming and single-asset zap-in | `src/services/solana/meteoraLiquidity.ts`, `meteoraFarming.ts`, `meteoraZapIn.ts` |
+
+### Staking
+
+| Protocol | What we use it for | Where in the code |
+|----------|--------------------|-------------------|
+| **Jito** (jitoSOL) | "Premium" liquid staking, with instant unstake via Jupiter | `src/services/solana/jitoStaking.ts` |
+| **SolBlaze** (bSOL) | "Classic" liquid staking | `src/services/solana/classicStaking.ts` |
+| **SPL Stake Pool** | Delayed unstake (withdraw stake → deactivate → claim) as an alternative to instant swap | `src/services/solana/stakePoolDelayedUnstake.ts` |
+
+### Real-world assets (Renda Real)
+
+| Protocol / asset | What we use it for | Where in the code |
+|------------------|--------------------|-------------------|
+| **Ondo** (USDY) | Tokenized dollar backed by short-term US Treasuries | `src/hooks/rwa/useOndoUsdyDR.ts` |
+| **Maple** (syrupUSDC) | US private credit yield | `src/hooks/rwa/useMapleSyrup.ts` |
+| **Paxos** (PAXG) | Digital gold, 1:1 backed by physical gold | `src/hooks/rwa/usePaxgGold.ts` |
+| **Backed Finance** (xStocks) | Tokenized stocks, 1:1 with real shares | `src/config/xstocks.ts` |
+| **PreStocks** | Tokenized pre-IPO exposure (e.g. SpaceX) | `src/config/swapTokenCatalog.ts` |
+| "Investimento Protegido" | 70% Kamino USDC lending + 30% Maple syrupUSDC | `src/hooks/rwa/useProtectedRwa.ts` |
+
+### Data and infrastructure
+
+| Service | What we use it for | Where in the code |
+|---------|--------------------|-------------------|
+| **CoinGecko** | Market stats, charts and asset news (see section above) | `supabase/functions/_shared/coingeckoPro.ts` and others |
+| **Helius** | Solana RPC, DAS metadata and wallet webhooks | `solana-rpc-proxy`, `helius-webhook` |
+| **Sanctum** | Live APYs for bSOL and jitoSOL | `apy-rates` |
+| **Kamino API** | Live supply APYs | `apy-rates` |
+| **DeFiLlama** | Live APYs for Ondo USDY and Maple syrupUSDC | `apy-rates` |
+| **Privy** | Wallet connection, embedded wallet and signing | `src/hooks/useSolanaSign.ts` |
+
+### Fiat on/off-ramp
+
+| Service | What we use it for | Where in the code |
+|---------|--------------------|-------------------|
+| **Bridge.xyz** (sandbox) | Pix on-ramp (BRL → USDC on Solana) and off-ramp (USDC → BRL via Pix) | `bridge-pix`, `src/components/onramp/PixBridgePanel.tsx` |
+| **MoonPay** | Crypto-to-fiat off-ramp | `moonpay-offramp`, `src/hooks/useMoonPayOfframp.ts` |
 
 ## Stack
 
@@ -56,8 +114,8 @@ CoinGecko is the **source of truth for market stats and asset news** for catalog
 - **Auth / wallet:** Privy + Solana (`@solana/web3.js`, `@solana/kit`, `@solana/spl-token`)
 - **Backend:** Supabase (Auth, Postgres, Edge Functions)
 - **Market data:** CoinGecko API (public + Pro key on the server)
-- **Execution / long-tail:** Jupiter (quotes + swaps), Titan best-of, Helius RPC/DAS
-- **Lending / yield:** Kamino, Jupiter Lend, stake pools
+- **Execution / long-tail:** Jupiter (quotes + swaps), Titan best-of, Jito bundles, Helius RPC/DAS
+- **DeFi / yield:** Kamino, Jupiter Lend, Meteora, Jito, SolBlaze, SPL Stake Pool, Ondo, Maple, Paxos, Backed xStocks (see *Protocols we use*)
 - **Channels:** web chat + WhatsApp
 
 ## Run locally
