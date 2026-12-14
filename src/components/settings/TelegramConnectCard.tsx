@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Send, Copy, ExternalLink, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage, intlLocale } from "@/lib/i18n/messages";
 import { toast } from "sonner";
 
 interface TelegramConnection {
@@ -34,6 +36,7 @@ const defaultPrefs: Prefs = {
 
 export const TelegramConnectCard: React.FC = () => {
   const { user } = useAuth();
+  const { locale, t } = useLanguage();
   const [conn, setConn] = useState<TelegramConnection | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(defaultPrefs);
   const [loading, setLoading] = useState(true);
@@ -90,10 +93,10 @@ export const TelegramConnectCard: React.FC = () => {
       setCode(data.code);
       setDeepLink(data.deepLink);
       setExpiresAt(Date.now() + (data.expiresInSeconds || 600) * 1000);
-      toast.success("Código gerado, válido por 10 minutos");
+      toast.success(t("telegram.codeGenerated"));
     } catch (e) {
       console.error(e);
-      toast.error("Erro ao gerar código");
+      toast.error(t("telegram.generateError"));
     } finally {
       setGenerating(false);
     }
@@ -108,9 +111,9 @@ export const TelegramConnectCard: React.FC = () => {
         .update({ telegram_chat_id: null, telegram_username: null })
         .eq("user_id", user.id);
       setConn(null);
-      toast.success("Telegram desconectado");
+      toast.success(t("telegram.disconnectedToast"));
     } catch (e) {
-      toast.error("Erro ao desconectar");
+      toast.error(t("wa.disconnectError"));
     }
   };
 
@@ -123,7 +126,7 @@ export const TelegramConnectCard: React.FC = () => {
         .from("alfred_preferences" as any)
         .upsert({ user_id: user.id, ...next } as any, { onConflict: "user_id" });
     } catch (e) {
-      toast.error("Erro ao salvar preferência");
+      toast.error(t("telegram.prefSaveError"));
     }
   };
 
@@ -137,7 +140,7 @@ export const TelegramConnectCard: React.FC = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-xs text-muted-foreground">Carregando...</p>
+          <p className="text-xs text-muted-foreground">{t("common.loading")}</p>
         </CardContent>
       </Card>
     );
@@ -153,7 +156,7 @@ export const TelegramConnectCard: React.FC = () => {
             Telegram
           </CardTitle>
           <CardDescription>
-            Receba Morning Call, alertas e converse com a Whaile direto no Telegram.
+            {t("telegram.descConnected")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -162,22 +165,26 @@ export const TelegramConnectCard: React.FC = () => {
               <CheckCircle2 className="h-4 w-4 text-success" />
               <div>
                 <p className="text-sm font-medium">
- Conectado
-                  {conn.telegram_username && ` como @${conn.telegram_username}`}
+                  {conn.telegram_username
+                    ? fillMessage(t("telegram.connectedAs"), conn.telegram_username)
+                    : t("telegram.connected")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Desde {new Date(conn.connected_at).toLocaleDateString("pt-BR")}
+                  {fillMessage(
+                    t("telegram.since"),
+                    new Date(conn.connected_at).toLocaleDateString(intlLocale(locale)),
+                  )}
                 </p>
               </div>
             </div>
             <Button variant="outline" size="sm" className="text-destructive border-destructive/30" onClick={disconnect}>
-              Desconectar
+              {t("common.disconnect")}
             </Button>
           </div>
 
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="tg-master" className="font-medium">Notificações no Telegram</Label>
+              <Label htmlFor="tg-master" className="font-medium">{t("telegram.notifications")}</Label>
               <Switch
                 id="tg-master"
                 checked={prefs.telegram_enabled}
@@ -188,7 +195,7 @@ export const TelegramConnectCard: React.FC = () => {
             {prefs.telegram_enabled && (
               <div className="space-y-3 pl-2 border-l-2 border-muted">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-mc" className="text-sm">Morning Call</Label>
+                  <Label htmlFor="tg-mc" className="text-sm">{t("telegram.morningCall")}</Label>
                   <Switch
                     id="tg-mc"
                     checked={prefs.telegram_morning_call}
@@ -196,7 +203,7 @@ export const TelegramConnectCard: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-wr" className="text-sm">Resumo semanal</Label>
+                  <Label htmlFor="tg-wr" className="text-sm">{t("telegram.weeklySummary")}</Label>
                   <Switch
                     id="tg-wr"
                     checked={prefs.telegram_weekly_report}
@@ -204,7 +211,7 @@ export const TelegramConnectCard: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-ds" className="text-sm">Resumo diário</Label>
+                  <Label htmlFor="tg-ds" className="text-sm">{t("telegram.dailySummary")}</Label>
                   <Switch
                     id="tg-ds"
                     checked={prefs.telegram_daily_summary}
@@ -212,7 +219,7 @@ export const TelegramConnectCard: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-pa" className="text-sm">Alertas de preço & ordens</Label>
+                  <Label htmlFor="tg-pa" className="text-sm">{t("telegram.priceAlerts")}</Label>
                   <Switch
                     id="tg-pa"
                     checked={prefs.telegram_price_alerts}
@@ -233,29 +240,29 @@ export const TelegramConnectCard: React.FC = () => {
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Send className="h-4 w-4" />
-          Conecte seu Telegram
+          {t("telegram.connectTitle")}
         </CardTitle>
         <CardDescription>
-          Receba Morning Call, alertas de preço e converse com a Whaile sem abrir o app.
+          {t("telegram.descDisconnected")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {!code ? (
           <Button onClick={generateCode} disabled={generating} className="w-full gap-2">
             <Send className="h-4 w-4" />
-            {generating ? "Gerando código..." : "Conectar Telegram"}
+            {generating ? t("telegram.generating") : t("telegram.connectCta")}
           </Button>
         ) : (
           <div className="space-y-3">
             <div className="p-4 rounded-lg bg-muted border space-y-2 text-center">
-              <p className="text-xs text-muted-foreground">Seu código (válido por 10 minutos)</p>
+              <p className="text-xs text-muted-foreground">{t("telegram.codeValid")}</p>
               <p className="text-3xl font-mono font-bold tracking-widest">{code}</p>
             </div>
 
             <a href={deepLink || "#"} target="_blank" rel="noopener noreferrer" className="block">
               <Button className="w-full gap-2">
                 <ExternalLink className="h-4 w-4" />
-                Abrir bot no Telegram
+                {t("telegram.openBot")}
               </Button>
             </a>
 
@@ -266,16 +273,16 @@ export const TelegramConnectCard: React.FC = () => {
               onClick={() => {
                 if (deepLink) {
                   navigator.clipboard.writeText(deepLink);
-                  toast.success("Link copiado!");
+                  toast.success(t("telegram.linkCopied"));
                 }
               }}
             >
               <Copy className="h-3 w-3" />
-              Copiar link
+              {t("telegram.copyLink")}
             </Button>
 
             <p className="text-xs text-muted-foreground text-center">
-              Ou no Telegram, abra o bot e envie: <code className="font-mono bg-muted px-1 rounded">/start {code}</code>
+              {t("telegram.orSend")} <code className="font-mono bg-muted px-1 rounded">/start {code}</code>
             </p>
           </div>
         )}

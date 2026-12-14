@@ -7,6 +7,8 @@ import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-reac
 import { DIAGNOSTIC_CHECKS, runCheck, type CheckResult } from '@/services/diagnostics/checks';
 import { usePositionsSnapshot } from '@/hooks/positions/usePositionsSnapshot';
 import { fmtBRL, fmtUSD } from '@/utils/moneyDisplay';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { fillMessage, type MessageKey } from '@/lib/i18n/messages';
 
 type ResultMap = Record<string, CheckResult | 'running'>;
 
@@ -18,9 +20,26 @@ const StatusIcon = ({ r }: { r?: CheckResult | 'running' }) => {
   return <XCircle className="h-4 w-4 text-destructive" />;
 };
 
-const GROUPS = ['Infraestrutura', 'Funções do servidor', 'Cotações (sem assinar)'] as const;
+const GROUPS: Array<{ id: 'Infraestrutura' | 'Funções do servidor' | 'Cotações (sem assinar)'; titleKey: MessageKey }> = [
+  { id: 'Infraestrutura', titleKey: 'diag.group.infra' },
+  { id: 'Funções do servidor', titleKey: 'diag.group.server' },
+  { id: 'Cotações (sem assinar)', titleKey: 'diag.group.quotes' },
+];
+
+const CHECKLIST_KEYS: MessageKey[] = [
+  'diag.check.1',
+  'diag.check.2',
+  'diag.check.3',
+  'diag.check.4',
+  'diag.check.5',
+  'diag.check.6',
+  'diag.check.7',
+  'diag.check.8',
+  'diag.check.9',
+];
 
 const Diagnostico = () => {
+  const { t } = useLanguage();
   const [results, setResults] = useState<ResultMap>({});
   const [running, setRunning] = useState(false);
   const snapshot = usePositionsSnapshot();
@@ -64,41 +83,41 @@ const Diagnostico = () => {
   ];
 
   useEffect(() => {
-    document.title = 'Diagnóstico interno | Whaile';
-  }, []);
+    document.title = t('diag.docTitle');
+  }, [t]);
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8 space-y-6 lg:max-w-6xl lg:px-6">
 
 
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Diagnóstico das operações</h1>
+        <h1 className="text-2xl font-semibold">{t('diag.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          Checagens somente de leitura e cotação. Nenhuma transação é assinada ou enviada aqui.
+          {t('diag.subtitle')}
         </p>
       </header>
 
       <div className="flex items-center gap-3 flex-wrap">
         <Button onClick={runAll} disabled={running}>
           {running ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Play className="h-4 w-4 mr-2" />}
-          Rodar tudo
+          {t('diag.runAll')}
         </Button>
         {finished.length > 0 && (
           <div className="flex gap-2 text-xs">
-            <Badge variant="outline" className="text-success border-success/40">{okCount} ok</Badge>
-            <Badge variant="outline" className="text-warning border-warning/40">{warnCount} atenção</Badge>
-            <Badge variant="outline" className="text-destructive border-destructive/40">{failCount} falha</Badge>
+            <Badge variant="outline" className="text-success border-success/40">{fillMessage(t('diag.okCount'), okCount)}</Badge>
+            <Badge variant="outline" className="text-warning border-warning/40">{fillMessage(t('diag.warnCount'), warnCount)}</Badge>
+            <Badge variant="outline" className="text-destructive border-destructive/40">{fillMessage(t('diag.failCount'), failCount)}</Badge>
           </div>
         )}
       </div>
 
       {GROUPS.map((group) => (
-        <Card key={group}>
+        <Card key={group.id}>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">{group}</CardTitle>
+            <CardTitle className="text-base">{t(group.titleKey)}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {DIAGNOSTIC_CHECKS.filter((c) => c.group === group).map((check) => {
+            {DIAGNOSTIC_CHECKS.filter((c) => c.group === group.id).map((check) => {
               const r = results[check.id];
               return (
                 <div key={check.id} className="flex items-start gap-3 py-2 border-b border-border/50 last:border-0">
@@ -123,20 +142,20 @@ const Diagnostico = () => {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Consistência das posições</CardTitle>
+          <CardTitle className="text-base">{t('diag.consistencyTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            Números exatamente como o Whaile os recebe. Devem bater, linha a linha, com a aba Posições.
-            A checagem acende vermelho quando rendimento ≠ (valor hoje − investido).
+            {t('diag.consistencyHint')}
           </p>
-          {!snapshot.isReady && <p className="text-sm text-muted-foreground">Carregando posições...</p>}
+          {!snapshot.isReady && <p className="text-sm text-muted-foreground">{t('diag.loadingPositions')}</p>}
           {snapshot.isReady && consistencyRows.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nenhuma posição ativa nesta carteira.</p>
+            <p className="text-sm text-muted-foreground">{t('diag.noPositions')}</p>
           )}
           {consistencyRows.map((row) => {
             const expected = row.current - row.invested;
             const consistent = Math.abs(expected - row.variation) < 0.005;
+            const variationText = `${row.variation >= 0 ? '+' : '-'}${toBrl(Math.abs(row.variation))}`;
             return (
               <div key={row.id} className="flex items-start gap-3 py-2 border-b border-border/50 last:border-0">
                 <div className="pt-0.5">
@@ -149,12 +168,17 @@ const Diagnostico = () => {
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium">{row.label}</div>
                   <div className="text-xs text-muted-foreground">
-                    Investido {toBrl(row.invested)} · Vale hoje {toBrl(row.current)} ·{' '}
-                    {row.variation >= 0 ? '+' : '-'}{toBrl(Math.abs(row.variation))} · {row.days.toFixed(1)} dias
+                    {fillMessage(
+                      t('diag.rowSummary'),
+                      toBrl(row.invested),
+                      toBrl(row.current),
+                      variationText,
+                      row.days.toFixed(1),
+                    )}
                   </div>
                   {!consistent && (
                     <div className="text-xs text-destructive">
-                      Divergência: esperado {toBrl(expected)}, recebido {toBrl(row.variation)}
+                      {fillMessage(t('diag.divergence'), toBrl(expected), toBrl(row.variation))}
                     </div>
                   )}
                 </div>
@@ -166,22 +190,16 @@ const Diagnostico = () => {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Checklist manual antes de publicar</CardTitle>
+          <CardTitle className="text-base">{t('diag.checklistTitle')}</CardTitle>
         </CardHeader>
         <CardContent>
           <ol className="text-sm text-muted-foreground space-y-1 list-decimal pl-5">
-            <li>Swap: R$ 10 SOL para USDC e de volta.</li>
-            <li>Staking Clássico (bSOL): depositar o mínimo, conferir principal e rendimento, resgatar.</li>
-            <li>Staking Premium (jitoSOL): mesmo roteiro.</li>
-            <li>Liquidez Zap-In: R$ 80 num par suportado, conferir os passos dos swaps, retirar.</li>
-            <li>Renda Real: Dólar Rendendo, Crédito Privado e Ouro Digital, investir e resgatar.</li>
-            <li>Ações tokenizadas: comprar e vender uma xStock.</li>
-            <li>Whaile texto: pedir cada operação e conferir valor no modal e botão clicável.</li>
-            <li>Whaile voz: mesma coisa por voz, conferir áudio e interrupção.</li>
-            <li>Perguntar "como estão meus rendimentos" e comparar com a aba Posições.</li>
+            {CHECKLIST_KEYS.map((key) => (
+              <li key={key}>{t(key)}</li>
+            ))}
           </ol>
           <p className="text-xs text-muted-foreground mt-3">
-            Para cada item: conferir o recibo da operação e se a posição aparece sem recarregar a página.
+            {t('diag.checklistFooter')}
           </p>
         </CardContent>
       </Card>

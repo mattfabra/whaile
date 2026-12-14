@@ -15,6 +15,7 @@ import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface EarnStakingProps {
   onNavigateTab?: (tab: string) => void;
@@ -178,7 +179,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     {
       type: 'classic' as StakingType,
       title: 'BlazeStake SOL',
-      rate: `~${fmtApy(liveApy.staking.bsol)}% ao ano`,
+      rate: fillMessage(t("farm.perYearApy"), fmtApy(liveApy.staking.bsol)),
       tokenLabel: 'bSOL',
       tokenBalance: classicBalance,
       balance: classicSolEquivalent,
@@ -188,7 +189,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     {
       type: 'premium' as StakingType,
       title: 'Jito Staked SOL',
-      rate: `~${fmtApy(liveApy.staking.jitosol)}% ao ano`,
+      rate: fillMessage(t("farm.perYearApy"), fmtApy(liveApy.staking.jitosol)),
       tokenLabel: 'JitoSOL',
       tokenBalance: premiumBalance,
       balance: premiumSolEquivalent,
@@ -203,7 +204,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const renderEarnings = (earnings: number | null, balance: number) => {
     if (balance <= 0) return null;
     if (earnings === null) {
-      return <span className="text-xs text-muted-foreground italic">Calculando...</span>;
+      return <span className="text-xs text-muted-foreground italic">{t("earn.calculating")}</span>;
     }
     if (earnings > 0) {
       return <span className="text-sm font-semibold text-success">+{earnings.toFixed(4)} SOL</span>;
@@ -221,8 +222,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
         <div className="p-5 flex items-start gap-3">
           <Coins className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia.
-            Resgate instantâneo usa swap Jupiter (com slippage).
+            {t("earn.stakingIntro")}
           </p>
         </div>
       </Card>
@@ -282,7 +282,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
                     onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
                   >
                     {isWithdrawing ? (
-                      <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
+                      <><Loader2 className="mr-2 h-3 w-3 animate-spin" />{t("earn.redeeming")}</>
                     ) : (
                       <><ArrowUpFromLine className="mr-2 h-3 w-3" />{t("earn.redeemInstant")}</>
                     )}
@@ -297,7 +297,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
                       void withdrawDelayed(opt.type, opt.tokenBalance).catch(() => {});
                     }}
                   >
-                    Unstake com espera (stake pool)
+                    {t("earn.delayedUnstakeBtn")}
                   </Button>
                 </div>
               )}
@@ -308,9 +308,9 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
 
       {pendingDelayed.length > 0 && (
         <Card className="p-5 space-y-3">
-          <h3 className="font-semibold">Unstakes em espera</h3>
+          <h3 className="font-semibold">{t("earn.pendingUnstakesTitle")}</h3>
           <p className="text-xs text-muted-foreground">
-            Depois do cooldown, toque em sacar para receber SOL na carteira.
+            {t("earn.pendingUnstakesBody")}
           </p>
           {pendingDelayed.map((pending) => (
             <div key={pending.id} className="flex items-center justify-between gap-3 border border-border rounded-lg p-3">
@@ -380,9 +380,8 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               onUseMax={(b) => {
                 const usable = b - 0.01;
                 if (usable <= 0) {
-                  toast.error("Saldo de SOL insuficiente", {
-                    description:
-                      "É preciso deixar cerca de 0,01 SOL na carteira para pagar a taxa de rede. Adicione mais SOL para fazer staking.",
+                  toast.error(t("toast.insufficientSolStake"), {
+                    description: t("toast.insufficientSolStakeDesc"),
                   });
                   return;
                 }
@@ -392,28 +391,30 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
           </div>
           {stakingSimulation && (
             <div className="p-4 rounded-lg bg-accent/10 border border-accent/20 space-y-2">
-              <h5 className="text-sm font-semibold text-foreground">Ganho estimado</h5>
+              <h5 className="text-sm font-semibold text-foreground">{t("earn.estGain")}</h5>
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">Em 1 mês</p>
+                  <p className="text-xs text-muted-foreground">{t("farm.in1Month")}</p>
                   <p className="text-sm font-bold text-success">+{stakingSimulation.gain1m.toFixed(4)} SOL</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">Em 6 meses</p>
+                  <p className="text-xs text-muted-foreground">{t("farm.in6Months")}</p>
                   <p className="text-sm font-bold text-success">+{stakingSimulation.gain6m.toFixed(4)} SOL</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">Em 1 ano</p>
+                  <p className="text-xs text-muted-foreground">{t("farm.in1Year")}</p>
                   <p className="text-sm font-bold text-success">+{stakingSimulation.gain1y.toFixed(4)} SOL</p>
                 </div>
               </div>
               {stakingSimulation.brlEquivalent !== null && (
                 <p className="text-xs text-center text-muted-foreground">
-                  Equivalente a aproximadamente <span className="font-semibold">R$ {stakingSimulation.brlEquivalent.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> em 1 ano
+                  {t("earn.equivApprox")}{" "}
+                  <span className="font-semibold">R$ {stakingSimulation.brlEquivalent.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>{" "}
+                  {t("earn.in1YearShort")}
                 </p>
               )}
               <p className="text-[11px] text-muted-foreground text-center italic">
-                Simulação baseada no rendimento estimado. Valores podem variar conforme condições da rede.
+                {t("earn.stakingSimDisclaimer")}
               </p>
             </div>
           )}

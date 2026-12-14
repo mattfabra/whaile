@@ -27,6 +27,7 @@ import {
 import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import type { LiquidityRangeWidth } from '@/services/solana/liquidityRules';
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { uiT } from '@/lib/i18n/messages';
 
 const TOKEN_MINTS = {
   USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -89,7 +90,7 @@ export const useMeteoraZapIn = () => {
     onSignatureSent?: (txSignature: string) => void;
   }): Promise<boolean> => {
     if (!address) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error(uiT('toast.connectWalletFirst'));
       return false;
     }
 
@@ -104,7 +105,7 @@ export const useMeteoraZapIn = () => {
       poolContainsSol,
     );
     if (!validation.ok) {
-      toast.error(validation.error || 'Saldo insuficiente', { duration: 9000 });
+      toast.error(validation.error || uiT('common.insufficientBalance'), { duration: 9000 });
       return false;
     }
 
@@ -138,7 +139,7 @@ export const useMeteoraZapIn = () => {
       });
 
       if (!result.success) {
-        toast.error(result.error || 'Falha ao depositar', { duration: 8000 });
+        toast.error(result.error || uiT('meteora.toast.depositFail'), { duration: 8000 });
         setProgress(prev => prev.map(s => s.state === 'running' ? { ...s, state: 'error' } : s));
         return false;
       }
@@ -162,17 +163,17 @@ export const useMeteoraZapIn = () => {
       emitOperationReceipt({
         kind: opts.persistAs?.autoCompound ? 'farming' : 'liquidez',
         title: opts.persistAs?.autoCompound
-          ? 'Depósito no Cofre realizado'
-          : 'Liquidez adicionada',
+          ? uiT('meteora.receipt.vaultDeposit')
+          : uiT('meteora.receipt.liquidityAdded'),
         detail: opts.persistAs?.autoCompound
-          ? 'Rendimento reinvestido automaticamente'
-          : 'Acompanhe o rendimento em "Posições"',
+          ? uiT('meteora.receipt.autoReinvest')
+          : uiT('meteora.receipt.followPositions'),
         txSignature: (result as any)?.txSignature ?? (result as any)?.signature,
       });
       return true;
     } catch (err: any) {
       console.error('[useMeteoraZapIn] Execute error:', err);
-      toast.error(err?.message || 'Falha ao depositar', { duration: 8000 });
+      toast.error(err?.message || uiT('meteora.toast.depositFail'), { duration: 8000 });
       return false;
     } finally {
       setIsExecuting(false);

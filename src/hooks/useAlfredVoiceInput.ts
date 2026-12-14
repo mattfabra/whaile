@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { intlLocale, uiT } from "@/lib/i18n/messages";
+import { DEFAULT_LOCALE, readStoredLocale } from "@/lib/i18n/locale";
 
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
 
@@ -278,7 +280,7 @@ export function useAlfredVoiceInput() {
       // continuous=true keeps listening until the user taps stop. With false,
       // Chrome/Safari end after a short silence and the transcript was dropped
       // before stopAndTranscribe ran — the "não captei nenhuma fala" bug.
-      recognition.lang = "pt-BR";
+      recognition.lang = intlLocale(readStoredLocale() || DEFAULT_LOCALE);
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -307,12 +309,12 @@ export function useAlfredVoiceInput() {
         console.warn("[voice-input] webspeech error", code);
         if (code === "not-allowed") {
           wantListenRef.current = false;
-          setError("Permissão do microfone negada. Ative o microfone nas configurações do navegador.");
+          setError(uiT("voice.err.micDenied"));
         } else if (code === "network") {
           // Force cloud next time — Web Speech needs connectivity to the vendor STT.
           preferCloudOnceRef.current = true;
           wantListenRef.current = false;
-          setError("Reconhecimento de voz sem rede. Toque de novo para gravar e enviar o áudio.");
+          setError(uiT("voice.err.speechOffline"));
         }
       };
 
@@ -389,7 +391,7 @@ export function useAlfredVoiceInput() {
     } catch {
       cleanup();
       if (!mounted.current) return;
-      setError("Não consegui acessar o microfone. Verifique a permissão do navegador.");
+      setError(uiT("voice.err.micAccess"));
     }
   }, [cleanup, startCloudRecording, startWebSpeech]);
 
@@ -456,7 +458,7 @@ export function useAlfredVoiceInput() {
       interimRef.current = "";
       if (!cleaned) {
         preferCloudOnceRef.current = true;
-        setError("Não captei a fala. Toque de novo — na próxima vou gravar o áudio direto.");
+        setError(uiT("voice.err.noSpeechCloudNext"));
         return null;
       }
       return cleaned;
@@ -500,7 +502,7 @@ export function useAlfredVoiceInput() {
     }
 
     if (!blob || blob.size < 2048) {
-      setError("Gravação muito curta. Toque no microfone, fale e toque de novo para parar.");
+      setError(uiT("voice.err.recordingShort"));
       return null;
     }
 
@@ -537,10 +539,10 @@ export function useAlfredVoiceInput() {
         }
         setError(
           res.status === 429
-            ? "Muitas gravações seguidas. Espere um instante e tente de novo."
+            ? uiT("voice.err.rateLimited")
             : needsCredits
-              ? "A transcrição por voz está sem créditos no momento. Digite sua pergunta ou use o ditado do teclado."
-              : "Não consegui transcrever o áudio. Fale um pouco mais perto e tente novamente.",
+              ? uiT("voice.err.noCredits")
+              : uiT("voice.err.transcribeFail"),
         );
         return null;
       }
@@ -548,13 +550,13 @@ export function useAlfredVoiceInput() {
       if (!mounted.current || ticket !== generation.current) return null;
       const text = String(json?.text ?? "").trim();
       if (!text) {
-        setError("Não captei nenhuma fala. Toque, fale com clareza e toque de novo para parar.");
+        setError(uiT("voice.err.noSpeech"));
         return null;
       }
       return text;
     } catch {
       if (!mounted.current || ticket !== generation.current) return null;
-      setError("Falha ao transcrever o áudio. Verifique a conexão e tente novamente.");
+      setError(uiT("voice.err.transcribeNetwork"));
       return null;
     } finally {
       if (mounted.current && ticket === generation.current) setIsTranscribing(false);

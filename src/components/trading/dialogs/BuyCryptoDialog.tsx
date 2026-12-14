@@ -15,6 +15,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useBuyCrypto } from "@/hooks/useBuyCrypto";
 import { formatDecimal } from "@/lib/utils";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface BuyCryptoDialogProps {
   token: string;
@@ -27,6 +29,7 @@ export function BuyCryptoDialog({
   open,
   onClose
 }: BuyCryptoDialogProps) {
+  const { t } = useLanguage();
   const {
     usdAmount,
     setUsdAmount,
@@ -66,7 +69,7 @@ export function BuyCryptoDialog({
                 size="sm" 
               />
             )}
-            <span>Comprar {token}</span>
+            <span>{fillMessage(t("cryptoDetails.buySymbol"), token)}</span>
           </DialogTitle>
         </DialogHeader>
         
@@ -75,7 +78,7 @@ export function BuyCryptoDialog({
             {/* Current Price */}
             <div className="rounded-lg bg-muted/50 p-3">
               <div className="flex justify-between items-center">
-                <span className="text-sm text-muted-foreground">Preço atual</span>
+                <span className="text-sm text-muted-foreground">{t("buyCrypto.currentPrice")}</span>
                 <span className="font-medium">${formatNumber(currentPrice)}</span>
               </div>
             </div>
@@ -83,7 +86,7 @@ export function BuyCryptoDialog({
             {/* USDT Balance */}
             <div className="rounded-lg bg-muted/50 p-3">
               <div className="flex justify-between items-center">
-                <span className="text-sm text-muted-foreground">Saldo USDT disponível</span>
+                <span className="text-sm text-muted-foreground">{t("buyCrypto.usdtBalance")}</span>
                 <span className="font-medium">${formatNumber(usdtBalance)}</span>
               </div>
             </div>
@@ -92,7 +95,7 @@ export function BuyCryptoDialog({
             
             {/* Amount Input */}
             <div className="space-y-2">
-              <Label htmlFor="usd-amount">Valor a investir (USD)</Label>
+              <Label htmlFor="usd-amount">{t("buyCrypto.investUsd")}</Label>
               <div className="relative">
                 <Input
                   id="usd-amount"
@@ -108,12 +111,12 @@ export function BuyCryptoDialog({
                   className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2 text-xs"
                   onClick={handleMaxClick}
                 >
-                  Máx
+                  {t("buyCrypto.maxShort")}
                 </Button>
               </div>
               {insufficientBalance && (
                 <p className="text-sm text-destructive">
-                  Saldo insuficiente. Disponível: ${formatNumber(usdtBalance)}
+                  {fillMessage(t("buyCrypto.insufficientAvail"), formatNumber(usdtBalance))}
                 </p>
               )}
             </div>
@@ -123,13 +126,13 @@ export function BuyCryptoDialog({
               <div className="rounded-lg bg-primary/5 border border-primary/20 p-3">
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Você receberá</span>
+                    <span className="text-sm text-muted-foreground">{t("common.youReceive")}</span>
                     <span className="font-medium">
                       {formatNumber(cryptoAmount)} {token}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Custo total</span>
+                    <span className="text-muted-foreground">{t("buyCrypto.totalCost")}</span>
                     <span className="font-medium">${formatNumber(totalCost)}</span>
                   </div>
                 </div>
@@ -141,11 +144,11 @@ export function BuyCryptoDialog({
               <div className="space-y-2 text-xs text-muted-foreground">
                 <Separator />
                 <div className="flex justify-between">
-                  <span>Taxa de transação</span>
+                  <span>{t("buyCrypto.txFee")}</span>
                   <span>$0.00</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Slippage estimado</span>
+                  <span>{t("buyCrypto.slippage")}</span>
                   <span>~0.1%</span>
                 </div>
               </div>
@@ -155,7 +158,7 @@ export function BuyCryptoDialog({
         
         <DialogFooter className="flex-shrink-0">
           <Button onClick={onClose} variant="outline">
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button 
             onClick={handlePurchase} 
@@ -163,7 +166,7 @@ export function BuyCryptoDialog({
             className="min-w-[120px]"
           >
             {loading && <Spinner className="mr-2 h-4 w-4" />}
-            {loading ? "Comprando..." : `Comprar ${token}`}
+            {loading ? t("buyCrypto.buying") : fillMessage(t("cryptoDetails.buySymbol"), token)}
           </Button>
         </DialogFooter>
       </DialogContent>

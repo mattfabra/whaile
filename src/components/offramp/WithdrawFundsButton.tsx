@@ -26,7 +26,7 @@ export const WithdrawFundsButton: React.FC<WithdrawFundsButtonProps> = ({
 
   const handleClick = () => {
     if (!isAuthenticated || !walletAddress) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error(t("toast.connectWalletFirst"));
       return;
     }
     setOpen(true);

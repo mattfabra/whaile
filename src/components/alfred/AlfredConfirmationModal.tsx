@@ -342,7 +342,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
                   key={key}
                   label={confirmDetailLabel(key)}
                   value={typeof value === "object" ? JSON.stringify(value) : String(value)}
-                  warn={key === "impacto" && String(value).startsWith("Atenção")}
+                  warn={key === "impacto" && (String(value).startsWith("Atenção") || String(value).startsWith("Caution") || String(value).startsWith(t("borrow.risk.warn")))}
                 />
               ))}
             </div>

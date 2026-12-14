@@ -11,13 +11,11 @@ import { TradeDetails } from "./types";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { toast } from "sonner";
-
-const quickTradeTabs: FluidTabItem[] = [
-  { id: "cripto", label: "Cripto/Ações", icon: ArrowLeftRight },
-  { id: "pesquisar", label: "Pesquisar Tokens", icon: Search },
-];
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 export const QuickTrade = () => {
+  const { t } = useLanguage();
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [quickTradeTab, setQuickTradeTab] = useState("cripto");
   
@@ -28,6 +26,11 @@ export const QuickTrade = () => {
   
   // CRITICAL: Usar saldos ON-CHAIN, não do WalletContext (que pode ser local/mock)
   const { assets, getAssetBalance, isOnChain, isLoading: isAssetsLoading, refresh: refreshAssets } = useOnchainAssets();
+
+  const quickTradeTabs: FluidTabItem[] = [
+    { id: "cripto", label: t("trade.tab.cryptoStocks"), icon: ArrowLeftRight },
+    { id: "pesquisar", label: t("trade.tab.searchTokens"), icon: Search },
+  ];
   
   // Refresh prices on initial load and tab change
   useEffect(() => {
@@ -38,7 +41,7 @@ export const QuickTrade = () => {
   const handleConfirmTrade = (details: TradeDetails) => {
     // CRITICAL: Bloquear se saldos ainda estão carregando (race condition fix)
     if (isAssetsLoading) {
-      toast.info("Aguarde, carregando saldos on-chain...");
+      toast.info(t("trade.loadingBalances"));
       console.log("⏳ [QUICK TRADE] Blocked - assets still loading");
       return;
     }
@@ -60,7 +63,12 @@ export const QuickTrade = () => {
     console.log(`💰 [QUICK TRADE] Balance check: ${details.fromCrypto} - have ${onchainBalance}, need ${details.fromAmount} (on-chain: ${isOnChain})`);
     
     if (onchainBalance < details.fromAmount) {
-      toast.error(`Saldo insuficiente de ${details.fromCrypto}. Você tem ${onchainBalance.toFixed(6)}, precisa de ${details.fromAmount.toFixed(6)}`);
+      toast.error(fillMessage(
+        t("trade.err.insufficientHaveNeed"),
+        details.fromCrypto,
+        onchainBalance.toFixed(6),
+        details.fromAmount.toFixed(6),
+      ));
       return;
     }
     
@@ -120,7 +128,7 @@ export const QuickTrade = () => {
       <CardContent className="pt-6">
         <Tabs value={quickTradeTab} onValueChange={setQuickTradeTab} className="w-full">
           <FluidTabs
-            label="Seções de compra"
+            label={t("trade.sectionsLabel")}
             tabs={quickTradeTabs}
             value={quickTradeTab}
             className="mb-4"

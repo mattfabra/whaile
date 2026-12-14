@@ -3,6 +3,8 @@ import React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fillMessage } from "@/lib/i18n/messages";
 
 interface LendingAmountInputProps {
   amount: string;
@@ -25,6 +27,7 @@ export function LendingAmountInput({
   amountUSD,
   formattedAmountUSD
 }: LendingAmountInputProps) {
+  const { t } = useLanguage();
   const formatNumber = (value: number): string => {
     return value.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
@@ -35,9 +38,9 @@ export function LendingAmountInput({
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-center">
-        <Label htmlFor="amount">Valor a emprestar</Label>
+        <Label htmlFor="amount">{t("lending.amountToLend")}</Label>
         <span className="text-xs text-muted-foreground">
-          Disponível: {formatNumber(maxAmount)} {token}
+          {fillMessage(t("borrow.form.available"), formatNumber(maxAmount), token)}
         </span>
       </div>
       <div className="flex space-x-2">
@@ -59,7 +62,9 @@ export function LendingAmountInput({
       )}
       {invalidAmount && (
         <p className="text-xs text-destructive">
-          {parseFloat(amount) <= 0 ? "Insira um valor maior que zero." : `Saldo insuficiente de ${token} para emprestar.`}
+          {parseFloat(amount) <= 0
+            ? t("borrow.form.amountGtZero")
+            : fillMessage(t("lending.insufficientForLend"), token)}
         </p>
       )}
     </div>

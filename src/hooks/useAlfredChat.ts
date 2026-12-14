@@ -23,6 +23,8 @@ import { CHAT_PAGE_SIZE, chronologicalPage, boundedLiveHistory, readChatSession,
 import { formatBankerMessage, type BankerEvent } from '@/lib/banker/agentRules';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { alfredCopy, alfredFmt, alfredT, alfredTF } from '@/lib/i18n/alfredLocale';
+import { intlLocale, uiT, uiTf } from '@/lib/i18n/messages';
+import { DEFAULT_LOCALE, readStoredLocale } from '@/lib/i18n/locale';
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -92,7 +94,7 @@ const formatBrlPlain = (value: number): string => {
 };
 
 const formatBrlCurrency = (value: number): string =>
-  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  value.toLocaleString(intlLocale(readStoredLocale() || DEFAULT_LOCALE), { style: 'currency', currency: 'BRL' });
 
 const shouldForceBalanceRefreshForAlfred = (text: string): boolean => {
   const lower = String(text || '').toLowerCase();
@@ -380,15 +382,15 @@ export function useAlfredChat() {
   const pageContextRef = useRef(getAlfredPageContext(location.pathname));
   useEffect(() => {
     pageContextRef.current = getAlfredPageContext(location.pathname);
-  }, [location.pathname]);
+  }, [location.pathname, locale]);
   const { prices: cryptoPrices } = useCryptoPrices();
   const earn = usePositionsSnapshot();
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot: borrowSnap } = useKaminoBorrowPositions(address);
   const { handleWhatsAppAction } = useAlfredWhatsApp();
-  const profileDisplayName = profile?.display_name || profile?.username || "Investidor";
+  const profileDisplayName = profile?.display_name || profile?.username || uiT('home.investor');
   const profileMemberSince = profile?.created_at
-    ? new Date(profile.created_at).toLocaleDateString("pt-BR")
+    ? new Date(profile.created_at).toLocaleDateString(intlLocale(locale))
     : undefined;
 
   // Persistence: session id for the current user's Whaile conversation
@@ -434,7 +436,7 @@ export function useAlfredChat() {
           id: genId(),
           role: "assistant" as const,
           content:
-            "Só um instante — estou finalizando sua operação anterior. Assim que ela confirmar, eu abro essa nova pra você.",
+            uiT("chat.busyPrevOp"),
           timestamp: new Date(),
         },
       ]);
@@ -643,7 +645,7 @@ export function useAlfredChat() {
   const initializeWelcome = useCallback(() => {
     if (!historyReady || messages.length > 0) return;
 
-    const welcomeMsg = `Olá ${profileDisplayName}! Sou o Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?`;
+    const welcomeMsg = uiTf('chat.welcome', profileDisplayName);
 
     setMessages([
       {
@@ -653,15 +655,15 @@ export function useAlfredChat() {
         timestamp: new Date(),
       },
     ]);
-  }, [historyReady, messages.length, profileDisplayName]);
+  }, [historyReady, messages.length, profileDisplayName, locale]);
 
   useEffect(() => {
     setMessages((prev) => {
       if (prev.length !== 1 || prev[0].role !== "assistant") return prev;
-      if (!prev[0].content.startsWith("Olá ")) return prev;
-      return [{ ...prev[0], content: `Olá ${profileDisplayName}! Sou o Whaile, seu co-piloto financeiro. Como posso te ajudar hoje?` }];
+      if (!/^(Olá|Hello) /.test(prev[0].content)) return prev;
+      return [{ ...prev[0], content: uiTf('chat.welcome', profileDisplayName) }];
     });
-  }, [profileDisplayName]);
+  }, [profileDisplayName, locale]);
 
   // Find a JSON object inside `text` that contains `"type":"<oneOf>"`.
   // Uses brace-balanced scanning (ignoring braces inside strings) to find
@@ -1006,7 +1008,7 @@ export function useAlfredChat() {
             
             // Strip JSON from displayed text
             const cleanText = formatAssistantText(fullText).trim();
-            const rawDisplay = cleanText || (confirmation ? "Preparando sua operação..." : fullText);
+            const rawDisplay = cleanText || (confirmation ? uiT("chat.preparingYourOp") : fullText);
             // Sem JSON de confirmação não há operação: nunca exibir recibo simulado.
             const displayText = !confirmation && looksLikeFakeReceipt(rawDisplay)
               ? FAKE_RECEIPT_REPLACEMENT
