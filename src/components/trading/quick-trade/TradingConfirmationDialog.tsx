@@ -41,8 +41,9 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const [canForceClose, setCanForceClose] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const forceCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { walletAddress } = useUnifiedWallet();
-  const { signVersionedTx } = useSolanaSign();
+  const { walletAddress, isPrivyConnected } = useUnifiedWallet();
+  // The user confirms in this dialog, so the embedded wallet skips Privy's own prompt.
+  const { signVersionedTx } = useSolanaSign({ whaileConfirmed: true });
   const { rate: usdBrlRate } = useUsdBrlRate();
   const txToast = useTransactionToast();
 
@@ -153,7 +154,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         return;
       }
 
-      setExecutionStep(t("swap.waitingPrivy"));
+      setExecutionStep(isPrivyConnected ? t("confirm.signingTitle") : t("swap.waitingPrivy"));
       const signTx = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
         return await signVersionedTx(tx, walletAddress);
       };

@@ -17,7 +17,7 @@ import { fillMessage } from '@/lib/i18n/messages';
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boolean }) {
   const { t } = useLanguage();
-  const product = useJupiterEarn();
+  const product = useJupiterEarn({ whaileConfirmed: true });
   const { rate } = useUsdBrlRate();
   const { getPriceBySymbol } = useCryptoPrices();
   const price = getPriceBySymbol('USDC')?.price;

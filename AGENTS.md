@@ -58,3 +58,4 @@ PortfolioMarketChange reports estimated 24-hour market movement of current holdi
 - Chat uses 12-message pages and owner-scoped session cache, never cached confirmations; latest ten reach the model. Preserve keyset cursors. TTS URLs are instance-owned and revoked on release; pause invisible avatars and coalesce gaze with frames.
 - Memory is explicit, local and owner-scoped; radar is opt-in and read-only.
 Read-only wealth helpers never prepare or execute trades.
+- Privy's prompt is hidden per call (`useSolanaSign({ whaileConfirmed: true })`, embedded wallet only) solely after a tapped whaile confirmation (Swap, Jupiter Lend review, staking deposit, chat/voice); Kamino, transfers, WhatsApp links and one-tap actions keep it so nothing signs unconfirmed.

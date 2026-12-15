@@ -18,7 +18,7 @@ import { getZapInPreview, executeZapIn, validateZapInBalance, type ZapSourceToke
 import { buildKaminoDeposit as buildKaminoDepositTx, buildKaminoWithdraw, buildKaminoRepay, sendSignedTx as sendKaminoTransaction } from '@/services/solana/kaminoKtx';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useNavigate } from 'react-router-dom';
-import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useSolanaSign, type SolanaSignOptions } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { recordPendingLending } from '@/lib/lending/pendingLendingLedger';
 import { addLendingBasis, reduceLendingBasis } from '@/lib/lending/lendingBasisLedger';
@@ -145,17 +145,24 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-export function useAlfredOperationExecutor() {
+export function useAlfredOperationExecutor(executorOptions?: SolanaSignOptions) {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address, solBalance, tokens, refreshBalance } = useUnifiedWallet();
+  // Native wallet prompt: Kamino operations and transfers to external addresses.
   const { signVersionedTx, signAllVersionedTxs, signLegacyTx, validateSignReady } = useSolanaSign();
+  // Operations already confirmed in the whaile confirmation modal (opt-in by the caller).
+  const {
+    signVersionedTx: confirmedSignVersionedTx,
+    signAllVersionedTxs: confirmedSignAllVersionedTxs,
+    signLegacyTx: confirmedSignLegacyTx,
+  } = useSolanaSign(executorOptions);
   const navigate = useNavigate();
-  const kaminoProduct = useOndoUsdyDR();
-  const mapleProduct = useMapleSyrup();
-  const protectedProduct = useProtectedRwa();
-  const goldProduct = usePaxgGold();
-  const jupiterProduct = useJupiterEarn();
-  const liquidityHook = useMeteoraLiquidity();
+  const kaminoProduct = useOndoUsdyDR(executorOptions);
+  const mapleProduct = useMapleSyrup(executorOptions);
+  const protectedProduct = useProtectedRwa(executorOptions);
+  const goldProduct = usePaxgGold(executorOptions);
+  const jupiterProduct = useJupiterEarn(executorOptions);
+  const liquidityHook = useMeteoraLiquidity(executorOptions);
   const { positions: kaminoLendingPositions } = useKaminoLendingPositions(address);
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
@@ -309,7 +316,7 @@ export function useAlfredOperationExecutor() {
 
     const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
       try {
-        return await signVersionedTx(tx, address);
+        return await confirmedSignVersionedTx(tx, address);
       } catch (signErr: any) {
         if (signErr.message?.includes('cancelada') || signErr.message?.includes('rejected')) {
           throw new Error(execMsg('Transação cancelada pelo usuário', 'Transaction cancelled by the user'));
@@ -375,7 +382,7 @@ export function useAlfredOperationExecutor() {
     setTimeout(refreshAfterSwap, 9000);
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
-  }, [address, signVersionedTx, solBalance, tokens, refreshBalance]);
+  }, [address, confirmedSignVersionedTx, solBalance, tokens, refreshBalance]);
 
   /**
    * Cesta temática: quote all → build Jupiter txs → tip → signAll once → Jito sendBundle.
@@ -528,7 +535,7 @@ export function useAlfredOperationExecutor() {
     // 4) One wallet approval for all txs (swap legs + tip).
     let signedBundle: VersionedTransaction[];
     try {
-      signedBundle = await signAllVersionedTxs(unsignedBundle, address);
+      signedBundle = await confirmedSignAllVersionedTxs(unsignedBundle, address);
     } catch (signErr: any) {
       return {
         success: false,
@@ -595,7 +602,7 @@ export function useAlfredOperationExecutor() {
       txSignature: lastSig,
       outputSymbol: legs.map((l) => l.symbol).join('+'),
     };
-  }, [address, ensureReady, refreshBalance, signAllVersionedTxs, solBalance, tokens]);
+  }, [address, ensureReady, refreshBalance, confirmedSignAllVersionedTxs, solBalance, tokens]);
 
   const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
@@ -624,7 +631,7 @@ export function useAlfredOperationExecutor() {
 
     const connection = getSolanaConnection();
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-      return await signVersionedTx(tx, address);
+      return await confirmedSignVersionedTx(tx, address);
     };
 
     console.log(`🐳 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
@@ -662,7 +669,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-staking' } }));
     return { success: true, txSignature: txId, actualOutput: amount, outputSymbol: isPremium ? 'jitoSOL' : 'bSOL' };
-  }, [address, signVersionedTx, solBalance]);
+  }, [address, confirmedSignVersionedTx, solBalance]);
 
   // UNSTAKING (Resgate)
   const executeUnstaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
@@ -739,7 +746,7 @@ export function useAlfredOperationExecutor() {
     }
 
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
-      await signVersionedTx(tx, address);
+      await confirmedSignVersionedTx(tx, address);
 
     const wantDelayed = (d as any).delayed === true || (d as any).unstakeMode === 'delayed_pool'
       || /\b(espera|cooldown|desativ|epoch|sem\s+slippage|unstake\s+lento|resgatar?\s+com\s+espera)\b/i.test(haystack);
@@ -761,7 +768,7 @@ export function useAlfredOperationExecutor() {
           product: type,
           wallet: address,
           poolTokenAmount: poolTokens,
-          signLegacy: (tx) => signLegacyTx(tx, address),
+          signLegacy: (tx) => confirmedSignLegacyTx(tx, address),
           onSignatureSent: onSig,
         });
         txId = delayed.signature;
@@ -814,7 +821,7 @@ export function useAlfredOperationExecutor() {
     }));
 
     return { success: true, txSignature: txId, actualOutput: amountSol, outputSymbol: 'SOL' };
-  }, [address, signVersionedTx, signLegacyTx]);
+  }, [address, confirmedSignVersionedTx, confirmedSignLegacyTx]);
 
   // FARMING
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -827,7 +834,7 @@ export function useAlfredOperationExecutor() {
     const poolMatch = detailsStr.match(/(sol\/usdc|sol\/usdt|usdt\/usdc|btc\/usdc|eth\/usdc)/i);
     const poolKey = poolMatch ? poolMatch[1].toUpperCase().replace('BTC', 'Bitcoin').replace('ETH', 'Ethereum') as PoolKey : 'SOL/USDC' as PoolKey;
 
-    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
+    const legacySign = async (tx: Transaction): Promise<Transaction> => confirmedSignLegacyTx(tx, address);
     const amountA = data.details?.amountA ? parseFloat(String(data.details.amountA)) : amount / 2;
     const amountB = data.details?.amountB ? parseFloat(String(data.details.amountB)) : amount / 2;
 
@@ -842,7 +849,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-farming' } }));
     return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
-  }, [address, signLegacyTx]);
+  }, [address, confirmedSignLegacyTx]);
 
   // LIQUIDEZ (adicionar)
   const executeLiquidez = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
@@ -922,8 +929,8 @@ export function useAlfredOperationExecutor() {
       console.log(`🐳 [AlfredExecutor] Liquidez zap-in ${sourceAmount} ${source} → ${poolKey}`);
 
       const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
-        await signVersionedTx(tx, address);
-      const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
+        await confirmedSignVersionedTx(tx, address);
+      const legacySign = async (tx: Transaction): Promise<Transaction> => confirmedSignLegacyTx(tx, address);
 
       const zapResult = await executeZapIn({
         walletAddress: address,
@@ -976,7 +983,7 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: execMsg('Saldo de {0} insuficiente: tem {1}, precisa de {2}.', 'Insufficient {0} balance: have {1}, need {2}.', [pool.tokenB.displayName, balB.toFixed(4), amountB.toFixed(4)]) };
     }
 
-    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
+    const legacySign = async (tx: Transaction): Promise<Transaction> => confirmedSignLegacyTx(tx, address);
     const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB, (sig) => {
       try { cb?.onSignatureSent?.(sig); } catch (_) {}
     });
@@ -991,7 +998,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-liquidez' } }));
     return { success: true, txSignature: result.txHash, actualOutput: amountA + amountB, outputSymbol: poolKey };
-  }, [address, signLegacyTx, signVersionedTx, solBalance, tokens]);
+  }, [address, confirmedSignLegacyTx, confirmedSignVersionedTx, solBalance, tokens]);
 
   // LIQUIDEZ RESGATE
   const executeLiquidezResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {

@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useSolanaSign, type SolanaSignOptions } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { jupiterService } from '@/services/solana/jupiterService';
 import {
@@ -43,9 +43,9 @@ const ASSET_KAMINO = 'PROTECTED-KAMINO';
 const ASSET_METEORA = 'PROTECTED-METEORA';
 const CACHE_ASSET = 'PROTECTED'; // single cache slot covers both legs
 
-export const useProtectedRwa = (): UseRwaProduct => {
+export const useProtectedRwa = (signOptions?: SolanaSignOptions): UseRwaProduct => {
   const { address } = useUnifiedWallet();
-  const { signVersionedTx } = useSolanaSign();
+  const { signVersionedTx } = useSolanaSign(signOptions);
   // Seed from persistent cache so the card survives full page reloads even
   // before the DB query returns.
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, CACHE_ASSET));

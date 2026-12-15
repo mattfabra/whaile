@@ -19,6 +19,7 @@ import {
 } from "@/components/alfred/confirmationDetails";
 import { ConfirmDistortionWave, useConfirmWave } from "@/components/ui/confirm-distortion-wave";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { intlLocale } from "@/lib/i18n/messages";
 
@@ -188,6 +189,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   const opKey = OPERATION_KEYS[data.operation];
   const label = opKey ? t(opKey) : data.operation;
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
+  const { isPrivyConnected } = useUnifiedWallet();
   const [timeoutReached, setTimeoutReached] = useState(false);
   const [hasCompleted, setHasCompleted] = useState(false);
   // Guard: ignore inherited isExecuting=true during the first 300ms after mount,
@@ -243,8 +245,8 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
           className="bg-background"
           revealedContent={
             <div className="flex min-h-[12rem] flex-col items-center justify-center gap-2 bg-background p-6 text-center">
-              <p className="text-sm font-medium text-foreground">{t("confirm.openingSign")}</p>
-              <p className="text-xs text-muted-foreground">{t("confirm.confirmInPrivy")}</p>
+              <p className="text-sm font-medium text-foreground">{isPrivyConnected ? t("confirm.signingTitle") : t("confirm.openingSign")}</p>
+              <p className="text-xs text-muted-foreground">{isPrivyConnected ? t("confirm.signingNote") : t("confirm.confirmInPrivy")}</p>
             </div>
           }
           overlay={

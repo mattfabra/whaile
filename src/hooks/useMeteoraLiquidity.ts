@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Transaction } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useSolanaSign, type SolanaSignOptions } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { withTimeoutFallback } from '@/utils/asyncTimeout';
@@ -95,9 +95,9 @@ const writeLiquidityCache = (walletAddress: string | null, deposits: UserLiquidi
   window.dispatchEvent(new CustomEvent(LIQUIDITY_CACHE_EVENT, { detail: { address: walletAddress } }));
 };
 
-export const useMeteoraLiquidity = () => {
+export const useMeteoraLiquidity = (signOptions?: SolanaSignOptions) => {
   const { address, isConnected } = useUnifiedWallet();
-  const { signLegacyTx } = useSolanaSign();
+  const { signLegacyTx } = useSolanaSign(signOptions);
   const signForMeteora = useCallback(
     async (tx: Transaction) => signLegacyTx(tx, address ?? undefined),
     [signLegacyTx, address],

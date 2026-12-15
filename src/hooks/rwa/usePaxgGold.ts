@@ -16,7 +16,7 @@ import { assessPriceImpact, formatImpactPct } from "@/lib/swap/priceImpactGuard"
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useSolanaSign, type SolanaSignOptions } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { usdToBrlNow } from '@/services/exchange/costBasis';
 import { jupiterService } from '@/services/solana/jupiterService';
@@ -56,9 +56,9 @@ async function fetchPaxgBalance(wallet: string): Promise<number | null> {
   }
 }
 
-export const usePaxgGold = (): UseRwaProduct => {
+export const usePaxgGold = (signOptions?: SolanaSignOptions): UseRwaProduct => {
   const { address } = useUnifiedWallet();
-  const { signVersionedTx } = useSolanaSign();
+  const { signVersionedTx } = useSolanaSign(signOptions);
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
   const [earningsUsd, setEarningsUsd] = useState(0);
   const [currentValueUsd, setCurrentValueUsd] = useState(0);

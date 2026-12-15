@@ -237,7 +237,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
     initializeWelcome,
   } = useAlfredChat();
 
-  const { execute, isExecuting } = useAlfredOperationExecutor();
+  const { execute, isExecuting } = useAlfredOperationExecutor({ whaileConfirmed: true });
   const { isLoading: privyLoading } = useUnifiedWallet();
 
   const bankerOwner = user?.id ? `user:${user.id}` : briefingWallet ? `wallet:${briefingWallet}` : null;

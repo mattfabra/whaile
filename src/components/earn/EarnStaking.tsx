@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { WalletBalanceHint } from '@/components/common/WalletBalanceHint';
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { VersionedTransaction } from "@solana/web3.js";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { StakingConfirmDialog } from '@/components/earn/StakingConfirmDialog';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
@@ -25,11 +26,18 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const { t } = useLanguage();
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
   const { signLegacyTx, signVersionedTx } = useSolanaSign();
+  // Deposit is reviewed in StakingConfirmDialog first, so the embedded wallet skips Privy's prompt.
+  const { signVersionedTx: signConfirmedDepositTx } = useSolanaSign({ whaileConfirmed: true });
+  const [confirmDepositOpen, setConfirmDepositOpen] = useState(false);
+  const depositConfirmedRef = useRef(false);
 
   // Wrap signVersionedTx to match the signature expected by useSolanaStaking
   const signTransactionForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-    return await signVersionedTx(tx, walletAddress ?? undefined);
-  }, [signVersionedTx, walletAddress]);
+    // Only a deposit confirmed in StakingConfirmDialog skips the wallet prompt;
+    // withdrawals from this screen have no review and keep the native prompt.
+    const sign = depositConfirmedRef.current ? signConfirmedDepositTx : signVersionedTx;
+    return await sign(tx, walletAddress ?? undefined);
+  }, [signConfirmedDepositTx, signVersionedTx, walletAddress]);
 
   // Privy sign-only: o site envia e confirma via RPC HTTP (Evita falso erro do modal do Privy
   // que tenta confirmar via websocket indisponível no proxy RPC).
@@ -113,11 +121,15 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const handleDeposit = async () => {
     const amount = parseFloat(depositAmount);
     if (!amount || amount <= 0) return;
+    depositConfirmedRef.current = true;
     try {
       await deposit(selectedType, amount);
       setDepositAmount('');
       setActiveAction(null);
-    } catch {}
+    } catch {} finally {
+      depositConfirmedRef.current = false;
+      setConfirmDepositOpen(false);
+    }
   };
 
   const handleWithdraw = async () => {
@@ -421,7 +433,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
             </div>
           )}
           <Button
-            onClick={handleDeposit}
+            onClick={() => setConfirmDepositOpen(true)}
             disabled={isBusy || !depositAmount || parseFloat(depositAmount) <= 0}
             className="w-full"
             size="lg"
@@ -435,6 +447,16 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
         </Card>
       )}
 
+      <StakingConfirmDialog
+        open={confirmDepositOpen}
+        amountSol={depositAmount}
+        productTitle={options.find(o => o.type === selectedType)?.title ?? ''}
+        receiveSymbol={selectedType === 'classic' ? 'bSOL' : 'JitoSOL'}
+        rateLabel={options.find(o => o.type === selectedType)?.rate}
+        busy={isDepositing}
+        onConfirm={() => { void handleDeposit(); }}
+        onCancel={() => setConfirmDepositOpen(false)}
+      />
     </div>
   );
 };

@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useSolanaSign, type SolanaSignOptions } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { usdToBrlNow } from '@/services/exchange/costBasis';
 import { jupiterService } from '@/services/solana/jupiterService';
@@ -50,9 +50,9 @@ async function fetchSyrupBalance(wallet: string): Promise<number | null> {
   }
 }
 
-export const useMapleSyrup = (): UseRwaProduct => {
+export const useMapleSyrup = (signOptions?: SolanaSignOptions): UseRwaProduct => {
   const { address } = useUnifiedWallet();
-  const { signVersionedTx } = useSolanaSign();
+  const { signVersionedTx } = useSolanaSign(signOptions);
   const apy = useLiveApyRates().rwa.mapleSyrup;
   // Seed from cross-instance cache so newly mounted components don't start
   // at 0 and stay at 0 when their first refresh hits a transient error.

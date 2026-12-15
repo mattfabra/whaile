@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useSolanaSign, type SolanaSignOptions } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { invalidateTokenAccountCache } from '@/services/solana/rpcCache';
 import { clearPendingEarn, executeJupiterEarn, pendingEarn, readJupiterEarn, reconcileEarn, type EarnAction } from '@/services/solana/jupiterEarn';
 import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 
 const finalizing = new Set<string>();
-export function useJupiterEarn() {
+export function useJupiterEarn(signOptions?: SolanaSignOptions) {
   const { address, refreshBalance } = useUnifiedWallet();
-  const { signVersionedTx, wallets, walletsReady } = useSolanaSign();
+  const { signVersionedTx, wallets, walletsReady } = useSolanaSign(signOptions);
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -38,7 +38,30 @@ function normalizeWalletError(error: any): Error {
   return new Error(`Erro ao assinar: ${raw}`);
 }
 
-export function useSolanaSign() {
+export interface SolanaSignOptions {
+  /**
+   * true only when the caller already showed a whaile confirmation (assets,
+   * amounts, fees) and the user tapped Confirm. Hides Privy's own prompt for
+   * the embedded wallet; external wallets always keep their own prompt.
+   */
+  whaileConfirmed?: boolean;
+}
+
+/** Privy embedded wallet (email/Google login), never an external wallet. */
+export function isPrivyEmbeddedWallet(wallet: any): boolean {
+  if (!wallet) return false;
+  if (wallet.walletClientType) return wallet.walletClientType === 'privy';
+  return wallet.standardWallet?.isPrivyWallet === true;
+}
+
+export function privySignUiOptions(wallet: any, whaileConfirmed: boolean) {
+  return whaileConfirmed && isPrivyEmbeddedWallet(wallet)
+    ? { options: { uiOptions: { showWalletUIs: false } } }
+    : {};
+}
+
+export function useSolanaSign(signOptions?: SolanaSignOptions) {
+  const whaileConfirmed = signOptions?.whaileConfirmed === true;
   const { wallets, ready } = useWallets();
   const { signTransaction } = useSignTransaction();
   const { signAndSendTransaction } = useSignAndSendTransaction();
@@ -91,6 +114,7 @@ export function useSolanaSign() {
       const result = await signTransaction({
         transaction: serialized,
         wallet: wallet as any,
+        ...privySignUiOptions(wallet, whaileConfirmed),
       });
       return VersionedTransaction.deserialize(
         result.signedTransaction instanceof Uint8Array
@@ -101,7 +125,7 @@ export function useSolanaSign() {
       console.error('[SolanaSign] Sign failed:', error);
       throw normalizeWalletError(error);
     }
-  }, [findWallet, signTransaction, wallets]);
+  }, [findWallet, signTransaction, wallets, whaileConfirmed]);
 
   /**
    * Sign multiple VersionedTransactions in one wallet prompt when the
@@ -132,6 +156,7 @@ export function useSolanaSign() {
       const inputs = txs.map((tx) => ({
         transaction: tx.serialize(),
         wallet: wallet as any,
+        ...privySignUiOptions(wallet, whaileConfirmed),
       }));
       const result = await (signTransaction as any)(...inputs);
       const outputs = Array.isArray(result) ? result : [result];
@@ -165,7 +190,7 @@ export function useSolanaSign() {
       }
       return signed;
     }
-  }, [findWallet, signTransaction, signVersionedTx]);
+  }, [findWallet, signTransaction, signVersionedTx, whaileConfirmed]);
 
   /**
    * Sign a legacy Transaction using Privy's official hook
@@ -202,6 +227,7 @@ export function useSolanaSign() {
       const result = await signTransaction({
         transaction: serialized,
         wallet: wallet as any,
+        ...privySignUiOptions(wallet, whaileConfirmed),
       });
 
       const signed = result.signedTransaction;
@@ -240,7 +266,7 @@ export function useSolanaSign() {
       console.error('[SolanaSign] Legacy sign failed:', error);
       throw normalizeWalletError(error);
     }
-  }, [findWallet, signTransaction]);
+  }, [findWallet, signTransaction, whaileConfirmed]);
 
   /**
    * Sign and send a VersionedTransaction in one step.
@@ -261,6 +287,7 @@ export function useSolanaSign() {
       const result = await signAndSendTransaction({
         transaction: serialized,
         wallet: wallet as any,
+        ...privySignUiOptions(wallet, whaileConfirmed),
       });
       const sigBytes = result.signature instanceof Uint8Array
         ? result.signature
@@ -270,7 +297,7 @@ export function useSolanaSign() {
       console.error('[SolanaSign] SignAndSend failed:', error);
       throw normalizeWalletError(error);
     }
-  }, [findWallet, signAndSendTransaction]);
+  }, [findWallet, signAndSendTransaction, whaileConfirmed]);
 
   /**
    * Validate that the signing pipeline is ready BEFORE starting any

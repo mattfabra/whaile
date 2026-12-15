@@ -56,7 +56,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     initializeWelcome,
   } = useAlfredChat();
 
-  const { execute, isExecuting } = useAlfredOperationExecutor();
+  const { execute, isExecuting } = useAlfredOperationExecutor({ whaileConfirmed: true });
   const consumedRef = useRef<Record<string, number>>({});
   const skipRef = useRef<Set<string>>(new Set());
   const doneRef = useRef<Set<string>>(new Set());
