@@ -6,8 +6,13 @@ import { jupiterService, registerTokenMint } from '@/services/solana/jupiterServ
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useJupiterTokenList } from '@/hooks/useJupiterTokenList';
 import { buildScaledUiMintData } from '@/services/solana/scaledUiAmount';
+import { isWhaileAsset, whaileSwapSymbol } from '@/config/whaileAssets';
+import { isLowLiquiditySwapToken } from '@/config/swapTokenCatalog';
 
-vi.mock('@/services/solana/rpc', () => ({ getSolanaRpcUrl: () => 'http://localhost:8899' }));
+vi.mock('@/services/solana/rpc', () => {
+  const connection = { getMultipleAccountsInfo: async () => [] };
+  return { getSolanaRpcUrl: () => 'http://localhost:8899', getSolanaConnection: () => connection };
+});
 
 const EXPECTED = [
   ['XRP', '6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2', 6],
@@ -15,7 +20,11 @@ const EXPECTED = [
   ['LINK', 'LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L', 9],
   ['AVAX', 'KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE', 8],
   ['AAVE', 'AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1', 8],
-  ['UNI', '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36', 8],
+  ['UNI', 'uniHfuPhEQSrtpzXpJZDCSq53yaejKKpNhFUiKoHKHV', 8],
+  ['TRX', 'GbbesPbaYh5uiAZSYNXTc7w9jty1rpg3P9L4JeN4LkKc', 6],
+  ['SUI', 'suifhC9gU1VbJAPYPTBkHJyyyStKGLLYPVDTmPoqbvA', 8],
+  ['ENA', '72QvBVwpxqmheEPfaCwWSWqEFsUy3rhWt6JhQBMNTwD1', 9],
+  ['RENDER', 'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof', 8],
   ['XMR', 'WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp', 12],
   ['ZEC', 'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS', 8],
   ['wNEAR', '3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG', 9],
@@ -33,6 +42,27 @@ afterEach(() => {
 });
 
 describe('Curated manual swap tokens', () => {
+  it('UNI bought before the change stays visible and sellable under its previous mint', async () => {
+    const legacy = '8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36';
+    expect(SOLANA_KNOWN_TOKENS.find(t => t.address === legacy)).toMatchObject({ symbol: 'wUNI', decimals: 8 });
+    expect(resolveToken(legacy)).toMatchObject({ symbol: 'wUNI', decimals: 8 });
+    expect(jupiterService.getTokenMint('wUNI')).toBe(legacy);
+    expect(isWhaileAsset('wUNI')).toBe(false);
+    vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
+      const { params } = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ inputMint: params.inputMint, outputMint: params.outputMint, inAmount: params.amount, outAmount: '1000000', otherAmountThreshold: '990000', priceImpactPct: '0', routePlan: [] }) };
+    }));
+    const selling = await jupiterService.getQuote('wUNI', 'USDC', 1);
+    expect(selling?.rawQuote?.inputMint).toBe(legacy);
+    expect(selling?.source).toBe('jupiter');
+  });
+  it('RNDR still resolves to the RENDER mint and AVAX is flagged as low liquidity', () => {
+    expect(jupiterService.getTokenMint('RNDR')).toBe('rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof');
+    expect(whaileSwapSymbol('RNDR')).toBe('RENDER');
+    expect(jupiterService.getTokenMint('AVAX')).toBe('KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE');
+    expect(isLowLiquiditySwapToken('avax')).toBe(true);
+    expect(isLowLiquiditySwapToken('UNI')).toBe(false);
+  });
   it('NEAR resolves to the registered wNEAR mint', () => {
     expect(jupiterService.getTokenMint('NEAR')).toBe('3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG');
     expect(jupiterService.findTokenBySymbol('near')).toMatchObject({ symbol: 'wNEAR', decimals: 9 });
@@ -65,7 +95,8 @@ describe('Curated manual swap tokens', () => {
     );
     vi.stubGlobal('fetch', vi.fn(async (_url, options) => {
       const { params } = JSON.parse(options.body);
-      return { ok: true, json: async () => ({ inputMint: params.inputMint, outputMint: params.outputMint, inAmount: params.amount, outAmount: '1000000', otherAmountThreshold: '990000', priceImpactPct: '0', routePlan: [] }) };
+      // Stocks quote through the Swap V2 order endpoint.
+      return { ok: true, status: 200, headers: new Headers(), json: async () => ({ order: { requestId: 'req-12345678', transaction: null, inputMint: params.inputMint, outputMint: params.outputMint, inAmount: params.amount, outAmount: '1000000', otherAmountThreshold: '990000', priceImpactPct: '0' } }) };
     }));
 
     const paying = await jupiterService.getQuote('SNDKx', 'USDC', 1);

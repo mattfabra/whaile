@@ -15,6 +15,10 @@ export interface XStock {
   mint: string;          // Endereço do mint na Solana (base58)
   decimals: number;      // Padrão xStocks = 8
   logoURI?: string;
+  /** Emissor do token. Sem valor = Backed Finance. */
+  issuer?: 'backed' | 'ondo';
+  /** Só negocia pela rota Jupiter Swap V2 (order + execute): não tem caminho no /swap/v1. */
+  swapV2Only?: boolean;
 }
 
 // Backed Finance xStocks — endereços verificados na Jupiter.
@@ -277,6 +281,26 @@ const XSTOCK_CATALOG: XStock[] = [
     decimals: 8,
     logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/QQQx.png',
   },
+  // Ações e ETFs que só negociam pela rota Jupiter Swap V2. O símbolo interno segue o
+  // padrão TICKERx do app; na tela aparece sempre o ticker original.
+  { symbol: 'CRCLx', ticker: 'CRCL', name: 'Circle', mint: 'XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'MCDx', ticker: 'MCD', name: 'McDonald\'s', mint: 'XsqE9cRRpzxcGKDXj1BJ7Xmg4GRhZoyY1KpmGSxAWT2', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'KOx', ticker: 'KO', name: 'Coca-Cola', mint: 'XsaBXg8dU5cPM6ehmVctMkVqoiRG2ZjMo1cyBJ3AykQ', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'PEPx', ticker: 'PEP', name: 'PepsiCo', mint: 'Xsv99frTRUeornyvCfvhnDesQDWuvns1M852Pez91vF', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'GMEx', ticker: 'GME', name: 'GameStop', mint: 'Xsf9mBktVB9BSU5kf4nHxPq5hCBJ2j2ui3ecFGxPRGc', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'INTCx', ticker: 'INTC', name: 'Intel', mint: 'XshPgPdXFRWB8tP1j82rebb2Q9rPgGX37RuqzohmArM', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'TSMx', ticker: 'TSM', name: 'TSMC', mint: 'XsafvsGtzFqqHgTnA3aPC83EAMkacU5mcGtcSayhpVV', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'WMTx', ticker: 'WMT', name: 'Walmart', mint: 'Xs151QeqTCiuKtinzfRATnUESM2xTU6V9Wy8Vy538ci', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'LLYx', ticker: 'LLY', name: 'Eli Lilly', mint: 'Xsnuv4omNoHozR6EEW5mXkw8Nrny5rB3jVfLqi6gKMH', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'ORCLx', ticker: 'ORCL', name: 'Oracle', mint: 'XsjFwUPiLofddX5cWFHW35GCbXcSu1BCUGfxoQAQjeL', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'UNHx', ticker: 'UNH', name: 'UnitedHealth', mint: 'XszvaiXGPwvk2nwb3o9C1CX4K6zH8sez11E6uyup6fe', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'COSTx', ticker: 'COST', name: 'Costco', mint: 'XsiRaD8qZm1P3KViowDYFS8rZ8BYT2g7ZEeyztthRye', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'UBERx', ticker: 'UBER', name: 'Uber', mint: 'XsAsZLF4MmsvS1sDxRMrUz7REjHfwbC9UAMXSRBqgEB', decimals: 8, issuer: 'backed', swapV2Only: true },
+  { symbol: 'MELIx', ticker: 'MELI', name: 'MercadoLivre', mint: 'EWwdgGshGngcMpDV34pWZRSu5bkAuiKuKTTHKQ8ondo', decimals: 9, issuer: 'ondo', swapV2Only: true },
+  { symbol: 'PBRx', ticker: 'PBR', name: 'Petrobras', mint: 'GRciFCqJ5y2hbiD6U5mGkohY65BZTXGuGUrCqf7ondo', decimals: 9, issuer: 'ondo', swapV2Only: true },
+  { symbol: 'SOXXx', ticker: 'SOXX', name: 'ETF Semicondutores', mint: 'EN5pHc1LccUSojxb7kkyQi7v7iJN5RpDq6qz3DHondo', decimals: 9, issuer: 'ondo', swapV2Only: true },
+  { symbol: 'IBITx', ticker: 'IBIT', name: 'ETF Bitcoin da BlackRock', mint: '6JLG8iUkAuqiBhL3j2ckDMDf5oWAa6awmyaWezKondo', decimals: 9, issuer: 'ondo', swapV2Only: true },
+  { symbol: 'USOx', ticker: 'USO', name: 'ETF Petróleo', mint: 'rpydAzWdCy85HEmoQkH5PVxYtDYQWjmLxgHHadxondo', decimals: 9, issuer: 'ondo', swapV2Only: true },
 ];
 
 // Logo oficial da empresa (pelo ticker original); o da Backed fica só como reserva.
@@ -296,6 +320,13 @@ export const getXStockBySymbol = (symbol: string): XStock | undefined => {
 };
 
 export const isXStock = (symbol: string): boolean => !!getXStockBySymbol(symbol);
+
+const SWAP_V2_MINTS = new Set(XSTOCKS.map((s) => s.mint));
+const SWAP_V2_ONLY_MINTS = new Set(XSTOCKS.filter((s) => s.swapV2Only).map((s) => s.mint));
+/** Stocks and ETFs trade through Jupiter Swap V2 on the Swap screen, Pesquisar and the Chat. */
+export const isSwapV2Mint = (mint?: string | null): boolean => !!mint && SWAP_V2_MINTS.has(mint);
+/** Stocks and ETFs with no /swap/v1 path; the earlier ones keep v1 for grouped baskets. */
+export const isSwapV2OnlyMint = (mint?: string | null): boolean => !!mint && SWAP_V2_ONLY_MINTS.has(mint);
 
 // Tokens aceitos como pagamento na aba Ações
 export const PAY_WITH_TOKENS = ['SOL', 'USDC', 'USDT'];

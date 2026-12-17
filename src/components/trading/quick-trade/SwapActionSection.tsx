@@ -1,4 +1,6 @@
 
+import { isLowLiquiditySwapToken } from "@/config/swapTokenCatalog";
+import { fillMessage } from "@/lib/i18n/messages";
 import React from "react";
 import { PriceInfo } from "./PriceInfo";
 import { SwapSubmitButton } from "./SwapSubmitButton";
@@ -42,6 +44,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
 }) => {
   const { t } = useLanguage();
   const riskKind = getAssetRiskKind(toCrypto, fromCrypto);
+  const lowLiquiditySymbol = [toCrypto, fromCrypto].find((s) => isLowLiquiditySwapToken(s))?.toUpperCase();
   const { acked, acknowledge } = useAssetRiskAck(riskKind);
   const impact = jupiterQuote
     ? assessPriceImpact({
@@ -71,6 +74,11 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
     )}
     {!jupiterQuote && canCalculate && !isLoading && !quoteError && (
       <p className="text-xs text-muted-foreground text-center">{t("common.quoteUnavailable")}</p>
+    )}
+    {lowLiquiditySymbol && (
+      <p role="note" className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+        {fillMessage(t("swap.lowLiquidity"), lowLiquiditySymbol)}
+      </p>
     )}
     {impact && !isLoading && <PriceImpactNotice assessment={impact} />}
     {riskKind && !acked && <AssetRiskNotice kind={riskKind} onAcknowledge={acknowledge} />}

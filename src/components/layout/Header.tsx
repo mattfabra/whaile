@@ -126,7 +126,7 @@ export const Header = () => {
                 {/* Solana network indicator */}
                 <div className="flex h-11 shrink-0 items-center justify-center gap-1 px-1 md:h-8 md:gap-1.5" title="Rede Solana">
                   <img
-                    src="https://assets.coingecko.com/coins/images/4128/small/solana.png"
+                    src="https://assets.coingecko.com/coins/images/4128/large/solana.png"
                     alt="Solana"
                     loading="lazy"
                     className="w-3.5 h-3.5 rounded-full object-contain"

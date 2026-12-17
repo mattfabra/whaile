@@ -279,3 +279,18 @@
 - [x] Saldos Token-2022 com multiplicador (SNDKx, NFLXx, CRWDx, SpaceX PreStocks)
 - [x] Linha final dos gráficos sem corte
 - [x] price-monitor: Jupiter Price v3 e marcar enviado só após OK da Z-API
+
+## Rodada 17/12 (modelos, criptos, Swap V2)
+- [x] Modelos da whaile IA: Haiku 5.5 e Sonnet 5.5 (thinking, effort, refusal, max_tokens, versão da API)
+- [x] Criptos novas: TRX, SUI, ENA, RENDER (renomear RNDR)
+- [x] UNI no endereço nativo, mantendo saldo e venda do endereço antigo
+- [x] Aviso de liquidez baixa do AVAX no Swap (PT e EN)
+- [x] Logos das criptos em HD
+- [x] Swap V2 (Jupiter /swap/v2/order e /execute pelo servidor) só para ações e ETFs novos; resto no v1
+- [x] 18 ações e ETFs novos (13 Backed, 5 Ondo) com nome original e logo oficial
+- [x] Testes de cotação sem assinar, build, prints
+- [x] Comprar e vender as 18 ações e ETFs novos pelo whaile Chat usando a rota Swap V2; resto do Chat no caminho atual
+- [x] Ações (xStocks) que já existiam também na rota Swap V2 (tela e Chat); cestas, criptos, Renda Real, Liquidez e Kamino no v1
+- [x] Minha carteira: logos das criptos em HD e logos originais das empresas nas ações
+- [ ] Assinatura real de uma compra e venda pela rota V2 no celular: depende de carteira com saldo (não testado aqui)
+- [ ] Suíte completa de testes trava em algum teste de tela antigo; chatHistory.test.ts falha sem relação com esta rodada

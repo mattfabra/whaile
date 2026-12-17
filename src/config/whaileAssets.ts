@@ -7,7 +7,7 @@ import { XSTOCKS } from "./xstocks";
  */
 const MARKET_TO_SWAP: Record<string, string> = {
   SOL: "SOL", USDC: "USDC", USDT: "USDT", BTC: "BTC", WBTC: "BTC", ETH: "ETH", WETH: "ETH",
-  JUP: "JUP", BONK: "BONK", RAY: "RAY", PYTH: "PYTH", RNDR: "RNDR", RENDER: "RNDR",
+  JUP: "JUP", BONK: "BONK", RAY: "RAY", PYTH: "PYTH", RNDR: "RENDER",
   PAXG: "PAXG", USDY: "USDY", NEAR: "wNEAR", WXRP: "XRP",
 };
 for (const token of SWAP_TOKEN_CATALOG) MARKET_TO_SWAP[token.symbol.toUpperCase()] = token.symbol;

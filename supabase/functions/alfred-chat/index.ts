@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { buildServerSnapshot } from "../_shared/alfred/serverSnapshot.ts";
 import { fetchUsdBrlRate } from "../_shared/fx.ts";
 import { precalcBrlSwap, precalcPromptBlock } from "./swapPrecalc.ts";
-import { pickClaudeModel, isDirectCommand, isMessagingChannel } from "./modelRouter.ts";
+import { pickClaudeModel, pickClaudeEffort, pickMaxTokens, isDirectCommand, isMessagingChannel, type ClaudeEffort } from "./modelRouter.ts";
 import { resolveCaller, allowRate, clientKey } from "../_shared/guard.ts";
 import { formatWealthContext } from './wealthContext.ts';
 import { WALLET_TOOL_DEFS, WALLET_TOOL_NAMES, runWalletTool, type WalletToolContext } from "../_shared/alfred/walletTools.ts";
@@ -392,7 +392,10 @@ Reconheça AUTOMATICAMENTE todas as variações de nome de moeda SEM pedir confi
 - "Jupiter" / "jupiter" / "JUP" / "jup" → JUP
 - "Raydium" / "RAY" / "ray" → RAY
 - "Pyth" / "PYTH" / "pyth" → PYTH
-- "Render" / "RNDR" / "rndr" → RNDR
+- "Render" / "RENDER" / "RNDR" / "rndr" → RENDER (RNDR é o nome antigo; sempre escreva RENDER)
+- "Tron" / "TRON" / "TRX" → TRX
+- "Sui" / "SUI" → SUI
+- "Ethena" / "ENA" → ENA
 - "XRP" / "Ripple" / "xrp" → XRP
 - "Ondo" / "ONDO" → ONDO (token de governança, diferente do USDY da Ondo em Renda Real)
 - "Chainlink" / "LINK" / "link" → LINK
@@ -528,15 +531,17 @@ PRODUTOS DISPONÍVEIS NA WHAILE:
 
 SWAP (Trocar):
 - Trocar qualquer token por outro via Jupiter
-- Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
+- Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RENDER, TRX (TRON), SUI (Sui), ENA (Ethena)
 - NOVAS MOEDAS no swap da Whaile (versões na rede Solana, negociadas via Jupiter): XRP, ONDO (Ondo), LINK (Chainlink), AVAX (Avalanche), AAVE (Aave), UNI (Uniswap), XMR (Monero), HYPE (Hyperliquid), ZEC (Zcash) e wNEAR (NEAR Protocol). Aceite swaps de/para essas moedas normalmente, em reais ou em quantidade. Se a Jupiter não tiver rota no momento, avise que a troca está indisponível agora; nunca invente cotação.
 
 CATÁLOGO DE SWAP E DISPONIBILIDADE (não confundir com funcionalidades de rendimento):
-- SOL, USDC, USDT, BTC/WBTC, ETH/WETH, BONK, JUP, RAY, PYTH, RNDR (disponível no Swap).
+- SOL, USDC, USDT, BTC/WBTC, ETH/WETH, BONK, JUP, RAY, PYTH, RENDER, TRX, SUI, ENA (disponível no Swap).
+- AVAX tem liquidez baixa na Solana: em valores maiores a perda na troca pode ser alta; avise isso em uma frase curta quando o usuário quiser comprar ou vender AVAX.
 - bSOL, jitoSOL, USDY, syrupUSDC, PAXG (disponível no Swap); isso não altera produtos, rendimentos ou resgates existentes. ONDO é diferente de USDY.
 - XRP, ONDO, LINK, AVAX, AAVE, UNI, XMR, HYPE, ZEC, NEAR/wNEAR (disponível no Swap).
 - ZEC (Zcash) na Solana: 8 decimais, mint A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS. Histórico de mercado: CoinGecko zcash. Cadastro não garante rota e não significa transferência para a rede nativa Zcash. Não exiba mint sem solicitação.
 - xStocks: AAPLx, TSLAx, NVDAx, MSFTx, GOOGLx, METAx, AMZNx, COINx, MSTRx, SPYx, MRVLx, AVGOx, AMDx, PLTRx, NFLXx, ADBEx, CRWDx, HOODx, RKLBx, SPCXx, XOMx, CVXx, NEEx, AEPx, XLEx, JPMx, BRK.Bx, Vx, MAx, QQQx, TTWOx, MUx, SNDKx (cadastrados no Swap, rota depende da cotação Jupiter atual).
+- Ações e ETFs novos (também no Swap, em Pesquisar e no Chat): CRCLx, MCDx, KOx, PEPx, GMEx, INTCx, TSMx, WMTx, LLYx, ORCLx, UNHx, COSTx, UBERx, MELIx, PBRx, SOXXx, IBITx, USOx. Símbolos internos; no texto para o usuário escreva só o ticker original (MCD, KO, MELI, PBR, IBIT).
 - MUx: Micron Technology, ticker MU, mint XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav, 8 decimais. SNDKx: SanDisk, ticker SNDK, mint Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj, 8 decimais. Identidades internas; não exiba mint sem solicitação.
 - TTWOx representa Take-Two Interactive (Rockstar/GTA), ticker TTWO, 8 decimais, mint XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa. wNEAR: NEAR Protocol, 9 decimais, mint 3ZLekZYq2qkZiSpnSvabjit34tUkjSwD1JFuW9as9wBG. Identidades são internas, não exiba mint sem solicitação.
 - "Disponível no Swap" significa cadastrado, não garantia de rota ou preço. Só cotação real Jupiter confirma disponibilidade naquele instante. Sem rota, diga "troca indisponível agora"; não invente preço.
@@ -1169,13 +1174,36 @@ const XSTOCK_REFS: Array<{ symbol: string; ticker: string; company: string; mint
   { symbol: "Vx", ticker: "V", company: "Visa", mint: "XsqgsbXwWogGJsNcVZ3TyVouy2MbTkfCFhCGGGcQZ2p", aliases: ["visa"] },
   { symbol: "MAx", ticker: "MA", company: "Mastercard", mint: "XsApJFV9MAktqnAc6jqzsHVujxkGm9xcSUffaBoYLKC", aliases: ["mastercard"] },
   { symbol: "QQQx", ticker: "QQQ", company: "Nasdaq 100 (QQQ ETF)", mint: "Xs8S1uUs1zvS2p7iwtsG3b6fkhpvmwz4GYU3gWAmWHZ", aliases: ["nasdaq", "nasdaq 100", "qqq"] },
+  // Ações e ETFs novos (rota Jupiter Swap V2). Símbolo interno TICKERx; na resposta use sempre o ticker original.
+  { symbol: "CRCLx", ticker: "CRCL", company: "Circle", mint: "XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1", aliases: ["circle"] },
+  { symbol: "MCDx", ticker: "MCD", company: "McDonald's", mint: "XsqE9cRRpzxcGKDXj1BJ7Xmg4GRhZoyY1KpmGSxAWT2", aliases: ["mcdonalds", "mcdonald's", "mc donalds"] },
+  { symbol: "KOx", ticker: "KO", company: "Coca-Cola", mint: "XsaBXg8dU5cPM6ehmVctMkVqoiRG2ZjMo1cyBJ3AykQ", aliases: ["coca-cola", "coca cola", "coca"] },
+  { symbol: "PEPx", ticker: "PEP", company: "PepsiCo", mint: "Xsv99frTRUeornyvCfvhnDesQDWuvns1M852Pez91vF", aliases: ["pepsico", "pepsi"] },
+  { symbol: "GMEx", ticker: "GME", company: "GameStop", mint: "Xsf9mBktVB9BSU5kf4nHxPq5hCBJ2j2ui3ecFGxPRGc", aliases: ["gamestop", "game stop"] },
+  { symbol: "INTCx", ticker: "INTC", company: "Intel", mint: "XshPgPdXFRWB8tP1j82rebb2Q9rPgGX37RuqzohmArM", aliases: ["intel"] },
+  { symbol: "TSMx", ticker: "TSM", company: "TSMC", mint: "XsafvsGtzFqqHgTnA3aPC83EAMkacU5mcGtcSayhpVV", aliases: ["tsmc", "taiwan semiconductor"] },
+  { symbol: "WMTx", ticker: "WMT", company: "Walmart", mint: "Xs151QeqTCiuKtinzfRATnUESM2xTU6V9Wy8Vy538ci", aliases: ["walmart"] },
+  { symbol: "LLYx", ticker: "LLY", company: "Eli Lilly", mint: "Xsnuv4omNoHozR6EEW5mXkw8Nrny5rB3jVfLqi6gKMH", aliases: ["eli lilly", "lilly"] },
+  { symbol: "ORCLx", ticker: "ORCL", company: "Oracle", mint: "XsjFwUPiLofddX5cWFHW35GCbXcSu1BCUGfxoQAQjeL", aliases: ["oracle"] },
+  { symbol: "UNHx", ticker: "UNH", company: "UnitedHealth", mint: "XszvaiXGPwvk2nwb3o9C1CX4K6zH8sez11E6uyup6fe", aliases: ["unitedhealth", "united health"] },
+  { symbol: "COSTx", ticker: "COST", company: "Costco", mint: "XsiRaD8qZm1P3KViowDYFS8rZ8BYT2g7ZEeyztthRye", aliases: ["costco"] },
+  { symbol: "UBERx", ticker: "UBER", company: "Uber", mint: "XsAsZLF4MmsvS1sDxRMrUz7REjHfwbC9UAMXSRBqgEB", aliases: ["uber"] },
+  { symbol: "MELIx", ticker: "MELI", company: "MercadoLivre", mint: "EWwdgGshGngcMpDV34pWZRSu5bkAuiKuKTTHKQ8ondo", aliases: ["mercado livre", "mercadolivre", "mercadolibre", "mercado libre"] },
+  { symbol: "PBRx", ticker: "PBR", company: "Petrobras", mint: "GRciFCqJ5y2hbiD6U5mGkohY65BZTXGuGUrCqf7ondo", aliases: ["petrobras", "petrobrás"] },
+  { symbol: "SOXXx", ticker: "SOXX", company: "ETF Semicondutores (SOXX)", mint: "EN5pHc1LccUSojxb7kkyQi7v7iJN5RpDq6qz3DHondo", aliases: ["etf de semicondutores", "etf semicondutores", "semiconductor etf"] },
+  { symbol: "IBITx", ticker: "IBIT", company: "ETF Bitcoin da BlackRock (IBIT)", mint: "6JLG8iUkAuqiBhL3j2ckDMDf5oWAa6awmyaWezKondo", aliases: ["etf de bitcoin", "etf bitcoin", "bitcoin etf", "blackrock bitcoin"] },
+  { symbol: "USOx", ticker: "USO", company: "ETF Petróleo (USO)", mint: "rpydAzWdCy85HEmoQkH5PVxYtDYQWjmLxgHHadxondo", aliases: ["etf de petróleo", "etf de petroleo", "etf petróleo", "etf petroleo", "oil etf", "united states oil"] },
 ];
+
+const AMBIGUOUS_TICKERS = new Set(["USO", "COST"]);
 
 function detectStockRefs(query: string): typeof XSTOCK_REFS {
   const q = ` ${query.toLowerCase()} `;
   const hits: typeof XSTOCK_REFS = [];
   for (const ref of XSTOCK_REFS) {
-    const needles = [ref.symbol.toLowerCase(), ref.ticker.toLowerCase(), ref.company.toLowerCase(), ...ref.aliases];
+    // USO e COST também são palavras comuns ("uso", "cost"): só valem pelo nome ou pelo símbolo do token.
+    const tickerNeedle = AMBIGUOUS_TICKERS.has(ref.ticker) ? [] : [ref.ticker.toLowerCase()];
+    const needles = [ref.symbol.toLowerCase(), ...tickerNeedle, ref.company.toLowerCase(), ...ref.aliases];
     if (needles.some((n) => q.includes(` ${n} `) || q.includes(` ${n},`) || q.includes(` ${n}.`) || q.includes(` ${n}?`))) {
       hits.push(ref);
     }
@@ -1620,7 +1648,7 @@ function formatPriceLines(lines: PriceLine[], usdBrlRate?: number, sourceLabel: 
 
 /** Same market family as the chat chart card (CoinGecko / useCryptoPrices). */
 async function fetchCoinGeckoMarketPrices(): Promise<PriceLine[]> {
-  const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid,zcash";
+  const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,tron,sui,ethena,ripple,ondo-finance,chainlink,avalanche-2,aave,uniswap,monero,near,hyperliquid,zcash";
   const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
   if (!res.ok) {
     console.error("CoinGecko market price error:", res.status);
@@ -1630,7 +1658,7 @@ async function fetchCoinGeckoMarketPrices(): Promise<PriceLine[]> {
   const symbolMap: Record<string, string> = {
     bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
     "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
-    raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+    raydium: "RAY", "pyth-network": "PYTH", "render-token": "RENDER", tron: "TRX", sui: "SUI", ethena: "ENA",
     ripple: "XRP", "ondo-finance": "ONDO", chainlink: "LINK", "avalanche-2": "AVAX",
     aave: "AAVE", uniswap: "UNI", monero: "XMR", near: "wNEAR", hyperliquid: "HYPE",
     zcash: "ZEC",
@@ -1658,13 +1686,16 @@ async function fetchJupiterGapPrices(have: Set<string>): Promise<PriceLine[]> {
     JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
     RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
     PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
-    RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+    RENDER: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+    TRX: "GbbesPbaYh5uiAZSYNXTc7w9jty1rpg3P9L4JeN4LkKc",
+    SUI: "suifhC9gU1VbJAPYPTBkHJyyyStKGLLYPVDTmPoqbvA",
+    ENA: "72QvBVwpxqmheEPfaCwWSWqEFsUy3rhWt6JhQBMNTwD1",
     XRP: "6UpQcMAb5xMzxc7ZfPaVMgx3KqsvKZdT5U718BzD5We2",
     ONDO: "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
     LINK: "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
     AVAX: "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE",
     AAVE: "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
-    UNI: "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36",
+    UNI: "uniHfuPhEQSrtpzXpJZDCSq53yaejKKpNhFUiKoHKHV",
     XMR: "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp",
     HYPE: "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
     ZEC: "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS",
@@ -1771,7 +1802,13 @@ const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
   "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L": { symbol: "LINK", cgId: "chainlink" },
   "KgV1GvrHQmRBY8sHQQeUKwTm2r2h8t4C8qt12Cw1HVE": { symbol: "AVAX", cgId: "avalanche-2" },
   "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1": { symbol: "AAVE", cgId: "aave" },
-  "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36": { symbol: "UNI", cgId: "uniswap" },
+  "uniHfuPhEQSrtpzXpJZDCSq53yaejKKpNhFUiKoHKHV": { symbol: "UNI", cgId: "uniswap" },
+  // UNI antigo (Portal): saldo continua visível e pode ser vendido como wUNI.
+  "8FU95xFJhUUkyyCLU13HSzDLs7oC4QZdXQHL6SCeab36": { symbol: "wUNI", cgId: "uniswap" },
+  "GbbesPbaYh5uiAZSYNXTc7w9jty1rpg3P9L4JeN4LkKc": { symbol: "TRX", cgId: "tron" },
+  "suifhC9gU1VbJAPYPTBkHJyyyStKGLLYPVDTmPoqbvA": { symbol: "SUI", cgId: "sui" },
+  "72QvBVwpxqmheEPfaCwWSWqEFsUy3rhWt6JhQBMNTwD1": { symbol: "ENA", cgId: "ethena" },
+  "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof": { symbol: "RENDER", cgId: "render-token" },
   "WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp": { symbol: "XMR", cgId: "monero" },
   "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g": { symbol: "HYPE", cgId: "hyperliquid" },
   "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS": { symbol: "ZEC", cgId: "zcash" },
@@ -2309,7 +2346,7 @@ const XSTOCKS_PROMPT = `
 
 AÇÕES TOKENIZADAS (xStocks — Backed Finance) — DISPONÍVEL NA WHAILE:
 
-A Whaile cadastra 33 ações e ETFs americanos tokenizados 1:1 pela Backed Finance (Suíça), custodiados em corretora regulada e negociáveis 24/7 na Solana quando houver rota Jupiter. O preço acompanha o ativo real; dividendos entram no preço do token. Fracionamento total: dá para comprar a partir de centavos.
+A Whaile cadastra 51 ações e ETFs tokenizados. A maioria é tokenizada 1:1 pela Backed Finance (Suíça), custodiados em corretora regulada e negociáveis 24/7 na Solana quando houver rota Jupiter. O preço acompanha o ativo real; dividendos entram no preço do token. Fracionamento total: dá para comprar a partir de centavos.
 
 Ações disponíveis (símbolo do token → empresa):
 - MUx → Micron Technology (ticker MU)
@@ -2345,6 +2382,30 @@ Ações disponíveis (símbolo do token → empresa):
 - MAx → Mastercard
 - QQQx → Nasdaq 100 (QQQ ETF)
 - TTWOx → Take-Two Interactive (Rockstar/GTA)
+- CRCLx → Circle (ticker CRCL)
+- MCDx → McDonald's (ticker MCD)
+- KOx → Coca-Cola (ticker KO)
+- PEPx → PepsiCo (ticker PEP)
+- GMEx → GameStop (ticker GME)
+- INTCx → Intel (ticker INTC)
+- TSMx → TSMC
+- WMTx → Walmart (ticker WMT)
+- LLYx → Eli Lilly (ticker LLY)
+- ORCLx → Oracle (ticker ORCL)
+- UNHx → UnitedHealth (ticker UNH)
+- COSTx → Costco (ticker COST)
+- UBERx → Uber (ticker UBER)
+- MELIx → MercadoLivre (ticker MELI) — emitido pela Ondo
+- PBRx → Petrobras (ticker PBR) — emitido pela Ondo
+- SOXXx → ETF Semicondutores (SOXX) — emitido pela Ondo
+- IBITx → ETF Bitcoin da BlackRock (IBIT) — emitido pela Ondo
+- USOx → ETF Petróleo (USO) — emitido pela Ondo
+
+AÇÕES E ETFs NOVOS (CRCL, MCD, KO, PEP, GME, INTC, TSM, WMT, LLY, ORCL, UNH, COST, UBER, MELI, PBR, SOXX, IBIT, USO):
+- Podem ser comprados e vendidos pelo Chat, pela tela de Swap e pelo botão Comprar em Pesquisar, com o mesmo JSON de swap das outras ações (ex.: toCrypto "MCDx", "MELIx", "IBITx").
+- MELI, PBR, SOXX, IBIT e USO são tokens emitidos pela Ondo; os demais são da Backed. Não diga que os da Ondo são custodiados pela Backed.
+- Todas as ações e ETFs (as novas e as que já existiam, como NVDA, AAPL e TSLA) são negociadas no Chat, no Swap e em Pesquisar por uma rota da Jupiter em que a cotação vale por poucos segundos e pode ficar indisponível fora do horário do mercado. Se não houver cotação, diga em uma frase que o mercado do ativo pode estar fechado e peça para tentar de novo no horário de negociação; nunca mostre erro técnico nem invente preço.
+- A troca de ações e ETFs tem uma taxa da Jupiter de cerca de 0,1%, mostrada no detalhe da operação. Cestas temáticas continuam no caminho anterior.
 
 PAGAMENTO: o usuário pode trocar QUALQUER token que tenha na carteira (SOL, USDC, USDT, BTC, ETH, JUP, bSOL etc.) por qualquer xStock, e vice-versa, a partir de centavos. Use o token que ele citar como fromCrypto; se não citar, sugira o de maior saldo livre.
 
@@ -2515,6 +2576,8 @@ async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
 // (choices[0].delta.content), para que o pipeline existente continue igual.
 // Claude é o único motor: se a Anthropic falhar, a requisição falha (sem fallback).
 const MAX_TOOL_ROUNDS = 2;
+const ANTHROPIC_VERSION = "2026-10-21";
+const MAX_OUTPUT_TOKENS = 16000;
 const WEB_SEARCH_TOOL = {
   name: "news_search",
   description: "Busca notícias e dados em tempo real na web (Tavily e Google News, últimos 7 dias). Use quando o usuário perguntar sobre criptomoedas (notícias, tokens, memecoins, protocolos DeFi, airdrops, atualizações, hacks, regulação), mercado tradicional e macroeconomia (Fed, FOMC, juros, inflação, emprego, balanços, yields) ou ações tokenizadas/xStocks e as empresas por trás delas. NÃO use para conversa simples, saldo da carteira ou comandos de operação. Escreva a query objetiva, de preferência em inglês para mercado global. Não escreva texto antes de chamar a ferramenta.",
@@ -2535,10 +2598,16 @@ async function runWebSearchTool(query: string): Promise<string> {
   return out || "Nenhum resultado recente encontrado para esta busca.";
 }
 
+function refusalMessage(lang?: "pt" | "en"): string {
+  return lang === "en"
+    ? "I can't help with that request. I can help with your investments, the market and your operations on whaile."
+    : "Não consigo ajudar com esse pedido. Posso ajudar com seus investimentos, o mercado e suas operações na whaile.";
+}
+
 async function callClaudeAsOpenAiStream(
   messages: any[],
   model: string,
-  opts?: { webSearch?: boolean; maxTokens?: number; walletTools?: WalletToolContext },
+  opts?: { webSearch?: boolean; maxTokens?: number; walletTools?: WalletToolContext; effort?: ClaudeEffort; lang?: "pt" | "en" },
 ): Promise<Response> {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
   const workspaceId = Deno.env.get("ANTHROPIC_WORKSPACE_ID");
@@ -2569,7 +2638,7 @@ async function callClaudeAsOpenAiStream(
 
   const headers: Record<string, string> = {
     "x-api-key": apiKey,
-    "anthropic-version": "2023-06-01",
+    "anthropic-version": ANTHROPIC_VERSION,
     "content-type": "application/json",
   };
   if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
@@ -2592,10 +2661,12 @@ async function callClaudeAsOpenAiStream(
   const openRound = async () => {
     const payload: any = {
       model,
-      max_tokens: Math.max(256, Math.min(opts?.maxTokens ?? 4096, 4096)),
+      max_tokens: Math.max(256, Math.min(opts?.maxTokens ?? 8000, MAX_OUTPUT_TOKENS)),
       system: systemBlocks,
       messages: msgs,
       stream: true,
+      // Raciocínio adaptativo dos modelos 5.5: o esforço controla quanto pensa.
+      output_config: { effort: opts?.effort ?? "medium" },
     };
     if (tools) {
       payload.tools = tools;
@@ -2620,9 +2691,14 @@ async function callClaudeAsOpenAiStream(
   // Estado da rodada atual (para tool use)
   let blocks: any[] = [];
   let stopReason: string | null = null;
+  let sentText = false;
+  let refusalSent = false;
 
   const runTools = async () => {
     const assistantContent = blocks.filter(Boolean).map((b) => {
+      // Blocos de raciocínio voltam exatamente como chegaram (inclusive vazios).
+      if (b.type === "thinking") return { type: "thinking", thinking: b.thinking || "", signature: b.signature || "" };
+      if (b.type === "redacted_thinking") return { type: "redacted_thinking", data: b.data };
       if (b.type === "tool_use" || b.type === "server_tool_use") {
         let input: any = {};
         try { input = b._json ? JSON.parse(b._json) : (b.input || {}); } catch { input = {}; }
@@ -2668,17 +2744,33 @@ async function callClaudeAsOpenAiStream(
       let ev: any;
       try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
       if (ev.type === "content_block_start") {
-        blocks[ev.index] = { ...ev.content_block, text: ev.content_block?.text || "", _json: "" };
+        const cb = ev.content_block || {};
+        blocks[ev.index] = cb.type === "thinking"
+          ? { type: "thinking", thinking: cb.thinking || "", signature: cb.signature || "" }
+          : cb.type === "redacted_thinking"
+            ? { type: "redacted_thinking", data: cb.data }
+            : { ...cb, text: cb.text || "", _json: "" };
       } else if (ev.type === "content_block_delta") {
         const b = blocks[ev.index];
         if (ev.delta?.type === "text_delta" && ev.delta.text) {
           if (b) b.text += ev.delta.text;
           pending.push(ev.delta.text);
+          sentText = true;
+        } else if (ev.delta?.type === "thinking_delta" && b) {
+          // Raciocínio nunca vai para o usuário: só os blocos de texto são exibidos.
+          b.thinking = (b.thinking || "") + (ev.delta.thinking || "");
+        } else if (ev.delta?.type === "signature_delta" && b) {
+          b.signature = (b.signature || "") + (ev.delta.signature || "");
         } else if (ev.delta?.type === "input_json_delta" && b) {
           b._json += ev.delta.partial_json || "";
         }
       } else if (ev.type === "message_delta") {
         stopReason = ev.delta?.stop_reason ?? stopReason;
+        if (stopReason === "refusal" && !refusalSent) {
+          refusalSent = true;
+          console.warn("[alfred-chat] recusa do modelo:", ev.delta?.stop_details?.category ?? "sem categoria");
+          pending.push((sentText ? "\n\n" : "") + refusalMessage(opts?.lang));
+        }
       } else if (ev.type === "error") {
         throw new Error(`Anthropic stream error: ${ev.error?.message || "unknown"}`);
       } else if (ev.type === "message_stop") {
@@ -3256,8 +3348,14 @@ serve(async (req: Request) => {
           : undefined;
       aiResponse = await callClaudeAsOpenAiStream(messages, claudeModel, {
         webSearch: allowTools,
-        maxTokens: messagingChannel ? 700 : 4096,
+        maxTokens: pickMaxTokens(claudeModel, channel),
         walletTools: walletToolsCtx,
+        effort: pickClaudeEffort(claudeModel, {
+          voiceMode: !!voiceMode,
+          channel,
+          routine: smallTalk || isDirectCommand(String(message || "")),
+        }),
+        lang: preferredLanguage,
       });
     } catch (e) {
       const errMsg = (e as Error).message || "";

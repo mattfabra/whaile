@@ -9,7 +9,7 @@
  * 3. Endereços usam formato base58 (Solana mint addresses)
  */
 
-import { SWAP_TOKEN_CATALOG } from './swapTokenCatalog';
+import { SWAP_TOKEN_CATALOG, LEGACY_SWAP_TOKENS } from './swapTokenCatalog';
 import { JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 
 export interface KnownToken {
@@ -128,12 +128,6 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     decimals: 6,
   },
   {
-    address: 'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof',
-    symbol: 'RNDR',
-    name: 'Render',
-    decimals: 8,
-  },
-  {
     address: 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn',
     symbol: 'jitoSOL',
     name: 'Jito Staked SOL',
@@ -149,7 +143,7 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
   },
 ];
 
-for (const token of SWAP_TOKEN_CATALOG) {
+for (const token of [...SWAP_TOKEN_CATALOG, ...LEGACY_SWAP_TOKENS]) {
   SOLANA_KNOWN_TOKENS.push({ ...token, logoUrl: token.logoURI });
 }
 
@@ -203,6 +197,7 @@ export const MOCK_TOKEN_PRICES: Record<string, number> = {
   'RAY': 2.5,
   'PYTH': 0.4,
   'RNDR': 7,
+  'RENDER': 7,
   'JITOSOL': 190,
   'BSOL': 185,
 };

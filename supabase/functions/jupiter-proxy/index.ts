@@ -16,6 +16,68 @@ const JUPITER_TOKENS_URL = `${JUPITER_API_BASE}/tokens/v2/search`
 // Fallback host
 const FALLBACK_API_BASE = 'https://lite-api.jup.ag'
 
+const JUPITER_SWAP_V2_URL = `${JUPITER_API_BASE}/swap/v2`
+const MINT_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+
+// Ações e ETFs negociados pela rota Swap V2 (espelha os endereços de src/config/xstocks.ts).
+const SWAP_V2_MINTS = new Set([
+  'XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav',
+  'Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj',
+  'XssvmC28hqLgtT5kf8R8eAv3mejy4XftJ6MXB8QywTa',
+  'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp',
+  'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB',
+  'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh',
+  'XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX',
+  'XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN',
+  'Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu',
+  'Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg',
+  'Xs7ZdzSHLU9ftNJsii5fCeJhoRWSC32SQGzGQtePxNu',
+  'XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ',
+  'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W',
+  'XsuxRGDzbLjnJ72v74b7p9VY6N66uYgTCyfwwRjVCJA',
+  'XsgSaSvNSqLTtFuyWPBhK9196Xb9Bbdyjj4fH3cPJGo',
+  'XsXcJ6GZ9kVnjqGsjBnktRcuwMBmvKWh8S93RefZ1rF',
+  'XsoBhf2ufR8fTyNSjqfU71DYGaE6Z3SUGAidpzriAA4',
+  'XsEH7wWfJJu2ZT3UCFeVfALnVA6CP5ur7Ee11KmzVpL',
+  'XsDZMGEU8zadWFCkTtPBoPWYcUX3JHVmghnwf2Mve2q',
+  'Xs7xXqkcK7K8urEqGg52SECi79dRp2cEKKuYjUePYDw',
+  'XsvNBAYkrDRNhA7wPHQfX3ZUXZyZLdnCQDfHZ56bzpg',
+  'XsKSh3QDynp6oms9yHjZXbZo3pKzUBoqUFKPHS2g9Bh',
+  'Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8',
+  'XsaHND8sHyfMfsWPj6kSdd5VwvCayZvjYgKmmcNL5qh',
+  'XsNNMt7WTNA2sV3jrb1NNfNgapxRF5i4i6GcnTRRHts',
+  'Xs4f5EbxL1bB89N7ADF7smF8fXxifJa3t6SexZufBWA',
+  'XsP8GpS93XjmDg5oVVCVqZsffkWadVCqZYp4BFFJnJm',
+  'Xs54CrhmpVp6uxZXwgSTegrRH2kShh88XFPzgf4BExu',
+  'XsMAqkcKsUewDrzVkait4e5u4y8REgtyS7jWgCpLV2C',
+  'Xs6B6zawENwAbWVi7w92rjazLuAr5Az59qgWKcNb45x',
+  'XsqgsbXwWogGJsNcVZ3TyVouy2MbTkfCFhCGGGcQZ2p',
+  'XsApJFV9MAktqnAc6jqzsHVujxkGm9xcSUffaBoYLKC',
+  'Xs8S1uUs1zvS2p7iwtsG3b6fkhpvmwz4GYU3gWAmWHZ',
+  'XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1',
+  'XsqE9cRRpzxcGKDXj1BJ7Xmg4GRhZoyY1KpmGSxAWT2',
+  'XsaBXg8dU5cPM6ehmVctMkVqoiRG2ZjMo1cyBJ3AykQ',
+  'Xsv99frTRUeornyvCfvhnDesQDWuvns1M852Pez91vF',
+  'Xsf9mBktVB9BSU5kf4nHxPq5hCBJ2j2ui3ecFGxPRGc',
+  'XshPgPdXFRWB8tP1j82rebb2Q9rPgGX37RuqzohmArM',
+  'XsafvsGtzFqqHgTnA3aPC83EAMkacU5mcGtcSayhpVV',
+  'Xs151QeqTCiuKtinzfRATnUESM2xTU6V9Wy8Vy538ci',
+  'Xsnuv4omNoHozR6EEW5mXkw8Nrny5rB3jVfLqi6gKMH',
+  'XsjFwUPiLofddX5cWFHW35GCbXcSu1BCUGfxoQAQjeL',
+  'XszvaiXGPwvk2nwb3o9C1CX4K6zH8sez11E6uyup6fe',
+  'XsiRaD8qZm1P3KViowDYFS8rZ8BYT2g7ZEeyztthRye',
+  'XsAsZLF4MmsvS1sDxRMrUz7REjHfwbC9UAMXSRBqgEB',
+  'EWwdgGshGngcMpDV34pWZRSu5bkAuiKuKTTHKQ8ondo',
+  'GRciFCqJ5y2hbiD6U5mGkohY65BZTXGuGUrCqf7ondo',
+  'EN5pHc1LccUSojxb7kkyQi7v7iJN5RpDq6qz3DHondo',
+  '6JLG8iUkAuqiBhL3j2ckDMDf5oWAa6awmyaWezKondo',
+  'rpydAzWdCy85HEmoQkH5PVxYtDYQWjmLxgHHadxondo',
+])
+
+function swapV2Json(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+}
+
 const FETCH_TIMEOUT = 15_000
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = FETCH_TIMEOUT): Promise<Response> {
@@ -148,6 +210,55 @@ Deno.serve(async (req) => {
         }
         response = await fetchWithFallback(primaryUrl, fallbackUrl, fetchOptions)
         break
+      }
+
+      // ===== Swap V2 (Meta-Aggregator: order + execute) =====
+      // Só para as ações e ETFs cadastrados abaixo; todo o resto segue no /swap/v1.
+      case 'order': {
+        const inputMint = String(params?.inputMint || '')
+        const outputMint = String(params?.outputMint || '')
+        const amount = String(params?.amount || '')
+        const taker = params?.taker ? String(params.taker) : ''
+        if (!MINT_RE.test(inputMint) || !MINT_RE.test(outputMint) || !/^[1-9][0-9]{0,24}$/.test(amount) || (taker && !MINT_RE.test(taker))) {
+          return swapV2Json({ error: 'Parâmetros inválidos para a cotação.', code: 'INVALID_PARAMS' }, 400)
+        }
+        if (!SWAP_V2_MINTS.has(inputMint) && !SWAP_V2_MINTS.has(outputMint)) {
+          return swapV2Json({ error: 'Par fora da rota Swap V2.', code: 'PAIR_NOT_ALLOWED' }, 400)
+        }
+        const search = new URLSearchParams({ inputMint, outputMint, amount })
+        if (taker) search.set('taker', taker)
+        const orderRes = await fetchWithFallback(
+          `${JUPITER_SWAP_V2_URL}/order?${search.toString()}`,
+          `${FALLBACK_API_BASE}/swap/v2/order?${search.toString()}`,
+          {},
+        )
+        if (orderRes.status === 429) return swapV2Json({ rateLimited: true, jupiterStatus: 429, retryAfterSeconds: 5 }, 200)
+        const orderBody = await orderRes.json().catch(() => null)
+        if (!orderRes.ok || !orderBody || typeof orderBody !== 'object' || orderBody.error || !orderBody.outAmount) {
+          console.warn(`[jupiter-proxy] order sem rota (${orderRes.status}):`, JSON.stringify(orderBody)?.slice(0, 300))
+          return swapV2Json({ noRoute: true, jupiterStatus: orderRes.status, detail: String(orderBody?.error || orderBody?.errorMessage || '').slice(0, 200) }, 200)
+        }
+        return swapV2Json({ order: orderBody }, 200)
+      }
+
+      case 'execute': {
+        const signedTransaction = String(params?.signedTransaction || '')
+        const requestId = String(params?.requestId || '')
+        if (!/^[A-Za-z0-9+/=]{100,4000}$/.test(signedTransaction) || !/^[A-Za-z0-9-]{8,80}$/.test(requestId)) {
+          return swapV2Json({ error: 'Parâmetros inválidos para a execução.', code: 'INVALID_PARAMS' }, 400)
+        }
+        // Um único envio, sem repetir em outro host: a ordem fica guardada onde foi criada.
+        const apiKey = Deno.env.get('JUPITER_API_KEY')
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+        if (apiKey) headers['x-api-key'] = apiKey
+        const execRes = await fetchWithTimeout(
+          `${apiKey ? JUPITER_API_BASE : FALLBACK_API_BASE}/swap/v2/execute`,
+          { method: 'POST', headers, body: JSON.stringify({ signedTransaction, requestId }) },
+          60_000,
+        )
+        const execBody = await execRes.json().catch(() => null)
+        console.log(`[jupiter-proxy] execute ${execRes.status} status=${execBody?.status} code=${execBody?.code}`)
+        return swapV2Json({ result: execBody, jupiterStatus: execRes.status }, 200)
       }
 
       case 'tokens': {

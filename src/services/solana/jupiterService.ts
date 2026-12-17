@@ -6,8 +6,9 @@
 
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getSolanaConnection } from './rpc';
-import { XSTOCKS } from '@/config/xstocks';
-import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
+import { XSTOCKS, isSwapV2Mint, isSwapV2OnlyMint } from '@/config/xstocks';
+import { executeSwapV2, getSwapV2Quote, type SwapV2Context } from './jupiterSwapV2';
+import { SWAP_TOKEN_CATALOG, LEGACY_SWAP_TOKENS } from '@/config/swapTokenCatalog';
 import { quoteRequestGate, JUPITER_BUSY_MESSAGE } from './jupiterQuoteRequests';
 import {
   baseUnitsToScaledUiAmount,
@@ -68,7 +69,7 @@ export interface JupiterSwapResult {
   error?: string;
 }
 
-export type SwapQuoteSource = 'jupiter' | 'titan';
+export type SwapQuoteSource = 'jupiter' | 'titan' | 'jupiter-v2';
 
 export interface QuoteResult {
   inputAmount: number;
@@ -90,7 +91,13 @@ export interface QuoteResult {
   source?: SwapQuoteSource;
   /** Present when Titan won the best-of comparison. */
   titanExecutable?: TitanExecutableQuote;
+  /** Jupiter Swap V2 order (new stocks and ETFs only); executed through /execute, never /swap/v1. */
+  swapV2?: SwapV2Context;
+  /** Jupiter fee on the V2 route, in basis points. */
+  jupiterFeeBps?: number;
 }
+
+const isSwapV2Wire = (quote: unknown): boolean => !!quote && typeof quote === 'object' && (quote as any).swapV2 === true;
 
 /** Net output after Whaile fee rate (fee is currently 0 — still applied so ranking stays correct when re-enabled). */
 function netOutAfterWhaileFee(outAmount: number): number {
@@ -127,7 +134,7 @@ const TOKEN_MINTS: Record<string, string> = {
 };
 
 // Backed Finance xStocks — sempre derivados de src/config/xstocks.ts
-for (const token of SWAP_TOKEN_CATALOG) {
+for (const token of [...SWAP_TOKEN_CATALOG, ...LEGACY_SWAP_TOKENS]) {
   TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
 }
 TOKEN_MINTS.WXRP = TOKEN_MINTS.XRP;
@@ -313,7 +320,6 @@ class JupiterService {
       { address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', symbol: 'JUP', name: 'Jupiter', decimals: 6, logoURI: 'https://static.jup.ag/jup/icon.png' },
       { address: '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R', symbol: 'RAY', name: 'Raydium', decimals: 6, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R/logo.png' },
       { address: 'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3', symbol: 'PYTH', name: 'Pyth Network', decimals: 6, logoURI: 'https://pyth.network/token.png' },
-      { address: 'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof', symbol: 'RNDR', name: 'Render', decimals: 8, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof/logo.png' },
     ];
   }
 
@@ -322,7 +328,8 @@ class JupiterService {
     
     const knownMint = TOKEN_MINTS[upperSymbol];
     if (knownMint) {
-      const curated = SWAP_TOKEN_CATALOG.find(t => t.address === knownMint);
+      const curated = SWAP_TOKEN_CATALOG.find(t => t.address === knownMint)
+        || LEGACY_SWAP_TOKENS.find(t => t.address === knownMint);
       if (curated) return curated;
       const fromList = this.tokenList.find(t => t.address === knownMint);
       if (fromList) return fromList;
@@ -388,6 +395,28 @@ class JupiterService {
     const amountInSmallestUnit = scaledUiAmountToBaseUnits(amountIn, inputToken.decimals, inputMultiplier);
 
     if (amountInSmallestUnit <= 0) return null;
+
+    // Ações e ETFs: rota Swap V2 (order + execute). Criptos e o resto seguem no v1 abaixo;
+    // cestas pedem cotação v1 (jupiterOnly) e continuam nele para as ações que têm esse caminho.
+    const stockPair = isSwapV2Mint(inputToken.address) || isSwapV2Mint(outputToken.address);
+    const v2Only = isSwapV2OnlyMint(inputToken.address) || isSwapV2OnlyMint(outputToken.address);
+    if (stockPair && (v2Only || !extra?.jupiterOnly)) {
+      return getSwapV2Quote({
+        callProxy: callJupiterProxy,
+        inputSymbol,
+        outputSymbol,
+        inputMint: inputToken.address,
+        outputMint: outputToken.address,
+        inputDecimals: inputToken.decimals,
+        outputDecimals: outputToken.decimals,
+        inputMultiplier,
+        outputMultiplier,
+        amountIn,
+        amountRaw: amountInSmallestUnit.toString(),
+        taker: extra?.userPublicKey,
+        priority: extra?.priority === true,
+      });
+    }
 
     console.log(`🪐 [Jupiter] Getting quote: ${amountIn} ${inputSymbol} → ${outputSymbol}`, extra || {});
 
@@ -552,6 +581,9 @@ class JupiterService {
       ? quoteResult.rawQuote
       : (quote as JupiterQuoteResponse);
 
+    if (quoteResult?.source === 'jupiter-v2' || isSwapV2Wire(jupiterWire)) {
+      return { ok: false, error: 'Este ativo é negociado por uma rota própria e não entra em transações agrupadas.' };
+    }
     if (quoteResult?.source === 'titan' && !jupiterWire) {
       return {
         ok: false,
@@ -631,6 +663,14 @@ class JupiterService {
     const jupiterWire: JupiterQuoteResponse | null = quoteResult
       ? quoteResult.rawQuote
       : (quote as JupiterQuoteResponse);
+
+    // Swap V2 path (new stocks and ETFs): signed order goes to /execute through the server.
+    if (quoteResult?.source === 'jupiter-v2') {
+      return executeSwapV2(callJupiterProxy, quoteResult, userPublicKey, signTransaction, onSignatureSent);
+    }
+    if (isSwapV2Wire(jupiterWire)) {
+      return { success: false, error: 'Cotação inválida para execução.' };
+    }
 
     // Titan path: assemble from portal instructions. On build failure, fresh Jupiter requote+execute.
     if (quoteResult?.source === 'titan' && quoteResult.titanExecutable) {

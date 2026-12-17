@@ -1,6 +1,6 @@
 import type { ExplainResult, HoldingImpactInput, NewsLang, RankedHeadline } from "./types.ts";
 
-const HAIKU = "claude-haiku-4-5-20251001";
+const HAIKU = "claude-haiku-5-5";
 
 function moneyBrl(n: number): string {
   return `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -109,7 +109,7 @@ export async function explainNewsImpact(opts: {
     const headers: Record<string, string> = {
       "content-type": "application/json",
       "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
+      "anthropic-version": "2026-10-21",
     };
     if (workspaceId) headers["anthropic-workspace-id"] = workspaceId;
 
@@ -118,8 +118,9 @@ export async function explainNewsImpact(opts: {
       headers,
       body: JSON.stringify({
         model: HAIKU,
-        max_tokens: 220,
-        temperature: 0.2,
+        // Raciocínio conta no limite e o texto ocupa mais tokens no Haiku 5.5.
+        max_tokens: 1200,
+        output_config: { effort: "low" },
         messages: [{ role: "user", content: buildPrompt(holding, headlines, lang) }],
       }),
     });

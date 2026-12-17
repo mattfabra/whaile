@@ -31,6 +31,23 @@ import ttwo from '@/assets/stocks/ttwo-official.svg.asset.json';
 import v from '@/assets/stocks/v-official.svg.asset.json';
 import xle from '@/assets/stocks/xle-official.svg.asset.json';
 import xom from '@/assets/stocks/xom-official.svg.asset.json';
+import crcl from '@/assets/stocks/crcl-official.svg.asset.json';
+import mcd from '@/assets/stocks/mcd-official.svg.asset.json';
+import ko from '@/assets/stocks/ko-official.svg.asset.json';
+import pep from '@/assets/stocks/pep-official.svg.asset.json';
+import gme from '@/assets/stocks/gme-official.svg.asset.json';
+import intcLogo from '@/assets/stocks/intc-official.svg.asset.json';
+import tsm from '@/assets/stocks/tsm-official.svg.asset.json';
+import wmt from '@/assets/stocks/wmt-official.svg.asset.json';
+import lly from '@/assets/stocks/lly-official.svg.asset.json';
+import orcl from '@/assets/stocks/orcl-official.svg.asset.json';
+import unh from '@/assets/stocks/unh-official.svg.asset.json';
+import cost from '@/assets/stocks/cost-official.svg.asset.json';
+import uber from '@/assets/stocks/uber-official.svg.asset.json';
+import meli from '@/assets/stocks/meli-official.svg.asset.json';
+import pbr from '@/assets/stocks/pbr-official.svg.asset.json';
+import uso from '@/assets/stocks/uso-official.svg.asset.json';
+import ishares from '@/assets/stocks/ishares-official.svg.asset.json';
 
 /** Official company marks, keyed by the original stock ticker (presentation only). */
 export const STOCK_LOGOS: Record<string, string> = {
@@ -67,6 +84,24 @@ export const STOCK_LOGOS: Record<string, string> = {
   V: v.url,
   XLE: xle.url,
   XOM: xom.url,
+  CRCL: crcl.url,
+  MCD: mcd.url,
+  KO: ko.url,
+  PEP: pep.url,
+  GME: gme.url,
+  INTC: intcLogo.url,
+  TSM: tsm.url,
+  WMT: wmt.url,
+  LLY: lly.url,
+  ORCL: orcl.url,
+  UNH: unh.url,
+  COST: cost.url,
+  UBER: uber.url,
+  MELI: meli.url,
+  PBR: pbr.url,
+  USO: uso.url,
+  SOXX: ishares.url,
+  IBIT: ishares.url,
 };
 
 export const getStockLogo = (ticker: string): string | undefined => STOCK_LOGOS[ticker.toUpperCase()];

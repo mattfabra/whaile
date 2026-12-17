@@ -15,7 +15,10 @@ const MINT_MAP: Record<string, string> = {
   JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
   RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
   PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
-  RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+  RENDER: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+  TRX: "GbbesPbaYh5uiAZSYNXTc7w9jty1rpg3P9L4JeN4LkKc",
+  SUI: "suifhC9gU1VbJAPYPTBkHJyyyStKGLLYPVDTmPoqbvA",
+  ENA: "72QvBVwpxqmheEPfaCwWSWqEFsUy3rhWt6JhQBMNTwD1",
 };
 
 async function fetchPrices(): Promise<Record<string, number>> {
@@ -34,6 +37,8 @@ async function fetchPrices(): Promise<Record<string, number>> {
       prices[symbol] = usd;
     }
   }
+  // Alertas antigos gravados como RNDR continuam recebendo o preço do RENDER.
+  if (prices.RENDER) prices.RNDR = prices.RENDER;
   return prices;
 }
 

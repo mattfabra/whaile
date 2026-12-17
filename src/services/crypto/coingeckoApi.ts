@@ -42,6 +42,9 @@ const CRYPTO_IDS = [
   'near',
   'hyperliquid',
   'zcash',
+  'sui',
+  'ethena',
+  'render-token',
 ];
 
 // Mapping from CoinGecko IDs to our symbol format
@@ -70,6 +73,9 @@ const ID_TO_SYMBOL: Record<string, string> = {
   'near': 'wNEAR',
   'hyperliquid': 'HYPE',
   'zcash': 'ZEC',
+  'sui': 'SUI',
+  'ethena': 'ENA',
+  'render-token': 'RENDER',
 };
 
 let marketRequest: Promise<CryptoPrice[]> | null = null;
@@ -175,6 +181,8 @@ SYMBOL_TO_ID.WXRP = 'ripple';
 SYMBOL_TO_ID.WNEAR = 'near';
 SYMBOL_TO_ID.NEAR = 'near';
 SYMBOL_TO_ID.HYPE = 'hyperliquid';
+SYMBOL_TO_ID.RNDR = 'render-token';
+SYMBOL_TO_ID.WUNI = 'uniswap';
 
 /** Real Jupiter on-chain price candles by mint (close prices, USD). Never fills gaps. */
 export const fetchJupiterMintHistory = async (mint: string, days: number): Promise<[number, number][]> => {

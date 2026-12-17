@@ -189,6 +189,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       priceImpact: jupiterQuote.priceImpact,
       inputPriceUsd: marketUsdPrice(referencePrices, fromCrypto),
       outputPriceUsd: marketUsdPrice(referencePrices, toCrypto),
+      jupiterFeeBps: jupiterQuote.jupiterFeeBps,
     });
   }, [
     parsedAmount, isSufficientBalance, fromCrypto, toCrypto,

@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
 import { CircleDollarSign, Loader2, Info } from "lucide-react";
 import { jupiterService } from "@/services/solana/jupiterService";
-import { formatCurrency } from "../utils/formatters";
+import { formatCurrency, formatFeeBps } from "../utils/formatters";
+import { SWAP_V2_MAX_REQUOTE_LOSS } from "@/services/solana/jupiterSwapV2";
 import { toast } from "sonner";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaSign } from "@/hooks/useSolanaSign";
@@ -62,8 +63,14 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const impactBlocked = impact?.level === "blocked";
 
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
-  const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
-  const formattedPrice = formatCurrency(tradeDetails.price, 6);
+  // Swap V2: when the price moves before signing, the dialog shows the new amount and waits for another tap.
+  const [updatedToAmount, setUpdatedToAmount] = useState<number | null>(null);
+  const shownToAmount = updatedToAmount ?? tradeDetails.toAmount;
+  const formattedToAmount = formatCurrency(shownToAmount, 8);
+  const formattedPrice = formatCurrency(
+    updatedToAmount && updatedToAmount > 0 ? tradeDetails.fromAmount / updatedToAmount : tradeDetails.price,
+    6,
+  );
   const formattedFee = formatCurrency(tradeDetails.fee || 0, 6);
 
   const whaileFee = calculateSwapFee(tradeDetails.fromAmount);
@@ -81,6 +88,8 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       setCanForceClose(false);
       setIsExecuting(false);
       setExecutionStep('');
+      setUpdatedToAmount(null);
+      setWaveActive(false);
     }
   }, [open]);
 
@@ -138,6 +147,12 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
       if (!quote || (quote.source !== 'titan' && !quote.rawQuote)) {
         toast.error(t("common.quoteUnavailable"));
+        return;
+      }
+
+      if (quote.source === 'jupiter-v2' && quote.outputAmount < shownToAmount * (1 - SWAP_V2_MAX_REQUOTE_LOSS)) {
+        setUpdatedToAmount(quote.outputAmount);
+        toast.info(t("swap.v2.priceChanged"));
         return;
       }
 
@@ -236,6 +251,8 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         onTradeComplete();
         if (!modalClosed) onClose();
       } else {
+        const updated = (result as { updatedOutputAmount?: number }).updatedOutputAmount;
+        if (typeof updated === 'number' && updated > 0) setUpdatedToAmount(updated);
         if (progressToastId !== null && !toastResolved) {
           txToast.fail(progressToastId, result.error || t("tx.somethingWrong"));
           toastResolved = true;
@@ -268,6 +285,8 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       setIsExecuting(false);
       setCanForceClose(false);
       setExecutionStep('');
+      // Leaves the review visible again after a failed or cancelled attempt.
+      setWaveActive(false);
     }
   };
 
@@ -321,7 +340,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               <span className="min-w-0 break-words text-right font-medium">{formattedFromAmount} {fromLabel}</span>
             </div>
             <div className="flex items-start justify-between gap-3">
-              <span className="shrink-0 text-muted-foreground">{t("common.receiving")}</span>
+              <span className="shrink-0 text-muted-foreground">{updatedToAmount ? t("swap.v2.updatedValue") : t("common.receiving")}</span>
               <span className="min-w-0 break-words text-right font-medium">{formattedToAmount} {toLabel}</span>
             </div>
             <div className="flex items-start justify-between gap-3">
@@ -332,6 +351,12 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               <div className="flex items-start justify-between gap-3">
                 <span className="shrink-0 text-muted-foreground">{t("common.txFee")}</span>
                 <span className="min-w-0 break-words text-right font-medium">{formattedFee} {tradeDetails.fromCrypto}</span>
+              </div>
+            )}
+            {typeof tradeDetails.jupiterFeeBps === 'number' && (
+              <div className="flex items-start justify-between gap-3">
+                <span className="shrink-0 text-muted-foreground">{t("swap.jupiterFee")}</span>
+                <span className="min-w-0 break-words text-right font-medium">{formatFeeBps(tradeDetails.jupiterFeeBps)}</span>
               </div>
             )}
             {/* Taxa Whaile só quando a taxa estiver ativa (hoje SWAP_FEE_RATE = 0). */}

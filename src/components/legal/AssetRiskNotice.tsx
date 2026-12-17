@@ -4,14 +4,16 @@ import { XSTOCKS } from "@/config/xstocks";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { MessageKey } from "@/lib/i18n/messages";
 
-type Kind = "xstock" | "usdy";
+type Kind = "xstock" | "ondoStock" | "usdy";
 const STORAGE_KEY: Record<Kind, string> = {
   xstock: "whaile:risk-ack:xstock",
+  ondoStock: "whaile:risk-ack:ondo-stock",
   usdy: "whaile:risk-ack:usdy",
 };
 
 const TEXT_KEY: Record<Kind, MessageKey> = {
   xstock: "assetRisk.xstock",
+  ondoStock: "assetRisk.ondoStock",
   usdy: "assetRisk.usdy",
 };
 
@@ -19,7 +21,8 @@ export const getAssetRiskKind = (...symbols: (string | undefined | null)[]): Kin
   for (const s of symbols) {
     if (!s) continue;
     if (s.toUpperCase() === "USDY") return "usdy";
-    if (XSTOCKS.some((x) => x.symbol.toLowerCase() === s.toLowerCase())) return "xstock";
+    const stock = XSTOCKS.find((x) => x.symbol.toLowerCase() === s.toLowerCase());
+    if (stock) return stock.issuer === "ondo" ? "ondoStock" : "xstock";
   }
   return null;
 };

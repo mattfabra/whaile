@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getLogoForSymbol } from "@/config/tokenLogos";
-import { XSTOCKS } from "@/config/xstocks";
+import { XSTOCKS, getXStockBySymbol } from "@/config/xstocks";
 import { resolveToken } from "@/services/solana/jupiterTokenCache";
 import { Coins } from "lucide-react";
 
@@ -31,9 +31,11 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   // várias ações). Depois a imagem recebida e o mapa de logos conhecidos.
   const candidates = useMemo(() => {
     const up = (symbol || "").toUpperCase();
-    const xstockLogo = XSTOCKS.find((s) => s.symbol.toUpperCase() === up)?.logoURI;
+    // Ação: logo oficial da empresa, pelo símbolo do token, pelo ticker original ou pelo endereço.
+    const xstockLogo = (getXStockBySymbol(up) || (mint ? XSTOCKS.find((s) => s.mint === mint) : undefined))?.logoURI;
     const mintLogo = mint ? resolveToken(mint).logoURI : undefined;
-    const preferredLogo = ['ONDO', 'UNI', 'AAVE', 'JUP', 'JLUSDC', 'JUPSOL', 'JTO', 'JITOSOL', 'KMNO', 'KUSDC', 'KUSDT', 'KSOL'].includes(up) ? getLogoForSymbol(up) : undefined;
+    // Logo cadastrado em alta resolução vem antes das imagens recebidas de listas externas.
+    const preferredLogo = getLogoForSymbol(up);
     const list = [xstockLogo, preferredLogo, logoURI, imageProp, mintLogo, getLogoForSymbol(symbol)].filter(
       (u): u is string => !!u,
     );

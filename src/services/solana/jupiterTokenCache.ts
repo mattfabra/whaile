@@ -11,7 +11,7 @@
  */
 
 import { registerTokenMint } from './jupiterService';
-import { SWAP_TOKEN_CATALOG } from '@/config/swapTokenCatalog';
+import { SWAP_TOKEN_CATALOG, LEGACY_SWAP_TOKENS } from '@/config/swapTokenCatalog';
 
 export interface CachedTokenInfo {
   symbol: string;
@@ -86,7 +86,7 @@ const HARDCODED: Record<string, CachedTokenInfo> = {
   'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3': { symbol: 'PYTH', name: 'Pyth Network', decimals: 6 },
   '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh': { symbol: 'BTC', name: 'Bitcoin', decimals: 8 },
   '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs': { symbol: 'ETH', name: 'Ethereum', decimals: 8 },
-  'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof': { symbol: 'RNDR', name: 'Render', decimals: 8 },
+  'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof': { symbol: 'RENDER', name: 'Render', decimals: 8 },
   'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6': { symbol: 'USDY', name: 'Ondo US Dollar Yield', decimals: 6 },
   'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn': { symbol: 'jitoSOL', name: 'Jito Staked SOL', decimals: 9 },
   'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1': { symbol: 'bSOL', name: 'BlazeStake Staked SOL', decimals: 9 },
@@ -99,7 +99,7 @@ for (const [mint, info] of Object.entries(HARDCODED)) {
 readPersisted();
 
 // Curated identities take precedence over stale persisted or remote metadata.
-for (const { address, ...info } of SWAP_TOKEN_CATALOG) {
+for (const { address, ...info } of [...SWAP_TOKEN_CATALOG, ...LEGACY_SWAP_TOKENS]) {
   tokenMap.set(address, info);
 }
 

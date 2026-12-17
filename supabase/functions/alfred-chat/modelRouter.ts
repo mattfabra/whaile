@@ -1,8 +1,8 @@
 // Escolhe o modelo Claude por mensagem. Operações e respostas diretas ficam
 // no Haiku (latência); análises profundas de longo prazo vão para o Sonnet.
 // WhatsApp/Telegram sempre usam Haiku: o canal só envia depois do SSE completo.
-export const FAST_MODEL = "claude-haiku-4-5";
-export const DEEP_MODEL = "claude-sonnet-4-5";
+export const FAST_MODEL = "claude-haiku-5-5";
+export const DEEP_MODEL = "claude-sonnet-5-5";
 
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -44,4 +44,24 @@ const BALANCE = /\b(saldo|meu portfolio|minha carteira|meus ativos|quanto (eu )?
 export function isDirectCommand(message: string): boolean {
   const q = norm(message || "");
   return OPERATION.test(q) || BALANCE.test(q);
+}
+
+export type ClaudeEffort = "low" | "medium" | "high";
+
+// Esforço de raciocínio por rota: baixo em rotinas, voz e WhatsApp/Telegram
+// (latência), médio nas demais respostas do Haiku e alto na análise profunda.
+export function pickClaudeEffort(
+  model: string,
+  opts?: { voiceMode?: boolean; channel?: string | null; routine?: boolean },
+): ClaudeEffort {
+  if (model === DEEP_MODEL) return "high";
+  if (opts?.voiceMode || isMessagingChannel(opts?.channel) || opts?.routine) return "low";
+  return "medium";
+}
+
+// O raciocínio entra no limite de saída e o mesmo texto ocupa ~30% mais tokens
+// nos modelos 5.5; os tetos deixam folga para a resposta não ser cortada.
+export function pickMaxTokens(model: string, channel?: string | null): number {
+  if (isMessagingChannel(channel)) return 1600;
+  return model === DEEP_MODEL ? 16000 : 8000;
 }

@@ -8,9 +8,9 @@ const assets = [
   { symbol: 'ETH', names: ['ethereum', 'weth'] }, { symbol: 'USDC', names: [] },
   { symbol: 'USDT', names: [] }, { symbol: 'JUP', names: ['jupiter'] },
   { symbol: 'BONK', names: [] }, { symbol: 'RAY', names: ['raydium'] },
-  { symbol: 'PYTH', names: [] }, { symbol: 'RNDR', names: ['render'] },
-  ...SWAP_TOKEN_CATALOG.map(t => ({ symbol: t.symbol, names: [t.name, ...(t.symbol === 'wNEAR' ? ['near'] : [])] })),
-  ...XSTOCKS.map(t => ({ symbol: t.symbol, names: [t.ticker, t.name] })),
+  { symbol: 'PYTH', names: [] },
+  ...SWAP_TOKEN_CATALOG.map(t => ({ symbol: t.symbol, names: [t.name, ...(t.symbol === 'wNEAR' ? ['near'] : []), ...(t.symbol === 'RENDER' ? ['rndr'] : []), ...(t.symbol === 'TRX' ? ['tron'] : [])] })),
+  ...XSTOCKS.map(t => ({ symbol: t.symbol, names: t.ticker === 'USO' ? [t.name] : [t.ticker, t.name] })),
 ];
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const mentions = (text: string, asset: typeof assets[number]) =>

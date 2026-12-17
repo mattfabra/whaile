@@ -61,3 +61,6 @@ export const parseFormattedNumber = (value: string): number => {
   // Parse to number
   return parseFloat(cleanValue) || 0;
 };
+
+/** Fee in basis points as a percentage (10 → "0,10%"). */
+export const formatFeeBps = (bps: number): string => `${formatCurrency(bps / 100, 2)}%`;

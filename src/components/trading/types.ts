@@ -19,6 +19,8 @@ export interface TradeDetails {
   /** Market value of input/output in USD, when known. */
   inputPriceUsd?: number;
   outputPriceUsd?: number;
+  /** Jupiter fee in basis points, when the route reports it (Swap V2). */
+  jupiterFeeBps?: number;
 }
 
 export interface TradeResult {

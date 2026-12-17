@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 import { JUPITER_BUSY_MESSAGE } from '@/services/solana/jupiterQuoteRequests';
 import { uiT } from '@/lib/i18n/messages';
+import { SwapV2Error } from '@/services/solana/jupiterSwapV2';
 
 const QUOTE_REFRESH_INTERVAL = 30_000;
 
@@ -74,7 +75,9 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       if (latestRequestRef.current === requestId) {
         console.error('[Jupiter] Quote fetch error:', err);
         const msg = err?.message || '';
-        if (/429|Too many requests|rate.limit|muitas consultas/i.test(msg)) {
+        if (err instanceof SwapV2Error) {
+          setQuoteError(err.message);
+        } else if (/429|Too many requests|rate.limit|muitas consultas/i.test(msg)) {
           setQuoteError(JUPITER_BUSY_MESSAGE);
         } else if (/TOKEN_NOT_TRADABLE|not tradable|not supported/i.test(msg)) {
           setQuoteError(uiT('swap.err.notTradable'));

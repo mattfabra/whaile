@@ -3,7 +3,7 @@ import { jupiterImpactToPercent } from "@/lib/swap/priceImpactGuard";
 
 import React, { useMemo } from "react";
 import { PriceInfoProps } from "../types";
-import { formatCurrency } from "../utils/formatters";
+import { formatCurrency, formatFeeBps } from "../utils/formatters";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuoteResult } from "@/services/solana/jupiterService";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -36,6 +36,7 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         minimumReceived: jupiterQuote.minimumReceived,
         route: jupiterQuote.route,
         isJupiter: true,
+        jupiterFeeBps: jupiterQuote.jupiterFeeBps,
       };
     }
 
@@ -50,6 +51,7 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       minimumReceived: 0,
       route: [],
       isJupiter: false,
+      jupiterFeeBps: undefined as number | undefined,
     };
   }, [fromCrypto, toCrypto, amount, prices, type, jupiterQuote]);
 
@@ -116,6 +118,13 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
           }
         </span>
       </div>
+
+      {typeof calculationResult.jupiterFeeBps === 'number' && (
+        <div className="flex justify-between gap-3 text-sm">
+          <span className="shrink-0 text-muted-foreground">{t("swap.jupiterFee")}:</span>
+          <span className="text-right">{formatFeeBps(calculationResult.jupiterFeeBps)}</span>
+        </div>
+      )}
 
       {calculationResult.isJupiter && impactPct != null && impactPct > 0 && (
         <div className="flex justify-between text-sm">
