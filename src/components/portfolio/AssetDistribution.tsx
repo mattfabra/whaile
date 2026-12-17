@@ -1,4 +1,5 @@
 
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import { Card } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { useWallet } from "@/contexts/WalletContext";
@@ -55,7 +56,7 @@ export const AssetDistribution = ({ hideTitle = false }: { hideTitle?: boolean }
       const percentage = totalAvailableValue > 0 ? (value / totalAvailableValue) * 100 : 0;
 
       return {
-        name: asset.symbol,
+        name: displayAssetTicker(asset.symbol),
         value: percentage,
         // Use predefined color or default
         color: CRYPTO_COLORS[asset.symbol.toUpperCase()] || DEFAULT_COLOR,

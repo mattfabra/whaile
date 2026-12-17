@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import { useId, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
@@ -140,7 +141,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
         </div>
         <span className="ml-2 mt-1.5 flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-foreground">
           <CryptoLogo symbol={symbol} size="sm" />
-          {symbol}
+          {displayAssetTicker(symbol)}
         </span>
       </div>
 
@@ -161,7 +162,7 @@ export const MarketSnapshotChart = ({ symbol, name, className, chat = false }: M
           onPointerCancel={() => setHover(null)}
           onPointerLeave={() => setHover(null)}
           role="img"
-          aria-label={fillMessage(t("market.priceAria"), symbol)}
+          aria-label={fillMessage(t("market.priceAria"), displayAssetTicker(symbol))}
         >
           {!chat && [0.33, 0.66].map((p) => (
             <line

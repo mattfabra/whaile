@@ -534,7 +534,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   return (
                     <option key={i} value={token.mint}>
                       {t("wallet.availableOption")
-                        .replace("{symbol}", sym)
+                        .replace("{symbol}", displayAssetTicker(sym))
                         .replace("{amount}", token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 }))}
                     </option>
                   );
@@ -586,7 +586,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             />
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">
-                {t("wallet.availablePrefix")} {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {selectedTokenInfo?.symbol}
+                {t("wallet.availablePrefix")} {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {displayAssetTicker(selectedTokenInfo?.symbol)}
               </span>
               {amountBrl != null && amountBrl > 0 && (
                 <span className="text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
@@ -613,7 +613,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
             <div>
               <p className="text-xs text-muted-foreground">{t("wallet.youAreSending")}</p>
               <p className="text-2xl font-bold text-foreground">
-                {amountNum.toLocaleString('en-US', { maximumFractionDigits: 9 })} {selectedTokenInfo.symbol}
+                {amountNum.toLocaleString('en-US', { maximumFractionDigits: 9 })} {displayAssetTicker(selectedTokenInfo.symbol)}
               </p>
               {amountBrl != null && amountBrl > 0 && (
                 <p className="text-sm text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>

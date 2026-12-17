@@ -14,14 +14,11 @@ const BuyTokens = () => {
 
   return (
     <div className="container mx-auto p-4 pb-20 lg:max-w-6xl lg:px-6 lg:py-8">
-      <GlassBackButton onClick={() => navigate(-1)} className="mb-6" />
+      <GlassBackButton onClick={() => navigate(-1)} className="mb-4" />
 
-      <div className="mb-6">
-        <h1 className="mb-2 text-3xl font-bold">{t("home.buyTokens")}</h1>
-        <p className="text-muted-foreground">{t("home.buyTokensDesc")}</p>
-      </div>
+      <h1 className="sr-only">{t("home.buyTokens")}</h1>
 
-      <div className="max-w-xl lg:max-w-3xl">
+      <div className="mx-auto w-full lg:max-w-4xl">
         <QuickTrade />
       </div>
     </div>

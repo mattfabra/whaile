@@ -1,4 +1,5 @@
 
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React from "react";
 import { formatCryptoBalance } from "@/utils/cryptoFormatters";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,7 +23,7 @@ export const CryptoBalanceDisplay: React.FC<CryptoBalanceDisplayProps> = ({
 }) => {
   const { displayValue, exactValue, needsTooltip } = formatCryptoBalance(value, maxDecimals);
   
-  const symbolText = showSymbol && symbol ? ` ${symbol}` : "";
+  const symbolText = showSymbol && symbol ? ` ${displayAssetTicker(symbol)}` : "";
   const beforeSymbol = symbolPosition === "before" && symbolText;
   const afterSymbol = symbolPosition === "after" && symbolText;
 

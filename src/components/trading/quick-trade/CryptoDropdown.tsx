@@ -1,4 +1,5 @@
 
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { ChevronDown } from "lucide-react";
@@ -125,7 +126,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
             size="sm"
             className="mr-2"
           />
-          <span>{selectedToken ? `${selectedToken.name} (${selectedToken.symbol})` : (value || placeholder)}</span>
+          <span>{selectedToken ? `${selectedToken.name} (${displayAssetTicker(selectedToken.symbol)})` : (displayAssetTicker(value) || placeholder)}</span>
 
         </div>
         <ChevronDown className="h-4 w-4 ml-2" />
@@ -178,7 +179,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
                   className="mr-2"
                 />
                 <div>
-                  <div className="font-medium mr-2">{token.symbol}</div>
+                  <div className="font-medium mr-2">{displayAssetTicker(token.symbol)}</div>
                   <div className="text-xs text-muted-foreground">
                     {token.name}
                   </div>

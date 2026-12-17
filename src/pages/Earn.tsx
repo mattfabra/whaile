@@ -20,9 +20,9 @@ const Earn = () => {
 
   const earnTabs: FluidTabItem[] = [
     { id: "positions", label: t("earn.positions"), icon: LayoutDashboard },
+    { id: "realyield", label: t("earn.rwa"), icon: Landmark },
     { id: "staking", label: t("home.staking"), icon: Coins },
     { id: "liquidity", label: t("earn.liquidity"), icon: Droplets },
-    { id: "realyield", label: t("earn.rwa"), icon: Landmark },
   ];
 
   // 'farming' foi unificado em 'liquidity' — qualquer link antigo cai em Liquidez.

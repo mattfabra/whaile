@@ -1,6 +1,5 @@
 import React from 'react';
 import { FearGreedGauge } from './FearGreedGauge';
-import { WealthDiagnosticCard } from './WealthDiagnosticCard';
 import { IdleCashCard, RebalanceCard } from './WealthActionCards';
 import { TokenStatsWidget } from '@/components/trading/market/TokenStatsWidget';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
@@ -76,7 +75,6 @@ const MacroCard = () => {
 export const ChatVisualCard = React.memo(({ visual }: { visual: ChatVisual }) => {
   if (visual.kind === 'simulation') return <YieldSimulationCard request={visual.request} />;
   if (visual.kind === 'theme_basket') return <ThemeBasketCard theme={visual.theme} />;
-  if (visual.kind === 'wealth') return <WealthDiagnosticCard />;
   if (visual.kind === 'rebalance') return <RebalanceCard />;
   if (visual.kind === 'idle') return <IdleCashCard />;
   if (visual.kind === 'compare') return <CompareCard symbols={visual.symbols} />;

@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -166,7 +167,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
         name: s.name,
         address: s.mint,
         decimals: s.decimals,
-        logoURI: existing?.logoURI || s.logoURI,
+        logoURI: s.logoURI || existing?.logoURI,
       });
     }
 
@@ -292,7 +293,7 @@ export const TokenPickerDrawer: React.FC<TokenPickerDrawerProps> = ({
                       <div className="min-w-0 flex-1">
                         <span className="font-semibold text-foreground">{token.name}</span>
                         <p className="truncate text-xs text-muted-foreground">
-                          {token.symbol.replace(/x$/i, "")}
+                          {displayAssetTicker(token.symbol)}
                         </p>
                       </div>
                       {balance > 0 && (

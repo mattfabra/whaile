@@ -6,8 +6,7 @@
  * Decimais: 8 (padrão xStocks). Fracionamento é permitido.
  */
 
-import micronLogo from '@/assets/micron-xstock.png.asset.json';
-import sandiskLogo from '@/assets/sandisk-xstock.png.asset.json';
+import { getStockLogo } from './stockLogos';
 
 export interface XStock {
   symbol: string;        // Símbolo do token (ex: "AAPLx")
@@ -21,16 +20,14 @@ export interface XStock {
 // Backed Finance xStocks — endereços verificados na Jupiter.
 // Se algum mint estiver incorreto/indisponível, findTokenBySymbol via Jupiter
 // enrichment resolve automaticamente pelo símbolo.
-export const XSTOCKS: XStock[] = [
+const XSTOCK_CATALOG: XStock[] = [
   {
     symbol: 'MUx', ticker: 'MU', name: 'Micron Technology',
     mint: 'XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav', decimals: 8,
-    logoURI: micronLogo.url,
   },
   {
     symbol: 'SNDKx', ticker: 'SNDK', name: 'SanDisk',
     mint: 'Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj', decimals: 8,
-    logoURI: sandiskLogo.url,
   },
   {
     symbol: 'TTWOx',
@@ -281,6 +278,9 @@ export const XSTOCKS: XStock[] = [
     logoURI: 'https://xstocks-metadata.backed.fi/logos/tokens/QQQx.png',
   },
 ];
+
+// Logo oficial da empresa (pelo ticker original); o da Backed fica só como reserva.
+export const XSTOCKS: XStock[] = XSTOCK_CATALOG.map((s) => ({ ...s, logoURI: getStockLogo(s.ticker) || s.logoURI }));
 
 export const XSTOCK_SYMBOLS = XSTOCKS.map((s) => s.symbol);
 export const XSTOCK_SYMBOLS_UPPER = XSTOCK_SYMBOLS.map((s) => s.toUpperCase());

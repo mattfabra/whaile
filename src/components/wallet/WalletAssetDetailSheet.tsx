@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useEffect, useMemo } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -127,7 +128,7 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
           <div className="flex items-center gap-3">
             <CryptoLogo symbol={asset.symbol} mint={asset.mint} logoURI={asset.logoURI} size="lg" />
             <div className="min-w-0">
-              <SheetTitle className="text-xl">{asset.symbol}</SheetTitle>
+              <SheetTitle className="text-xl">{displayAssetTicker(asset.symbol)}</SheetTitle>
               <SheetDescription className="truncate">{asset.name}</SheetDescription>
             </div>
           </div>

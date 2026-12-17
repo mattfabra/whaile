@@ -45,3 +45,14 @@ export function isXStockSymbol(symbol?: string | null): boolean {
       s.symbol.replace(/x$/i, "").toUpperCase() === sym,
   );
 }
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const X_SYMBOL_IN_TEXT = new RegExp(
+  `(^|[^A-Za-z0-9])(${XSTOCKS.map((s) => escapeRe(s.ticker)).sort((a, b) => b.length - a.length).join("|")})x(?![A-Za-z0-9])`,
+  "g",
+);
+
+/** Display only: free text shows the original stock ticker (NVDA), never the token symbol (NVDAx). */
+export function displayAssetText(text: string): string {
+  return text ? text.replace(X_SYMBOL_IN_TEXT, "$1$2") : text;
+}

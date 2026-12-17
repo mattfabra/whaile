@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Droplets, ChevronRight } from "lucide-react";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -13,16 +12,9 @@ const fmt = (n: number, d = 4) =>
 
 export const LiquidityPositionsBlock: React.FC = () => {  const { t } = useLanguage();
 
-  const { liquidityPositions, solPrice, isReady, isDiscoveringLiquidity } = usePositionsSnapshot();
+  const { liquidityPositions, solPrice } = usePositionsSnapshot();
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
-
-  // Hard cap on skeleton time — never show eternal loading.
-  const [skeletonExpired, setSkeletonExpired] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setSkeletonExpired(true), 2500);
-    return () => clearTimeout(t);
-  }, []);
 
   const tokenUsd = (sym: string, amt: number) => (sym === "SOL" ? amt * (solPrice ?? 0) : amt);
   const fmtMoney = (usd: number) =>
@@ -30,26 +22,9 @@ export const LiquidityPositionsBlock: React.FC = () => {  const { t } = useLangu
 
   const goToPositions = () => navigate("/earn?tab=positions");
 
-  // While first discovery is running and we have nothing yet, render a compact skeleton
-  // so users don't perceive the block "appearing and disappearing".
-  if (liquidityPositions.length === 0 || (!isReady && !skeletonExpired)) {
-    if ((isDiscoveringLiquidity || !isReady) && !skeletonExpired) {
-      return (
-        <Card className="bg-card shadow-md border-green-800/20">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Droplets className="h-4 w-4 text-primary" />
-              {t("portfolio.myLiquidityPositions")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-14 w-full rounded-lg" />
-          </CardContent>
-        </Card>
-      );
-    }
-    return null;
-  }
+  // Only an active position renders this card. No placeholder while positions are
+  // being read: it flashed on every return to Home for users without liquidity.
+  if (liquidityPositions.length === 0) return null;
 
   return (
     <Card

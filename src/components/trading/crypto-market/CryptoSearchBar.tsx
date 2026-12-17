@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -168,15 +169,12 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                     />
                     <div className="min-w-0">
                       <div className="font-medium text-sm">
-                        {crypto.name} <span className="text-muted-foreground">({crypto.symbol})</span>
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {crypto.symbol}
+                        {crypto.name} <span className="text-muted-foreground">({displayAssetTicker(crypto.symbol)})</span>
                       </div>
                     </div>
                   </div>
                   
-                  <div className="shrink-0 text-right">
+                  {Number(crypto.price) > 0 && <div className="shrink-0 text-right">
                     <div className="text-sm font-medium tabular-nums">
                       {formatPrice(Number(crypto.price) || 0)}
                     </div>
@@ -185,7 +183,7 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                     }`}>
                       {(Number(crypto.change24h) || 0) >= 0 ? '+' : ''}{(Number(crypto.change24h) || 0).toFixed(2)}%
                     </div>
-                  </div>
+                  </div>}
                 </Button>
               ))}
             </div>

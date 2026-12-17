@@ -28,7 +28,6 @@ export type ChatVisual =
   | { kind: 'simulation'; request: SimulationRequest }
   | { kind: 'compare'; symbols: [string, string] }
   | { kind: 'apy' }
-  | { kind: 'wealth' }
   | { kind: 'rebalance' }
   | { kind: 'idle' }
   | { kind: 'macro' }
@@ -53,7 +52,6 @@ export function detectChatVisual(userText: string, assistantText: string): ChatV
   }
   if (/rebalance|rebalancea|diversific|take ?profit|realizar lucro|concentra[çc][ãa]o/i.test(u)) return { kind: 'rebalance' };
   if (/dinheiro parado|caixa (?:ocioso|parado)|otimizar.*(?:patrim|carteira|lucro)|onde (?:investir|aplicar)|o que fa[çc]o com.*(?:usdc|caixa|dinheiro)/i.test(u)) return { kind: 'idle' };
-  if (/carteira|patrim[oô]nio|aloca[çc][ãa]o|composi[çc][ãa]o|rebalance|dinheiro parado|caixa ocioso|concentra[çc][ãa]o/i.test(u)) return { kind: 'wealth' };
   if (/compar|\bvs\.?\b|versus|ou .*melhor|diferen[çc]a entre/i.test(u)) {
     const found = assets.filter(a => mentions(u, a)).map(a => a.symbol);
     const unique = [...new Set(found)];

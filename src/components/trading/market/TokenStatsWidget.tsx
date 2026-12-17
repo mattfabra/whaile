@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { useCryptoPriceChart } from "@/hooks/useCryptoPriceChart";
@@ -138,7 +139,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
     const actualChange = hasHistory && series[0] > 0 ? (series[series.length - 1] / series[0] - 1) * 100 : null;
     return (
       <div className="min-w-0 text-card-foreground">
-        <p className="text-xs font-semibold text-foreground">{fillMessage(t("tokenStats.compactTitle"), symbol)}</p>
+        <p className="text-xs font-semibold text-foreground">{fillMessage(t("tokenStats.compactTitle"), displayAssetTicker(symbol))}</p>
         <div className="mt-2 grid min-w-0 grid-cols-1 gap-3">
           <div className="min-w-0">
             <p className="break-words text-lg font-semibold tabular-nums text-foreground">
@@ -166,12 +167,12 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
   return (
     <div className="w-full rounded-3xl border border-border bg-card p-4 text-card-foreground sm:p-6">
       <p className="mb-3 text-sm font-semibold leading-snug text-foreground">
-        {fillMessage(t("tokenStats.summarySymbol7d"), symbol)}
+        {fillMessage(t("tokenStats.summarySymbol7d"), displayAssetTicker(symbol))}
       </p>
       <div className="flex items-center justify-between gap-3">
         <div className="flex shrink-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-            <span className="whitespace-nowrap">{fillMessage(t("tokenStats.symbol7d"), symbol)}</span>
+            <span className="whitespace-nowrap">{fillMessage(t("tokenStats.symbol7d"), displayAssetTicker(symbol))}</span>
             <span className={`flex items-center whitespace-nowrap tabular-nums font-semibold ${changeColorClass}`}>
               {Math.abs(Number(change) || 0).toFixed(2)}%
               {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}

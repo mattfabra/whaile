@@ -1,4 +1,5 @@
 
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export const SwapAmountInput: React.FC<SwapAmountInputProps> = ({
       />
       <div className="flex justify-between mt-1 text-xs text-muted-foreground">
         <span>
-          {t("common.availableBalance")}: {formatCurrency(balance, 8)} {cryptoSymbol}
+          {t("common.availableBalance")}: {formatCurrency(balance, 8)} {displayAssetTicker(cryptoSymbol)}
         </span>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { displayAssetText, displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Dialog,
@@ -118,7 +119,7 @@ function ThemeBasketReview({ details }: { details: Record<string, unknown> }) {
                 className="flex min-w-0 items-center justify-between gap-3 px-3 py-2.5 text-sm"
               >
                 <span className="min-w-0 truncate font-medium text-foreground">
-                  {leg.symbol}
+                  {displayAssetTicker(leg.symbol)}
                   {leg.weightPct != null ? (
                     <span className="ml-1.5 font-normal text-muted-foreground">
                       {leg.weightPct.toLocaleString(numberLocale, { maximumFractionDigits: 1 })}%
@@ -308,7 +309,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
           })()}
 
           {!isBasket && data.summary ? (
-            <p className="break-words text-sm leading-snug text-foreground">{data.summary}</p>
+            <p className="break-words text-sm leading-snug text-foreground">{displayAssetText(data.summary)}</p>
           ) : null}
 
           {/* Transfer-specific irreversibility warning */}
@@ -343,7 +344,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
                 <DetailRow
                   key={key}
                   label={confirmDetailLabel(key)}
-                  value={typeof value === "object" ? JSON.stringify(value) : String(value)}
+                  value={typeof value === "object" ? JSON.stringify(value) : displayAssetText(String(value))}
                   warn={key === "impacto" && (String(value).startsWith("Atenção") || String(value).startsWith("Caution") || String(value).startsWith(t("borrow.risk.warn")))}
                 />
               ))}

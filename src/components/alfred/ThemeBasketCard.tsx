@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
@@ -258,7 +259,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                     checked={on}
                     onChange={() => toggle(asset.symbol)}
                     className="h-4 w-4 accent-primary"
-                    aria-label={alfredTF("basket.includeAria", [asset.symbol], locale)}
+                    aria-label={alfredTF("basket.includeAria", [displayAssetTicker(asset.symbol)], locale)}
                   />
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-full border border-border/60"
@@ -266,7 +267,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                     aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1 truncate text-foreground">
-                    {asset.symbol}
+                    {displayAssetTicker(asset.symbol)}
                     <span className="text-muted-foreground"> · {asset.name}</span>
                     {(() => {
                       const px = getPriceBySymbol(asset.symbol);
@@ -323,7 +324,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                         value={String(pct)}
                         onChange={(e) => setCustomPct(asset.symbol, e.target.value)}
                         className="h-7 w-14 rounded-md border border-border bg-background px-1.5 text-right text-xs tabular-nums text-foreground"
-                        aria-label={alfredTF("basket.pctAria", [asset.symbol], locale)}
+                        aria-label={alfredTF("basket.pctAria", [displayAssetTicker(asset.symbol)], locale)}
                       />
                       %
                     </label>
@@ -360,7 +361,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                 {!spendOptions.length && <option value="">{t("basket.noBalance")}</option>}
                 {spendOptions.map((o) => (
                   <option key={o.mint} value={o.mint}>
-                    {o.symbol}
+                    {displayAssetTicker(o.symbol)}
                   </option>
                 ))}
               </select>
@@ -427,7 +428,7 @@ export const ThemeBasketCard = React.memo(function ThemeBasketCard({ theme }: Pr
                     style={{ background: themeBasketBrandColor(r.asset.symbol, i) }}
                     aria-hidden="true"
                   />
-                  {r.asset.symbol}
+                  {displayAssetTicker(r.asset.symbol)}
                   <span className="text-muted-foreground"> · {r.pct}%</span>
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">

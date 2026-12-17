@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React from "react";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -32,7 +33,7 @@ export const WalletBalanceHint: React.FC<WalletBalanceHintProps> = ({
     <div className={`flex items-center justify-between text-xs text-muted-foreground ${className || ""}`}>
       <span>
         {t("common.availableInWallet")}{" "}
-        <span className="font-medium text-foreground">{formatted} {symbol}</span>
+        <span className="font-medium text-foreground">{formatted} {displayAssetTicker(symbol)}</span>
       </span>
       {onUseMax && (
         <button

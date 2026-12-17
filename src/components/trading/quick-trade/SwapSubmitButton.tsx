@@ -1,4 +1,5 @@
 
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
@@ -35,7 +36,7 @@ export const SwapSubmitButton: React.FC<SwapSubmitButtonProps> = ({
       </>
     ) : !isSufficientBalance
       ? t("common.insufficientBalance")
-      : `${t("common.swapFor")} ${fromCrypto} ${t("common.for")} ${toCrypto}`}
+      : `${t("common.swapFor")} ${displayAssetTicker(fromCrypto)} ${t("common.for")} ${displayAssetTicker(toCrypto)}`}
   </Button>
   );
 };

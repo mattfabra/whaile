@@ -9,6 +9,7 @@
  * 3. Nenhum dado mockado para saldos
  */
 
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
@@ -96,7 +97,7 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
                     <CryptoLogo symbol={crypto.symbol} image={crypto.image} size="sm" className="mr-2" />
                     <div>
                       <div className="flex items-center gap-1">
-                        {crypto.symbol}
+                        {displayAssetTicker(crypto.symbol)}
                         {isOnChain && hasBalance && (
                           <Link2 className="h-3 w-3 text-success" />
                         )}

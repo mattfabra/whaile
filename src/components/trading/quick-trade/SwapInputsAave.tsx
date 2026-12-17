@@ -1,3 +1,4 @@
+import { displayAssetName, displayAssetTicker } from "@/lib/assetDisplay";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { ChevronDown, ArrowUpDown } from "lucide-react";
@@ -100,11 +101,11 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
               <CryptoLogo symbol={fromCrypto} image={fromToken?.logoURI} size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
-                  <span className="truncate">{fromToken?.name || fromCrypto || t("common.selectAssetAction")}</span>
+                  <span className="truncate">{fromCrypto ? displayAssetName(fromCrypto, fromToken?.name) : t("common.selectAssetAction")}</span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </div>
                 <div className="truncate text-xs text-muted-foreground sm:text-sm">
-                  {t("common.balance")} {formatBalance(fromCryptoBalance)} {fromCrypto}
+                  {t("common.balance")} {formatBalance(fromCryptoBalance)} {displayAssetTicker(fromCrypto)}
                 </div>
               </div>
             </button>
@@ -151,7 +152,7 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
                     transition={{ opacity: { duration: 0.25 }, duration: 0.25, delay: 0.15 }}
                     className="text-sm font-medium text-destructive sm:text-base"
                   >
-                    {t("common.insufficientBalance")} {fromCrypto}
+                    {t("common.insufficientBalance")} {displayAssetTicker(fromCrypto)}
                   </motion.div>
                 ) : (
                   <motion.div
@@ -196,11 +197,11 @@ export const SwapInputsAave: React.FC<SwapInputsAaveProps> = ({
             <CryptoLogo symbol={toCrypto} image={toToken?.logoURI} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-foreground sm:text-lg">
-                <span className="truncate">{toToken?.name || toCrypto || t("common.selectAssetAction")}</span>
+                <span className="truncate">{toCrypto ? displayAssetName(toCrypto, toToken?.name) : t("common.selectAssetAction")}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="truncate text-xs text-muted-foreground sm:text-sm">
-                {t("common.receiveLabel")} {toCrypto}
+                {t("common.receiveLabel")} {displayAssetTicker(toCrypto)}
               </div>
             </div>
           </button>

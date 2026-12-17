@@ -45,7 +45,7 @@ describe('Deterministic wealth diagnostics', () => {
  });
  it('detects wealth without interfering with confirmation cards',()=>{
   expect(detectChatVisual('Minha carteira tem dinheiro parado?', 'Aqui está sua composição.')).toEqual({kind:'idle'});
-  expect(detectChatVisual('Qual a composição da minha carteira?', 'Aqui está sua composição.')).toEqual({kind:'wealth'});
+  expect(detectChatVisual('Qual a composição da minha carteira?', 'Aqui está sua composição.')).toBeNull();
   expect(detectChatVisual('Minha carteira', 'confirmation_required')).toBeNull();
  });
 });

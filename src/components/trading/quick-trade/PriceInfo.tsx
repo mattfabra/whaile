@@ -1,3 +1,4 @@
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import { jupiterImpactToPercent } from "@/lib/swap/priceImpactGuard";
 
 import React, { useMemo } from "react";
@@ -29,7 +30,7 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         fromValue: jupiterQuote.inputAmount,
         toValue: jupiterQuote.outputAmount,
         rate,
-        rateFormatted: `${formatCurrency(rate, 6)} ${fromCrypto}/${toCrypto}`,
+        rateFormatted: `${formatCurrency(rate, 6)} ${displayAssetTicker(fromCrypto)}/${displayAssetTicker(toCrypto)}`,
         fee: jupiterQuote.fee,
         priceImpact: jupiterQuote.priceImpact,
         minimumReceived: jupiterQuote.minimumReceived,
@@ -90,14 +91,14 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       <div className="flex items-start justify-between gap-3 text-sm">
         <span className="shrink-0 text-muted-foreground">{t("common.youPay")}:</span>
         <span className="min-w-0 break-words text-right">
-          {formatCurrency(calculationResult.fromValue, getDecimalPrecision(fromCrypto))} {fromCrypto}
+          {formatCurrency(calculationResult.fromValue, getDecimalPrecision(fromCrypto))} {displayAssetTicker(fromCrypto)}
         </span>
       </div>
       
       <div className="flex items-start justify-between gap-3 text-sm">
         <span className="shrink-0 text-muted-foreground">{t("common.youReceive")}:</span>
         <span className="min-w-0 break-words text-right">
-          {formatCurrency(calculationResult.toValue, getDecimalPrecision(toCrypto))} {toCrypto}
+          {formatCurrency(calculationResult.toValue, getDecimalPrecision(toCrypto))} {displayAssetTicker(toCrypto)}
         </span>
       </div>
       
@@ -135,7 +136,7 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t("common.minReceived")}:</span>
           <span>
-            {formatCurrency(calculationResult.minimumReceived, getDecimalPrecision(toCrypto))} {toCrypto}
+            {formatCurrency(calculationResult.minimumReceived, getDecimalPrecision(toCrypto))} {displayAssetTicker(toCrypto)}
           </span>
         </div>
       )}

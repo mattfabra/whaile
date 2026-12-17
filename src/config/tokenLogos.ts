@@ -4,8 +4,7 @@ import moneroAsset from '@/assets/monero-official.png.asset.json';
 import aaveAsset from '@/assets/aave-token-round.png.asset.json';
 import nearAsset from '@/assets/near-official.asset.json';
 import zcashAsset from '@/assets/zcash-official.asset.json';
-import micronAsset from '@/assets/micron-xstock.png.asset.json';
-import sandiskAsset from '@/assets/sandisk-xstock.png.asset.json';
+import { STOCK_LOGOS } from './stockLogos';
 import jitoAsset from '@/assets/jito-official.asset.json';
 import jitosolAsset from '@/assets/jitosol-official.asset.json';
 import jupiterAsset from '@/assets/jupiter-official.asset.json';
@@ -66,42 +65,13 @@ export const SYMBOL_LOGOS: Record<string, string> = {
   USDY: "https://assets.coingecko.com/coins/images/32739/small/usdy.png",
   SYRUPUSDC: "https://assets.coingecko.com/coins/images/39325/small/syrup.png",
 
-  // === Ações tokenizadas (xStocks) — imagens oficiais da Backed ===
-  MUX: micronAsset.url,
-  SNDKX: sandiskAsset.url,
-  AAPLX: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png",
-  TSLAX: "https://xstocks-metadata.backed.fi/logos/tokens/TSLAx.png",
-  NVDAX: "https://xstocks-metadata.backed.fi/logos/tokens/NVDAx.png",
-  MSFTX: "https://xstocks-metadata.backed.fi/logos/tokens/MSFTx.png",
-  GOOGLX: "https://xstocks-metadata.backed.fi/logos/tokens/GOOGLx.png",
-  METAX: "https://xstocks-metadata.backed.fi/logos/tokens/METAx.png",
-  AMZNX: "https://xstocks-metadata.backed.fi/logos/tokens/AMZNx.png",
-  COINX: "https://xstocks-metadata.backed.fi/logos/tokens/COINx.png",
-  MSTRX: "https://xstocks-metadata.backed.fi/logos/tokens/MSTRx.png",
-  SPYX: "https://xstocks-metadata.backed.fi/logos/tokens/SPYx.png",
-  MRVLX: "https://xstocks-metadata.backed.fi/logos/tokens/MRVLx.png",
-  AVGOX: "https://xstocks-metadata.backed.fi/logos/tokens/AVGOx.png",
-  AMDX: "https://xstocks-metadata.backed.fi/logos/tokens/AMDx.png",
-  PLTRX: "https://xstocks-metadata.backed.fi/logos/tokens/PLTRx.png",
-  NFLXX: "https://xstocks-metadata.backed.fi/logos/tokens/NFLXx.png",
-  ADBEX: "https://xstocks-metadata.backed.fi/logos/tokens/ADBEx.png",
-  CRWDX: "https://xstocks-metadata.backed.fi/logos/tokens/CRWDx.png",
-  HOODX: "https://xstocks-metadata.backed.fi/logos/tokens/HOODx.png",
-  RKLBX: "https://xstocks-metadata.backed.fi/logos/tokens/RKLBx.png",
+  // === Ações: logos oficiais das empresas (ver stockLogos) ===
   SPACEX: "https://www.prestocks.com/logos/spacex.png",
-  SPCXX: "https://xstocks-metadata.backed.fi/logos/tokens/SPCXx.png",
-  XOMX: "https://xstocks-metadata.backed.fi/logos/tokens/XOMx.png",
-  CVXX: "https://xstocks-metadata.backed.fi/logos/tokens/CVXx.png",
-  NEEX: "https://xstocks-metadata.backed.fi/logos/tokens/NEEx.png",
-  AEPX: "https://xstocks-metadata.backed.fi/logos/tokens/AEPx.png",
-  XLEX: "https://xstocks-metadata.backed.fi/logos/tokens/XLEx.png",
-  JPMX: "https://xstocks-metadata.backed.fi/logos/tokens/JPMx.png",
-  "BRK.BX": "https://xstocks-metadata.backed.fi/logos/tokens/BRK.Bx.png",
-  VX: "https://xstocks-metadata.backed.fi/logos/tokens/Vx.png",
-  MAX: "https://xstocks-metadata.backed.fi/logos/tokens/MAx.png",
-  QQQX: "https://xstocks-metadata.backed.fi/logos/tokens/QQQx.png",
-  TTWOX: "https://xstocks-metadata.backed.fi/logos/tokens/TTWOx.png",
 };
+
+for (const [ticker, url] of Object.entries(STOCK_LOGOS)) {
+  SYMBOL_LOGOS[`${ticker}X`] = url;
+}
 
 // Cores de marca (fatias do gráfico de distribuição, badges, etc.).
 export const BRAND_COLORS: Record<string, string> = {

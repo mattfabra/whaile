@@ -124,8 +124,8 @@ export const QuickTrade = () => {
   };
 
   return (
-    <Card className="w-full">
-      <CardContent className="pt-6">
+    <Card className="w-full min-h-[calc(100dvh-13rem)]">
+      <CardContent className="px-4 pb-6 pt-5 sm:p-8">
         <Tabs value={quickTradeTab} onValueChange={setQuickTradeTab} className="w-full">
           <FluidTabs
             label={t("trade.sectionsLabel")}
