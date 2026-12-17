@@ -18,11 +18,11 @@ describe('Jupiter manual and chat review flow', () => {
   it('blocks confirmation above the wallet balance and allows it again after correction', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
-    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '6' } });
     expect((screen.getByRole('button', { name: 'Confirmar empréstimo' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     expect(mock.execute).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '5' } });
     expect((screen.getByRole('button', { name: 'Confirmar empréstimo' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('deposit', '5'));
@@ -30,7 +30,7 @@ describe('Jupiter manual and chat review flow', () => {
   it('never executes a deposit merely by opening the review and passes exact user amount after confirmation', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
-    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '1,000001' } });
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '1,000001' } });
     expect(mock.execute).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('deposit', '1,000001'));
@@ -53,7 +53,7 @@ describe('Jupiter manual and chat review flow', () => {
   it('rejects invalid precision before any operation', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
-    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '0.0000001' } });
+    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '0.0000001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     expect(mock.execute).not.toHaveBeenCalled();
   });

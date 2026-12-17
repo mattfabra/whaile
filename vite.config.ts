@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'Whaile - DeFi Platform',
         short_name: 'Whaile',
-        description: 'Complete DeFi platform with swap, staking, lending, governance and more',
+        description: 'Agente para o mercado financeiro e cripto',
         theme_color: '#0EA5E9',
         background_color: '#0F172A',
         display: 'standalone',

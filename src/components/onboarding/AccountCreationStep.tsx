@@ -8,7 +8,7 @@ import { WhaileAvatar } from "@/components/whaile/WhaileAvatar";
 import { SHOW_WHAILE_MASCOT } from "@/lib/theme/mascot";
 import { toast } from "sonner";
 import { TERMS_VERSION, stashPendingTermsAcceptance } from "@/lib/legal/termsAcceptance";
-import { writeStoredLocale, type AppLocale } from "@/lib/i18n/locale";
+import { markPendingLocaleChoice, writeStoredLocale, type AppLocale } from "@/lib/i18n/locale";
 import { translate } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +38,8 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
       return;
     }
     writeStoredLocale(locale);
+    // Kept through sign-in: the app applies it and saves it to the account.
+    markPendingLocaleChoice(locale);
     stashPendingTermsAcceptance(whatsappConsent, locale);
     login();
   };
@@ -48,6 +50,8 @@ export const AccountCreationStep: React.FC<AccountCreationStepProps> = ({ onComp
     if (!acceptedTerms || !locale) return;
     setAutoOpened(true);
     writeStoredLocale(locale);
+    // Kept through sign-in: the app applies it and saves it to the account.
+    markPendingLocaleChoice(locale);
     stashPendingTermsAcceptance(whatsappConsent, locale);
     login();
   }, [autoLogin, ready, authenticated, acceptedTerms, whatsappConsent, locale, autoOpened, login]);
