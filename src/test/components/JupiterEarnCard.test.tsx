@@ -10,17 +10,19 @@ vi.mock('@/hooks/rwa/useJupiterEarn', () => ({ useJupiterEarn: () => ({ ...mock,
 vi.mock('@/hooks/useUsdBrlRate', () => ({ useUsdBrlRate: () => ({ rate: 5 }) }));
 vi.mock('@/services/crypto/priceHooks', () => ({ useCryptoPrices: () => ({ getPriceBySymbol: () => ({ price: 1 }) }) }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+// NumberFlow needs a real custom element; the live number is not under test here.
+vi.mock('@/components/portfolio/LiveLendAmount', () => ({ LiveNumber: ({ value }: { value: number }) => <span>{value}</span>, useLiveAccrual: (v: number) => v }));
 vi.mock('@/utils/operationReceipt', () => ({ emitOperationReceipt: vi.fn() }));
 beforeEach(() => { vi.clearAllMocks(); mock.execute.mockResolvedValue({ success: true, txSignature: 'fixture' }); });
 describe('Jupiter manual and chat review flow', () => {
   it('blocks confirmation above the wallet balance and allows it again after correction', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
-    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '6' } });
     expect((screen.getByRole('button', { name: 'Confirmar empréstimo' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     expect(mock.execute).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '5' } });
     expect((screen.getByRole('button', { name: 'Confirmar empréstimo' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('deposit', '5'));
@@ -28,7 +30,7 @@ describe('Jupiter manual and chat review flow', () => {
   it('never executes a deposit merely by opening the review and passes exact user amount after confirmation', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
-    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '1,000001' } });
+    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '1,000001' } });
     expect(mock.execute).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('deposit', '1,000001'));
@@ -51,7 +53,7 @@ describe('Jupiter manual and chat review flow', () => {
   it('rejects invalid precision before any operation', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));
-    fireEvent.change(screen.getByLabelText('Valor em USDC'), { target: { value: '0.0000001' } });
+    fireEvent.change(screen.getByLabelText('Valor a emprestar'), { target: { value: '0.0000001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar empréstimo' }));
     expect(mock.execute).not.toHaveBeenCalled();
   });

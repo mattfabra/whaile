@@ -2,21 +2,22 @@ import { useEffect, useState } from 'react';
 import { LendingSupplyCard } from '@/components/lending/LendingSupplyCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/responsive-dialog';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/responsive-dialog';
 import { useJupiterEarn } from '@/hooks/rwa/useJupiterEarn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { emitOperationReceipt } from '@/utils/operationReceipt';
 import { usdcUnits, JUPITER_EARN } from '@/services/solana/jupiterEarnRules';
 import type { EarnAction } from '@/services/solana/jupiterEarn';
-import { Loader2, TrendingUp } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { lendingUiBalance } from '@/lib/lending/lendingUiBalance';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { fillMessage } from '@/lib/i18n/messages';
+import { fillMessage, intlLocale } from '@/lib/i18n/messages';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boolean }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const product = useJupiterEarn({ whaileConfirmed: true });
   const { rate } = useUsdBrlRate();
   const { getPriceBySymbol } = useCryptoPrices();
@@ -51,6 +52,8 @@ export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boo
   }, [positionsOnly]);
   if (positionsOnly && balance === 0 && !product.readError && !product.pending) return null;
   const unavailable = product.loading || product.stale || !product.position;
+  const shownBalance = action === 'deposit' ? walletBalance : balance;
+  const closeDialog = () => { if (!product.busy) { setAction(null); setFormError(null); } };
   const confirm = async () => {
     if (!action || unavailable) return;
     try { if (action !== 'redeem') usdcUnits(amount); } catch (e) { setFormError((e as Error).message); return; }
@@ -68,20 +71,62 @@ export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boo
       notice={(product.error || product.readError) ? <p role="alert" className="text-sm text-destructive">{product.error || t('jupiter.queryFail')}</p> : undefined}
       pending={product.pending ? <div className="space-y-2"><p className="text-sm text-muted-foreground">{t('jlp.pendingConfirm')}</p><Button variant="outline" onClick={() => void product.reconcile()} disabled={product.busy}>{t('jlp.checkConfirm')}</Button><a className="block text-sm text-primary underline" href={`https://solscan.io/tx/${product.pending.signature}`} target="_blank" rel="noreferrer">{t('jlp.digitalReceipt')}</a></div> : undefined}
     />
-    <Dialog open={Boolean(action)} onOpenChange={open => { if (!open && !product.busy) { setAction(null); setFormError(null); } }}>
-      <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>{action === 'deposit' ? `${t('lending.lendToken')} USDC` : `${t('lending.redeemToken')} USDC`}</DialogTitle><DialogDescription>{action === 'deposit' ? t('lending.amountIn') + ' USDC' : t('lending.redeemToken')}</DialogDescription></DialogHeader>
-        <div className="space-y-4 py-2">
-          {action !== 'redeem' ? <div className="space-y-2"><label htmlFor="jupiter-amount" className="text-sm font-medium">{t('lending.amountIn')} USDC</label><Input id="jupiter-amount" placeholder="0.00" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} disabled={product.busy} /><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{action === 'deposit' ? t('common.available') : t('common.yourDeposit')}: {(action === 'deposit' ? walletBalance : balance) === null ? t('common.unavailable') : `${fmt((action === 'deposit' ? walletBalance : balance) ?? 0)} USDC`}</p>{action === 'deposit' && walletBalance !== null && <Button variant="ghost" size="sm" disabled={product.busy || unavailable} onClick={() => setAmount(String(walletBalance))}>{t("common.max")}</Button>}</div>{amountNumber > 0 && price && rate && <p className="text-xs text-muted-foreground">≈ {formatBrl(amountNumber * price * rate)}</p>}</div> : <p>{fillMessage(t('jupiter.redeemAllApprox'), balance === null ? t('jlp.valueUnavailable') : `${fmt(balance)} USDC`)}</p>}
-          {estimatedYear !== null && <div className="space-y-2 border-t border-border pt-4"><div className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-primary" /><span className="text-sm font-medium">{t("common.estimatedYield")}</span></div><dl className="space-y-1 text-sm">{[{ label: t('jupiter.in1Month'), value: estimatedYear / 12 }, { label: t('jupiter.in6Months'), value: estimatedYear / 2 }, { label: t('jupiter.in1Year'), value: estimatedYear }].map(item => <div key={item.label} className="flex justify-between gap-2"><dt className="text-muted-foreground">{item.label}:</dt><dd className="font-medium text-primary">+{formatBrl(item.value)}</dd></div>)}</dl><p className="text-xs text-muted-foreground">{t('jupiter.estimateNote')}</p></div>}
-          {action === 'withdraw' && <Button variant="outline" size="sm" disabled={product.busy || unavailable} onClick={() => setAction('redeem')}>{t("common.redeemAll")}</Button>}
-          {product.readError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{t('jupiter.queryBlocked')}</p><Button variant="outline" disabled={product.loading || product.busy} onClick={() => void product.refresh()}>{t('jlp.tryAgain')}</Button></div>}
-          <p className="text-xs text-muted-foreground">{t('jupiter.reviewLine')}</p>
-          <p className="text-xs text-muted-foreground">{t('jupiter.feeNote')}</p>
-          <p className="text-xs text-muted-foreground">{t('jupiter.yieldNote')}</p>
-          {(formError || product.error) && <p role="alert" className="text-sm text-destructive">{formError || product.error}</p>}
-          {action === 'deposit' && depositUi.insufficient && <p role="alert" className="text-sm text-destructive">{t('jupiter.insufficientUsdc')}</p>}
-          <Button className="w-full" disabled={unavailable || product.busy || Boolean(product.pending) || (action !== 'redeem' && !amount) || (action === 'deposit' && depositUi.disabled)} onClick={() => void confirm()}>{product.busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t('common.awaitingConfirm')}</> : action === 'deposit' ? t('jupiter.confirmLend') : t('jupiter.confirmRedeem')}</Button>
+    <Dialog open={Boolean(action)} onOpenChange={open => { if (!open) closeDialog(); }}>
+      <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
+          <DialogTitle>{action === 'deposit' ? fillMessage(t('lending.lendTokenTitle'), 'USDC') : `${t('lending.redeemToken')} USDC`}</DialogTitle>
+          <DialogDescription className="sr-only">Jupiter Lend · USDC</DialogDescription>
+        </DialogHeader>
+        <div className="min-w-0 pb-6 md:-mx-6 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-6 md:pb-0">
+          <div className="space-y-4 py-2">
+            {annualRate != null && Number.isFinite(annualRate) && (
+              <div className="flex items-center justify-between text-sm">
+                <span>{t('common.estimatedYield')}</span>
+                <span className="font-medium">~{annualRate.toLocaleString(intlLocale(locale), { maximumFractionDigits: 1 })}% {t('common.perYear')}</span>
+              </div>
+            )}
+            {action !== 'redeem' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="jupiter-amount">{action === 'deposit' ? t('lending.amountToLend') : `${t('lending.amountIn')} USDC`}</Label>
+                  <span className="text-xs text-muted-foreground">{action === 'deposit' ? t('common.available') : t('common.yourDeposit')}: {shownBalance === null ? t('common.unavailable') : `${fmt(shownBalance)} USDC`}</span>
+                </div>
+                <div className="flex space-x-2">
+                  <Input id="jupiter-amount" placeholder="0.00 USDC" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} disabled={product.busy} className={action === 'deposit' && depositUi.insufficient ? 'border-destructive' : ''} />
+                  {action === 'deposit'
+                    ? <Button variant="outline" type="button" disabled={product.busy || unavailable || walletBalance === null} onClick={() => setAmount(String(walletBalance))}>{t('common.useMax')}</Button>
+                    : <Button variant="outline" type="button" disabled={product.busy || unavailable} onClick={() => setAction('redeem')}>{t('common.redeemAll')}</Button>}
+                </div>
+                {amountNumber > 0 && price && rate && <p className="text-xs text-muted-foreground">≈ {formatBrl(amountNumber * price * rate)}</p>}
+                {action === 'deposit' && depositUi.insufficient && <p role="alert" className="text-xs text-destructive">{t('jupiter.insufficientUsdc')}</p>}
+              </div>
+            ) : (
+              <p className="text-sm">{fillMessage(t('jupiter.redeemAllApprox'), balance === null ? t('jlp.valueUnavailable') : `${fmt(balance)} USDC`)}</p>
+            )}
+            {estimatedYear !== null && (
+              <div className="space-y-3 rounded-md bg-muted p-4">
+                <p className="text-sm font-medium">{t('lending.projectedEarnings')}</p>
+                <dl className="space-y-1 text-xs">
+                  {[{ label: t('jupiter.in1Month'), value: estimatedYear / 12 }, { label: t('jupiter.in6Months'), value: estimatedYear / 2 }, { label: t('jupiter.in1Year'), value: estimatedYear }].map(item => (
+                    <div key={item.label} className="flex justify-between gap-2"><dt>{item.label}:</dt><dd className="font-medium">+{formatBrl(item.value)}</dd></div>
+                  ))}
+                </dl>
+                <p className="border-t border-border pt-2 text-xs text-muted-foreground">{t('jupiter.estimateNote')}</p>
+              </div>
+            )}
+            {product.readError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{t('jupiter.queryBlocked')}</p><Button variant="outline" disabled={product.loading || product.busy} onClick={() => void product.refresh()}>{t('jlp.tryAgain')}</Button></div>}
+            <div className="space-y-2 text-xs text-muted-foreground">
+              <p>{t('jupiter.reviewLine')}</p>
+              <p>{t('jupiter.feeNote')}</p>
+              <p>{t('jupiter.yieldNote')}</p>
+            </div>
+            {(formError || product.error) && <p role="alert" className="text-sm text-destructive">{formError || product.error}</p>}
+          </div>
         </div>
+        <DialogFooter className="flex-shrink-0">
+          <Button variant="outline" disabled={product.busy} onClick={closeDialog}>{t('common.cancel')}</Button>
+          <Button disabled={unavailable || product.busy || Boolean(product.pending) || (action !== 'redeem' && !amount) || (action === 'deposit' && depositUi.disabled)} onClick={() => void confirm()}>{product.busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t('common.awaitingConfirm')}</> : action === 'deposit' ? t('jupiter.confirmLend') : t('jupiter.confirmRedeem')}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   </>;

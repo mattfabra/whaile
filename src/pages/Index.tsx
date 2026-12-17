@@ -172,7 +172,8 @@ const Index = () => {
       </main>
 
       <div className="home-chat-dock fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 pointer-events-none">
-        <div className="mx-auto w-full max-w-md pointer-events-auto lg:max-w-2xl">
+        <div aria-hidden="true" className="home-chat-dock-blur pointer-events-none absolute inset-0 -top-4" />
+        <div className="relative mx-auto w-full max-w-md pointer-events-auto lg:max-w-2xl">
           <HomeAlfredChat />
         </div>
       </div>

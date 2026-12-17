@@ -250,7 +250,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             </div>
           }
           overlay={
-            <DialogFooter className="mt-2 flex gap-2 bg-background/80 p-1 backdrop-blur-sm">
+            <DialogFooter className="static mx-0 mb-0 mt-2 flex shrink-0 gap-2 bg-background p-0 backdrop-blur-none">
               <Button variant="outline" onClick={onCancel} className="flex-1" disabled={(effectiveExecuting || waveActive) && !timeoutReached}>
                 <X className="mr-1 h-4 w-4" /> {t("common.cancel")}
               </Button>

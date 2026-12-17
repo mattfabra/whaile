@@ -1,10 +1,23 @@
-import React, { useRef, useState } from "react";
-import { DistortionWave } from "distortion-waves";
-import { readColorMode } from "@/lib/theme/colorMode";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+
+// Lets the beam angle animate; where unsupported the ring simply stays still.
+try {
+  (CSS as unknown as { registerProperty?: (d: object) => void }).registerProperty?.({
+    name: "--confirm-beam-angle",
+    syntax: "<angle>",
+    inherits: false,
+    initialValue: "0deg",
+  });
+} catch {
+  /* already registered (stylesheet @property or HMR) */
+}
 
 /**
- * Runs DistortionWave before the real confirm (Privy) continues.
- * Wave is feedback, not a gate: confirm fires shortly after the wave starts.
+ * Confirm feedback: a light beam runs around the border of the whole
+ * drawer/dialog (the closest dialog surface). Nothing pictures,
+ * bends or filters the content, so every character stays sharp; the content
+ * only swaps with a plain fade. Feedback, not a gate: confirm fires shortly after.
  */
 export function ConfirmDistortionWave({
   children,
@@ -19,19 +32,32 @@ export function ConfirmDistortionWave({
   active: boolean;
   className?: string;
 }) {
-  const palette = readColorMode() === "light" ? "mono" : "ocean";
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  // The beam is a pseudo-element of the dialog surface itself (class toggle),
+  // so no extra child changes the drawer's own layout selectors.
+  useLayoutEffect(() => {
+    const frame = hostRef.current?.closest('[role="dialog"]');
+    if (!frame || !active) return;
+    frame.classList.add("confirm-frame-beam");
+    return () => frame.classList.remove("confirm-frame-beam");
+  }, [active]);
+  // Keep the review's height while signing so the drawer does not jump.
+  const reviewRef = useRef<HTMLDivElement | null>(null);
+  const reviewHeight = useRef(0);
+  useLayoutEffect(() => {
+    if (!active && reviewRef.current) reviewHeight.current = reviewRef.current.offsetHeight;
+  });
   return (
-    <DistortionWave
-      revealed={active}
-      type="vertical"
-      palette={palette}
-      revealedContent={revealedContent}
-      overlay={overlay}
-      className={className}
-      style={{ borderRadius: 16, overflow: "hidden", width: "100%" }}
-    >
-      {children}
-    </DistortionWave>
+    <div ref={hostRef} className={cn("w-full min-w-0", className)}>
+      {active ? (
+        <div className="flex flex-col justify-center animate-in fade-in duration-300" style={{ minHeight: reviewHeight.current || undefined }}>
+          {revealedContent}
+        </div>
+      ) : (
+        <div ref={reviewRef}>{children}</div>
+      )}
+      {overlay}
+    </div>
   );
 }
 

@@ -10,6 +10,58 @@
   mask-image: linear-gradient(to bottom, black 70%, transparent);
 }
 
+/* Mirror of the header blur behind the Home chat bar, down to the screen edge (safe area included). */
+.home-chat-dock-blur {
+  background: hsl(var(--background) / 0.32);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(to top, black 70%, transparent);
+  mask-image: linear-gradient(to top, black 70%, transparent);
+}
+:root[data-color-mode="light"] .home-chat-dock-blur,
+:root.light .home-chat-dock-blur {
+  background: linear-gradient(to top, hsl(0 0% 100% / 0.85), hsl(0 0% 100% / 0));
+}
+/* The open sheet has its own surface; the dock blur is only for the collapsed bar. */
+html.whaile-chat-open .home-chat-dock-blur {
+  display: none;
+}
+
+/* Confirm feedback: beam around the whole drawer/dialog border. Only the
+   border ring is painted (masked), so the content under it is never filtered. */
+@property --confirm-beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.confirm-frame-beam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 2.5px;
+  background: conic-gradient(
+    from var(--confirm-beam-angle, 0deg),
+    hsl(var(--primary) / 0.15) 0deg,
+    hsl(199 95% 62%) 70deg,
+    hsl(var(--primary)) 140deg,
+    hsl(262 85% 70%) 200deg,
+    hsl(var(--primary) / 0.15) 290deg,
+    hsl(var(--primary) / 0.15) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: confirm-beam-spin 1.6s linear infinite, confirm-beam-in 280ms ease-out both;
+}
+@keyframes confirm-beam-spin { to { --confirm-beam-angle: 360deg; } }
+@keyframes confirm-beam-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .confirm-frame-beam::before { animation: confirm-beam-in 280ms ease-out both; }
+}
+
 .home-action-value {
   overflow-wrap: anywhere;
   word-break: normal;

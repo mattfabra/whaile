@@ -12,6 +12,8 @@ import { intlLocale } from '@/lib/i18n/messages';
 
 export interface RwaCardProps {
   title: string;
+  /** Ticker · emissor · taxa ao vivo, shown under the title. */
+  subtitle?: string;
   description: string;
   apyText: string;
   profile: string;
@@ -24,7 +26,7 @@ export interface RwaCardProps {
 }
 
 export const RwaCard = ({
-  title, description, apyText, profile, product,
+  title, subtitle, description, apyText, profile, product,
   investOpen: investOpenProp, onInvestOpenChange,
   redeemOpen: redeemOpenProp, onRedeemOpenChange,
   defaultInvestAmount,
@@ -46,8 +48,11 @@ export const RwaCard = ({
   return (
     <div className="space-y-3">
       <Card className="p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h4 className="font-semibold">{title}</h4>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="font-semibold">{title}</h4>
+            {subtitle && <p className="num mt-0.5 whitespace-normal text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
           {balance > 0 && (
             <Badge variant="secondary" className="font-normal">{t("common.active")}</Badge>
           )}

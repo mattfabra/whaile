@@ -7,12 +7,20 @@ import { RwaCard } from './RwaCard';
 import { Card } from '@/components/ui/card';
 import { Landmark } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
+import { intlLocale } from '@/lib/i18n/messages';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
 type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
 
 export const RwaSection = () => {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { getPriceBySymbol } = useCryptoPrices();
+  // Variação observada do PAXG; sem leitura válida a linha mostra só ticker e emissor.
+  const goldChange = Number(getPriceBySymbol('PAXG')?.change24h);
+  const goldChangeText = Number.isFinite(goldChange) && goldChange !== 0
+    ? `${goldChange > 0 ? '+' : ''}${goldChange.toLocaleString(intlLocale(locale), { maximumFractionDigits: 2 })}% ${t('rwa.change24h')}`
+    : null;
   const kamino = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const gold = usePaxgGold();
@@ -74,6 +82,7 @@ export const RwaSection = () => {
 
       <RwaCard
         title={t('rwa.dollarYieldTitle')}
+        subtitle={`USDY · Ondo · ~${fmt(liveApy.rwa.ondoUsdy)}% ${t('common.perYear')}`}
         description={t('rwa.dollarYieldDesc')}
         apyText={`~${fmt(liveApy.rwa.ondoUsdy)}% a.a.`}
         profile={t('rwa.stable')}
@@ -87,6 +96,7 @@ export const RwaSection = () => {
 
       <RwaCard
         title={t('rwa.mapleTitle')}
+        subtitle={`syrupUSDC · Maple · ~${fmt(liveApy.rwa.mapleSyrup)}% ${t('common.perYear')}`}
         description={t('rwa.mapleDesc')}
         apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
         profile={t('rwa.stable')}
@@ -100,6 +110,7 @@ export const RwaSection = () => {
 
       <RwaCard
         title={t('rwa.goldTitle')}
+        subtitle={['PAXG', 'Paxos', goldChangeText].filter(Boolean).join(' · ')}
         description={t('rwa.goldDesc')}
         apyText={t('rwa.goldApy')}
         profile={t('rwa.storeOfValue')}
