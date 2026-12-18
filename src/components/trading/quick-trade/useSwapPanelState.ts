@@ -1,3 +1,4 @@
+import { isUsdcOnlyStock } from "@/config/xstocks";
 import { marketUsdPrice } from "@/lib/swap/priceImpactGuard";
 import { requestMintPrices } from '@/services/solana/mintPriceCache';
 import { jupiterService } from '@/services/solana/jupiterService';
@@ -18,7 +19,7 @@ import { TradeFormProps } from "../types";
 import debounce from 'lodash/debounce';
 
 export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initialFromCrypto?: string, initialToCrypto?: string) => {
-  const [fromCrypto, setFromCrypto] = useState<string>(initialFromCrypto || "");
+  const [fromCrypto, setFromCrypto] = useState<string>(initialFromCrypto || (isUsdcOnlyStock(initialToCrypto) ? "USDC" : ""));
   const [toCrypto, setToCrypto] = useState<string>(initialToCrypto || "");
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);

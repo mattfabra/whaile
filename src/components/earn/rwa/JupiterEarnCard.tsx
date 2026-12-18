@@ -65,7 +65,7 @@ export function JupiterEarnCard({ positionsOnly = false }: { positionsOnly?: boo
     }
   };
   return <>
-    <LendingSupplyCard title="USDC · Jupiter" description={t("lending.lendDesc")}
+    <LendingSupplyCard title="USDC · Jupiter" description={annualRate != null && Number.isFinite(annualRate) && annualRate > 0 ? fillMessage(t("lending.jupiterDesc"), `${annualRate.toLocaleString(intlLocale(locale), { maximumFractionDigits: 1 })}%`) : t("lending.jupiterDescNoRate")}
       annualRate={product.position?.annualRate} balance={balance} money={money} loading={product.loading} stale={product.stale} busy={product.busy} connected={Boolean(product.address)}
       onRefresh={() => void product.refresh()} onDeposit={() => { setAction('deposit'); setAmount(''); }} onWithdraw={() => { setAction('withdraw'); setAmount(''); }}
       notice={(product.error || product.readError) ? <p role="alert" className="text-sm text-destructive">{product.error || t('jupiter.queryFail')}</p> : undefined}

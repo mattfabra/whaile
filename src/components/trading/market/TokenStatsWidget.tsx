@@ -173,10 +173,11 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
         <div className="flex shrink-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span className="whitespace-nowrap">{fillMessage(t("tokenStats.symbol7d"), displayAssetTicker(symbol))}</span>
-            <span className={`flex items-center whitespace-nowrap tabular-nums font-semibold ${changeColorClass}`}>
+            {/* Sem histórico real e sem variação do mercado, não mostra 0,00% como se o preço estivesse parado. */}
+            {(series.length > 1 || info?.change24h != null) && <span className={`flex items-center whitespace-nowrap tabular-nums font-semibold ${changeColorClass}`}>
               {Math.abs(Number(change) || 0).toFixed(2)}%
               {isPositive ? <ArrowUp size={14} className="ml-1" /> : <ArrowDown size={14} className="ml-1" />}
-            </span>
+            </span>}
           </div>
           <p className="mt-2 text-2xl font-bold whitespace-nowrap tabular-nums text-foreground sm:text-3xl">
             {(rate ? priceBrl : priceUsd).toLocaleString(numberLocale, {
@@ -188,7 +189,7 @@ export const TokenStatsWidget: React.FC<TokenStatsWidgetProps> = ({ symbol, comp
           </p>
         </div>
 
-        <div className="h-16 min-w-0 flex-1">
+        <div className={`h-16 min-w-0 flex-1 ${series.length > 1 ? "" : "invisible"}`}>
           <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="h-full w-full" preserveAspectRatio="none">
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

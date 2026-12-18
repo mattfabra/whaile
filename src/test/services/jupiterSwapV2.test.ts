@@ -1,3 +1,4 @@
+import { needsUsdcForStock } from '@/config/xstocks';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { VersionedTransaction } from '@solana/web3.js';
 import { jupiterService } from '@/services/solana/jupiterService';
@@ -98,6 +99,20 @@ describe('Jupiter Swap V2 routing', () => {
     expect(calls.at(-1)?.endpoint).toBe('quote');
     expect(leg?.source).toBe('jupiter');
     expect(calls.some((c) => c.endpoint === 'order')).toBe(false);
+  });
+
+  it('Ondo stocks only trade against USDC: any other token is refused before asking for a quote', async () => {
+    for (const [from, to] of [['XRP', 'MELIx'], ['SOL', 'PBRx'], ['USDT', 'IBITx'], ['MELIx', 'SOL']] as const) {
+      await expect(jupiterService.getQuote(from, to, 10)).rejects.toMatchObject({ code: 'SWAP_V2_USDC_ONLY' });
+    }
+    expect(calls).toEqual([]);
+    expect(needsUsdcForStock('XRP', 'MELIx')).toBe(true);
+    expect(needsUsdcForStock('MELIx', 'SOL')).toBe(true);
+    expect(needsUsdcForStock('USDC', 'MELIx')).toBe(false);
+    expect(needsUsdcForStock('', 'MELIx')).toBe(false);
+    // Backed stocks keep accepting any token.
+    expect(needsUsdcForStock('SOL', 'MCDx')).toBe(false);
+    await expect(jupiterService.getQuote('SOL', 'MCDx', 1)).resolves.toBeTruthy();
   });
 
   it('a missing route becomes a clear message instead of a technical error', async () => {

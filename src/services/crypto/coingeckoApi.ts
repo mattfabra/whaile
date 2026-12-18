@@ -1,4 +1,4 @@
-import { getXStockBySymbol } from '@/config/xstocks';
+import { getXStockBySymbol, isUsdcOnlyStockMint } from '@/config/xstocks';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 
 import { CryptoPrice } from './types';
@@ -198,15 +198,37 @@ export const fetchJupiterMintHistory = async (mint: string, days: number): Promi
     .map((c: { time: number; close: number }) => [c.time * 1000, c.close] as [number, number]);
 };
 
+/** True when a series has too few real samples inside the requested window to draw a chart. */
+export const isSparseHistory = (prices: [number, number][], days: number, now = Date.now()): boolean => {
+  const d = Number.isFinite(days) && days > 0 ? days : 1;
+  const from = now - d * 24 * 60 * 60 * 1000;
+  return prices.filter(([ts]) => ts >= from).length < 8;
+};
+
+/** Real market history of a Solana token by its address (CoinGecko). Never fills gaps. */
+const fetchContractMarketHistory = async (mint: string, days: number): Promise<[number, number][]> => {
+  const d = Number.isFinite(days) && days > 0 ? days : 1;
+  const url = `https://api.coingecko.com/api/v3/coins/solana/contract/${encodeURIComponent(mint)}/market_chart?vs_currency=usd&days=${d}${d > 90 ? '&interval=daily' : ''}`;
+  const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Market history ${res.status}`);
+  const data = await res.json();
+  return (Array.isArray(data?.prices) ? data.prices : []).filter(
+    (p: unknown) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[1] > 0,
+  ) as [number, number][];
+};
+
 export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
   try {
     // xStocks have no CoinGecko coin id; their history is resolved by Solana mint.
     const xstock = getXStockBySymbol(symbol);
-    if (xstock) {
+    // Ações negociadas por cotação direta (Ondo) têm candles on-chain raros e defasados:
+    // para elas vale o histórico real de mercado do token, lido pelo servidor.
+    const marketFirst = !!xstock && isUsdcOnlyStockMint(xstock.mint);
+    if (xstock && !marketFirst) {
       const direct = await fetchJupiterMintHistory(xstock.mint, days).catch(() => null);
-      if (direct && direct.length > 0) return { prices: direct, market_caps: [], total_volumes: [] };
+      if (direct && !isSparseHistory(direct, days)) return { prices: direct, market_caps: [], total_volumes: [] };
     }
-    const mintParam = xstock ? `&mint=${encodeURIComponent(xstock.mint)}` : '';
+    const mintParam = xstock ? `&mint=${encodeURIComponent(xstock.mint)}${marketFirst ? '&market=1' : ''}` : '';
     // Use Supabase Edge Function proxy to bypass CORS
     const proxyUrl = `https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/crypto-price-proxy?symbol=${encodeURIComponent(symbol)}&days=${days}${mintParam}`;
     
@@ -229,6 +251,12 @@ export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
     
     if (!data.prices || !Array.isArray(data.prices)) {
       throw new Error('Invalid data format received from API');
+    }
+
+    // Ainda sem amostras no período: lê o histórico real de mercado do token pelo endereço dele.
+    if (xstock && data.source !== 'market' && (marketFirst || isSparseHistory(data.prices, days))) {
+      const market = await fetchContractMarketHistory(xstock.mint, days).catch(() => []);
+      if (!isSparseHistory(market, days)) return { prices: market, market_caps: [], total_volumes: [] };
     }
 
     return data;

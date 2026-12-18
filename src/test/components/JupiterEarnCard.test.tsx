@@ -50,6 +50,12 @@ describe('Jupiter manual and chat review flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar resgate' }));
     await waitFor(() => expect(mock.execute).toHaveBeenCalledWith('redeem', ''));
   });
+  it('describes the Jupiter product with the live rate instead of the generic lending text', () => {
+    render(<JupiterEarnCard />);
+    expect(screen.getByText(/Empreste USDC \(dólar\) e receba até 5,2% ao ano\./)).toBeTruthy();
+    expect(screen.queryByText(/Deposite suas moedas e receba rendimento todos os dias/)).toBeNull();
+  });
+
   it('rejects invalid precision before any operation', async () => {
     render(<JupiterEarnCard />);
     fireEvent.click(screen.getByRole('button', { name: 'Emprestar agora' }));

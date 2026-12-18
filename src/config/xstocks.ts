@@ -328,5 +328,16 @@ export const isSwapV2Mint = (mint?: string | null): boolean => !!mint && SWAP_V2
 /** Stocks and ETFs with no /swap/v1 path; the earlier ones keep v1 for grouped baskets. */
 export const isSwapV2OnlyMint = (mint?: string | null): boolean => !!mint && SWAP_V2_ONLY_MINTS.has(mint);
 
+const USDC_ONLY_MINTS = new Set(XSTOCKS.filter((s) => s.issuer === 'ondo').map((s) => s.mint));
+/** Ondo stocks and ETFs only trade against USDC, both buying and selling. */
+export const isUsdcOnlyStockMint = (mint?: string | null): boolean => !!mint && USDC_ONLY_MINTS.has(mint);
+export const isUsdcOnlyStock = (symbol?: string | null): boolean =>
+  !!symbol && isUsdcOnlyStockMint(getXStockBySymbol(symbol)?.mint);
+/** True when the pair has an Ondo stock and the other side is a chosen token that is not USDC. */
+export const needsUsdcForStock = (from?: string | null, to?: string | null): boolean => {
+  const other = isUsdcOnlyStock(to) ? from : isUsdcOnlyStock(from) ? to : null;
+  return !!other && other.toUpperCase() !== 'USDC';
+};
+
 // Tokens aceitos como pagamento na aba Ações
 export const PAY_WITH_TOKENS = ['SOL', 'USDC', 'USDT'];

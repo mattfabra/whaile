@@ -6,8 +6,8 @@
 
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getSolanaConnection } from './rpc';
-import { XSTOCKS, isSwapV2Mint, isSwapV2OnlyMint } from '@/config/xstocks';
-import { executeSwapV2, getSwapV2Quote, type SwapV2Context } from './jupiterSwapV2';
+import { XSTOCKS, isSwapV2Mint, isSwapV2OnlyMint, isUsdcOnlyStockMint } from '@/config/xstocks';
+import { executeSwapV2, getSwapV2Quote, SwapV2Error, type SwapV2Context } from './jupiterSwapV2';
 import { SWAP_TOKEN_CATALOG, LEGACY_SWAP_TOKENS } from '@/config/swapTokenCatalog';
 import { quoteRequestGate, JUPITER_BUSY_MESSAGE } from './jupiterQuoteRequests';
 import {
@@ -400,6 +400,14 @@ class JupiterService {
     // cestas pedem cotação v1 (jupiterOnly) e continuam nele para as ações que têm esse caminho.
     const stockPair = isSwapV2Mint(inputToken.address) || isSwapV2Mint(outputToken.address);
     const v2Only = isSwapV2OnlyMint(inputToken.address) || isSwapV2OnlyMint(outputToken.address);
+    // Ações e ETFs da Ondo só negociam com USDC; não pede cotação que a Jupiter recusa.
+    const usdcMint = TOKEN_MINTS['USDC'];
+    if (
+      (isUsdcOnlyStockMint(outputToken.address) && inputToken.address !== usdcMint) ||
+      (isUsdcOnlyStockMint(inputToken.address) && outputToken.address !== usdcMint)
+    ) {
+      throw new SwapV2Error('SWAP_V2_USDC_ONLY');
+    }
     if (stockPair && (v2Only || !extra?.jupiterOnly)) {
       return getSwapV2Quote({
         callProxy: callJupiterProxy,

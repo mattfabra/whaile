@@ -1,5 +1,7 @@
 
 import { isLowLiquiditySwapToken } from "@/config/swapTokenCatalog";
+import { isUsdcOnlyStock, needsUsdcForStock } from "@/config/xstocks";
+import { displayAssetTicker } from "@/lib/assetDisplay";
 import { fillMessage } from "@/lib/i18n/messages";
 import React from "react";
 import { PriceInfo } from "./PriceInfo";
@@ -46,6 +48,8 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   const riskKind = getAssetRiskKind(toCrypto, fromCrypto);
   const lowLiquiditySymbol = [toCrypto, fromCrypto].find((s) => isLowLiquiditySwapToken(s))?.toUpperCase();
   const { acked, acknowledge } = useAssetRiskAck(riskKind);
+  // Ações e ETFs da Ondo só negociam com USDC, na compra e na venda.
+  const usdcOnlyStock = needsUsdcForStock(fromCrypto, toCrypto) ? (isUsdcOnlyStock(toCrypto) ? toCrypto : fromCrypto) : null;
   const impact = jupiterQuote
     ? assessPriceImpact({
         priceImpactFraction: jupiterQuote.priceImpact,
@@ -69,10 +73,15 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         jupiterQuote={jupiterQuote}
       />
     )}
-    {quoteError && canCalculate && (
+    {usdcOnlyStock && (
+      <p role="alert" className="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
+        {fillMessage(t("swap.usdcOnlyStock"), displayAssetTicker(usdcOnlyStock))}
+      </p>
+    )}
+    {quoteError && canCalculate && !usdcOnlyStock && (
       <p className="text-xs text-destructive text-center">{quoteError}</p>
     )}
-    {!jupiterQuote && canCalculate && !isLoading && !quoteError && (
+    {!jupiterQuote && canCalculate && !isLoading && !quoteError && !usdcOnlyStock && (
       <p className="text-xs text-muted-foreground text-center">{t("common.quoteUnavailable")}</p>
     )}
     {lowLiquiditySymbol && (
@@ -86,6 +95,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
       disabled={
         (riskKind !== null && !acked) ||
         impact?.level === "blocked" ||
+        !!usdcOnlyStock ||
         !fromCrypto ||
         !toCrypto ||
         parsedAmount <= 0 ||

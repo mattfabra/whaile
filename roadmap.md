@@ -294,3 +294,10 @@
 - [x] Minha carteira: logos das criptos em HD e logos originais das empresas nas ações
 - [ ] Assinatura real de uma compra e venda pela rota V2 no celular: depende de carteira com saldo (não testado aqui)
 - [ ] Suíte completa de testes trava em algum teste de tela antigo; chatHistory.test.ts falha sem relação com esta rodada
+
+# Correções 18/12
+- [x] Ações da Ondo só com USDC na tela (aviso claro, Comprar abre USDC → ação) e histórico de preço no gráfico
+- [ ] Ativar no servidor o histórico das ações da Ondo e a regra do USDC na whaile IA (crypto-price-proxy e alfred-chat); aguarda o Matheus reconectar o Supabase
+- [x] Card Investir abre Renda Real
+- [x] Minha carteira: Preço de compra pelo histórico da blockchain
+- [x] USDC Jupiter com descrição própria e taxa ao vivo

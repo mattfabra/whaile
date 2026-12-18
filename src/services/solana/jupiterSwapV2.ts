@@ -52,6 +52,7 @@ export interface SwapV2Context {
 /** Stable codes; the text shown to the user comes from the app's PT/EN messages. */
 export type SwapV2ErrorCode =
   | 'SWAP_V2_NO_ROUTE'
+  | 'SWAP_V2_USDC_ONLY'
   | 'SWAP_V2_PRICE_CHANGED'
   | 'SWAP_V2_INSUFFICIENT_FUNDS'
   | 'SWAP_V2_MIN_AMOUNT'
@@ -60,6 +61,7 @@ export type SwapV2ErrorCode =
 
 const MESSAGE_KEYS: Record<SwapV2ErrorCode, MessageKey> = {
   SWAP_V2_NO_ROUTE: 'swap.v2.noRoute',
+  SWAP_V2_USDC_ONLY: 'swap.v2.usdcOnly',
   SWAP_V2_PRICE_CHANGED: 'swap.v2.priceChanged',
   SWAP_V2_INSUFFICIENT_FUNDS: 'swap.v2.insufficientFunds',
   SWAP_V2_MIN_AMOUNT: 'swap.v2.minAmount',

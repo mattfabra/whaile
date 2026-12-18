@@ -1,5 +1,5 @@
 import { displayAssetTicker } from "@/lib/assetDisplay";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
@@ -7,6 +7,7 @@ import { readReferenceLedgerForWallet, type ReferenceLot } from "@/services/alfr
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { loadPurchaseBasis, type PurchaseBasis } from "@/services/portfolio/purchaseBasis";
 
 export type WalletAssetDetail = {
   id: string;
@@ -97,14 +98,37 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
     [asset, walletAddress, userId, open],
   );
 
-  // Preço médio por unidade (custo do lote ÷ quantidade do lote) e resultado sobre o saldo atual.
-  const avgCostBrl = basis && basis.amount > 0 ? basis.costBrl / basis.amount : null;
+  // Preço de compra lido do histórico da carteira na blockchain (compras e entradas, com o preço do dia).
+  const assetKey = asset ? `${walletAddress}:${asset.id}` : null;
+  const isNative = asset?.id === "native:SOL";
+  const [history, setHistory] = useState<{ key: string; basis: PurchaseBasis | null } | null>(null);
+  useEffect(() => {
+    if (!open || !asset || !walletAddress || !assetKey) return;
+    if (!isNative && !asset.mint) { setHistory({ key: assetKey, basis: null }); return; }
+    let alive = true;
+    loadPurchaseBasis({ wallet: walletAddress, symbol: asset.symbol, mint: asset.mint, isNative })
+      .then((result) => { if (alive) setHistory({ key: assetKey, basis: result }); })
+      .catch(() => { if (alive) setHistory({ key: assetKey, basis: null }); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, assetKey]);
+  const historyReady = !!history && history.key === assetKey;
+  const purchase = historyReady ? history!.basis : null;
+  const historyLoading = open && !!asset && !historyReady;
+
+  // Custo por unidade exibida: o custo do saldo em carteira ÷ quantidade mostrada.
+  const purchaseAvgBrl =
+    purchase && asset && asset.amount > 0 ? (purchase.avgCostBrl * purchase.heldAmount) / asset.amount : null;
+  // Sem histórico legível: custo das compras na whaile; por último, a 1ª observação (rotulada).
+  const ledgerAvgBrl = basis && basis.amount > 0 ? basis.costBrl / basis.amount : null;
+  const avgCostBrl = historyLoading ? null : purchaseAvgBrl ?? ledgerAvgBrl;
   /** Lucro/prejuízo total vs custo local (swap whaile ou 1ª observação). */
   const totalPnlBrl =
     avgCostBrl != null && asset && asset.amount > 0 && asset.brlValue != null && Number.isFinite(asset.brlValue)
       ? asset.brlValue - avgCostBrl * asset.amount
       : null;
-  const isReference = basis?.source === "reference";
+  const isReference = !historyLoading && purchaseAvgBrl == null && basis?.source === "reference";
+  const hasCost = avgCostBrl != null;
 
   // Sheet already has “Perguntar ao whaile”; hide the fixed Home chat bar while open
   // so the bottom “Pergunte qualquer coisa…” pill does not stack under the modal.
@@ -179,18 +203,23 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-muted/50 border border-border p-3">
               <p className="text-[11px] text-muted-foreground">
-                {isReference ? t("asset.refPrice") : t("asset.avgPrice")}
+                {isReference ? t("asset.refPrice") : t("asset.buyPrice")}
               </p>
               {avgCostBrl != null ? (
                 <p className="text-sm font-semibold tabular-nums">
                   R$ {avgCostBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("asset.unavailable")}</p>
+                <p className="text-sm text-muted-foreground">{historyLoading ? t("asset.buyLoading") : t("asset.unavailable")}</p>
               )}
               {isReference && (
                 <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                   {t("asset.refNote")}
+                </p>
+              )}
+              {purchaseAvgBrl != null && !historyLoading && (
+                <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                  {t(purchase?.partial ? "asset.buyNotePartial" : "asset.buyNote")}
                 </p>
               )}
             </div>
@@ -209,9 +238,9 @@ export const WalletAssetDetailSheet: React.FC<WalletAssetDetailSheetProps> = ({
                   R$ {totalPnlBrl.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("asset.unavailable")}</p>
+                <p className="text-sm text-muted-foreground">{historyLoading ? "..." : t("asset.unavailable")}</p>
               )}
-              {!basis && (
+              {!hasCost && !historyLoading && (
                 <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
                   {t("asset.noCost")}
                 </p>

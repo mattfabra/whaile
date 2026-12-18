@@ -61,7 +61,7 @@ export const HomeActionGrid: React.FC = () => {
       id: "investir",
       title: t("home.invest"),
       value: t("home.yields"),
-      path: "/earn?tab=staking",
+      path: "/earn?tab=realyield",
       icon: PiggyBank,
     },
     {
